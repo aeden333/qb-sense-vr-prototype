@@ -187,6 +187,7 @@ blockquote { margin: 0; font: 500 clamp(1.35rem, 2.6vw, 1.75rem)/1.4 var(--body)
 .plan ul { margin: 0; padding-left: 1.1rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.4rem; }
 .plan .fine { font: 500 0.8rem/1.4 var(--mono); color: var(--muted); letter-spacing: 0.02em; }
 .tag { align-self: flex-start; font: 700 0.7rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--field); background: var(--route); padding: 0.35rem 0.55rem; border-radius: 3px; }
+.tag.soon { background: var(--ball); }
 .team-plan { margin-top: 1.25rem; border: 1px solid var(--line); border-radius: 10px; padding: 1.75rem; display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
 .team-plan > div { min-width: 0; flex: 1 1 320px; display: flex; flex-direction: column; gap: 0.5rem; }
 .team-plan p { color: var(--muted); max-width: 60ch; }
@@ -399,7 +400,7 @@ footer a:hover { color: var(--chalk); }
       <div class="stack">
         <p class="eyebrow">Plans</p>
         <h2>Less than one private lesson a month.</h2>
-        <p class="lede">Every new account starts with 3 free sessions of the 2D drills.</p>
+        <p class="lede">Every new account starts with 3 free sessions of the 2D drills. Not for you? New subscribers can get a full refund within 14 days of their first payment.</p>
       </div>
       <div class="plans">
         <article class="plan">
@@ -423,6 +424,7 @@ footer a:hover { color: var(--chalk); }
           <p class="fine">$300/year on the annual plan. No headset needed.</p>
         </article>
         <article class="plan">
+          <span class="tag soon">Coming soon</span>
           <h3>All-Pro</h3>
           <p class="price">$75 <small>/ month</small></p>
           <ul>

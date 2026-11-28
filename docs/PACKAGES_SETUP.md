@@ -137,3 +137,23 @@ Existing subscriptions and the webhook are not affected.
   right away after checkout.
 - Testing on your own computer: on `localhost` only, set `localStorage.qbsense_test_plan` to `none`, `starter`,
   `pro` or `team` in the browser console to try each package without paying.
+
+## All-Pro: not on sale until VR launches
+
+All-Pro is shown as "Coming soon" and cannot be bought: its Choose button is disabled, the checkout menu
+lists it as unavailable, and `pricing-checkout.js` refuses it (`comingSoon: true` on the `team` plan).
+Keep its Stripe payment link deactivated as well. When VR training and the headset rental launch, remove
+`comingSoon` from the `team` plan, reactivate the All-Pro payment link, and add the headset fee (see the
+rental rules in `terms.html#vr-rental`).
+
+## 14-day refunds
+
+The Terms promise new subscribers a full refund of their first payment within 14 days, for any reason
+(this also covers the EU's 14-day right to cancel online purchases). When someone asks at
+hello@qbsense.com:
+
+1. Check the request comes from the email on their account and that their first payment was 14 days ago or less.
+2. Stripe dashboard > Payments > that payment > **Refund** (full amount).
+3. Stripe dashboard > Subscriptions > their subscription > **Cancel immediately**. The webhook then removes
+   the package from their account.
+4. Reply to confirm. Refunds usually reach the card in 5 to 10 days.

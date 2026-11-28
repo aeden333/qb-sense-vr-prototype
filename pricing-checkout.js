@@ -10,10 +10,13 @@ var PAUSED_TEXT='Checkout is paused for now. Every drill and feature is free to 
 function inject(){
 var pricing=document.getElementById('pricing');
 if(!pricing||document.getElementById('checkoutCard'))return;
-var plans={starter:{name:'Rookie',price:20,link:'https://buy.stripe.com/test_fZu5kFgIi1cbcsS5xG7EQ03'},pro:{name:'Varsity',price:30,link:'https://buy.stripe.com/test_eVq9AV3Vw1cbeB01hq7EQ04'},team:{name:'All-Pro',price:75,link:'https://buy.stripe.com/test_8x214p8bM2gfakK1hq7EQ05'}};
+var plans={starter:{name:'Rookie',price:20,link:'https://buy.stripe.com/test_fZu5kFgIi1cbcsS5xG7EQ03'},pro:{name:'Varsity',price:30,link:'https://buy.stripe.com/test_eVq9AV3Vw1cbeB01hq7EQ04'},team:{name:'All-Pro',price:75,link:'https://buy.stripe.com/test_8x214p8bM2gfakK1hq7EQ05',comingSoon:true}};
+// Packages that cannot be bought yet. All-Pro includes VR headset training and rental, which have not
+// launched: it stays visible with "Coming soon" and no way to buy it. Remove comingSoon when VR launches
+// (and reactivate its Stripe payment link, which stays deactivated until then).
 var card=document.createElement('div');
 card.id='checkoutCard';card.className='card';card.style.scrollMarginTop='120px';
-card.innerHTML='<h2>Start your subscription</h2><p>Select your plan below or use a Choose button above. Hardware offers remain visible for reference, but cannot be purchased yet.</p><div class="field"><label for="checkoutPlan">Choose your plan</label><select id="checkoutPlan"><option value="">Select a plan</option><option value="starter">Rookie — $20/month</option><option value="pro">Varsity — $30/month</option><option value="team">All-Pro — $75/month</option></select></div><div id="checkoutDetails"></div><div class="field"><label for="checkoutBilling">Billing period</label><select id="checkoutBilling"><option value="monthly">Monthly — software only</option><option value="annual" disabled>Annual software pricing — not configured</option></select></div><div class="field"><label for="checkoutHeadset">VR headset rental — Coming soon</label><select id="checkoutHeadset" disabled><option>Coming soon — unavailable for purchase</option></select></div><div class="field"><label for="checkoutVest">Haptic vest — Coming soon</label><select id="checkoutVest" disabled><option>Coming soon — unavailable for purchase</option></select></div><div id="checkoutTotal" class="price-total" aria-live="polite"></div><p id="checkoutStatus" role="status"></p><button type="button" class="btn primary" id="checkoutButton" disabled>Continue to secure checkout</button>';
+card.innerHTML='<h2>Start your subscription</h2><p>Select your plan below or use a Choose button above. Hardware offers remain visible for reference, but cannot be purchased yet.</p><div class="field"><label for="checkoutPlan">Choose your plan</label><select id="checkoutPlan"><option value="">Select a plan</option><option value="starter">Rookie — $20/month</option><option value="pro">Varsity — $30/month</option><option value="team" disabled>All-Pro — coming soon</option></select></div><div id="checkoutDetails"></div><div class="field"><label for="checkoutBilling">Billing period</label><select id="checkoutBilling"><option value="monthly">Monthly — software only</option><option value="annual" disabled>Annual software pricing — not configured</option></select></div><div class="field"><label for="checkoutHeadset">VR headset rental — Coming soon</label><select id="checkoutHeadset" disabled><option>Coming soon — unavailable for purchase</option></select></div><div class="field"><label for="checkoutVest">Haptic vest — Coming soon</label><select id="checkoutVest" disabled><option>Coming soon — unavailable for purchase</option></select></div><div id="checkoutTotal" class="price-total" aria-live="polite"></div><p id="checkoutStatus" role="status"></p><button type="button" class="btn primary" id="checkoutButton" disabled>Continue to secure checkout</button>';
 pricing.appendChild(card);
 var plan=card.querySelector('#checkoutPlan'),details=card.querySelector('#checkoutDetails'),total=card.querySelector('#checkoutTotal'),button=card.querySelector('#checkoutButton'),status=card.querySelector('#checkoutStatus');
 var sources={};
@@ -24,11 +27,13 @@ var key=name==='rookie'?'starter':name==='varsity'?'pro':name==='all-pro'?'team'
 if(!key)return;
 sources[key]=source;
 var choose=source.querySelector('button');
+if(choose&&plans[key].comingSoon){choose.disabled=true;choose.textContent='Coming soon';choose.title='All-Pro launches with VR training. Rookie and Varsity are available now.';return;}
 if(choose)choose.addEventListener('click',function(event){event.preventDefault();plan.value=key;update();card.scrollIntoView({behavior:'smooth',block:'start'});plan.focus({preventScroll:true});});
 });
 function update(){
 details.replaceChildren();
 var selected=plans[plan.value];
+if(selected&&selected.comingSoon){total.textContent=selected.name+' is coming soon, with VR training.';status.textContent='All-Pro cannot be bought yet. Choose Rookie or Varsity.';button.disabled=true;return;}
 if(!selected){total.textContent='Select a plan to see your price.';status.textContent=PAYMENTS_ON?'Choose a software plan to continue to Stripe test checkout.':PAUSED_TEXT;button.disabled=true;return;}
 var source=sources[plan.value];
 if(source){
@@ -47,7 +52,7 @@ plan.addEventListener('change',update);
 // package on the right account. A player who already has a package changes or cancels it in the
 // Stripe customer portal instead of starting a second subscription.
 button.addEventListener('click',function(){
-var selected=plans[plan.value];if(!selected||!selected.link)return;
+var selected=plans[plan.value];if(!selected||!selected.link||selected.comingSoon)return;
 if(!PAYMENTS_ON){status.textContent=PAUSED_TEXT;return;}
 var account=window.qbAccount;
 if(!account||!account.uid){status.textContent='Sign in before choosing a package.';return;}
