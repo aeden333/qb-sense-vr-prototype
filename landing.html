@@ -107,6 +107,27 @@ a { color: inherit; }
 @keyframes pulse { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: 0; transform: scale(2.2); } }
 @media (max-width: 820px) { .hero-grid { grid-template-columns: 1fr; } .board { max-width: 440px; } }
 
+/* Trailer: the promo video in a film-room frame, right under the hero. */
+.trailer { padding-block: 0 clamp(4rem, 8vw, 6rem); }
+.trailer-head { display: flex; justify-content: space-between; align-items: end; gap: 1rem 2rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.trailer-head .stack { gap: 0.85rem; }
+.trailer-head p.lede { max-width: 42ch; }
+.film { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 80px rgba(0,0,0,.45); transition: border-color .25s ease, box-shadow .25s ease; }
+.film:hover { border-color: var(--route); box-shadow: 0 30px 90px rgba(46,196,230,.16), 0 30px 80px rgba(0,0,0,.45); }
+.film video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+.film-bug { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.7rem; border-radius: 4px; background: rgba(14,22,38,.78); border: 1px solid var(--line); font: 700 0.72rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); pointer-events: none; transition: opacity .3s; }
+.film-bug b { color: var(--chalk); font-weight: 700; }
+.rec { width: 8px; height: 8px; border-radius: 50%; background: var(--ball); animation: rec 1.6s ease-in-out infinite; }
+@keyframes rec { 50% { opacity: .25; } }
+.film-sound { position: absolute; right: 14px; bottom: 14px; transition: opacity .3s, transform .15s ease; box-shadow: 0 10px 28px rgba(0,0,0,.4); }
+.film-sound .tri { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--field); color: var(--ball); font-size: 0.6rem; padding-left: 2px; }
+.film.playing .film-bug, .film.playing .film-sound { opacity: 0; pointer-events: none; }
+@media (max-width: 600px) {
+  .film-bug { top: 8px; left: 8px; font-size: 0.6rem; padding: 0.35rem 0.5rem; }
+  .film-sound { right: 8px; bottom: 8px; padding: 0.5rem 0.75rem; font-size: 0.8rem; }
+  .film-sound .tri { width: 1.1rem; height: 1.1rem; font-size: 0.5rem; }
+}
+
 .story-grid { display: grid; grid-template-columns: minmax(0, 300px) 1fr; gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
 .story-grid > * { min-width: 0; }
 .photo { margin: 0; }
@@ -183,6 +204,8 @@ footer a:hover { color: var(--chalk); }
 
 @media (prefers-reduced-motion: reduce) {
   .qb-pulse { animation: none; opacity: 0; }
+  .rec { animation: none; }
+  .film { transition: none; }
   .btn { transition: none; }
   html { scroll-behavior: auto; }
 }
@@ -244,6 +267,26 @@ footer a:hover { color: var(--chalk); }
           <circle class="qb-pulse" cx="200" cy="390" r="16" fill="#F2A33A"/>
           <circle cx="200" cy="390" r="16" fill="#F2A33A"/>
         </svg>
+      </div>
+    </div>
+  </section>
+
+  <section id="trailer" class="trailer" aria-labelledby="trailer-title">
+    <div class="wrap">
+      <div class="trailer-head">
+        <div class="stack">
+          <p class="eyebrow">Watch the trailer</p>
+          <h2 id="trailer-title">30 seconds in the pocket.</h2>
+        </div>
+        <p class="lede">Read the blitz, beat the coverage and win the two-minute drill, all in your browser.</p>
+      </div>
+      <div class="film" id="film">
+        <!-- Plays muted on a loop while on screen; the button restarts it with sound. -->
+        <video id="trailerVideo" poster="images/qb-sense-promo-poster.jpg" muted loop playsinline preload="metadata" aria-label="QB Sense VR trailer">
+          <source src="images/qb-sense-promo.mp4" type="video/mp4">
+        </video>
+        <div class="film-bug" aria-hidden="true"><span class="rec"></span>Film room <b>0:30</b></div>
+        <button id="trailerSound" class="btn btn-primary btn-small film-sound" type="button"><span class="tri" aria-hidden="true">&#9654;</span>Play with sound</button>
       </div>
     </div>
   </section>
@@ -422,5 +465,33 @@ footer a:hover { color: var(--chalk); }
   </nav>
 </footer>
 
+<script>
+// Trailer: a muted loop while it's on screen (not with reduced motion or data saver);
+// "Play with sound" restarts it from the top with sound and the normal controls.
+(function () {
+  var video = document.getElementById("trailerVideo"), button = document.getElementById("trailerSound"), film = document.getElementById("film");
+  if (!video || !button) return;
+  var quiet = window.matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
+  var withSound = false;
+  function playQuietly() { if (!withSound && !quiet) video.play().catch(function () {}); }
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) playQuietly(); else if (!withSound) video.pause(); });
+    }, { threshold: 0.35 }).observe(video);
+  }
+  button.addEventListener("click", function () {
+    withSound = true;
+    video.loop = false; video.muted = false; video.currentTime = 0; video.controls = true;
+    film.classList.add("playing");
+    video.play().catch(function () {});
+  });
+  video.addEventListener("ended", function () {
+    withSound = false;
+    video.controls = false; video.muted = true; video.loop = true;
+    film.classList.remove("playing");
+    playQuietly();
+  });
+})();
+</script>
 </body>
 </html>
