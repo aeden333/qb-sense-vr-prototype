@@ -37,7 +37,7 @@ Everything below is in **Stripe test mode** first. Repeat it in live mode when y
 ### 2. Stripe webhook
 
 1. Stripe dashboard > Developers > **Webhooks** > Add endpoint.
-2. Endpoint URL: `https://YOUR-SITE/api/stripe-webhook` (the same site where `/api/convert-play` works).
+2. Endpoint URL: `https://qbsense.com/api/stripe-webhook`.
 3. Events to send: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`.
 4. Save, then copy the **Signing secret** (starts with `whsec_`).
 
@@ -71,7 +71,7 @@ payment link's price cannot be edited, so create a new link for any price that c
 For each of the three payment links (Rookie, Varsity, All-Pro): Stripe dashboard > Payment links > the link >
 **After payment** > Don't show confirmation page > redirect to:
 
-`https://YOUR-SITE/index.html?checkout=success`
+`https://qbsense.com/index.html?checkout=success`
 
 The site then waits a few seconds for the webhook and unlocks the package.
 

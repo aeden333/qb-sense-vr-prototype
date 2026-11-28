@@ -4,9 +4,9 @@ QB Sense VR is a quarterback-training web-app prototype. It demonstrates how qua
 
 ## Open the prototype
 
-After enabling GitHub Pages, open:
+The site is live at:
 
-https://aeden333.github.io/qb-sense-vr-prototype/
+https://qbsense.com (the landing page; the app is at https://qbsense.com/index.html)
 
 ## Features
 
