@@ -1,10 +1,10 @@
 (function(){
 function latest(){
   var me=localStorage.getItem('qbsense_user')||'guest',all=[];
-  [['qbsense_readthrow_results','Read & Throw'],['qbsense_progression_results','Progression Reads'],['qbsense_blitz_results','Blitz Recognition'],['qbsense_game_results','Game Situations']].forEach(function(k){
+  QB_RESULT_KEYS.forEach(function(k){
     try{
       JSON.parse(localStorage.getItem(k[0])||'[]').forEach(function(r){
-        if((r.email||'guest')===me){r.drill=k[1];all.push(r)}
+        if((r.email||'guest')===me){r.drill=drillLabel(k[1],r);all.push(r)}
       });
     }catch(e){}
   });
@@ -32,7 +32,8 @@ function render(){
     if(h)h.textContent='Latest Session: '+r.drill;
     if(p){
       var acc=Number(r.accuracy)||0;
-      p.textContent=r.drill+': '+acc+'% accuracy at level '+(r.level||1)+(r.coverage?' against '+r.coverage:'')+'. '+(acc>=80?'Strong session. Try the next level.':'Keep working this level. Read the first option, then the second, then the third, and make the quick decision.')+coachFocus(r);
+      if(r.survived!=null)p.textContent=r.drill+': '+(r.sacked?'sacked after '+r.survived+' s':'the pocket held for '+r.survived+' s')+' at level '+(r.level||1)+' ('+acc+'% pocket score). '+(acc>=80?'Strong rep. Try the next level.':'Feel the rush and slide or step up before it gets home.');
+      else p.textContent=r.drill+': '+acc+'% accuracy at level '+(r.level||1)+(r.coverage?' against '+r.coverage:'')+'. '+(acc>=80?'Strong session. Try the next level.':'Keep working this level. Read the first option, then the second, then the third, and make the quick decision.')+coachFocus(r);
     }
   }
   var map={

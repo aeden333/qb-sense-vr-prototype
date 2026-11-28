@@ -11,7 +11,9 @@ const KEYS = [
   'qbsense_redzone_results',
   'qbsense_twominute_results',
   'qbsense_game_results',
-  'qbsense_readthrow_results'
+  'qbsense_readthrow_results',
+  // Last, so that if the account refuses it, the other drills have already synced.
+  'qbsense_pocket_results'
 ];
 
 const app = getApps().length ? getApp() : initializeApp({
@@ -48,7 +50,12 @@ async function sync(user) {
       if (record.email !== user.email || !record.date) continue;
       const id = idFor(key, record);
       if (remote.has(id)) continue;
-      await setDoc(doc(results, id), { key, data: JSON.stringify(record) });
+      // One refused upload (for example a drill the account's rules do not know yet) must not stop the rest.
+      try {
+        await setDoc(doc(results, id), { key, data: JSON.stringify(record) });
+      } catch (error) {
+        console.warn('Result not synced:', key, error.code || error.message);
+      }
     }
   }
 

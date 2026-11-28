@@ -141,7 +141,16 @@ function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdo
 resizeScene();document.getElementById('done').classList.add('hidden');document.getElementById('start').classList.add('hidden');document.getElementById('again').classList.add('hidden');document.getElementById('msg').textContent='Get ready. Movement starts after the countdown.';
 const countdown=document.getElementById('countdown');const number=document.getElementById('countdownNumber');let remaining=3;number.textContent=remaining;countdown.style.display='grid';
 countdownTimer=setInterval(()=>{remaining--;if(remaining>0){number.textContent=remaining;}else{clearInterval(countdownTimer);countdownTimer=null;countdown.style.display='none';beginRep();}},1000);}
-function end(){playing=false;enableMovement(false);const survived=elapsed;const isBest=survived>best;if(isBest){best=survived;localStorage.setItem('qbsense_pocket_best',best.toFixed(1));}
+// Each rep is saved for the Results and Progress tabs (and synced to the player's account from there).
+// Score: 100% when the pocket held until the pressure meter filled, otherwise the share of that full
+// time survived before a rusher got home (with no rusher close, the meter fills in 100 / (1.5 + 0.6 x level) s).
+function saveRep(survived,sacked){
+const full=100/(1.5+level*.6),score=sacked?Math.round(Math.min(100,survived/full*100)):100;
+const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:sacked?0:1,total:1,
+survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,concept:'Survived '+survived.toFixed(1)+' s',result:sacked?'Sacked':'Pocket held'};
+try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));}catch(e){}
+}
+function end(sacked){playing=false;enableMovement(false);const survived=elapsed;saveRep(survived,!!sacked);const isBest=survived>best;if(isBest){best=survived;localStorage.setItem('qbsense_pocket_best',best.toFixed(1));}
 document.getElementById('game').classList.add('hidden');document.getElementById('done').classList.remove('hidden');document.getElementById('start').classList.remove('hidden');document.getElementById('again').classList.remove('hidden');
 document.getElementById('result').textContent='You survived '+survived.toFixed(1)+' seconds at Level '+level+'.'+(isBest?' New personal best!':'');
 document.getElementById('tip').textContent=rushers.length?'A defender beat the protection. Step into the opening, slide away, or drop back without crossing the line of scrimmage.':'Good pocket presence. Keep your eyes downfield and reset your feet.';}
@@ -164,7 +173,7 @@ let closest=99;defenders.forEach((d,i)=>{if(rushPlans.some(p=>p.index===i)){clos
 const proximityPressure=closest<6?(6-closest)*4:0;
 pressure=Math.min(100,pressure+dt*(1.5+level*.6+proximityPressure));
 const caught=defenders.some(d=>d.position.distanceTo(qb.position)<1.05);
-if(caught||pressure>=100){end();}
+if(caught||pressure>=100){end(caught);}
 document.getElementById('time').textContent=elapsed.toFixed(1)+'s';document.getElementById('pressure').textContent=Math.round(pressure)+'%';document.getElementById('best').textContent=best.toFixed(1)+'s';
 camera.position.set(qb.position.x,3.3,qb.position.z+5.6);camera.lookAt(qb.position.x,1.15,qb.position.z-5.5);renderer.render(scene,camera);}
 const clock=new THREE.Clock();animate();
