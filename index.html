@@ -201,6 +201,7 @@ function showSignupTab(){signupFormCard.style.display="block";loginFormCard.styl
 function showLoginTab(){signupFormCard.style.display="none";loginFormCard.style.display="block";showLoginButton.style.background="#fff";showLoginButton.style.color="#0A1628";showLoginButton.style.boxShadow="0 2px 6px rgba(0,0,0,.08)";showSignupButton.style.background="transparent";showSignupButton.style.color="#5B6B7C";showSignupButton.style.boxShadow="none";document.getElementById("authMessage").textContent="";}
 showSignupButton.addEventListener("click",showSignupTab);
 showLoginButton.addEventListener("click",showLoginTab);
+if(location.hash==='#login'){showLoginTab();}
 </script>
 
 <header>
@@ -1100,6 +1101,7 @@ updateScenario();
 renderPlaybooks();
 renderPlayers();
 if(location.hash==='#drills'){go('drills');}
+if(location.hash==='#pricing'){go('pricing');}
 </script>
 <script>
 (function(){
