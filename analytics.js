@@ -7,10 +7,98 @@
   var id = 'G-5CQ3TV52V4';
   window.gtag('js', new Date());
   window.gtag('config', id, {send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false});
-  var tag = document.createElement('script');
-  tag.async = true;
-  tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
-  document.head.appendChild(tag);
+
+  // ---------------------------------------------------------------- Cookie consent
+  // Visitors in Europe (EU, EEA, UK and Switzerland, judged from the device's time zone) are asked
+  // before Google Analytics loads; until they accept, nothing is sent to Google and no analytics
+  // cookies are set. Everyone else gets analytics as before and can turn it off in Cookie settings.
+  // The choice is kept in this browser under "qbsense_cookie_consent" ("granted" or "denied").
+  var KEY = 'qbsense_cookie_consent';
+  function choice() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function inEurope() {
+    try {
+      var zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      return /^Europe\//.test(zone) || /^Atlantic\/(Canary|Madeira|Azores|Reykjavik|Faroe)$/.test(zone);
+    } catch (e) { return true; }
+  }
+  var loaded = false;
+  function loadAnalytics() {
+    if (loaded) return;
+    loaded = true;
+    window['ga-disable-' + id] = false;
+    var tag = document.createElement('script');
+    tag.async = true;
+    tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    document.head.appendChild(tag);
+  }
+  function clearAnalyticsCookies() {
+    document.cookie.split(';').forEach(function (c) {
+      var name = c.split('=')[0].trim();
+      if (!/^_ga/.test(name)) return;
+      var host = location.hostname, parts = host.split('.');
+      var domains = ['', host, '.' + host, '.' + parts.slice(-2).join('.')];
+      domains.forEach(function (d) { document.cookie = name + '=; Max-Age=0; path=/' + (d ? '; domain=' + d : ''); });
+    });
+  }
+  function setChoice(value) {
+    try { localStorage.setItem(KEY, value); } catch (e) {}
+    if (value === 'granted') loadAnalytics();
+    else { window['ga-disable-' + id] = true; clearAnalyticsCookies(); }
+    hideBanner();
+  }
+  var current = choice();
+  var needsAsking = current === null && inEurope();
+  if (current === 'denied') window['ga-disable-' + id] = true;
+  else if (!needsAsking) loadAnalytics();
+
+  var banner = null;
+  function hideBanner() { if (banner) { banner.remove(); banner = null; } }
+  function showBanner() {
+    // Never inside a frame (the 3D view inside a drill): the page around it asks.
+    if (banner || window.top !== window || !document.body) return;
+    var style = document.createElement('style');
+    style.textContent = '#qbCookie{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:10000;'
+      + 'width:min(680px,calc(100% - 24px));box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:14px 16px;'
+      + 'background:#0E1626;color:#F4F1EA;border:1px solid #2A3A58;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.45);'
+      + 'font:500 14px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}'
+      + '#qbCookie p{flex:1 1 300px;margin:0}#qbCookie a{color:#2EC4E6}'
+      + '#qbCookie .acts{display:flex;gap:8px;flex:none}'
+      + '#qbCookie button{font:800 13px/1 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;'
+      + 'padding:11px 16px;border-radius:8px;cursor:pointer;border:1px solid #2A3A58;background:transparent;color:#F4F1EA}'
+      + '#qbCookie button.yes{background:#F2A33A;border-color:#F2A33A;color:#0E1626}'
+      + '#qbCookie button:focus-visible{outline:2px solid #2EC4E6;outline-offset:2px}';
+    banner = document.createElement('div');
+    banner.id = 'qbCookie';
+    banner.setAttribute('role', 'dialog');
+    banner.setAttribute('aria-label', 'Cookie settings');
+    var text = document.createElement('p');
+    text.innerHTML = 'We use Google Analytics cookies to see how QB Sense is used and make it better. No ads, and the site works either way. '
+      + '<a href="privacy.html#cookies">Privacy Policy</a>';
+    var acts = document.createElement('div');
+    acts.className = 'acts';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = 'Decline';
+    no.addEventListener('click', function () { setChoice('denied'); });
+    var yes = document.createElement('button');
+    yes.type = 'button'; yes.className = 'yes'; yes.textContent = 'Accept';
+    yes.addEventListener('click', function () { setChoice('granted'); });
+    acts.appendChild(no); acts.appendChild(yes);
+    banner.appendChild(style); banner.appendChild(text); banner.appendChild(acts);
+    document.body.appendChild(banner);
+  }
+  // "Cookie settings" links (class "qb-cookie-settings") reopen the banner.
+  window.qbCookieSettings = showBanner;
+  document.addEventListener('click', function (e) {
+    var link = e.target instanceof Element && e.target.closest('.qb-cookie-settings');
+    if (!link) return;
+    e.preventDefault();
+    showBanner();
+  });
+  if (needsAsking) {
+    if (document.body) showBanner();
+    else document.addEventListener('DOMContentLoaded', showBanner);
+  }
+
   function event(name, params) {
     window.gtag('event', name, Object.assign({send_to: id}, params));
   }
