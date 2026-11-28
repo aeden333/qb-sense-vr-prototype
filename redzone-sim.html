@@ -70,6 +70,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </div>
 <div class="card"><b>Coaching cues</b><ul><li>Before the snap, find the best matchup, find the extra defender and know your second answer.</li><li>Throw the first open receiver. Do not wait for a better one.</li><li>A throwaway is a good play. An interception in the red zone steals points.</li><li>Scramble only when the lane is open. A spy takes the lane away.</li><li>Fades and corners lose space near the goal line. Quick routes like slants, sticks and flats gain value.</li><li>Man coverage and Cover 0: crossing routes (mesh) get free from traffic. Cover 3 and Cover 4: take the underneath routes.</li></ul></div>
 </main>
+<script src="play-calls.js"></script>
 <script>
 var cv=document.getElementById('c'),g=cv.getContext('2d');
 var W=640,H=440,GL=60,PX=10,QBOFF=75,QB={x:320};
@@ -153,6 +154,8 @@ S.rep++;
 if(S.rand){var cur=S.mode,nx=cur;while(nx===cur)nx=IDS[Math.floor(Math.random()*IDS.length)];applyCfg(nx)}
 st.cvg=S.cvSel==='Random'?ALLCOV[Math.floor(Math.random()*ALLCOV.length)]:S.cvSel;st.d=3+Math.floor(Math.random()*18);st.los=GL+st.d*PX;
 var down=1+Math.floor(Math.random()*3),dist=st.d<=10?'Goal':String(5+Math.floor(Math.random()*6));
+// "Random" coverage follows red-zone tendencies for this spot, down and distance (play-calls.js).
+st.call=QBCalls.pick({ball:st.d,down:down,toGo:dist==='Goal'?st.d:+dist},null,ALLCOV);if(S.cvSel==='Random')st.cvg=st.call.coverage;
 if(threeD){startRep3d(down,dist);return}
 var none=Math.random()<0.3,tries=0,hasOpen;
 while(true){st.cov=[];for(var j=0;j<3;j++)st.cov.push(Math.random()>=openP(j));hasOpen=st.cov.indexOf(false)>=0;if(hasOpen!==none)break;if(++tries>200){if(none)st.cov=[true,true,true];else st.cov[Math.floor(Math.random()*3)]=false;hasOpen=!none;break}}
@@ -215,7 +218,9 @@ function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow
 function startRep3d(down,dist){
 st.on=false;st.done=false;st.live3d=false;
 var bonus=(10-S.level)*0.15+(st.rush?0:2);
-to3d({type:'setup',fresh:true,concept:'random',coverage:S.cvSel==='Random'?'random':S.cvSel,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
+// The chosen 2D concept's closest 3D concept, or a red-zone call when the concept is random.
+var concept=S.rand?st.call.concept:{sff:'Slant-Flat',mesh:'Mesh',smash:'Smash',stick:'Stick'}[S.mode]||st.call.concept;
+to3d({type:'setup',fresh:true,concept:concept,coverage:st.cvg,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
 $('repN').textContent=S.rep;$('sit').textContent=ord(down)+' & '+dist+' at the '+st.d+'-yard line';
 $('go').disabled=true;$('ta').disabled=true;$('sc').disabled=true;
 $('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent='Click the 3D view and press Space to snap. Throw to the first open receiver, or throw it away if nobody is open.';
