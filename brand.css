@@ -1,0 +1,23 @@
+/* The QB Sense logo for the app and drill pages: the football mark (images/logo-mark.png, transparent,
+   made for dark backgrounds) and the "QB SENSE" wordmark in thin, widely spaced capitals.
+   Markup: <span class="qb-brand"><img src="/images/logo-mark.png" alt="" width="77" height="32">
+           <span class="w"><span class="qb">QB</span> <span class="sense">Sense</span></span></span>
+   Add "lg" for a bigger logo. The landing page and legal pages style their own copy (.brand). */
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@300&display=swap");
+.qb-brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; color: inherit; vertical-align: middle; }
+.qb-brand img { height: 32px; width: auto; display: block; }
+.qb-brand .w { font: 300 15px/1 "Montserrat", "Segoe UI", Arial, sans-serif; letter-spacing: 0.3em; text-transform: uppercase; white-space: nowrap; }
+.qb-brand .qb { color: #F4F1EA; }
+.qb-brand .sense { color: #3BE7F2; text-shadow: 0 0 10px rgba(46, 196, 230, 0.55); }
+.qb-brand.lg { gap: 0.8rem; }
+.qb-brand.lg img { height: 50px; }
+.qb-brand.lg .w { font-size: 22px; }
+/* The slim navy bar added to drill pages that have no header of their own (back-button.js). */
+.qb-brand-bar { background: #0A1628; padding: 10px 20px; display: flex; align-items: center; }
+@media (max-width: 440px) {
+  .qb-brand { gap: 0.45rem; }
+  .qb-brand img { height: 26px; }
+  .qb-brand .w { font-size: 12px; letter-spacing: 0.2em; }
+  .qb-brand.lg img { height: 40px; }
+  .qb-brand.lg .w { font-size: 17px; }
+}

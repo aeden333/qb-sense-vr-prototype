@@ -16,6 +16,13 @@ a.setAttribute('aria-label','Back to the drill menu');
 a.innerHTML='<span class="qb-back-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></span><span>Back to drills</span>';
 var m=document.querySelector('main');
 if(m)m.insertBefore(a,m.firstChild);else document.body.insertBefore(a,document.body.firstChild);
+// Drill pages without a header of their own get a slim navy bar with the QB Sense logo (styles in brand.css).
+if(!document.querySelector('.qb-brand')){
+if(!document.querySelector('link[href$="brand.css"]')){var l=document.createElement('link');l.rel='stylesheet';l.href='/brand.css';document.head.appendChild(l)}
+var bar=document.createElement('div');bar.className='qb-brand-bar';
+bar.innerHTML='<a class="qb-brand" href="index.html" aria-label="QB Sense VR home"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>';
+document.body.insertBefore(bar,document.body.firstChild);
+}
 })();
 // Two-Minute and Game Situations own their defense controls in offensive-line.js.
 // Do not reinstall the obsolete align() override or a competing selector here.

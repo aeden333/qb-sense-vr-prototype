@@ -121,6 +121,7 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 <meta property="og:image:alt" content="QB Sense logo">
 <meta property="og:site_name" content="QB Sense VR">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/brand.css">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -131,9 +132,8 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
   <div style="position:relative;background:linear-gradient(90deg,#0A1628 0%,#123B22 50%,#0A1628 100%);border-bottom:1px solid rgba(245,158,11,.25);padding:16px 20px;text-align:center;">
     <div style="position:absolute;inset:0;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 2px,transparent 2px 90px);"></div>
     <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
-      <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#14532D,#166534);display:grid;place-items:center;color:#fff;font-weight:900;font-size:15px;">QB</div>
-      <div style="text-align:left;">
-        <div style="font-size:17px;font-weight:900;letter-spacing:-.02em;color:#fff;text-transform:uppercase;">QB Sense VR</div>
+      <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <a class="qb-brand lg" href="landing.html" aria-label="QB Sense VR home"><img src="/images/logo-mark.png" alt="" width="120" height="50"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
         <div style="font-size:10px;color:#9CA3AF;letter-spacing:.14em;text-transform:uppercase;">Train the read. Feel the pressure. Make the throw.</div>
       </div>
     </div>
@@ -219,7 +219,7 @@ if(location.hash==='#login'){showLoginTab();}
 </script>
 
 <header>
-<div><h1>QB Sense VR</h1><p>Train the read. Feel the pressure. Make the throw.</p></div>
+<div><h1 aria-label="QB Sense VR"><span class="qb-brand" aria-hidden="true"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w"><span class="qb">QB</span> <span class="sense">Sense</span></span></span></h1><p>Train the read. Feel the pressure. Make the throw.</p></div>
 <div class="vest"><div class="label">Haptic vest</div><strong id="vestStatus">Not connected</strong></div>
 <button id="logoutButton" onclick="logoutQB()" style="background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 12px;border-radius:6px;font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;">Log out</button>
 </header>
