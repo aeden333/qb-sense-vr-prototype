@@ -260,7 +260,7 @@ if(m.correct)S.correct++;
 if(m.outcome==='intercepted')S.ints++;
 if(m.outcome==='sack'){msg.style.color='#DC2626';msg.textContent='Sacked! The rush got home before the ball came out.'}
 else if(m.outcome==='intercepted'){msg.style.color='#DC2626';msg.textContent='Intercepted by the '+m.by+'. In the red zone, a throwaway beats a turnover.'}
-else if(m.outcome==='complete'){msg.style.color=m.correct?'#14532D':'#B45309';msg.textContent=(m.td?'Touchdown! ':'Caught. ')+m.title+' ('+t+'s).'}
+else if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#14532D':'#B45309';msg.textContent=(m.td?'Touchdown! ':'Caught. ')+m.title+' ('+t+'s).'}
 else if(m.away){msg.style.color=m.correct?'#14532D':'#B45309';msg.textContent=m.correct?'Correct! Nobody got open, so you threw it away ('+t+'s).':'Thrown away, but a receiver was open ('+t+'s).'}
 else{msg.style.color='#B45309';msg.textContent='Incomplete'+(m.outcome==='deflected'&&m.by?', knocked down by the '+m.by:'')+' ('+t+'s).'}
 $('covNote').textContent='The defense was in '+m.coverage+'. '+(m.note||'');

@@ -221,7 +221,7 @@ if(m.correct)G.correct++;
 if(m.outcome==='sack'){G.sacks++;msg.style.color='#DC2626';msg.textContent='Sacked for a 7-yard loss. The rush got home.';after({t:'sack',dec:m.time});return}
 G.att++;
 if(m.outcome==='intercepted'){G.ints++;G.forced++;msg.style.color='#DC2626';msg.textContent='Intercepted by the '+m.by+'.';after({t:'int'});return}
-if(m.outcome==='complete'){msg.style.color='#14532D';msg.textContent=m.title+'. Caught.';after({t:'catch',gain:m.gain,oob:m.oob,dec:m.time,yt:0,kind:m.td?'td':m.oob?'oob':'tackle'});return}
+if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#14532D':'#B45309';msg.textContent=m.title+'. Caught.';after({t:'catch',gain:m.gain,oob:m.oob,dec:m.time,yt:0,kind:m.td?'td':m.oob?'oob':'tackle'});return}
 msg.style.color=m.away?'#111827':'#B45309';
 msg.textContent=m.away?'Thrown away.':'Incomplete'+(m.outcome==='deflected'&&m.by?', knocked down by the '+m.by:'')+'.';
 after({t:'inc',dec:m.time});

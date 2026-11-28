@@ -1438,11 +1438,16 @@ function decision(thrown) {
     if (thrown.target === read.ok && (!read.allowed || read.allowed(thrown))) return 'acceptable';
     return 'bad';
   }
-  // Every other play is judged on how open the target really was when the ball arrived.
+  // Every other play is judged against the progression: a good read is the first receiver in it who
+  // gets open. Any other target is at best acceptable, even when he is open and makes the catch.
   if (!thrown.target || thrown.outcome === 'intercepted') return 'bad';
+  const firstOpen = sit.best && sit.best.top >= OPEN_YARDS ? sit.best.id : null;
+  // The first open receiver, thrown a little late or early, is still the right idea; when nobody gets open,
+  // the receiver with the most space is the right throw.
+  if (thrown.target === sit.best.id) return thrown.openness >= OPEN_YARDS || !firstOpen ? 'good' : 'acceptable';
+  if (firstOpen) return thrown.openness >= 2 ? 'acceptable' : 'bad';
+  // Nobody in the progression got open: judge the throw on how open the target was when the ball arrived.
   if (thrown.openness >= OPEN_YARDS) return 'good';
-  // The best read, thrown a little late or early, is still the right idea; when nobody gets open it is the right throw.
-  if (thrown.target === sit.best.id) return sit.best.top < OPEN_YARDS ? 'good' : 'acceptable';
   return thrown.openness >= 2 ? 'acceptable' : 'bad';
 }
 
@@ -1852,6 +1857,9 @@ function coaching(thrown, grade) {
   else if (thrown.outcome === 'deflected' && ['DE', 'DT'].includes(by)) tips.push('A lineman batted it at the line. Throw through a gap in the rush, or put air under it with a lob.');
   else if (thrown.outcome === 'deflected') tips.push(`The ${by} got a hand on it. Lead the receiver away from the defender.`);
   if (grade === 'good') tips.push('Right read, on time, and caught. Keep doing that.');
+  else if (grade === 'acceptable' && thrown.target !== best && sit.best && sit.best.top >= OPEN_YARDS) {
+    tips.push(`Caught, but ${receiverName(sit, best)} was the first open receiver in your progression, open at about ${number(sit.best.when)} s. Throw to the first open man.`);
+  }
   else if (grade === 'nocatch' && thrown.miss <= 1.5 && thrown.outcome === 'incomplete') tips.push('Good decision and a catchable ball; the receiver could not hold on to it.');
   return tips;
 }
