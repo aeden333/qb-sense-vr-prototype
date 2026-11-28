@@ -105,6 +105,27 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 #authOverlay h1{font-size:clamp(32px,9vw,52px)!important;}
 #authOverlay .auth-card{padding:26px 20px!important;border-radius:20px!important;}
 .auth-input{font-size:16px!important;}
+/* Landing-page trailer */
+.promo-wrap{position:relative;max-width:760px;margin:30px auto 4px;}
+.promo-wrap::before{content:"";position:absolute;inset:-18px -10px;background:radial-gradient(ellipse at center,rgba(245,158,11,.28),rgba(20,83,45,.22) 45%,transparent 72%);filter:blur(22px);z-index:0;pointer-events:none;}
+.promo-frame{position:relative;z-index:1;padding:3px;border-radius:20px;background:linear-gradient(135deg,#F59E0B,#14532D 45%,#0A1628 70%,#F59E0B);box-shadow:0 30px 80px rgba(0,0,0,.6);transition:transform .35s ease,box-shadow .35s ease;}
+.promo-frame:hover{transform:translateY(-3px);box-shadow:0 38px 96px rgba(0,0,0,.7);}
+.promo-video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:17px;background:#000;}
+.promo-badge{position:absolute;top:16px;left:16px;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(5,11,20,.7);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px);color:#fff;font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;pointer-events:none;transition:opacity .3s;}
+.promo-dot{width:8px;height:8px;border-radius:50%;background:#F59E0B;box-shadow:0 0 0 0 rgba(245,158,11,.7);animation:promoPulse 1.8s infinite;}
+@keyframes promoPulse{70%{box-shadow:0 0 0 8px rgba(245,158,11,0);}100%{box-shadow:0 0 0 0 rgba(245,158,11,0);}}
+.promo-sound{position:absolute;right:16px;bottom:16px;display:inline-flex;align-items:center;gap:9px;padding:11px 18px;border:0;border-radius:999px;background:#F59E0B;color:#0A1628;font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;box-shadow:0 10px 26px rgba(245,158,11,.35);transition:transform .2s,background .2s,opacity .3s;}
+.promo-sound:hover{transform:scale(1.05);background:#FBBF24;}
+.promo-sound:focus-visible{outline:3px solid #fff;outline-offset:3px;}
+.promo-play{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#0A1628;color:#F59E0B;font-size:9px;padding-left:2px;box-sizing:border-box;}
+.promo-frame.playing .promo-badge,.promo-frame.playing .promo-sound{opacity:0;pointer-events:none;}
+@media(max-width:760px){
+  .promo-wrap{margin-top:24px;}
+  .promo-badge{top:10px;left:10px;font-size:9px;padding:5px 9px;}
+  .promo-sound{right:8px;bottom:8px;gap:6px;padding:6px 11px 6px 7px;font-size:9.5px;}
+  .promo-play{width:17px;height:17px;font-size:7px;}
+}
+@media(prefers-reduced-motion:reduce){.promo-dot{animation:none;}.promo-frame,.promo-frame:hover{transition:none;transform:none;}}
 @media(max-width:760px){
   #authOverlay .auth-inner{grid-template-columns:1fr!important;text-align:center;}
   #authOverlay .auth-features{justify-content:center!important;}
@@ -138,6 +159,19 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
           <span style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);color:#E5E7EB;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;">Blitz recognition</span>
           <span style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);color:#E5E7EB;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;">Pocket movement</span>
           <span style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);color:#E5E7EB;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;">Coach mode</span>
+        </div>
+
+        <!-- Trailer: plays muted on loop while on screen; the button restarts it with sound. -->
+        <div class="promo-wrap">
+          <div class="promo-frame">
+            <video id="promoVideo" class="promo-video" poster="images/qb-sense-promo-poster.jpg" muted loop playsinline preload="metadata" aria-label="QB Sense VR trailer">
+              <source src="images/qb-sense-promo.mp4" type="video/mp4">
+            </video>
+            <span class="promo-badge"><span class="promo-dot"></span>Watch the trailer</span>
+            <button id="promoSound" class="promo-sound" type="button" aria-label="Play the trailer with sound">
+              <span class="promo-play">&#9654;</span> Play with sound
+            </button>
+          </div>
         </div>
       </div>
 
@@ -202,6 +236,50 @@ function showLoginTab(){signupFormCard.style.display="none";loginFormCard.style.
 showSignupButton.addEventListener("click",showSignupTab);
 showLoginButton.addEventListener("click",showLoginTab);
 if(location.hash==='#login'){showLoginTab();}
+
+// Trailer: a muted loop while it's on screen (skipped for reduced motion or data saver);
+// "Play with sound" restarts it from the top with sound and the normal controls.
+(function(){
+  const video=document.getElementById("promoVideo"), button=document.getElementById("promoSound");
+  if(!video||!button) return;
+  const frame=video.parentElement;
+  const quiet=window.matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData);
+  let withSound=false;
+  if(!quiet&&"IntersectionObserver" in window){
+    new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){ if(!withSound) video.play().catch(function(){}); }
+        else video.pause();
+      });
+    },{threshold:0.35}).observe(video);
+  }
+  if(!quiet){
+    // Also start right away when it's already on screen at load.
+    const startIfVisible=function(){
+      const r=video.getBoundingClientRect();
+      if(!withSound&&r.width&&r.top<innerHeight&&r.bottom>0) video.play().catch(function(){});
+    };
+    if(video.readyState>=2) startIfVisible(); else video.addEventListener("loadeddata",startIfVisible,{once:true});
+  }
+  button.addEventListener("click",function(){
+    withSound=true;
+    video.loop=false;
+    video.muted=false;
+    video.currentTime=0;
+    video.controls=true;
+    frame.classList.add("playing");
+    video.play().catch(function(){});
+  });
+  video.addEventListener("ended",function(){
+    // Back to the silent loop with the button showing again.
+    withSound=false;
+    video.controls=false;
+    video.muted=true;
+    video.loop=true;
+    frame.classList.remove("playing");
+    if(!quiet) video.play().catch(function(){});
+  });
+})();
 </script>
 
 <header>
