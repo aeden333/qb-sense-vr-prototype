@@ -101,6 +101,8 @@ return out;
 var originalStart=startRep,originalDraw=draw;
 startRep=function(){
 originalStart();
+// The 3D view runs its own pre-snap look and snap in the 3D frame.
+if(typeof threeD!=='undefined'&&threeD){st.redPre=false;return}
 st.on=false;st.done=false;st.fz=0;st.redPre=true;
 $('ta').disabled=true;$('sc').disabled=true;$('go').disabled=false;$('go').textContent='Snap';
 $('sit').textContent=$('sit').textContent.split(' | ')[0]+' | '+cfg.name+' | Read the defense.';

@@ -154,8 +154,8 @@ function drillPageGate(plan, uid) {
   const need = PAGES[page];
   if (!need) return;
   if (LEVEL[plan] >= LEVEL[need]) {
-    // Varsity and up get the 3D view of the Two-Minute Drill; Rookie gets the 2D diagram.
-    if (page === 'twominute-sim.html') limitTwoMinute(plan);
+    // Varsity and up get the 3D view of Red-Zone, Two-Minute and Game Situations; Rookie gets the 2D diagram.
+    if (VIEW_3D_PAGES.has(page)) limit3dView(plan);
     return;
   }
   if (plan === 'none' && SAMPLE_PAGES.has(page)) {
@@ -164,7 +164,7 @@ function drillPageGate(plan, uid) {
     if (used < FREE_SESSIONS) {
       localStorage.setItem(sampleKey(uid), String(used + 1));
       banner(`Free sample: ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS} sessions left. `, 'Choose a package');
-      if (page === 'twominute-sim.html') limitTwoMinute(plan);
+      if (VIEW_3D_PAGES.has(page)) limit3dView(plan);
       return;
     }
   }
@@ -172,7 +172,10 @@ function drillPageGate(plan, uid) {
   lockPage(feature, need, plan);
 }
 
-function limitTwoMinute(plan) {
+// Drills with both a 2D diagram and a 3D quarterback view (the "view3d" menu).
+const VIEW_3D_PAGES = new Set(['redzone-sim.html', 'twominute-sim.html', 'game-scenarios.html']);
+
+function limit3dView(plan) {
   if (LEVEL[plan] >= LEVEL.pro) return;
   const select = document.getElementById('view3d');
   if (!select) return;
