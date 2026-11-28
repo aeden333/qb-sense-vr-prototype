@@ -11,7 +11,8 @@ import crypto from 'node:crypto';
 const PROJECT_ID = 'qb-sense';
 // The monthly price of each package, in cents, as charged by the Stripe payment links: $20, $30, $75.
 // The earlier test prices ($19, $39, $99) still map, for subscriptions started before the change.
-const PLAN_BY_AMOUNT = { 2000: 'starter', 3000: 'pro', 7500: 'team', 1900: 'starter', 3900: 'pro', 9900: 'team' };
+// The yearly prices ($200 Rookie, $300 Varsity, two months free) map to the same packages.
+const PLAN_BY_AMOUNT = { 2000: 'starter', 3000: 'pro', 7500: 'team', 1900: 'starter', 3900: 'pro', 9900: 'team', 20000: 'starter', 30000: 'pro' };
 const PAYING = new Set(['active', 'trialing']);
 // Stripe signs each call; calls older than this are refused, so a recorded call cannot be replayed.
 const TOLERANCE_SECONDS = 300;

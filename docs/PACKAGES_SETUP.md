@@ -75,10 +75,18 @@ For each of the three payment links (Rookie, Varsity, All-Pro): Stripe dashboard
 
 The site then waits a few seconds for the webhook and unlocks the package.
 
+**Yearly pricing.** Rookie and Varsity can also be paid yearly, at 10 months' price (2 months free):
+Rookie $200/year and Varsity $300/year. The checkout's "Billing period" menu picks the link: `yearLink`
+and `yearPrice` on each plan in `pricing-checkout.js` (test links ending `EQ06` for Rookie and `EQ07` for
+Varsity). Both yearly links already use the same **After payment** redirect. All-Pro has no yearly price yet.
+The webhook knows the yearly amounts too (20000 and 30000 cents in `PLAN_BY_AMOUNT`). If you change a
+yearly price, create a new link and update both places.
+
 ### 6. Customer portal (change or cancel)
 
-1. Stripe dashboard > Settings > Billing > **Customer portal** > activate it, and allow switching between the
-   three products and cancelling.
+1. Stripe dashboard > Settings > Billing > **Customer portal** > activate it, and allow switching between
+   products and cancelling. It is set up to offer Rookie and Varsity, each monthly or yearly, with quantity
+   changes off. All-Pro is left out until VR launches; add it back to the portal's products then.
 2. Copy the portal **login link** and put it in `pricing-checkout.js` as `PORTAL_LINK`.
 
 Players who already have a package are sent there instead of starting a second subscription.
@@ -125,13 +133,14 @@ To pause or turn them back on, set these three switches the same way (`false` = 
 | `pricing-checkout.js` | `PAYMENTS_ON` |
 | `api/convert-play.js` | `PACKAGES_ON` |
 
-Also deactivate (pause) or reactivate (turn on) the three payment links in the Stripe dashboard >
+Also deactivate (pause) or reactivate (turn on) the payment links (three monthly, two yearly) in the Stripe dashboard >
 Payment links. While paused they are deactivated, so a saved checkout link cannot take a payment.
 Existing subscriptions and the webhook are not affected.
 
 ## Keep in mind
 
-- The webhook knows the package by its monthly price: 2000, 3000 or 7500 cents ($20, $30, $75). If you change a price, change
+- The webhook knows the package by its price: 2000, 3000 or 7500 cents ($20, $30, $75 monthly) and 20000 or 30000
+  cents ($200, $300 yearly). If you change a price, change
   `PLAN_BY_AMOUNT` in `api/stripe-webhook.js` to match.
 - After a change on the account, a page picks up the new package on its next sign-in refresh (within an hour), or
   right away after checkout.
