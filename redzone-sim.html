@@ -29,6 +29,27 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 .hidden{display:none}
 #frame3d{width:100%;height:min(72vh,640px);border:0;border-radius:8px;display:block;background:#0a1628}
 #help3d{font-size:13px;color:var(--muted);margin:6px 0 0}
+/* Full screen for the 3D view: the 3D view fills the screen, a Back button sits top left, and one bar
+   along the bottom shows the rep, the spot, the score, the last result and the Next rep button. */
+.fsbar{display:flex;justify-content:flex-end;gap:10px}
+#game.fs{position:fixed;inset:0;z-index:1000;margin:0;border:0;border-radius:0;padding:0;background:#0a1628;overflow:hidden}
+#game.fs #wrap3d{position:absolute;inset:0}
+#game.fs #frame3d{width:100%;height:100%;border-radius:0}
+#game.fs #help3d,#game.fs > .stats,#game.fs > #sit,#game.fs > .acts,#game.fs > #covNote{display:none}
+#hudTop{position:absolute;left:12px;top:12px;z-index:2}
+#hudTop .btn{padding:8px 12px;font-size:11px;background:rgba(10,22,40,.85);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px}
+#hudTop.hidden,#rzBar.hidden{display:none}
+#rzBar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;width:min(940px,calc(100% - 24px));min-height:58px;box-sizing:border-box;
+  display:flex;align-items:center;gap:16px;padding:8px 10px 8px 16px;border-radius:10px;color:#fff;
+  background:linear-gradient(180deg,#232d3d 0%,#121a26 55%,#0a1019 100%);box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)}
+#rzInfo{flex:none;display:flex;flex-direction:column;gap:2px;padding-right:16px;border-right:1px solid rgba(255,255,255,.12);text-transform:uppercase;letter-spacing:.04em}
+#rzMsgSlot,#rzGoSlot{display:contents}
+#rzSpot{font-size:18px;font-weight:900;color:#fde68a;white-space:nowrap}
+#rzScore{font-size:12px;font-weight:700;color:#cbd5e1;white-space:nowrap}
+#rzBar #msg{flex:1;min-width:0;margin:0;min-height:0;font-size:14px;line-height:1.35;color:#f8fafc!important}
+#rzBar #go{flex:none;background:#b45309;border:1px solid #f59e0b;border-radius:8px;padding:10px 16px;font-size:12px}
+#rzBar #go:disabled{display:none}
+@media(max-width:760px){#rzBar{gap:10px;padding-left:12px}#rzInfo{padding-right:10px}#rzSpot{font-size:14px}#rzBar #msg{font-size:12px}}
 </style>
 <script src="analytics.js" defer></script>
 </head>
@@ -51,16 +72,19 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p><button class="btn" id="start">Start session</button></p>
 </div>
 <div id="game" class="card hidden">
-<div class="stats"><span>Rep <b id="repN">0</b>/10</span><span>Correct <b id="okN">0</b></span><span>Level <b id="lvN">1</span></span><span>Last read <b id="rt">-</b></span><span id="pressureLabel">Rush remaining <b id="pressureTime">-</b></span></div>
+<div class="fsbar" id="fsbar"><button class="btn ghost hidden" id="fsBack">&larr; Back to drill</button><button class="btn ghost hidden" id="fsEnter">Full screen</button></div>
+<div class="stats"><span>Rep <b id="repN">0</b>/10</span><span>Correct <b id="okN">0</b></span><span>Level <b id="lvN">1</b></span><span>Last read <b id="rt">-</b></span><span id="pressureLabel">Rush remaining <b id="pressureTime">-</b></span></div>
 <div id="sit"></div>
 <canvas id="c" width="640" height="440"></canvas>
 <div id="wrap3d" class="hidden"><iframe id="frame3d" title="3D quarterback view"></iframe>
-<p id="help3d">Click the 3D view, then: Space to snap, hold Space (bullet) or L (lob) to throw where you look, drag or arrow keys to look around, T to throw it away, W to watch your last rep. The 3D view picks its own play call each rep and has no scramble. With pass rush off, the rush comes 2 seconds later instead of not at all.</p></div>
+<p id="help3d">Click the 3D view, then: Space to snap, hold Space (bullet) or L (lob) to throw where you look, drag or arrow keys to look around, T to throw it away, W to watch your last rep. The 3D view has no scramble. With pass rush off, the rush comes 2 seconds later instead of not at all.</p></div>
 <div class="clock" id="clockBar"><span id="clk"></span></div>
 <div class="acts"><button class="btn ghost" id="ta" disabled>Throw away (T)</button><button class="btn ghost" id="sc" disabled>Scramble (S)</button></div>
 <div id="msg">Get ready.</div>
 <div id="covNote"></div>
 <button class="btn" id="go" disabled>Next rep</button>
+<div id="hudTop" class="hidden"></div>
+<div id="rzBar" class="hidden" role="status"><div id="rzInfo"><span id="rzSpot"></span><span id="rzScore"></span></div><span id="rzMsgSlot"></span><span id="rzGoSlot"></span></div>
 </div>
 <div id="done" class="card hidden">
 <h2>Session complete</h2>
@@ -191,6 +215,7 @@ function openDB(){return new Promise(function(resolve,reject){var rq=indexedDB.o
 function loadPlayers(){openDB().then(function(db){return new Promise(function(res,rej){var r=db.transaction('players','readonly').objectStore('players').getAll();r.onsuccess=function(){res(r.result||[])};r.onerror=function(){rej(r.error)}})}).then(function(list){players=list.sort(function(a,b){return String(a.name).localeCompare(String(b.name))});var sel=$('player');players.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o)});if(players.length)$('playerWrap').classList.remove('hidden')}).catch(function(){})}
 function saveSession(rec){return openDB().then(function(db){return new Promise(function(res,rej){var t=db.transaction('sessions','readwrite');t.objectStore('sessions').put(rec);t.oncomplete=res;t.onerror=function(){rej(t.error)}})})}
 function showDone(){
+if(typeof leaveFull==='function')leaveFull();
 $('game').classList.add('hidden');$('done').classList.remove('hidden');
 var acc=Math.round(S.correct/S.total*100),avg=S.times.length?S.times.reduce(function(a,b){return a+b},0)/S.times.length:0,pr=st.rush||threeD?Math.round((S.total-S.sacks)/S.total*100):null,cname=threeD?'Random plays (3D)':S.rand?'Random concepts':cfg.name;
 $('dAcc').textContent=acc+'%';$('dOk').textContent=S.correct+'/'+S.total;$('dTime').textContent=S.times.length?avg.toFixed(1)+'s':'-';$('dPr').textContent=pr===null?'N/A':pr+'%';$('dInt').textContent=S.ints;$('dTimeout').textContent=S.timeouts;
@@ -202,7 +227,7 @@ $('dLink').textContent='Open Players tab';$('dLink').href='index.html#players';o
 }
 function setMode(m){if(m==='rand'){S.rand=true;applyCfg('sff');$('modeNote').textContent='A new concept is picked at random on every rep.';return}S.rand=false;applyCfg(m);$('modeNote').textContent=cfg.note}
 $('mode').addEventListener('change',function(){setMode($('mode').value)});$('lvl').addEventListener('input',function(){$('lvlVal').textContent=$('lvl').value});
-$('start').addEventListener('click',function(){setMode($('mode').value);S.level=Number($('lvl').value);S.rep=0;S.correct=0;S.times=[];S.sacks=0;S.timeouts=0;S.ints=0;S.cvSel=$('cov').value;st.rush=$('rush').checked;var pid=$('player').value;S.player=null;for(var i=0;i<players.length;i++)if(players[i].id===pid)S.player=players[i];st.cov=[];st.on=false;st.done=false;st.los=GL+10*PX;$('lvN').textContent=S.level;$('okN').textContent=0;$('rt').textContent='-';$('setup').classList.add('hidden');$('done').classList.add('hidden');$('game').classList.remove('hidden');startRep()});
+$('start').addEventListener('click',function(){setMode($('mode').value);S.level=Number($('lvl').value);S.rep=0;S.correct=0;S.times=[];S.sacks=0;S.timeouts=0;S.ints=0;S.cvSel=$('cov').value;st.rush=$('rush').checked;var pid=$('player').value;S.player=null;for(var i=0;i<players.length;i++)if(players[i].id===pid)S.player=players[i];st.cov=[];st.on=false;st.done=false;st.los=GL+10*PX;$('lvN').textContent=S.level;$('okN').textContent=0;$('rt').textContent='-';$('setup').classList.add('hidden');$('done').classList.add('hidden');$('game').classList.remove('hidden');startRep();if(threeD)enterFull();else syncFull()});
 $('go').addEventListener('click',function(){if(S.rep>=S.total)showDone();else startRep()});$('again').addEventListener('click',function(){$('done').classList.add('hidden');$('setup').classList.remove('hidden');st.on=false;st.done=false;if(S.rand)applyCfg('sff')});
 setMode('sff');loadPlayers();tick();
 // ---------------------------------------------------------------- 3D view
@@ -212,7 +237,7 @@ var threeD=false,frame3d=null,ready3d=false,queued3d=[];
 function to3d(m){
 m.source='qb-drive';
 if(ready3d)frame3d.contentWindow.postMessage(m,location.origin);
-else if(m.type==='setup'||m.type==='end')queued3d.push(m);
+else if(m.type==='setup'||m.type==='end'||m.type==='hud')queued3d.push(m);
 }
 function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow.focus()}catch(e){}}}
 function startRep3d(down,dist){
@@ -224,6 +249,7 @@ to3d({type:'setup',fresh:true,concept:concept,coverage:st.cvg,ball:st.d,toGo:dis
 $('repN').textContent=S.rep;$('sit').textContent=ord(down)+' & '+dist+' at the '+st.d+'-yard line';
 $('go').disabled=true;$('ta').disabled=true;$('sc').disabled=true;
 $('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent='Click the 3D view and press Space to snap. Throw to the first open receiver, or throw it away if nobody is open.';
+rzSpot=ord(down)+' & '+dist+' at the '+st.d;renderBar();
 focus3d();
 }
 function result3d(m){
@@ -240,6 +266,9 @@ else{msg.style.color='#B45309';msg.textContent='Incomplete'+(m.outcome==='deflec
 $('covNote').textContent='The defense was in '+m.coverage+'. '+(m.note||'');
 $('okN').textContent=S.correct;$('rt').textContent=m.outcome==='sack'?'-':t+'s';$('ta').disabled=true;$('go').disabled=false;$('go').textContent=S.rep>=S.total?'See results':'Next rep';
 if(S.rep>=S.total)to3d({type:'end'});
+renderBar();
+// In full screen, Space or Enter goes straight to the next rep.
+if($('game').classList.contains('fs'))$('go').focus();
 }
 addEventListener('message',function(e){
 if(!frame3d||e.source!==frame3d.contentWindow||e.origin!==location.origin||!e.data||e.data.source!=='qb3d')return;
@@ -256,6 +285,48 @@ document.querySelector('main').style.maxWidth=threeD?'1100px':'';
 if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'}
 }
 $('view3d').addEventListener('change',function(){if($('game').classList.contains('hidden'))showView();else $('view3d').value=threeD?'3d':'2d'});
+// ---------------------------------------------------------------- Full screen (3D view)
+// Choosing the 3D view opens the session full screen. The Back button moves to the top left, and the
+// message and Next rep button move into the bottom bar; a marker keeps each one's place for the normal page.
+var rzSpot='',HUD_PARTS=[['fsbar','hudTop'],['msg','rzMsgSlot'],['go','rzGoSlot']],hudMarks={};
+function renderBar(){
+$('rzSpot').textContent=rzSpot;
+$('rzScore').textContent='Rep '+S.rep+'/'+S.total+'  ·  Correct '+S.correct+'  ·  Level '+S.level;
+}
+function moveToHud(on){
+HUD_PARTS.forEach(function(p){
+var el=$(p[0]);
+if(!hudMarks[p[0]]){hudMarks[p[0]]=document.createComment(p[0]);el.parentNode.insertBefore(hudMarks[p[0]],el)}
+if(on)$(p[1]).appendChild(el);else hudMarks[p[0]].parentNode.insertBefore(el,hudMarks[p[0]]);
+});
+$('hudTop').classList.toggle('hidden',!on);$('rzBar').classList.toggle('hidden',!on);
+renderBar();
+to3d({type:'hud',on:on});
+}
+function enterFull(){
+if(!threeD)return;
+$('game').classList.add('fs');document.body.style.overflow='hidden';
+moveToHud(true);
+var el=$('game');
+if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(function(){});
+syncFull();focus3d();
+}
+function leaveFull(){
+var was=$('game').classList.contains('fs');
+$('game').classList.remove('fs');document.body.style.overflow='';
+if(was)moveToHud(false);
+if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
+syncFull();
+}
+function syncFull(){
+var on=$('game').classList.contains('fs');
+$('fsBack').classList.toggle('hidden',!on);
+$('fsEnter').classList.toggle('hidden',on||!threeD);
+}
+$('fsBack').addEventListener('click',leaveFull);
+$('fsEnter').addEventListener('click',enterFull);
+// Esc leaves the browser's full screen; leave the full-screen layout with it.
+document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&$('game').classList.contains('fs'))leaveFull()});
 showView();
 </script>
 <script src="back-button.js"></script>
