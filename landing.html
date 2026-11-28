@@ -217,8 +217,18 @@ footer { padding-block: 2rem; color: var(--muted); font: 500 0.85rem/1.4 var(--m
 footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
 footer a { text-decoration: none; }
 footer a:hover { color: var(--chalk); }
-footer .social { flex-basis: 100%; }
-footer .social a { display: inline-flex; align-items: center; gap: 0.45rem; }
+/* Social links: outlined pill buttons, used in the Get started section and the footer. */
+.social { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.social-pill { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.55rem 1rem 0.55rem 0.8rem; border: 1.5px solid currentColor; border-radius: 999px; font: 600 0.9rem/1 var(--mono); letter-spacing: 0.02em; text-decoration: none; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.social-pill svg { flex: none; width: 18px; height: 18px; }
+.follow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; padding-top: 1.75rem; border-top: 1px solid rgba(14, 22, 38, 0.25); }
+.follow-label { margin: 0; font: 700 0.8rem/1.3 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.follow-handle { margin-left: 0.4rem; text-transform: none; letter-spacing: 0.02em; opacity: 0.8; }
+.signup .social-pill { color: var(--field); }
+.signup .social-pill:hover { background: var(--field); color: var(--route); border-color: var(--field); }
+footer .social { flex-basis: 100%; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+footer .social-pill { color: var(--chalk); border-color: var(--line); }
+footer .social-pill:hover { border-color: var(--route); color: var(--route); }
 
 @media (prefers-reduced-motion: reduce) {
   .qb-pulse { animation: none; opacity: 0; }
@@ -232,6 +242,9 @@ footer .social a { display: inline-flex; align-items: center; gap: 0.45rem; }
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Organization","name":"QB Sense VR","url":"https://qbsense.com/","logo":"https://qbsense.com/icon-512.png","email":"hello@qbsense.com","sameAs":["https://www.instagram.com/qbsense_/","https://www.tiktok.com/@qbsense_"]}
+</script>
 </head>
 <body>
 
@@ -474,6 +487,17 @@ footer .social a { display: inline-flex; align-items: center; gap: 0.45rem; }
         <a class="btn btn-primary" href="index.html">Create a free account</a>
         <a class="btn btn-ghost" href="index.html#pricing">Coaches: request a quote</a>
       </div>
+      <div class="follow">
+        <p class="follow-label">Follow the build <span class="follow-handle">@qbsense_</span></p>
+        <nav class="social" aria-label="QB Sense on social media">
+          <a class="social-pill" href="https://www.instagram.com/qbsense_/" target="_blank" rel="noopener" aria-label="QB Sense on Instagram, @qbsense_">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Instagram
+          </a>
+          <a class="social-pill" href="https://www.tiktok.com/@qbsense_" target="_blank" rel="noopener" aria-label="QB Sense on TikTok, @qbsense_">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2c-1.5 0-2.9-.4-4-1.2v6.3a6 6 0 1 1-6-6c.3 0 .6 0 .9.1v3.3a2.8 2.8 0 1 0 1.9 2.6V3h3.2z"/></svg>TikTok
+          </a>
+        </nav>
+      </div>
     </div>
   </section>
 </main>
@@ -491,13 +515,12 @@ footer .social a { display: inline-flex; align-items: center; gap: 0.45rem; }
     <a href="#top">Back to top</a>
   </nav>
   <nav aria-label="Follow QB Sense" class="social">
-    <a href="https://www.instagram.com/qbsense_/" target="_blank" rel="noopener" aria-label="QB Sense on Instagram">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
-      Instagram @qbsense_
+    <span class="follow-label">Follow <span class="follow-handle">@qbsense_</span></span>
+    <a class="social-pill" href="https://www.instagram.com/qbsense_/" target="_blank" rel="noopener" aria-label="QB Sense on Instagram, @qbsense_">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Instagram
     </a>
-    <a href="https://www.tiktok.com/@qbsense_" target="_blank" rel="noopener" aria-label="QB Sense on TikTok">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2c-1.5 0-2.9-.4-4-1.2v6.3a6 6 0 1 1-6-6c.3 0 .6 0 .9.1v3.3a2.8 2.8 0 1 0 1.9 2.6V3h3.2z"/></svg>
-      TikTok @qbsense_
+    <a class="social-pill" href="https://www.tiktok.com/@qbsense_" target="_blank" rel="noopener" aria-label="QB Sense on TikTok, @qbsense_">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2c-1.5 0-2.9-.4-4-1.2v6.3a6 6 0 1 1-6-6c.3 0 .6 0 .9.1v3.3a2.8 2.8 0 1 0 1.9 2.6V3h3.2z"/></svg>TikTok
     </a>
   </nav>
 </footer>
