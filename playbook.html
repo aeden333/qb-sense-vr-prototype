@@ -175,6 +175,29 @@ else if(route==='dig')r.p=[[0,-120],[leftSide?140:-140,-120]];
  else if(route==='sit')r.p=[[0,-95],[0,-85]];
  else if(route==='swing-left')r.p=[[leftSide?-85:85,-20]];
  else if(route==='swing-right')r.p=[[leftSide?85:-85,-20]];
+ // Any other name (from an import, an old play or a typed name) still gets a path, so the player runs
+ // a route in 2D and 3D instead of standing still: the common names below, otherwise the name it is
+ // closest to, and a slant if nothing matches (as the AI conversion does).
+ else if(route!=='block'&&!r.p.length){
+  var name=String(route||'').toLowerCase(),inward=leftSide?1:-1;
+  if(/\b(go|fly|streak|vertical|clear|fade)\b/.test(name))r.p=[[0,-220]];
+  else if(/hitch|stop|stick|whip/.test(name))r.p=[[0,-30],[inward*-3,-25]];
+  else if(/shallow|cross|over/.test(name))r.p=[[0,-20],[inward*300,-30]];
+  else if(/sail|deep out/.test(name))r.p=[[0,-60],[inward*-50,-80]];
+  else if(/screen|bubble|arrow/.test(name))r.p=[[inward*-70,-15]];
+  else if(/angle|option|checkdown|check/.test(name))r.p=[[0,-20],[inward*25,-35]];
+  else if(/swing/.test(name))r.p=[[inward*-85,-20]];
+  else if(/wheel/.test(name))r.p=[[inward*-55,-20],[inward*-75,-180]];
+  else if(/post/.test(name))r.p=[[0,-170],[inward*120,-250]];
+  else if(/corner/.test(name))r.p=[[0,-170],[inward*-70,-250]];
+  else if(/dig|in\b/.test(name))r.p=[[0,-120],[inward*140,-120]];
+  else if(/out/.test(name))r.p=[[0,-70],[inward*-70,-70]];
+  else if(/curl|hook|sit/.test(name))r.p=[[0,-110],[inward*-50,-80]];
+  else if(/comeback/.test(name))r.p=[[0,-170],[inward*-40,-210],[inward*-110,-140]];
+  else if(/flat/.test(name))r.p=[[inward*-70,-25]];
+  else if(/drag/.test(name))r.p=[[0,-25],[inward*450,-30]];
+  else r.p=[[0,-30],[inward*70,-90]];
+ }
  if(route==='seam'||route==='post'||route==='corner'||route==='wheel'||route==='wheel-left'||route==='wheel-right')r.c='D';
  else if(route==='dig'||route==='comeback')r.c='M';
  return r;
