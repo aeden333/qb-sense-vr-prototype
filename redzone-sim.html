@@ -70,6 +70,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <label>Coverage <select id="cov"><option>Random</option><option>Man</option><option>Cover 0</option><option>Cover 1</option><option>Cover 2</option><option>Cover 3</option><option>Cover 4</option></select></label>
 <label><input type="checkbox" id="rush" checked> Pass rush</label>
 <label>View <select id="view3d"><option value="2d">2D diagram</option><option value="3d">3D (quarterback's view)</option></select></label>
+<label id="plays3dWrap" class="hidden">Plays <select id="plays3d"><option value="builtin">Red-zone concepts</option><option value="mine">My playbook</option></select></label>
 </div>
 <p id="modeNote" style="font-size:13px;color:#5B6B7C"></p>
 <p><b>Level: <span id="lvlVal">1</span>/10</b><br><input type="range" id="lvl" min="1" max="10" value="1"></p>
@@ -245,12 +246,16 @@ if(ready3d)frame3d.contentWindow.postMessage(m,location.origin);
 else if(m.type==='setup'||m.type==='end'||m.type==='hud')queued3d.push(m);
 }
 function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow.focus()}catch(e){}}}
+// The user's saved plays (Playbook page), read straight from this browser.
+function savedPlays(){try{var t=JSON.parse(localStorage.getItem('qbsense_team_playbook')||'null');return t&&Array.isArray(t.plays)?t.plays.filter(function(p){return p&&Array.isArray(p.r)&&p.r.length}):[]}catch(e){return []}}
 function startRep3d(down,dist){
 st.on=false;st.done=false;st.live3d=false;
 var bonus=(10-S.level)*0.15+(st.rush?0:2);
 // The chosen 2D concept's closest 3D concept, or a red-zone call when the concept is random.
 var concept=S.rand?st.call.concept:{sff:'Slant-Flat',mesh:'Mesh',smash:'Smash',stick:'Stick'}[S.mode]||st.call.concept;
-to3d({type:'setup',fresh:true,concept:concept,coverage:st.cvg,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
+// "My playbook" (3D): a random play the user built or uploaded on the Playbook page.
+var mine=savedPlays(),custom=$('plays3d').value==='mine'&&mine.length?mine[Math.floor(Math.random()*mine.length)]:null;
+to3d({type:'setup',fresh:true,concept:concept,coverage:st.cvg,customPlay:custom,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
 $('repN').textContent=S.rep;$('sit').textContent=ord(down)+' & '+dist+' at the '+st.d+'-yard line';
 $('go').disabled=true;$('ta').disabled=true;$('sc').disabled=true;
 $('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent='Click the 3D view and press Space to snap. Throw to the first open receiver, or throw it away if nobody is open.';
@@ -285,7 +290,7 @@ else if(m.type==='result'){if(st.live3d)result3d(m)}
 function showView(){
 threeD=$('view3d').value==='3d';
 $('c').classList.toggle('hidden',threeD);$('clockBar').classList.toggle('hidden',threeD);$('wrap3d').classList.toggle('hidden',!threeD);
-$('sc').classList.toggle('hidden',threeD);$('pressureLabel').classList.toggle('hidden',threeD);
+$('sc').classList.toggle('hidden',threeD);$('pressureLabel').classList.toggle('hidden',threeD);$('plays3dWrap').classList.toggle('hidden',!threeD);
 document.querySelector('main').style.maxWidth=threeD?'1100px':'';
 if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'}
 }

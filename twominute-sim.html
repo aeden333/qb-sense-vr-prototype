@@ -540,7 +540,9 @@ function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow
 // rush time per level, as in the 2D drill. "fresh" loads the play at once at the start of a drive.
 function setup3d(fresh){
 var call=st.call||QBCalls.pick({ball:G.ball,down:G.down,toGo:G.toGo,clock:G.clock,deficit:-G.deficit});
-to3d({type:'setup',fresh:fresh,concept:call.concept,coverage:call.coverage,ball:G.ball,toGo:G.toGo,sackBonus:(10-G.level)*0.15});
+// With the team playbook turned on, each 3D snap is a random play from it (the user's own plays).
+var team=getTeamPlaybook(),custom=team&&isTeamPlaybookActive()&&team.plays.length?JSON.parse(JSON.stringify(team.plays[Math.floor(Math.random()*team.plays.length)])):null;
+to3d({type:'setup',fresh:fresh,concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:G.toGo,sackBonus:(10-G.level)*0.15});
 }
 function result3d(m){
 var msg=$('msg');
@@ -749,7 +751,7 @@ $('start').addEventListener('click',function(){
 });
 function updPlaybookStatus(){
 var team=getTeamPlaybook();
-$('pbStatus').textContent=threeD?'Built-in concepts (the 3D view does not use saved team plays yet)':(team&&isTeamPlaybookActive())?'Team playbook active':'Default plays';
+$('pbStatus').textContent=(team&&isTeamPlaybookActive())?'Team playbook active: your saved plays'+(threeD?' (3D)':''):'Default plays'+(threeD?': built-in 3D concepts chosen for the situation':'');
 }
 showView();
 loadPlayers();

@@ -217,7 +217,8 @@ function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow
 // Random concept and coverage each snap, at the current ball spot. Levels below 10 add 0.15 s of rush time per level.
 function sit3d(){return {ball:G.ball,down:G.down,toGo:G.toGo,clock:G.clock,deficit:G.deficit}}
 // Uses the play call and coverage nextPlay() picked for this situation (play-calls.js).
-function setup3d(fresh){var call=st.call||QBCalls.pick(sit3d());to3d({type:'setup',fresh:fresh,concept:call.concept,coverage:call.coverage,ball:G.ball,toGo:Math.min(G.toGo,G.ball),sackBonus:(10-G.level)*0.15})}
+// With "Saved playbook plays" chosen, the 3D view runs the same saved play nextPlay() picked.
+function setup3d(fresh){var call=st.call||QBCalls.pick(sit3d());var custom=$('playbookSource').value==='saved'&&getTeamPlaybook()&&st.play&&Array.isArray(st.play.r)?JSON.parse(JSON.stringify(st.play)):null;to3d({type:'setup',fresh:fresh,concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:Math.min(G.toGo,G.ball),sackBonus:(10-G.level)*0.15})}
 function result3d(m){
 var msg=$('msg');
 G.times.push(m.time);G.plays++;st.dec=m.time;$('rt').textContent=m.time.toFixed(1)+'s';

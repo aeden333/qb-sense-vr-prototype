@@ -442,6 +442,11 @@ function setPlay(play) {
     const shift = () => (name in FRONT ? 0 : Math.random() - 0.5) * 0.6;
     defence[name].position.copy(world(x + shift(), d + shift()));
   }
+  // Receivers and the back line up for this play (a custom play uses the user's formation).
+  for (const p of offence) {
+    const id = p.userData.name;
+    if (['X', 'Slot', 'Z', 'TE', 'RB'].includes(id)) p.position.copy(world(...alignOf(play, id)));
+  }
   $('answer').hidden = true;
   $('answer').textContent = play.answer;
   $('reveal').classList.remove('on');
@@ -496,11 +501,17 @@ const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
 // A new rep from the Play and Defense menus; "Random" picks a new one each time.
 function pickPlay() {
   const c = $('conceptPick').value, v = $('coveragePick').value;
-  const concept = c === 'random' ? randomOf(Object.keys(CONCEPTS)) : c;
   const coverage = v === 'random' ? randomOf(Object.keys(COVERAGES)) : v;
   hideNumber = v === 'random';
   yaw = 0;
   pitch = -0.08;
+  // "My playbook": one saved play ("mine:3") or a random one ("mine").
+  if (c.startsWith('mine')) {
+    const mine = myPlaybook(), index = c === 'mine' ? Math.floor(Math.random() * mine.length) : Number(c.slice(5));
+    const custom = mine[index] && customPlay(mine[index], coverage);
+    if (custom) { setPlay(custom); return; }
+  }
+  const concept = c === 'random' || c.startsWith('mine') ? randomOf(Object.keys(CONCEPTS)) : c;
   if (concept === 'Slant-Flat' && CLASSIC_FOR[coverage]) setPlay(classicPlay(randomOf(CLASSIC_FOR[coverage])));
   else setPlay(makePlay(concept, coverage));
 }
@@ -512,6 +523,14 @@ const toggleLabels = () => { showLabels = !showLabels; refresh(); };
 function fillMenus() {
   for (const [id, names] of [['conceptPick', Object.keys(CONCEPTS)], ['coveragePick', Object.keys(COVERAGES)]]) {
     $(id).append(new Option('Random', 'random'), ...names.map((n) => new Option(n, n)));
+    // The user's own plays from the Playbook page, built or uploaded.
+    const mine = id === 'conceptPick' ? myPlaybook() : [];
+    if (mine.length) {
+      const group = document.createElement('optgroup');
+      group.label = 'My playbook';
+      group.append(new Option('Random play from my playbook', 'mine'), ...mine.map((p, k) => new Option(String(p.name || `Play ${k + 1}`), `mine:${k}`)));
+      $(id).append(group);
+    }
     // Choosing from a menu leaves the series and sets up that play straight away.
     $(id).addEventListener('change', () => { abortSeries(); pickPlay(); $(id).blur(); });
   }
@@ -571,6 +590,8 @@ function along(points, distance) {
   for (let i = 1; i < points.length; i++) {
     const [ax, ad] = points[i - 1], [bx, bd] = points[i];
     const length = Math.hypot(bx - ax, bd - ad);
+    // A zero-length leg (a player who stays put, or two identical drawn points) is skipped.
+    if (length < 1e-9) continue;
     if (distance <= length) return [ax + (bx - ax) * distance / length, ad + (bd - ad) * distance / length];
     distance -= length;
   }
@@ -737,6 +758,8 @@ const CLASSIC_FOR = { 'Cover 3': [0], 'Cover 1': [1, 2], 'Fire Zone': [3] };
 const CLASSIC_COVERAGE = ['Cover 3', 'Cover 1', 'Cover 1', 'Fire Zone'];
 
 const alignment = (id) => OFFENCE.find(([name]) => name === id).slice(1);
+// A play's own line-up spot for a player: custom plays line receivers up where the user drew them.
+const alignOf = (play, id) => (play && play.align && play.align[id]) || alignment(id);
 function shapeRoute(id, name) {
   const [x0] = alignment(id);
   if (id === 'RB') return RB_SHAPES[name].map(([dx, d]) => [x0 + dx, d]);
@@ -769,6 +792,86 @@ function makePlay(conceptName, coverageName, options = {}) {
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
   return play;
 }
+
+// ---------------------------------------------------------------- Custom plays (the user's playbook)
+// Plays built or uploaded on the Playbook page are stored as 2D drawings: each receiver has a spot "x"
+// (pixels on a 640-wide schematic field: 70 wide left, 190 left hash, 320 the ball, 570 wide right),
+// "y" (pixels behind the line; 45 is the back behind the quarterback) and route points "p" offset from
+// that spot at five pixels per yard (negative = downfield). "r" lists them in read order.
+const PLAYBOOK_X = [[0, -24], [70, -19], [190, -9], [220, -6.5], [310, -1.8], [320, 0], [330, 1.8], [420, 6.5], [450, 9], [570, 19], [640, 24]];
+function playbookX(px) {
+  const v = Number(px);
+  if (!Number.isFinite(v)) return 0;
+  for (let i = 1; i < PLAYBOOK_X.length; i++) {
+    const [a, ya] = PLAYBOOK_X[i - 1], [b, yb] = PLAYBOOK_X[i];
+    if (v <= b || i === PLAYBOOK_X.length - 1) return THREE.MathUtils.clamp(ya + (yb - ya) * (v - a) / (b - a), -24.5, 24.5);
+  }
+  return 0;
+}
+const isBlocker = (r) => r.assignment === 'block' || /^(B|BLOCK)$/i.test(String(r.c || '')) || /pass pro|block/i.test(String(r.n || '')) || !Array.isArray(r.p) || !r.p.length;
+// Turns a saved play into a 3D play against a coverage. Receivers are matched to the five 3D players:
+// a back behind the quarterback is the running back; on the line, the widest left is X and the widest
+// right is Z, and the others are the Slot, the tight end and (if he is free) the running back.
+// Players the drawing does not use stay in to block. Returns null if the play has no pass route.
+function customPlay(saved, coverageName, options = {}) {
+  const cover = COVERAGES[coverageName] || COVERAGES['Cover 3'];
+  const list = (saved && Array.isArray(saved.r) ? saved.r : []).map((r, k) => ({ r, k, x: playbookX(r.x), y: Number(r.y) || 0 }));
+  const eligible = list.filter(({ r }) => !isBlocker(r));
+  if (!eligible.length) return null;
+  const field = options.field || null, depthLimit = field ? field.ball + 9 : Infinity;
+  const ids = {}, free = new Set(['X', 'Slot', 'Z', 'TE', 'RB']);
+  const take = (id, entry) => { ids[entry.k] = id; free.delete(id); };
+  const backs = eligible.filter((e) => e.y >= 30).sort((a, b) => a.k - b.k);
+  if (backs.length) take('RB', backs[0]);
+  const line = eligible.filter((e) => !(e.k in ids)).sort((a, b) => a.x - b.x);
+  if (line.length) take('X', line.shift());
+  if (line.length) take('Z', line.pop());
+  for (const e of line) { const id = ['Slot', 'TE', 'RB'].find((n) => free.has(n)); if (id) take(id, e); }
+  const align = {}, routes = {}, routeNames = {}, order = [];
+  // Line-up spots in yards: [across, depth]. On the line, the widest player each side is on the
+  // line of scrimmage and the others a step off it; a back sits about five yards deep.
+  const lined = list.filter((e) => e.k in ids && e.y < 30).map((e) => e.x);
+  const widestLeft = Math.min(...lined), widestRight = Math.max(...lined);
+  for (const e of list) {
+    const id = ids[e.k];
+    if (!id) continue;
+    const onLine = e.y < 30;
+    const depth = onLine ? (e.y > 0 ? -1.4 : (e.x === widestLeft || e.x === widestRight ? -0.5 : -1.4)) : -Math.min(7, Math.max(4, e.y / 9));
+    align[id] = [e.x, depth];
+    // Route points relative to his spot: five pixels per yard both ways, downfield positive here.
+    routes[id] = e.r.p.map(([dx, dy]) => [THREE.MathUtils.clamp(e.x + Number(dx) / 5, -25.5, 25.5), Math.min(depth - Number(dy) / 5, depthLimit, 45)]);
+    routeNames[id] = String(e.r.n || 'Route').toLowerCase();
+    order.push(id);
+  }
+  // Unused receivers and receivers drawn as blockers stay in and block: they stand at the line.
+  const spareSpots = [[4.9, -0.6], [-4.9, -0.6], [6.4, -1.2], [-6.4, -1.2]];
+  for (const id of ['TE', 'Slot', 'Z', 'X']) {
+    if (id in routes) continue;
+    const spot = spareSpots.shift();
+    align[id] = spot;
+    routes[id] = [spot.slice(), spot.slice()];
+  }
+  if (!('RB' in routes)) align.RB = alignment('RB');
+  // Slide the corners and the nickel over the receivers they line up against.
+  const back = { ...cover.back };
+  const over = (def, id) => { if (back[def] && order.includes(id)) back[def] = [align[id][0], back[def][1]]; };
+  over('CB1', 'X'); over('CB2', 'Z'); over('Nickel', 'Slot');
+  const delays = { RB: /checkdown|angle/.test(routeNames.RB || '') ? 0.5 : 0 };
+  const name = String(saved.name || 'My play');
+  const play = { classic: null, custom: true, concept: name, coverage: coverageName, name: `${name} vs ${coverageName}`,
+    back, align, routes, speed: SPEED, delays, routeNames, order, blockers: ['X', 'Slot', 'Z', 'TE'].filter((id) => !order.includes(id)),
+    plan: () => cover.plan('RB' in routes && order.includes('RB')), field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
+  play.best = bestRead(play);
+  play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
+  return play;
+}
+// The user's saved playbook (Playbook page), read straight from this browser.
+function myPlaybook() {
+  try {
+    const team = JSON.parse(localStorage.getItem('qbsense_team_playbook') || 'null');
+    return team && Array.isArray(team.plays) ? team.plays.filter((p) => p && Array.isArray(p.r) && p.r.some((r) => !isBlocker(r))) : [];
+  } catch (error) { return []; }
+}
 // Space a receiver needs to count as open, in yards from the nearest defender.
 const OPEN_YARDS = 3;
 // The first receiver in the progression who gets open before the rush arrives; if nobody does,
@@ -776,7 +879,7 @@ const OPEN_YARDS = 3;
 function bestRead(play) {
   // Measured from this play's own line-up, not whatever is on the field right now.
   const spots = { ...FRONT, ...play.back };
-  const lineUp = Object.fromEntries(Object.keys(everyone).map((id) => [id, id in defence ? spots[id] : alignment(id)]));
+  const lineUp = Object.fromEntries(Object.keys(everyone).map((id) => [id, id in defence ? spots[id] : alignOf(play, id)]));
   const { frames, sack } = simulate(play, 0.5, lineUp);
   let best = null, most = null;
   for (const id of play.order) {
@@ -816,8 +919,10 @@ function clearRoutes() {
 function drawRoutes(play) {
   clearRoutes();
   for (const [id, points] of Object.entries(play.routes)) {
+    // Players who stay in to block (custom plays) have no route to paint.
+    if ((play.blockers || []).includes(id)) continue;
     // The original routes list the line-up spot first; the others start from it.
-    const path = play.classic !== null ? points : [alignment(id), ...points];
+    const path = play.classic !== null ? points : [alignOf(play, id), ...points];
     const colour = ROUTE_COLOURS[id] || 0xffffff;
     const paint = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
     const route = new THREE.Group();
@@ -847,7 +952,7 @@ function drawRoutes(play) {
     route.add(tag);
     routeGroup.add(route);
   }
-  drawPlayCard(play, (id) => (play.classic !== null ? play.routes[id] : [alignment(id), ...play.routes[id]]));
+  drawPlayCard(play, (id) => (play.classic !== null ? play.routes[id] : [alignOf(play, id), ...play.routes[id]]));
 }
 // The same play as an overhead diagram in the corner, like a coach's play card.
 function drawPlayCard(play, pathOf) {
@@ -2060,7 +2165,10 @@ function applySetup(s) {
   hideNumber = true;
   yaw = 0;
   pitch = -0.08;
-  setPlay(makePlay(concept, coverage, { field: { ball: s.ball, toGo: s.toGo }, sackBonus: s.sackBonus || 0 }));
+  const options = { field: { ball: s.ball, toGo: s.toGo }, sackBonus: s.sackBonus || 0 };
+  // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
+  const custom = s.customPlay ? customPlay(s.customPlay, coverage, options) : null;
+  setPlay(custom || makePlay(concept, coverage, options));
 }
 function driveNextLabel() { return driveOver ? 'Drive over' : pendingSetup ? 'Next play (Enter)' : 'Next play'; }
 function reportToDrive(thrown, grade) {
@@ -2106,7 +2214,7 @@ randomSituation();
 resize();
 toDrive({ type: 'ready' });
 // Used by automated checks.
-window.qb = { offence, defence, setSituation, setPlay, makePlay, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
+window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
   current: () => sit,
   phase: () => phase,
   aim: (heading) => { yaw = heading; refresh(); },
