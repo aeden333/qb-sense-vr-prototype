@@ -1,0 +1,5 @@
+# QB Sense VR: search engines may read the public pages; the server functions are not pages.
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://qbsense.com/sitemap.xml
