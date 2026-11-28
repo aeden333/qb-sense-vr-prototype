@@ -1908,7 +1908,8 @@ function finish() {
 const only = (list) => (new Set(list).size === 1 ? list[0] : 'Mixed');
 function summary() {
   const reps = series.reps;
-  const good = (list) => list.filter((r) => r.grade === 'good' || r.grade === 'acceptable').length;
+  // Only good reads count: an acceptable read (not the first open receiver) is not a correct decision.
+  const good = (list) => list.filter((r) => r.grade === 'good').length;
   const thrown = reps.filter((r) => r.release !== null);
   const average = thrown.length ? thrown.reduce((sum, r) => sum + r.release, 0) / thrown.length : null;
   const withBlitz = reps.filter((r) => r.blitz), without = reps.filter((r) => !r.blitz);
@@ -1929,7 +1930,7 @@ function summary() {
   }
   $('resultTitle').textContent = 'Series summary';
   $('resultText').textContent = [
-    `Good decisions: ${result.goodReads} / ${reps.length}`,
+    `Good reads: ${result.goodReads} / ${reps.length}`,
     `Completions: ${result.completions} / ${reps.length}`,
     `Interceptions: ${result.interceptions}   Sacks: ${result.sacks}`,
     `Average time to throw: ${average === null ? '--' : number(average) + ' s'}`,
@@ -2063,8 +2064,9 @@ function reportToDrive(thrown, grade) {
   toDrive({ type: 'result', outcome: thrown ? thrown.outcome : 'sack', away: Boolean(thrown && thrown.away),
     gain: thrown && thrown.gain !== undefined ? thrown.gain : 0, td: Boolean(thrown && thrown.td), oob: Boolean(thrown && thrown.oob),
     time: thrown ? thrown.release : play.sack, grade, title: TITLES[grade],
-    // A correct decision: a caught good or acceptable read, or throwing it away when nobody got open.
-    correct: grade === 'good' || grade === 'acceptable' || (grade === 'away' && nobodyOpen),
+    // A correct decision: a caught good read (the first open receiver), or throwing it away when nobody got open.
+    // An acceptable read is not correct.
+    correct: grade === 'good' || (grade === 'away' && nobodyOpen),
     by: thrown && thrown.by ? thrown.by.replace(/\d$/, '') : '', concept: sit.concept, coverage: sit.coverage, note: sit.note || '', blitz: play.blitz });
 }
 addEventListener('message', (e) => {
