@@ -124,15 +124,15 @@ function inviteBox(teams, onChange) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { say('Enter the player’s email address.'); return; }
     add.disabled = true; say('Adding…', true);
     try {
-      await call({ action: 'invite', code: team.code, email: address });
-      say(`Invite saved. Your email app opens with the invitation to ${address}; press Send there.`, true);
+      const r = await call({ action: 'invite', code: team.code, email: address });
       email.value = '';
-      location.href = inviteMail(team, address);
-      onChange();
+      if (r.emailed) say(`Invitation emailed to ${address}.`, true);
+      else { say(`Invite saved. Your email app opens with the invitation to ${address}; press Send there.`, true); location.href = inviteMail(team, address); }
+      setTimeout(onChange, 1500);
     } catch (error) { say(error.message); }
     add.disabled = false;
   });
-  box.append(el('p', { className: 'ts-hint' }, 'The player gets an invitation by email (sent from your email app) and sees your team when they sign in with that email. They can also join with your team code.'));
+  box.append(el('p', { className: 'ts-hint' }, 'The player gets an invitation by email and sees your team when they sign in with that email. They can also join with your team code.'));
   if (active.length > 1) box.append(el('div', { className: 'field' }, el('label', { htmlFor: 'tsInviteTeam' }, 'Team'), teamPick));
   box.append(el('div', { className: 'field' }, el('label', { htmlFor: 'tsInviteEmail' }, 'Player email'), email), add, status);
   const pending = active.filter((t) => (t.invited || []).length);
@@ -140,7 +140,14 @@ function inviteBox(teams, onChange) {
     const list = el('ul', { className: 'ts-recent' });
     pending.forEach((t) => t.invited.forEach((address) => {
       const again = el('button', { type: 'button', className: 'btn', textContent: 'Email again' });
-      again.addEventListener('click', () => { location.href = inviteMail(t, address); });
+      again.addEventListener('click', async () => {
+        again.disabled = true;
+        try {
+          const r = await call({ action: 'invite', code: t.code, email: address });
+          if (r.emailed) say(`Invitation emailed again to ${address}.`, true); else location.href = inviteMail(t, address);
+        } catch (error) { say(error.message); }
+        again.disabled = false;
+      });
       const remove = el('button', { type: 'button', className: 'btn', textContent: 'Remove' });
       remove.addEventListener('click', async () => {
         try { await call({ action: 'uninvite', code: t.code, email: address }); onChange(); } catch (error) { say(error.message); }

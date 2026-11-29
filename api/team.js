@@ -31,6 +31,37 @@ const cleanCode = (code) => {
   const raw = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null;
 };
+// Invitation emails, sent with Resend (resend.com) from invites@qbsense.com when the server has
+// RESEND_API_KEY. Replies go to the coach. Returns true if the email was accepted for delivery.
+const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function sendInvite({ to, team, code, coachEmail }) {
+  if (!process.env.RESEND_API_KEY) return false;
+  const link = `https://qbsense.com/index.html?team=${encodeURIComponent(code)}#pricing`;
+  const name = String(team.name || 'your team');
+  const text = `Hi,\n\n${coachEmail} added you to ${name} on QB Sense, the quarterback training app.\n\n`
+    + `1. Open ${link}\n2. Create an account (or log in) with this email address: ${to}\n`
+    + `3. Under Coach & Team, click Join team. (Or enter the team code ${code}.)\n\n`
+    + `Your account gets the team's package on any device, and your coach will be able to see your drill stats.\n\n`
+    + `Reply to this email to reach your coach.\n\nQB Sense`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:520px">`
+    + `<p>Hi,</p><p><b>${esc(coachEmail)}</b> added you to <b>${esc(name)}</b> on QB Sense, the quarterback training app.</p>`
+    + `<p><a href="${esc(link)}" style="display:inline-block;background:#14532D;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Join ${esc(name)}</a></p>`
+    + `<p>Create an account (or log in) with this email address: <b>${esc(to)}</b>, then click <b>Join team</b> under Coach &amp; Team. Or enter the team code <b>${esc(code)}</b>.</p>`
+    + `<p>Your account gets the team's package on any device, and your coach will be able to see your drill stats.</p>`
+    + `<p style="color:#6B7280;font-size:13px">Reply to this email to reach your coach.</p></div>`;
+  try {
+    const result = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'QB Sense <invites@qbsense.com>', to: [to], reply_to: coachEmail, subject: `Join ${name} on QB Sense`, text, html }),
+    });
+    if (!result.ok) console.error('Invite email failed:', result.status, (await result.text()).slice(0, 300));
+    return result.ok;
+  } catch (error) {
+    console.error('Invite email failed:', error.message);
+    return false;
+  }
+}
 const validUid = (uid) => typeof uid === 'string' && /^[A-Za-z0-9]{1,128}$/.test(uid);
 
 // A few join attempts per account, so codes cannot be guessed (kept per server instance).
@@ -160,7 +191,12 @@ export default async function handler(request, response) {
         return {};
       });
       if (done.error) return response.status(400).json({ error: done.error });
-      return response.status(200).json({ ok: true, code, name: done.doc.data.name });
+      // Send the invitation from QB Sense (replies go to the coach). Without an email service set up,
+      // "emailed" is false and the page opens the coach's own email app instead.
+      let emailed = false;
+      // At most 10 invitation emails per coach every 10 minutes (the invite is still saved past that).
+      if (action === 'invite' && !tooMany(`mail:${user.uid}`)) emailed = await sendInvite({ to: email, team: done.doc.data, code, coachEmail: done.doc.data.coachEmail || user.email });
+      return response.status(200).json({ ok: true, code, name: done.doc.data.name, emailed });
     }
 
     if (action === 'playerStats') {
