@@ -148,7 +148,7 @@ function showBadge(data) {
   badge.replaceChildren(
     el('div', { className: 'label' }, member ? 'Your team' : 'You coach'),
     el('strong', {}, member ? member.name : coached.map((t) => t.name).join(', ')),
-    member && member.coachEmail ? el('div', { className: 'label' }, `Coach: ${member.coachEmail}`) : '');
+    member && member.coachEmail ? el('div', { className: 'label', style: 'text-transform:none;letter-spacing:0' }, `Coach: ${member.coachEmail}`) : '');
 }
 
 async function render() {
