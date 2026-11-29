@@ -9,6 +9,7 @@
 //   { action: 'join', code }                     a player joins a team (if it is active and not full)
 //   { action: 'leave' }                          a player leaves their team
 //   { action: 'remove', code, uid }              the coach (or an admin) frees a player's seat
+//   { action: 'playerStats', code, uid }         the coach (or an admin) reads one player's drill results
 //   { action: 'create', coachEmail, name, seats, plan }   admin: a new team for a coach who paid
 //   { action: 'end', code } / { action: 'reopen', code }  admin: the team stops (or restarts): every
 //                                                player on it loses (or gets back) the team's package
@@ -128,6 +129,27 @@ export default async function handler(request, response) {
       if (done.error) return response.status(403).json({ error: done.error });
       await revoke(uid, code, token);
       return response.status(200).json({ ok: true });
+    }
+
+    if (action === 'playerStats') {
+      // A coach (or an admin) reads the drill results of one player on their team, to show the
+      // player's stats. Players' results are otherwise only readable by the player.
+      const code = cleanCode(body.code), uid = body.uid;
+      if (!code || !validUid(uid)) return response.status(400).json({ error: 'Choose a player.' });
+      const team = await getDoc(`teams/${code}`, token);
+      if (!team) return response.status(404).json({ error: 'That team does not exist.' });
+      if (team.data.coachUid !== user.uid && !admin) return response.status(403).json({ error: 'Only the coach can see this team’s stats.' });
+      if (!(team.data.members || []).some((m) => m.uid === uid)) return response.status(404).json({ error: 'That player is not on this team.' });
+      const KEEP = ['date', 'accuracy', 'avgTime', 'total', 'plays', 'att', 'correct', 'level', 'view', 'coverage', 'concept', 'scenario',
+        'pressureAtt', 'pressureComp', 'pressureResponse', 'completions', 'interceptions', 'sacks', 'result', 'win'];
+      const results = (await listDocs(`users/${uid}/results`, token)).map((d) => {
+        let record = {};
+        try { record = JSON.parse(d.data.data || '{}'); } catch (error) { return null; }
+        const out = { key: d.data.key };
+        KEEP.forEach((k) => { if (record[k] !== undefined) out[k] = record[k]; });
+        return out.date ? out : null;
+      }).filter(Boolean).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 300);
+      return response.status(200).json({ ok: true, results });
     }
 
     // Everything below is for admins only.
