@@ -14,7 +14,8 @@ var guardOffset=(stanceFeet+2)*pxPerFoot;
 var tackleOffset=guardOffset+(stanceFeet+3)*pxPerFoot;
 var offsets=[-tackleOffset,-guardOffset,0,guardOffset,tackleOffset];
 var labels=['LT','LG','C','RG','RT'],radius=stanceFeet*pxPerFoot/2;
-var startY=LOSY+radius+2,endY=QBY-34;
+// The pocket sets about halfway back to the quarterback (shotgun depth).
+var startY=LOSY+radius+2,endY=LOSY+(QBY-LOSY)*.55;
 ctx.save();ctx.setLineDash([]);ctx.globalAlpha=1;
 ctx.strokeStyle='rgba(37,99,235,.45)';ctx.lineWidth=2;
 ctx.beginPath();ctx.arc(QBX,QBY-10,tackleOffset+12,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
@@ -23,6 +24,8 @@ var sign=i<2?-1:i>2?1:0;
 var stagger=i===2?0:(i===0||i===4?.65:.35)*PX;
 var x=QBX+offsets[i]+sign*progress*(i===0||i===4?1.5:.5)*pxPerFoot;
 var y=startY+stagger+(endY-startY-stagger)*progress;
+// After the snap the line follows its protection (slides, doubles, blitz pickups): see qbOLPos.
+if(phase==='read'&&typeof window.qbOLPos==='function'&&st._def&&st._def.prot){var olp=window.qbOLPos(i,now);x=olp.x;y=olp.y}
 ctx.fillStyle='#2563EB';ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
 ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
 ctx.font='bold 8px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
@@ -356,6 +359,8 @@ var recv=st.play.r.map(function(r,i){var now=rpos(i,p),prev=rpos(i,Math.max(0,p-
 if(!S.banjo&&t>.8){banjo(S,recv);S.banjo=true}
 S.defs.forEach(function(d){
 var j=d.job,aim;
+// A blitzer the line or the back picked up (see pass protection below) is stopped at his blocker.
+if(j.type==='rush'&&S.hold&&S.hold[d.id]){var h=S.hold[d.id],w=cl1(el/800);d.x=d.sx+(h.x-d.sx)*w;d.y=d.sy+(h.y-d.sy)*w;return}
 if(j.type==='rush'){var q=cl1(el/(st.press*j.arrive)),side=d.sx<QBX?-1:1,ex=QBX+side*14,ey=QBY-10;
 // A stunt: on one side the tackle crashes outside first and the end loops inside behind him.
 var s=st.stunt,pair=s<0?{DL1:'out',DL0:'loop'}:s>0?{DL2:'out',DL3:'loop'}:{},role=pair[d.id],cx,cy;
@@ -377,5 +382,88 @@ if(S.close){var w=cl1((p-.35)/.35);recv.forEach(function(r){var id=S.close[r.i];
 recv.forEach(function(r){if(r.block||st.cov[r.i]!==false||p<.4)return;shown.forEach(function(s){if(s.rush)return;if(yards(s,r)<3){var ux=(s.x-r.x)/SX,uy=(s.y-r.y)/PX,len=Math.hypot(ux,uy)||1;s.x=r.x+ux/len*3*SX;s.y=r.y+uy/len*3*PX}})});
 shown.forEach(function(s){g.fillStyle=s.rush?'#7F1D1D':'#DC2626';g.beginPath();g.arc(s.x,s.y,s.rush?12:11,0,7);g.fill();if(s.rush){g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('R',s.x,s.y+4)}});
 window.qbDefenseState=S;
+};
+})();
+// ---------------------------------------------------------------- Pass protection (2D)
+// The offensive line adjusts to the front: each rushing lineman has his blocker (a three-man front puts
+// the center on the nose); a stunt is passed off (the tackle takes the crashing tackle, the guard the
+// looping end); a lineman with nobody over him, or whose man dropped, picks up the nearest blitzer in
+// his area; a back who stays in takes the next one; a spare with nobody to pick up helps double the
+// nearest rusher. A blitzer nobody picks up is free (throw hot); if every blitzer is picked up the
+// quarterback gets about 0.4 s more.
+(function(){
+if(!/(?:twominute-sim|game-scenarios)\.html$/.test(location.pathname)||typeof window.drawDefense!=='function')return;
+var SX=(SR-SL)/(160/3),ppf=(SR-SL)/160;
+var G=4*ppf,T=G+5*ppf,BASE=[-T,-G,0,G,T];
+function cl1(v){return v<0?0:v>1?1:v}
+// The pocket: the line sets about three yards deep, tackles a little wider.
+function basePos(i,el){
+var q=cl1(el/(st.press||3150)),sign=i<2?-1:i>2?1:0,radius=ppf;
+var startY=LOSY+radius+2,endY=LOSY+(QBY-LOSY)*.55,stagger=i===2?0:(i===0||i===4?.65:.35)*PX;
+return{x:QBX+BASE[i]+sign*q*(i===0||i===4?1.5:.5)*ppf,y:startY+stagger+(endY-startY-stagger)*q};
+}
+function plan(S){
+var defs=S.defs,rush=defs.filter(function(d){return d.job.type==='rush'});
+var dl=rush.filter(function(d){return /^DL\d$/.test(d.id)}),blitz=rush.filter(function(d){return !/^DL\d$/.test(d.id)});
+var who={},blocked={};
+// Slide protection. Every rusher the line can reach (inside about 8 yards of the ball) is matched to
+// a blocker in left-to-right order, so nobody crosses and the line slides toward a blitz: the tackle
+// takes an edge blitzer and the others shift over one man. Linemen are always blocked first; with
+// more rushers than blockers the line leaves the widest blitzer for the back (or he comes free).
+var reachable=rush.filter(function(d){return Math.abs(d.sx-QBX)/SX<=8}).sort(function(a,b){return a.sx-b.sx});
+var best=null,bestCost=Infinity,n=Math.min(5,reachable.length);
+function cost(pick,ol){var c=0;pick.forEach(function(r,k){c+=Math.abs(QBX+BASE[ol[k]]-r.sx)/SX});
+reachable.forEach(function(r){if(pick.indexOf(r)<0)c+=/^DL\d$/.test(r.id)?40:6});return c}
+(function pickR(from,pick){
+if(pick.length===n){(function pickO(of,ol){
+if(ol.length===n){var c=cost(pick,ol);if(c<bestCost){bestCost=c;best={pick:pick.slice(),ol:ol.slice()}}return}
+for(var o=of;o<5;o++){ol.push(o);pickO(o+1,ol);ol.pop()}
+})(0,[]);return}
+for(var i=from;i<reachable.length;i++){pick.push(reachable[i]);pickR(i+1,pick);pick.pop()}
+})(0,[]);
+if(best)best.pick.forEach(function(r,k){who[best.ol[k]]=r.id;if(!/^DL\d$/.test(r.id))blocked[r.id]={ol:best.ol[k]}});
+var spares=[0,1,2,3,4].filter(function(i){return !who[i]});
+// A back who stays in takes the nearest blitzer the line left.
+var back=st.play.r.map(function(r,i){return{r:r,i:i}}).filter(function(o){return o.r.c==='BLOCK'})[0];
+var left=blitz.filter(function(b){return !blocked[b.id]}).sort(function(a,b){return Math.hypot(a.sx-QBX,a.sy-QBY)-Math.hypot(b.sx-QBX,b.sy-QBY)});
+if(back&&left.length)blocked[left[0].id]={rb:back.i};
+// Spares with nobody to block help (double) the nearest rushing lineman.
+var doubles={};spares.forEach(function(i){if(!dl.length)return;var near=dl.reduce(function(a,b){return Math.abs(a.sx-(QBX+BASE[i]))<Math.abs(b.sx-(QBX+BASE[i]))?a:b});doubles[i]=near.id});
+var free=blitz.some(function(b){return !blocked[b.id]});
+// Stunt: the tackle and guard on that side trade their men once the twist declares.
+var swap=null;if(st.stunt<0)swap={a:0,b:1};else if(st.stunt>0)swap={a:4,b:3};
+return{who:who,blocked:blocked,doubles:doubles,free:free,swap:swap,blitzers:blitz.length};
+}
+function defPos(S,id){var d=S.defs.filter(function(o){return o.id===id})[0];return d?{x:d.x,y:d.y}:null}
+window.qbOLPos=function(i,el){
+var S=st._def,p=basePos(i,el);if(!S||!S.prot)return p;
+var P=S.prot,t=el/1000,id=P.who[i];
+if(P.swap&&t>.25&&(i===P.swap.a||i===P.swap.b)){var other=i===P.swap.a?P.swap.b:P.swap.a;if(P.who[other]&&/^DL/.test(P.who[other])&&/^DL/.test(id||''))id=P.who[other]}
+var r=id&&defPos(S,id);
+if(r&&!/^DL/.test(id)){var w=cl1((t-.3)/.4);p.x+=(r.x-p.x)*.6*w;p.y+=(Math.min(p.y,r.y+1*PX)-p.y)*.5*w;return p}
+if(r){p.x+=Math.max(-SX,Math.min(SX,(r.x-p.x)*.35));return p}
+var dbl=P.doubles[i]&&defPos(S,P.doubles[i]);
+if(dbl)p.x+=Math.max(-1.2*SX,Math.min(1.2*SX,(dbl.x-p.x)*.45))*cl1(t/.6);
+return p;
+};
+// Picked-up blitzers stop at their blocker (the defense engine holds them there); free ones keep coming.
+var drawDefense=window.drawDefense;
+function protect(S){
+if(S.prot)return;
+S.prot=plan(S);
+if(!S.prot.free&&S.prot.blitzers&&st._pressFor!==st.play){st.press+=400;st._pressFor=st.play}
+}
+window.drawDefense=function(el,p){
+var S=st._def;
+if(S&&S.play===st.play&&S.cvg===st.cvg&&el>=S.last){
+protect(S);
+var hold={};
+Object.keys(S.prot.blocked).forEach(function(id){var b=S.prot.blocked[id],at;
+if(b.ol!==undefined)at=window.qbOLPos(b.ol,el);else{var rr=rpos(b.rb,p);at={x:rr.x,y:rr.y}}
+hold[id]={x:at.x,y:at.y-1.2*PX}});
+S.hold=hold;
+}
+drawDefense(el,p);
+if(st._def)protect(st._def);
 };
 })();

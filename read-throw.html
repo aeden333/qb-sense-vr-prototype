@@ -1150,7 +1150,35 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const start = lineUp || Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, yards(p)]));
   const plan = setup.plan();
   const blitz = Object.values(plan).some((a) => a.type === 'rush');
-  const [low, high] = blitz ? SACK_RANGE.blitz : SACK_RANGE.noBlitz;
+  // Protection. Each rushing lineman has his blocker; a three-man front puts the nose on the center.
+  // A lineman whose man dropped into coverage (three-man front, simulated pressure), or the center
+  // with nobody over him, is spare: he picks up the nearest blitzer in his area. A back who stays in
+  // takes the next one. A blitzer nobody picks up is free, and only then does the quarterback get
+  // blitz timing (hot); if every blitzer is picked up he gets normal time. A spare with nobody to
+  // pick up helps (doubles) the lineman next to him.
+  const OL = ['LT', 'LG', 'C', 'RG', 'RT'];
+  const blockerOf = (dl) => (setup.front === 'three' && dl === 'DT1' ? 'C' : MATCHUP[dl]);
+  const dlRushing = Object.keys(MATCHUP).filter((dl) => !(dl in plan) || plan[dl].type === 'rush');
+  const occupied = new Set(dlRushing.map(blockerOf));
+  const spares = OL.filter((o) => !occupied.has(o));
+  const blitzers = Object.entries(plan).filter(([id, job]) => job.type === 'rush' && !(id in MATCHUP)).map(([id]) => id)
+    .sort((a, b) => gap(start[a], QB_SPOT) - gap(start[b], QB_SPOT));
+  const blockedBy = {}, olPickup = {}, usedSpare = new Set();
+  const rbStaysIn = !('RB' in setup.routes);
+  // The four original situations keep their hand-tuned timing and pickups, so their answers stay right.
+  const classic = setup.classic !== null && setup.classic !== undefined;
+  for (const b of classic ? [] : blitzers) {
+    const reach = (o) => (o === 'LT' || o === 'RT' ? 6 : 4.5);
+    const options = spares.filter((o) => !usedSpare.has(o) && Math.abs(start[b][0] - BLOCKS[o][0]) <= reach(o))
+      .sort((o1, o2) => Math.abs(start[b][0] - BLOCKS[o1][0]) - Math.abs(start[b][0] - BLOCKS[o2][0]));
+    if (options.length) { blockedBy[b] = options[0]; olPickup[options[0]] = b; usedSpare.add(options[0]); }
+    else if (rbStaysIn && !Object.values(blockedBy).includes('RB')) blockedBy[b] = 'RB';
+  }
+  const freeRush = classic ? blitz : blitzers.some((b) => !blockedBy[b]);
+  // Spares with nobody to pick up double the nearest rushing lineman.
+  const doubles = classic ? {} : Object.fromEntries(spares.filter((o) => !usedSpare.has(o) && dlRushing.length).map((o) => [o,
+    dlRushing.reduce((a, b) => (Math.abs(start[a][0] - BLOCKS[o][0]) < Math.abs(start[b][0] - BLOCKS[o][0]) ? a : b))]));
+  const [low, high] = freeRush ? SACK_RANGE.blitz : SACK_RANGE.noBlitz;
   // Rounded to a tenth, the precision shown on the clock.
   // A three-man rush takes longer to get home.
   const sack = Math.round((low + draw * (high - low) + (setup.sackBonus || 0) + (setup.front === 'three' ? 0.4 : 0)) * 10) / 10;
@@ -1159,7 +1187,8 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   // Numbers between 0 and 1 that differ from rep to rep but stay the same on a replay.
   const vary = (k) => { const n = Math.sin((draw + 0.137) * 1000 + k * 12.9898) * 43758.5453; return n - Math.floor(n); };
   // Without a blitz, one of the two ends finally beats his tackle.
-  const winner = blitz ? null : vary(1) < 0.5 ? 'DE1' : 'DE2';
+  // When nobody comes free, one of the two ends finally beats his tackle.
+  const winner = freeRush ? null : vary(1) < 0.5 ? 'DE1' : 'DE2';
   // A stunt (twist): on one side the tackle crashes outside the offensive tackle and the end loops
   // inside to the guard. -1 = left, 1 = right, 0 = none. Only with a four-man front and no blitz.
   const stunt = !blitz && setup.front !== 'three' && setup.classic === null && vary(7) < 0.35 ? (vary(8) < 0.5 ? -1 : 1) : 0;
@@ -1186,11 +1215,11 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     velocity[id] = [v[0] + cx * k, v[1] + cd * k];
     return [from[0] + velocity[id][0] * STEP, from[1] + velocity[id][1] * STEP];
   };
-  // A running back who stays in to block picks up the first blitzer to get near the quarterback.
+  // The blitzer the running back picks up, if he stays in (see the protection above).
   const rushers = Object.entries(plan).filter(([, job]) => job.type === 'rush').map(([id]) => id);
-  const pickup = !('RB' in setup.routes) && rushers.length
-    ? rushers.reduce((a, b) => (gap(curve(start[a], plan[a].via, QB_SPOT, 0.5), BLOCKS.RB) < gap(curve(start[b], plan[b].via, QB_SPOT, 0.5), BLOCKS.RB) ? a : b))
-    : null;
+  const pickup = classic
+    ? (rbStaysIn && rushers.length ? rushers.reduce((a, b) => (gap(curve(start[a], plan[a].via, QB_SPOT, 0.5), BLOCKS.RB) < gap(curve(start[b], plan[b].via, QB_SPOT, 0.5), BLOCKS.RB) ? a : b)) : null)
+    : Object.keys(blockedBy).find((b) => blockedBy[b] === 'RB') || null;
   // Who each man defender is covering. Banjo: two man defenders on receivers lined up within 5 yards
   // of each other (bunch or stack) switch at about 0.8 s, once the routes declare, so the inside defender takes whichever
   // receiver breaks inside and the outside defender the one who breaks out.
@@ -1227,10 +1256,19 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
         now[id] = steer(id, previous[id], meet, 6.5);
         return;
       }
+      if (olPickup[id] && t > 0.3) {
+        // A spare lineman slides to the blitzer he picked up and meets him between him and the QB.
+        const rusher = previous[olPickup[id]], toward = [QB_SPOT[0] - rusher[0], QB_SPOT[1] - rusher[1]], len = Math.hypot(...toward) || 1;
+        const meet = [rusher[0] + toward[0] / len * 1.0, Math.max(spot[1] - 0.6, rusher[1] + toward[1] / len * 1.0)];
+        now[id] = steer(id, previous[id], meet, 5.5);
+        return;
+      }
       const set = [spot[0] + (vary(k + 2) - 0.5) * 0.8, spot[1] + (vary(k + 12) - 0.5) * 0.7];
       const driven = Math.max(0, t - 1.1) * (0.1 + vary(k + 22) * 0.4);
       const sway = Math.sin(t * (2 + vary(k + 32) * 2) + vary(k + 42) * 6) * 0.3 * Math.min(1, t);
-      const to = [set[0] + sway, set[1] - (id === 'RB' ? 0 : driven)];
+      // A spare with nobody to pick up slides over to help (double) the nearest rusher.
+      const help = doubles[id] ? Math.max(-1.2, Math.min(1.2, (previous[doubles[id]][0] - set[0]) * 0.5)) * Math.min(1, t / 0.6) : 0;
+      const to = [set[0] + sway + help, set[1] - (id === 'RB' ? 0 : driven)];
       now[id] = lerp2(start[id], to, ease(Math.min(1, t / 1.1)));
     });
     Object.entries(MATCHUP).forEach(([id, blocker0], k) => {
@@ -1277,7 +1315,12 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
       } else if (job.type === 'man') {
         job = { ...job, target: manOn[id] };
       }
-      if (job.type === 'rush') {
+      if (job.type === 'rush' && blockedBy[id]) {
+        // A picked-up blitzer runs into his blocker and is stopped there.
+        const engaged = opposite(now[blockedBy[id]], 1.0, 0);
+        const reach = Math.max(0.6, gap(start[id], engaged) / 6.5);
+        now[id] = curve(start[id], job.via, engaged, ease(Math.min(1, t / reach)));
+      } else if (job.type === 'rush') {
         const u = Math.min(1, Math.pow(t / sack, 1.25));
         const end = [QB_SPOT[0] - 0.8, QB_SPOT[1] + 0.4];
         now[id] = curve(start[id], job.via, end, u);
@@ -1309,7 +1352,7 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     if (job.type === 'match') return [id, matchState[id] === 'man' ? { type: 'man', target: job.target, delay: job.delay, speed: job.speed, inside: job.inside } : job.zone];
     return [id, job];
   }));
-  return { frames, sack, blitz, jobs, stunt, front: setup.front || 'four' };
+  return { frames, sack, blitz, jobs, stunt, front: setup.front || 'four', protection: { blockedBy, doubles, freeRush } };
 }
 
 // A second body with moving legs and arms, shown while a player runs.
