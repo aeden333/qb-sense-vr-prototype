@@ -180,7 +180,12 @@ async function render() {
   let data;
   try { data = await call({ action: 'status' }); }
   catch (error) { card.replaceChildren(el('h2', {}, 'Coach & Team'), ...joinBox(), status); say(error.message); return; }
+  // The coach added this player by email, so the server just put them on that team: refresh the
+  // account so the team's package unlocks, and say so once the page is back.
+  if (data.joined) { sessionStorage.setItem('qbsense_joined', data.joined); await refreshAccount(); return; }
   card.replaceChildren(el('h2', {}, 'Coach & Team'));
+  const joinedName = sessionStorage.getItem('qbsense_joined');
+  if (joinedName) { sessionStorage.removeItem('qbsense_joined'); say(`Your coach added you to ${joinedName}. You have the team's package now, and your coach can see your drill stats.`, true); }
   showBadge(data);
   // A coach is shown as the coach of the team, not as one of its players.
   if (data.member &&!data.coached.some((t) => t.code === data.member.code)) card.append(...memberBox(data.member));

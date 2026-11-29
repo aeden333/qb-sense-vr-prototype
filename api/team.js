@@ -40,13 +40,13 @@ async function sendInvite({ to, team, code, coachEmail }) {
   const name = String(team.name || 'your team');
   const text = `Hi,\n\n${coachEmail} added you to ${name} on QB Sense, the quarterback training app.\n\n`
     + `1. Open ${link}\n2. Create an account (or log in) with this email address: ${to}\n`
-    + `3. Under Coach & Team, click Join team. (Or enter the team code ${code}.)\n\n`
+    + `That's it: you are on the team as soon as you sign in. (Or enter the team code ${code} under Coach & Team.)\n\n`
     + `Your account gets the team's package on any device, and your coach will be able to see your drill stats.\n\n`
     + `Reply to this email to reach your coach.\n\nQB Sense`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:520px">`
     + `<p>Hi,</p><p><b>${esc(coachEmail)}</b> added you to <b>${esc(name)}</b> on QB Sense, the quarterback training app.</p>`
     + `<p><a href="${esc(link)}" style="display:inline-block;background:#14532D;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Join ${esc(name)}</a></p>`
-    + `<p>Create an account (or log in) with this email address: <b>${esc(to)}</b>, then click <b>Join team</b> under Coach &amp; Team. Or enter the team code <b>${esc(code)}</b>.</p>`
+    + `<p>Create an account (or log in) with this email address: <b>${esc(to)}</b>, and you are on the team as soon as you sign in. Or enter the team code <b>${esc(code)}</b>.</p>`
     + `<p>Your account gets the team's package on any device, and your coach will be able to see your drill stats.</p>`
     + `<p style="color:#6B7280;font-size:13px">Reply to this email to reach your coach.</p></div>`;
   try {
@@ -102,6 +102,26 @@ async function revoke(uid, code, token) {
   if (attrs && attrs.team === code) await writeAttrs(uid, withoutTeam(attrs), token);
 }
 
+// Puts a player on a team (if it is active and has a free seat) and gives them its package.
+async function joinTeam(user, code, token) {
+  const attrs = (await readAttrs(user.uid, token)) || {};
+  if (attrs.team && attrs.team !== code) return { status: 409, error: 'You are already on a team. Leave it first, then join the new one.' };
+  const done = await updateTeam(code, token, (team) => {
+    if (team.active === false) return { error: 'This team is not active right now. Ask your coach.' };
+    team.members = Array.isArray(team.members) ? team.members : [];
+    if (team.coachUid === user.uid) return { error: 'You are the coach of this team; you already have its package.' };
+    if (team.members.some((m) => m.uid === user.uid)) return { already: true };
+    if (team.members.length >= team.seats) return { error: 'This team is full. Ask your coach to free a seat.' };
+    team.members.push({ uid: user.uid, email: user.email, joinedAt: Date.now() });
+    // Joining uses up the player's invite, if they had one.
+    team.invitedEmails = (team.invitedEmails || []).filter((e) => e !== String(user.email || '').toLowerCase());
+    return {};
+  });
+  if (done.error) return done;
+  await grant(user.uid, code, done.doc.data.plan, token);
+  return done;
+}
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Teams are not set up on the server yet.' });
@@ -114,8 +134,19 @@ export default async function handler(request, response) {
     const action = String(body.action || '');
 
     if (action === 'status') {
-      const attrs = (await readAttrs(user.uid, token)) || {};
-      let member = null;
+      let attrs = (await readAttrs(user.uid, token)) || {};
+      let member = null, joined = null;
+      // A player the coach added by email joins that team as soon as they sign in with that email
+      // (the coach adding them is the invitation; they can leave the team any time).
+      const myEmail = String(user.email || '').toLowerCase();
+      if (myEmail && !attrs.team) {
+        const open = (await queryArrayContains('teams', 'invitedEmails', myEmail, token))
+          .filter((d) => d.data.active !== false && d.data.coachUid !== user.uid);
+        for (const d of open) {
+          const done = await joinTeam(user, d.id, token);
+          if (!done.error) { joined = d.data.name || d.id; attrs = (await readAttrs(user.uid, token)) || {}; break; }
+        }
+      }
       // A player sees their team and who their coach is.
       if (attrs.team) { const doc = await getDoc(`teams/${attrs.team}`, token); if (doc) member = { ...summary(doc, false), coachEmail: doc.data.coachEmail || '' }; }
       const coached = (await queryEqual('teams', 'coachUid', user.uid, token)).map((d) => summary(d, true));
@@ -125,28 +156,15 @@ export default async function handler(request, response) {
       const invites = email && !attrs.team ? (await queryArrayContains('teams', 'invitedEmails', email, token))
         .filter((d) => d.data.active !== false && !(d.data.members || []).some((m) => m.uid === user.uid))
         .map((d) => ({ code: d.id, name: d.data.name, coachEmail: d.data.coachEmail || '' })) : [];
-      return response.status(200).json({ member, coached, admin, all, invites });
+      return response.status(200).json({ member, coached, admin, all, invites, joined });
     }
 
     if (action === 'join') {
       if (tooMany(user.uid)) return response.status(429).json({ error: 'Too many tries. Wait a few minutes and try again.' });
       const code = cleanCode(body.code);
       if (!code) return response.status(400).json({ error: 'Enter the 8-character code from your coach, like K7QF-2MXD.' });
-      const attrs = (await readAttrs(user.uid, token)) || {};
-      if (attrs.team && attrs.team !== code) return response.status(409).json({ error: 'You are already on a team. Leave it first, then join the new one.' });
-      const done = await updateTeam(code, token, (team) => {
-        if (team.active === false) return { error: 'This team is not active right now. Ask your coach.' };
-        team.members = Array.isArray(team.members) ? team.members : [];
-        if (team.coachUid === user.uid) return { error: 'You are the coach of this team; you already have its package.' };
-        if (team.members.some((m) => m.uid === user.uid)) return { already: true };
-        if (team.members.length >= team.seats) return { error: 'This team is full. Ask your coach to free a seat.' };
-        team.members.push({ uid: user.uid, email: user.email, joinedAt: Date.now() });
-        // Joining uses up the player's invite, if they had one.
-        team.invitedEmails = (team.invitedEmails || []).filter((e) => e !== String(user.email || '').toLowerCase());
-        return {};
-      });
-      if (done.error) return response.status(400).json({ error: done.error });
-      await grant(user.uid, code, done.doc.data.plan, token);
+      const done = await joinTeam(user, code, token);
+      if (done.error) return response.status(done.status || 400).json({ error: done.error });
       return response.status(200).json({ ok: true, team: summary(done.doc, false) });
     }
 
@@ -174,7 +192,7 @@ export default async function handler(request, response) {
 
     if (action === 'invite' || action === 'uninvite') {
       // The coach (or an admin) adds a player's email to the team's invites, or takes it back. An
-      // invited player sees the team when they sign in with that email and joins with one click.
+      // invited player joins the team as soon as they sign in with that email.
       const code = cleanCode(body.code), email = String(body.email || '').trim().toLowerCase();
       if (!code) return response.status(400).json({ error: 'Missing team.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return response.status(400).json({ error: 'Enter the player’s email address.' });
