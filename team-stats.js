@@ -132,7 +132,7 @@ function inviteBox(teams, onChange) {
     } catch (error) { say(error.message); }
     add.disabled = false;
   });
-  box.append(el('p', { className: 'ts-hint' }, 'The player gets an invitation by email and sees your team when they sign in with that email. They can also join with your team code.'));
+  box.append(el('p', { className: 'ts-hint' }, 'The player gets an invitation by email and joins your team as soon as they sign in with that email. They can also join with your team code.'));
   if (active.length > 1) box.append(el('div', { className: 'field' }, el('label', { htmlFor: 'tsInviteTeam' }, 'Team'), teamPick));
   box.append(el('div', { className: 'field' }, el('label', { htmlFor: 'tsInviteEmail' }, 'Player email'), email), add, status);
   const pending = active.filter((t) => (t.invited || []).length);
