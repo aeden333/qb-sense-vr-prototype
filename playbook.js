@@ -14,6 +14,10 @@ function shallowRouteDepth(route,pixelsPerYard,editor){if(!isShallowRoute(route)
    Only the exact paths the Playbook menu made are repaired: a path drawn by hand always runs as drawn. */
 var MENU_SHAPES={swing:[[85,-20]],flat:[[70,-25]],wheel:[[55,-20],[75,-180]]};
 function routeWay(route){if(!route||!Array.isArray(route.p)||!route.p.length)return route;var m=/\b(swing|flat|wheel)[- ](left|right)\b/i.exec(String(route.n||''));if(!m)return route;var shape=MENU_SHAPES[m[1].toLowerCase()],want=m[2].toLowerCase()==='right'?1:-1,p=route.p,s=Math.sign(Number(p[0]&&p[0][0]));var menuMade=p.length===shape.length&&p.every(function(pt,k){return Array.isArray(pt)&&Math.abs(Number(pt[0]))===shape[k][0]&&Number(pt[1])===shape[k][1]&&Math.sign(Number(pt[0]))===s});if(menuMade&&s!==want)route.p=p.map(function(pt){return [-pt[0],pt[1]]});return route}
+/* The wheel: out wide to the sideline (the 3D drills keep it just inside it), then up
+   it. "way" is 1 for right, -1 for left. Wheels saved from the old, narrower menu shape are widened too. */
+function wheelPath(way){return [[50*way,-5],[130*way,-20],[190*way,-45],[205*way,-180]]}
+function wheelWide(route){if(!route||!Array.isArray(route.p)||route.p.length!==2||!/wheel/i.test(String(route.n||'')))return route;var a=route.p[0],b=route.p[1],s=Math.sign(Number(a&&a[0]));if(s&&Math.abs(a[0])===55&&a[1]===-20&&Number(b&&b[0])===75*s&&b[1]===-180)route.p=wheelPath(s);return route}
 /* Route menu presets in yards ([in, depth] from the receiver; "in" is toward the middle), the same shapes as
    the 3D drills, so a play drawn from the menu has realistic depths. Shallow and drag stay at 1.5 yards. */
 var PRESET_YARDS={slant:[[0,2.5],[10,12]],out:[[0,10],[-9,9.6]],comeback:[[0,13],[-2.5,10.5]],curl:[[0,12],[1.5,10.5]],dig:[[0,12],[24,12.5]],post:[[0,12],[6,18],[12,35]],corner:[[0,11],[-6,17],[-9,24]],seam:[[0.5,6],[1,40]],go:[[-0.5,6],[-1,40]],fade:[[-1.5,8],[-3,40]],sit:[[0,9],[0.5,8.5]],hitch:[[-0.6,6],[-0.6,5]],stick:[[0,5.5],[1,5]],sail:[[0,10],[-6,16],[-10,19]],cross:[[0,4],[6,9],[20,14],[35,15]],shallow:[[1,1.5],[30,1.5]],drag:[[1,1.5],[35,1.5]]};
@@ -25,7 +29,7 @@ function presetDepth(route){if(!route||!Array.isArray(route.p))return route;var 
 /* Stored depth "y" is positive behind the line. Plays saved with the back set to Behind QB or QB left/right
    before this was fixed stored it negative (in front of the line); this puts those backs back behind it. */
 function behindLine(route){if(route&&Number(route.y)<0)route.y=-Number(route.y);return route}
-function shallowPlaybook(data){if(data&&Array.isArray(data.plays))data.plays.forEach(function(play){if(Array.isArray(play.r))play.r.forEach(function(route){routeWay(route);behindLine(route);presetDepth(route);shallowRouteDepth(route,5,false)})});return data}
+function shallowPlaybook(data){if(data&&Array.isArray(data.plays))data.plays.forEach(function(play){if(Array.isArray(play.r))play.r.forEach(function(route){routeWay(route);wheelWide(route);behindLine(route);presetDepth(route);shallowRouteDepth(route,5,false)})});return data}
 function getTeamPlaybook(){try{var raw=localStorage.getItem('qbsense_team_playbook');if(!raw)return null;var data=JSON.parse(raw);if(!data||!Array.isArray(data.plays)||!data.plays.length)return null;return shallowPlaybook(data)}catch(e){return null}}
 function saveTeamPlaybook(data){localStorage.setItem('qbsense_team_playbook',JSON.stringify(shallowPlaybook(data)))}
 function clearTeamPlaybook(){localStorage.removeItem('qbsense_team_playbook')}

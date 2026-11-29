@@ -19,7 +19,7 @@ var ROUTE_KIND={Slant:'Q',Flat:'Q',Hitch:'Q',Go:'D',Clear:'D',Seam:'D',Post:'D',
 var ROUTE_SHAPES={};Object.keys(YARD_SHAPES).forEach(function(k){ROUTE_SHAPES[k]={p:YARD_SHAPES[k].map(function(pt){return [pt[0]*5,-pt[1]*5]}),c:ROUTE_KIND[k],oob:k==='Out'}});
 // Running back routes from his spot beside the quarterback, in yards [toward his side, upfield] (the 3D
 // drills' RB shapes), times five pixels.
-var RB_YARDS={Swing:[[2,0],[6,1],[10,3],[13,5]],Flat:[[2,1.5],[6,4],[11,5.5],[13,6]],Angle:[[2,1],[4,3],[1,7],[-3,10]],Wheel:[[2,0.5],[7,3],[10,8],[10.5,35]],Checkdown:[[0,2],[-0.5,6],[-1,7]]};
+var RB_YARDS={Swing:[[2,0],[6,1],[10,3],[13,5]],Flat:[[2,1.5],[6,4],[11,5.5],[13,6]],Angle:[[2,1],[4,3],[1,7],[-3,10]],Wheel:[[10,1],[26,4],[38,9],[41,36]],Checkdown:[[0,2],[-0.5,6],[-1,7]]};
 function rbPath(rb){var y=RB_YARDS[rb.n];return y?y.map(function(pt){return [pt[0]*5,-pt[1]*5]}):rb.p}
 // Routes by where the receivers line up. The core of each concept goes to the passing strength (the side
 // with more receivers), numbered from the outside in: s1 the widest, then s2, then s3. The backside runs

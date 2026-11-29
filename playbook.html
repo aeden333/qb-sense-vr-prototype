@@ -167,9 +167,9 @@ var x=side==='left'?70:side==='left-hash'?190:side==='middle-left'?220:side==='m
  // "-left" and "-right" routes go that way on the field, wherever the player lines up.
  else if(route==='flat-left')r.p=[[-70,-25]];
  else if(route==='flat-right')r.p=[[70,-25]];
- else if(route==='wheel')r.p=[[leftSide?-55:55,-20],[leftSide?-75:75,-180]];
- else if(route==='wheel-left')r.p=[[-55,-20],[-75,-180]];
- else if(route==='wheel-right')r.p=[[55,-20],[75,-180]];
+ else if(route==='wheel')r.p=wheelPath(leftSide?-1:1);
+ else if(route==='wheel-left')r.p=wheelPath(-1);
+ else if(route==='wheel-right')r.p=wheelPath(1);
  else if(route==='swing-left')r.p=[[-85,-20]];
  else if(route==='swing-right')r.p=[[85,-20]];
  // Any other name (from an import, an old play or a typed name) still gets a path, so the player runs
@@ -186,7 +186,7 @@ var x=side==='left'?70:side==='left-hash'?190:side==='middle-left'?220:side==='m
   else if(/screen|bubble|arrow/.test(name))r.p=[[way*70,-15]];
   else if(/angle|option|checkdown|check/.test(name))r.p=[[0,-20],[inward*25,-35]];
   else if(/swing/.test(name))r.p=[[way*85,-20]];
-  else if(/wheel/.test(name))r.p=[[way*55,-20],[way*75,-180]];
+  else if(/wheel/.test(name))r.p=wheelPath(way);
   else if(/post/.test(name))r.p=[[0,-170],[inward*120,-250]];
   else if(/corner/.test(name))r.p=[[0,-170],[inward*-70,-250]];
   else if(/dig|in\b/.test(name))r.p=[[0,-120],[inward*140,-120]];
