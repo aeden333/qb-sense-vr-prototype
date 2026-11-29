@@ -19,7 +19,11 @@ export const better = (a, b) => ((LEVEL[a] || 0) >= (LEVEL[b] || 0) ? a || 'none
 
 // A short-lived Google access token for the Firebase service account.
 export async function googleToken() {
-  const account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+  let account;
+  try { account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT); } catch (error) { account = null; }
+  if (!account || !account.private_key || !account.client_email) {
+    throw new Error('SERVICE_ACCOUNT_INVALID: FIREBASE_SERVICE_ACCOUNT must be the whole JSON key file (Firebase console > Project settings > Service accounts > Generate new private key)');
+  }
   const now = Math.floor(Date.now() / 1000);
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({

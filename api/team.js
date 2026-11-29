@@ -177,6 +177,9 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: 'Unknown action.' });
   } catch (error) {
     console.error('Team:', error.message);
+    if (/SERVICE_ACCOUNT_INVALID/.test(error.message)) {
+      return response.status(500).json({ error: 'Teams are not set up on the server yet: its Firebase key setting is not the key file. (Admin: see Team codes in the setup guide.)' });
+    }
     return response.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 }
