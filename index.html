@@ -428,20 +428,24 @@ if(location.hash==='#login'){showLoginTab();}
 </section>
 
 <section id="players" class="page">
-<div class="card"><h2>Player Overview</h2><p>Add players, track how often they train, review their scores and performance trends, and keep coach notes for each athlete.</p></div>
+<!-- Players without an account, kept on this device only (the drills' "player" menu saves to them).
+     Team players with accounts are in the Team stats card above (team-stats.js). Folded by default. -->
+<details class="card" id="localPlayers">
+<summary style="cursor:pointer;font-weight:800;font-size:16px">Players without an account (this device only)</summary>
+<p>For players who don't have a QB Sense account: track them on this device. Add them here, pick them in a drill's player menu, and keep coach notes. They're saved in this browser only and don't get the team's package. To give a player their own account and the team's package, use <b>Add a player</b> in Team stats instead.</p>
 <div class="stats" id="playerStats"></div>
 <div class="card">
-<h2>Add player</h2>
+<h2>Add a player to this device</h2>
 <div class="field"><label for="playerName">Player name</label><input id="playerName" placeholder="Example: Jordan Smith"></div>
 <div class="field"><label for="playerEmail">Player email</label><input id="playerEmail" placeholder="Example: jordan@example.com"></div>
 <div class="field"><label for="playerPosition">Position</label><select id="playerPosition">
 <option>Quarterback</option>
 </select></div>
 <div class="field"><label for="playerNotes">Coach notes</label><input id="playerNotes" placeholder="Example: Working on pocket presence and blitz recognition"></div>
-<button class="btn primary" onclick="addPlayer()">Add player</button>
+<button class="btn primary" onclick="addPlayer()">Add to this device</button>
 </div>
 <div class="card">
-<h2>Your players</h2>
+<h2>Players on this device</h2>
 <div id="playerList"></div>
 </div>
 <div class="card" id="sessionCard" style="display:none">
@@ -455,6 +459,7 @@ if(location.hash==='#login'){showLoginTab();}
 <button class="btn primary" onclick="logSession()">Save session</button>
 <button class="btn ghost" onclick="closeSessionForm()" style="color:var(--navy);border-color:var(--border)">Close</button>
 </div>
+</details>
 </section>
 
 <section id="playbook" class="page">
