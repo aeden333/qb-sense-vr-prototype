@@ -7,7 +7,7 @@
 <script>
 // Visitors who arrive here from a search result (Google listed this app page before) see the landing
 // page first. Links from the site itself, emails (?team=...) and Stripe (?checkout=...) are not affected.
-(function(){try{var r=document.referrer?new URL(document.referrer).hostname:'';if(!location.search&&!location.hash&&/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|brave|yandex|baidu)\./.test(r))location.replace('/');}catch(e){}})();
+(function(){try{var r=document.referrer?new URL(document.referrer).hostname:'';if(!location.search&&!location.hash&&/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|brave|yandex|baidu)\./.test(r))location.replace('/landing.html');}catch(e){}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QB Sense VR</title>
@@ -141,7 +141,7 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
     <div style="position:absolute;inset:0;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 2px,transparent 2px 90px);"></div>
     <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
       <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;">
-        <a class="qb-brand lg" href="/" aria-label="QB Sense VR home"><img src="/images/logo-mark.png" alt="" width="120" height="50"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
+        <a class="qb-brand lg" href="landing.html" aria-label="QB Sense VR home"><img src="/images/logo-mark.png" alt="" width="120" height="50"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
         <div style="font-size:10px;color:#9CA3AF;letter-spacing:.14em;text-transform:uppercase;">Train the read. Feel the pressure. Make the throw.</div>
       </div>
     </div>
