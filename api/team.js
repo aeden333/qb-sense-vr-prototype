@@ -9,6 +9,7 @@
 //   { action: 'join', code }                     a player joins a team (if it is active and not full)
 //   { action: 'leave' }                          a player leaves their team
 //   { action: 'remove', code, uid }              the coach (or an admin) frees a player's seat
+//   { action: 'invite' | 'uninvite', code, email } the coach invites a player by email (or takes it back)
 //   { action: 'playerStats', code, uid }         the coach (or an admin) reads one player's drill results
 //   { action: 'create', coachEmail, name, seats, plan }   admin: a new team for a coach who paid
 //   { action: 'end', code } / { action: 'reopen', code }  admin: the team stops (or restarts): every
@@ -17,7 +18,7 @@
 //   { action: 'delete', code }                   admin: delete an ended team with no players
 import crypto from 'node:crypto';
 import { ADMIN_UIDS, PLANS, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
-  getDoc, createDoc, replaceDoc, deleteDoc, listDocs, queryEqual } from './_firebase.js';
+  getDoc, createDoc, replaceDoc, deleteDoc, listDocs, queryEqual, queryArrayContains } from './_firebase.js';
 
 // Codes: 8 letters and digits in two groups (no 0/O or 1/I), e.g. "K7QF-2MXD".
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -43,7 +44,8 @@ function tooMany(uid) {
 const summary = (doc, full) => {
   const t = doc.data, members = Array.isArray(t.members) ? t.members : [];
   const out = { code: doc.id, name: t.name, plan: t.plan, seats: t.seats, used: members.length, active: t.active !== false };
-  if (full) Object.assign(out, { coachEmail: t.coachEmail, members: members.map((m) => ({ uid: m.uid, email: m.email, joinedAt: m.joinedAt })) });
+  if (full) Object.assign(out, { coachEmail: t.coachEmail, members: members.map((m) => ({ uid: m.uid, email: m.email, joinedAt: m.joinedAt })),
+    invited: Array.isArray(t.invitedEmails) ? t.invitedEmails : [] });
   return out;
 };
 
@@ -87,7 +89,12 @@ export default async function handler(request, response) {
       if (attrs.team) { const doc = await getDoc(`teams/${attrs.team}`, token); if (doc) member = { ...summary(doc, false), coachEmail: doc.data.coachEmail || '' }; }
       const coached = (await queryEqual('teams', 'coachUid', user.uid, token)).map((d) => summary(d, true));
       const all = admin ? (await listDocs('teams', token)).map((d) => summary(d, true)) : null;
-      return response.status(200).json({ member, coached, admin, all });
+      // Teams whose coach invited this account's email, so the player can join with one click.
+      const email = String(user.email || '').toLowerCase();
+      const invites = email && !attrs.team ? (await queryArrayContains('teams', 'invitedEmails', email, token))
+        .filter((d) => d.data.active !== false && !(d.data.members || []).some((m) => m.uid === user.uid))
+        .map((d) => ({ code: d.id, name: d.data.name, coachEmail: d.data.coachEmail || '' })) : [];
+      return response.status(200).json({ member, coached, admin, all, invites });
     }
 
     if (action === 'join') {
@@ -103,6 +110,8 @@ export default async function handler(request, response) {
         if (team.members.some((m) => m.uid === user.uid)) return { already: true };
         if (team.members.length >= team.seats) return { error: 'This team is full. Ask your coach to free a seat.' };
         team.members.push({ uid: user.uid, email: user.email, joinedAt: Date.now() });
+        // Joining uses up the player's invite, if they had one.
+        team.invitedEmails = (team.invitedEmails || []).filter((e) => e !== String(user.email || '').toLowerCase());
         return {};
       });
       if (done.error) return response.status(400).json({ error: done.error });
@@ -130,6 +139,28 @@ export default async function handler(request, response) {
       if (done.error) return response.status(403).json({ error: done.error });
       await revoke(uid, code, token);
       return response.status(200).json({ ok: true });
+    }
+
+    if (action === 'invite' || action === 'uninvite') {
+      // The coach (or an admin) adds a player's email to the team's invites, or takes it back. An
+      // invited player sees the team when they sign in with that email and joins with one click.
+      const code = cleanCode(body.code), email = String(body.email || '').trim().toLowerCase();
+      if (!code) return response.status(400).json({ error: 'Missing team.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return response.status(400).json({ error: 'Enter the player’s email address.' });
+      const done = await updateTeam(code, token, (team) => {
+        if (team.coachUid !== user.uid && !admin) return { error: 'Only the coach can invite players.' };
+        team.invitedEmails = Array.isArray(team.invitedEmails) ? team.invitedEmails : [];
+        if (action === 'uninvite') { team.invitedEmails = team.invitedEmails.filter((e) => e !== email); return {}; }
+        if (team.active === false) return { error: 'This team is not active right now.' };
+        if ((team.members || []).some((m) => String(m.email || '').toLowerCase() === email)) return { error: 'That player is already on your team.' };
+        if (!team.invitedEmails.includes(email)) {
+          if (team.invitedEmails.length >= Math.max(10, team.seats * 2)) return { error: 'Too many open invites. Remove some first.' };
+          team.invitedEmails.push(email);
+        }
+        return {};
+      });
+      if (done.error) return response.status(400).json({ error: done.error });
+      return response.status(200).json({ ok: true, code, name: done.doc.data.name });
     }
 
     if (action === 'playerStats') {

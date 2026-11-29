@@ -163,6 +163,15 @@ export async function listDocs(collection, token) {
   } while (page);
   return out;
 }
+// Documents whose array "field" contains "value".
+export async function queryArrayContains(collection, field, value, token) {
+  const result = await fetch(`${DOCS}:runQuery`, {
+    method: 'POST', headers: auth(token),
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op: 'ARRAY_CONTAINS', value: toValue(value) } } } }),
+  });
+  if (!result.ok) throw new Error(`Searching ${collection} failed (${result.status})`);
+  return (await result.json()).filter((row) => row.document).map((row) => docOf(row.document));
+}
 export async function queryEqual(collection, field, value, token) {
   const result = await fetch(`${DOCS}:runQuery`, {
     method: 'POST', headers: auth(token),

@@ -96,6 +96,62 @@ function statsView(results) {
     el('details', { className: 'ts-more' }, el('summary', {}, 'Recent sessions'), recentList));
 }
 
+// The invitation, written for the coach's own email app (QB Sense does not send email itself).
+function inviteMail(team, email) {
+  const link = `https://qbsense.com/index.html?team=${encodeURIComponent(team.code)}#pricing`;
+  const subject = `Join ${team.name} on QB Sense`;
+  const body = `Hi,\n\nI've added you to ${team.name} on QB Sense, the quarterback training app.\n\n`
+    + `1. Open ${link}\n2. Create an account (or sign in) with this email address: ${email}\n`
+    + `3. Under Coach & Team, click Join team. (Or enter the team code ${team.code}.)\n\n`
+    + `Your account gets the team's package on any device, and I'll be able to see your drill stats.\n\nSee you on the field`;
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+// Add a player by email: the invite is saved on the team (the player sees it when they sign in with that
+// email and joins with one click) and the coach's email app opens with the invitation ready to send.
+function inviteBox(teams, onChange) {
+  const active = teams.filter((t) => t.active);
+  const box = el('div', { className: 'ts-invite' }, el('h3', {}, 'Add a player'));
+  if (!active.length) { box.append(el('p', { className: 'ts-hint' }, 'Your team is not active right now.')); return box; }
+  const teamPick = el('select', { id: 'tsInviteTeam' }, ...active.map((t) => el('option', { value: t.code }, t.name)));
+  const email = el('input', { id: 'tsInviteEmail', type: 'email', placeholder: 'player@email.com', autocomplete: 'off' });
+  const status = el('p', { role: 'status', className: 'ts-hint' });
+  const say = (text, ok) => { status.textContent = text; status.style.color = ok ? '#14532D' : '#B91C1C'; };
+  const teamOf = () => active.find((t) => t.code === teamPick.value) || active[0];
+  const add = el('button', { type: 'button', className: 'btn primary', textContent: 'Add player' });
+  add.addEventListener('click', async () => {
+    const team = teamOf(), address = email.value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { say('Enter the player’s email address.'); return; }
+    add.disabled = true; say('Adding…', true);
+    try {
+      await call({ action: 'invite', code: team.code, email: address });
+      say(`Invite saved. Your email app opens with the invitation to ${address}; press Send there.`, true);
+      email.value = '';
+      location.href = inviteMail(team, address);
+      onChange();
+    } catch (error) { say(error.message); }
+    add.disabled = false;
+  });
+  box.append(el('p', { className: 'ts-hint' }, 'The player gets an invitation by email (sent from your email app) and sees your team when they sign in with that email. They can also join with your team code.'));
+  if (active.length > 1) box.append(el('div', { className: 'field' }, el('label', { htmlFor: 'tsInviteTeam' }, 'Team'), teamPick));
+  box.append(el('div', { className: 'field' }, el('label', { htmlFor: 'tsInviteEmail' }, 'Player email'), email), add, status);
+  const pending = active.filter((t) => (t.invited || []).length);
+  if (pending.length) {
+    const list = el('ul', { className: 'ts-recent' });
+    pending.forEach((t) => t.invited.forEach((address) => {
+      const again = el('button', { type: 'button', className: 'btn', textContent: 'Email again' });
+      again.addEventListener('click', () => { location.href = inviteMail(t, address); });
+      const remove = el('button', { type: 'button', className: 'btn', textContent: 'Remove' });
+      remove.addEventListener('click', async () => {
+        try { await call({ action: 'uninvite', code: t.code, email: address }); onChange(); } catch (error) { say(error.message); }
+      });
+      list.append(el('li', {}, `${address}${active.length > 1 ? ` (${t.name})` : ''} · waiting to join `, again, ' ', remove));
+    }));
+    box.append(el('details', { className: 'ts-more' }, el('summary', {}, `Invited, not joined yet (${pending.reduce((n, t) => n + t.invited.length, 0)})`), list));
+  }
+  return box;
+}
+
 const card = el('div', { id: 'teamStatsCard', className: 'card' });
 async function render() {
   const user = auth.currentUser;
@@ -122,7 +178,8 @@ async function render() {
     catch (error) { view.replaceChildren(el('p', { style: 'color:#B91C1C' }, error.message)); }
   });
   card.replaceChildren(el('h2', {}, 'Team stats'),
-    el('div', { className: 'field' }, el('label', { htmlFor: 'teamStatsPlayer' }, 'Player'), select), view);
+    el('div', { className: 'field' }, el('label', { htmlFor: 'teamStatsPlayer' }, 'Player'), select), view,
+    inviteBox(teams, () => render()));
   card.hidden = false;
 }
 
@@ -139,7 +196,9 @@ function start() {
 #teamStatsCard .ts-more{margin-top:8px}#teamStatsCard summary{cursor:pointer;font-weight:800}
 #teamStatsCard .ts-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
 #teamStatsCard .ts-table th,#teamStatsCard .ts-table td{text-align:left;padding:6px 8px;border-bottom:1px solid #F1F5F9}
-#teamStatsCard .ts-recent{padding-left:18px;font-size:13px}#teamStatsCard .ts-hint{color:#64748B}` }));
+#teamStatsCard .ts-recent{padding-left:18px;font-size:13px}#teamStatsCard .ts-hint{color:#64748B}
+#teamStatsCard .ts-invite{margin-top:18px;padding-top:14px;border-top:1px solid #E5E7EB}#teamStatsCard .ts-recent li{margin:6px 0}
+#teamStatsCard .ts-recent .btn{padding:4px 10px;font-size:12px}` }));
   card.hidden = true;
   players.prepend(card);
   onAuthStateChanged(auth, () => render());

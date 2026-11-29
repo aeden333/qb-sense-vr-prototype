@@ -45,12 +45,33 @@ const status = el('p', { role: 'status' });
 const say = (text, ok) => { status.textContent = text; status.style.color = ok ? '#14532D' : '#B91C1C'; };
 const button = (text, onClick, primary) => { const b = el('button', { type: 'button', className: primary ? 'btn primary' : 'btn', textContent: text }); b.addEventListener('click', onClick); return b; };
 
+// A team code from an invitation link (?team=CODE), kept for this visit so it survives signing up.
+const linkCode = (() => {
+  const code = new URLSearchParams(location.search).get('team');
+  if (code && /^[A-Za-z0-9-]{8,9}$/.test(code)) sessionStorage.setItem('qbsense_team_code', code.toUpperCase());
+  return sessionStorage.getItem('qbsense_team_code') || '';
+})();
+
+// Invitations from coaches who added this account's email: join with one click.
+function inviteBoxes(invites) {
+  return invites.map((invite) => {
+    const join = button(`Join ${invite.name}`, async () => {
+      join.disabled = true; say('Joining…', true);
+      try { await call({ action: 'join', code: invite.code }); sessionStorage.removeItem('qbsense_team_code'); say(`You joined ${invite.name}. Unlocking your package…`, true); await refreshAccount(); }
+      catch (error) { say(error.message); join.disabled = false; }
+    }, true);
+    return el('div', { className: 'team-invite' }, el('h3', {}, 'You’re invited'),
+      el('p', {}, invite.coachEmail ? `${invite.coachEmail} added you to ` : 'You were added to ', el('b', {}, invite.name),
+        '. Join to get the team’s package on your account; your coach will be able to see your drill stats.'), join);
+  });
+}
+
 function joinBox() {
-  const input = el('input', { id: 'teamCode', placeholder: 'Example: K7QF-2MXD', maxLength: 12, autocomplete: 'off' });
+  const input = el('input', { id: 'teamCode', placeholder: 'Example: K7QF-2MXD', maxLength: 12, autocomplete: 'off', value: linkCode });
   input.style.textTransform = 'uppercase';
   const join = button('Join team', async () => {
     join.disabled = true; say('Joining…', true);
-    try { const r = await call({ action: 'join', code: input.value }); say(`You joined ${r.team.name}. Unlocking your package…`, true); await refreshAccount(); }
+    try { const r = await call({ action: 'join', code: input.value }); sessionStorage.removeItem('qbsense_team_code'); say(`You joined ${r.team.name}. Unlocking your package…`, true); await refreshAccount(); }
     catch (error) { say(error.message); join.disabled = false; }
   }, true);
   return [el('h3', {}, 'Join your team'),
@@ -154,7 +175,7 @@ function showBadge(data) {
 async function render() {
   const user = auth.currentUser;
   card.replaceChildren(el('h2', {}, 'Coach & Team'));
-  if (!user) { card.append(el('p', {}, 'Sign in to join your team with the code from your coach.')); return; }
+  if (!user) { card.append(el('p', {}, linkCode ? `You were invited to a team (code ${linkCode}). Create an account or log in with the email your coach used, then come back here to join.` : 'Sign in to join your team with the code from your coach.')); return; }
   card.append(el('p', {}, 'Loading your team…'));
   let data;
   try { data = await call({ action: 'status' }); }
@@ -164,7 +185,7 @@ async function render() {
   // A coach is shown as the coach of the team, not as one of its players.
   if (data.member &&!data.coached.some((t) => t.code === data.member.code)) card.append(...memberBox(data.member));
   data.coached.forEach((t) => card.append(...coachBox(t)));
-  if (!data.member && !data.coached.length) card.append(...joinBox());
+  if (!data.member && !data.coached.length) card.append(...inviteBoxes(data.invites || []), ...joinBox());
   if (data.admin) card.append(...adminBox(data.all || []));
   card.append(status);
 }
