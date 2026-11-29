@@ -58,7 +58,7 @@
 <body>
 <div id="info" class="panel">
   <b id="title"></b>
-  <div>Drag the mouse (or use the ← → ↑ ↓ arrows) to look around.</div>
+  <div>Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag.</div>
   <div class="setting">Your height: <input id="height" type="range" min="160" max="205" value="185"> <span id="heightText">185 cm</span></div>
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
   <div id="answer" hidden></div>
@@ -546,12 +546,35 @@ $('view').onclick = toggleView;
 $('labels').onclick = toggleLabels;
 $('reveal').onclick = () => { $('answer').hidden = !$('answer').hidden; $('reveal').classList.toggle('on', !$('answer').hidden); };
 
+// Looking around. With a mouse the view follows the cursor, no clicking: the cursor's spot across
+// the screen is where the quarterback looks, from the left sideline (far left) to the right sideline
+// (far right), and up or down to look deeper or shorter. Touch and pen still drag to look.
+const AIM_YAW = 1.35, AIM_UP = 0.3, AIM_DOWN = 0.5;
+function aimAt(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const u = THREE.MathUtils.clamp((clientX - rect.left) / rect.width, 0, 1);
+  const v = THREE.MathUtils.clamp((clientY - rect.top) / rect.height, 0, 1);
+  yaw = (0.5 - u) * 2 * AIM_YAW;
+  pitch = THREE.MathUtils.clamp(-0.08 + (0.5 - v) * (v < 0.5 ? AIM_UP : AIM_DOWN) * 2, -0.6, 0.35);
+  refresh();
+}
 let drag = null;
-renderer.domElement.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId);
+});
 renderer.domElement.addEventListener('pointerup', () => { drag = null; });
 renderer.domElement.addEventListener('pointercancel', () => { drag = null; });
+// The cursor is followed anywhere over the page (the play card and scoreboard sit on top of the
+// field), except over buttons, menus and text boxes.
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || topView) return;
+  if (e.target && e.target.closest && e.target.closest('button, select, input, textarea, a, label')) return;
+  aimAt(e.clientX, e.clientY);
+});
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!drag || topView) return;
+  if (topView || e.pointerType === 'mouse') return;
+  if (!drag) return;
   look((e.clientX - drag[0]) * 0.004, (e.clientY - drag[1]) * 0.003);
   drag = [e.clientX, e.clientY];
 });
