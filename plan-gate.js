@@ -17,7 +17,7 @@ import { getAuth, getIdTokenResult } from 'https://www.gstatic.com/firebasejs/13
 // counts, and everyone can use every drill and feature. true = packages are on and locked as above.
 // When turning packages back on, also set PAYMENTS_ON in pricing-checkout.js and PACKAGES_ON in
 // api/convert-play.js, and reactivate the Stripe payment links.
-const PACKAGES_ON = false;
+const PACKAGES_ON = true;
 
 // Admin accounts: full access (the All-Pro package) without paying. These are Firebase user IDs (Firebase
 // console > Authentication > Users > User UID), not emails. Keep the same list in api/convert-play.js.

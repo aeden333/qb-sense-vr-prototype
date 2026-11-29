@@ -2,17 +2,17 @@
 'use strict';
 // The Stripe customer portal login link (Stripe dashboard: Settings > Billing > Customer portal).
 // Players sign in there with their email to switch or cancel their package.
-var PORTAL_LINK='https://billing.stripe.com/p/login/test_5kQbJ3ajUdYX78yf8g7EQ00';
+var PORTAL_LINK='https://billing.stripe.com/p/login/00wcMYf6m0of0Vidijdwc00';
 // The pause switch for checkout. false = checkout is paused: plans can be browsed but not bought, and
 // everything on the site is open while packages are paused (see PACKAGES_ON in plan-gate.js).
-var PAYMENTS_ON=false;
+var PAYMENTS_ON=true;
 var PAUSED_TEXT='Checkout is paused for now. Every drill and feature is free to use while packages are paused.';
 // Shown to admin accounts (ADMIN_UIDS in plan-gate.js), which have full access without paying.
 var ADMIN_TEXT='Admin account: you have full access to everything (All-Pro). No package or payment needed.';
 function inject(){
 var pricing=document.getElementById('pricing');
 if(!pricing||document.getElementById('checkoutCard'))return;
-var plans={starter:{name:'Rookie',price:20,link:'https://buy.stripe.com/test_fZu5kFgIi1cbcsS5xG7EQ03',yearPrice:200,yearLink:'https://buy.stripe.com/test_9B6fZjeAa7AzgJ89NW7EQ06'},pro:{name:'Varsity',price:30,link:'https://buy.stripe.com/test_eVq9AV3Vw1cbeB01hq7EQ04',yearPrice:300,yearLink:'https://buy.stripe.com/test_fZudRb77IdYX50q5xG7EQ07'},team:{name:'All-Pro',price:75,link:'https://buy.stripe.com/test_8x214p8bM2gfakK1hq7EQ05',comingSoon:true}};
+var plans={starter:{name:'Rookie',price:20,link:'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03',yearPrice:200,yearLink:'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04'},pro:{name:'Varsity',price:30,link:'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05',yearPrice:300,yearLink:'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06'},team:{name:'All-Pro',price:75,link:'',comingSoon:true}};
 // Packages that cannot be bought yet. All-Pro includes VR headset training and rental, which have not
 // launched: it stays visible with "Coming soon" and no way to buy it. Remove comingSoon when VR launches
 // (and reactivate its Stripe payment link, which stays deactivated until then).
@@ -39,7 +39,7 @@ function update(){
 details.replaceChildren();
 var selected=plans[plan.value];
 if(selected&&selected.comingSoon){total.textContent=selected.name+' is coming soon, with VR training.';status.textContent='All-Pro cannot be bought yet. Choose Rookie or Varsity.';button.disabled=true;return;}
-if(!selected){total.textContent='Select a plan to see your price.';status.textContent=PAYMENTS_ON?'Choose a software plan to continue to Stripe test checkout.':PAUSED_TEXT;button.disabled=true;return;}
+if(!selected){total.textContent='Select a plan to see your price.';status.textContent=PAYMENTS_ON?'Choose a software plan to continue to secure checkout.':PAUSED_TEXT;button.disabled=true;return;}
 var source=sources[plan.value];
 if(source){
 var heading=document.createElement('h3');heading.textContent=selected.name+' — existing plan details';details.appendChild(heading);
@@ -51,7 +51,7 @@ var pick=choice(selected);
 total.textContent=selected.name+' — $'+pick.price+'/'+pick.period+pick.note+', software only. No headset or vest included.';
 if(!PAYMENTS_ON){button.disabled=true;status.textContent=PAUSED_TEXT;return;}
 button.disabled=!pick.link;
-status.textContent=pick.link?'Test mode: you will see the Stripe test checkout. No real payment is taken.':'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
+status.textContent=pick.link?'You will go to Stripe’s secure checkout to pay.':'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
 }
 plan.addEventListener('change',update);billing.addEventListener('change',update);
 // The checkout carries the player's account id, so the webhook (api/stripe-webhook.js) can put the

@@ -12,7 +12,7 @@ const ADMIN_UIDS = new Set(['cWFX3I95tQWpMtypBirblOtLSBg1', 'NFqR0Qul43bOG2xFbk5
 const PLAYBOOK_PLANS = new Set(['starter', 'pro', 'team']);
 // The pause switch. false = packages are paused: every signed-in user can use AI conversion.
 // Turn it back on together with PACKAGES_ON in plan-gate.js and PAYMENTS_ON in pricing-checkout.js.
-const PACKAGES_ON = false;
+const PACKAGES_ON = true;
 
 async function verifyUser(request) {
   const header = request.headers?.authorization || '';
