@@ -19,6 +19,13 @@ import { getAuth, getIdTokenResult } from 'https://www.gstatic.com/firebasejs/13
 // api/convert-play.js, and reactivate the Stripe payment links.
 const PACKAGES_ON = false;
 
+// Admin accounts: full access (the All-Pro package) without paying. These are Firebase user IDs (Firebase
+// console > Authentication > Users > User UID), not emails. Keep the same list in api/convert-play.js.
+const ADMIN_UIDS = new Set([
+  'cWFX3I95tQWpMtypBirblOtLSBg1', // Aeden
+  'NFqR0Qul43bOG2xFbk57ZIBiBrg2', // Rron
+]);
+
 const LEVEL = { none: 0, starter: 1, pro: 2, team: 3 };
 // The account keeps the original codes (starter, pro, team); these are the names players see.
 const NAMES = { none: 'No package', starter: 'Rookie', pro: 'Varsity', team: 'All-Pro' };
@@ -253,7 +260,7 @@ function homeGate(plan, uid) {
 }
 
 function apply(plan, user) {
-  window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan } : { uid: null, email: '', plan };
+  window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan, admin: ADMIN_UIDS.has(user.uid) } : { uid: null, email: '', plan };
   document.documentElement.dataset.plan = plan;
   if (isHome) homeGate(plan, user && user.uid);
   else drillPageGate(plan, user && user.uid);
@@ -264,6 +271,7 @@ async function readPlan(force) {
   await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) return { plan: 'none', user: null };
+  if (ADMIN_UIDS.has(user.uid)) return { plan: 'team', user };
   const token = await getIdTokenResult(user, force);
   const plan = LEVEL[token.claims.plan] ? token.claims.plan : 'none';
   return { plan, user };
@@ -274,7 +282,7 @@ async function start() {
     // Paused: lock nothing. The account is still reported, for the quote form and checkout.
     await auth.authStateReady();
     const user = auth.currentUser;
-    window.qbAccount = { uid: user ? user.uid : null, email: user ? user.email || '' : '', plan: 'none', paused: true };
+    window.qbAccount = { uid: user ? user.uid : null, email: user ? user.email || '' : '', plan: 'none', paused: true, admin: Boolean(user && ADMIN_UIDS.has(user.uid)) };
     document.documentElement.dataset.plan = 'paused';
     window.dispatchEvent(new CustomEvent('qbplan', { detail: window.qbAccount }));
     return;

@@ -166,3 +166,11 @@ hello@qbsense.com:
 3. Stripe dashboard > Subscriptions > their subscription > **Cancel immediately**. The webhook then removes
    the package from their account.
 4. Reply to confirm. Refunds usually reach the card in 5 to 10 days.
+
+## Admin accounts (full access without paying)
+
+Aeden's and Rron's accounts always have the All-Pro package, with no subscription, even when packages are
+on. The list is `ADMIN_UIDS` in `plan-gate.js` (the pages) and in `api/convert-play.js` (AI conversion);
+keep both the same. Each entry is a Firebase **User UID** (Firebase console > Authentication > Users),
+not an email. To add or remove an admin, edit both lists and push. Admins see an "Admin account" note in
+the checkout instead of a buy button or "Manage subscription".

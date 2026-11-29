@@ -7,6 +7,8 @@ var PORTAL_LINK='https://billing.stripe.com/p/login/test_5kQbJ3ajUdYX78yf8g7EQ00
 // everything on the site is open while packages are paused (see PACKAGES_ON in plan-gate.js).
 var PAYMENTS_ON=false;
 var PAUSED_TEXT='Checkout is paused for now. Every drill and feature is free to use while packages are paused.';
+// Shown to admin accounts (ADMIN_UIDS in plan-gate.js), which have full access without paying.
+var ADMIN_TEXT='Admin account: you have full access to everything (All-Pro). No package or payment needed.';
 function inject(){
 var pricing=document.getElementById('pricing');
 if(!pricing||document.getElementById('checkoutCard'))return;
@@ -60,6 +62,7 @@ var selected=plans[plan.value];if(!selected||!selected.link||selected.comingSoon
 if(!PAYMENTS_ON){status.textContent=PAUSED_TEXT;return;}
 var account=window.qbAccount;
 if(!account||!account.uid){status.textContent='Sign in before choosing a package.';return;}
+if(account.admin){status.textContent=ADMIN_TEXT;return;}
 if(account.plan&&account.plan!=='none'){
 status.textContent='You already have a package. To change or cancel it, use Manage subscription.';
 if(PORTAL_LINK)window.location.assign(PORTAL_LINK);
@@ -77,11 +80,14 @@ window.location.assign(url.href);
 function showManage(){
 var account=window.qbAccount;
 var manage=card.querySelector('#manageSubscription');
+var admin=Boolean(account&&account.admin);
 var paying=account&&account.plan&&account.plan!=='none';
-if(!paying){if(manage)manage.remove();return;}
+if(!paying&&!admin){if(manage)manage.remove();return;}
 if(manage)return;
 manage=document.createElement('p');manage.id='manageSubscription';
-if(PORTAL_LINK){var a=document.createElement('a');a.href=PORTAL_LINK;a.textContent='Manage subscription (change or cancel your package)';a.rel='noopener';manage.appendChild(a);}
+// Admin accounts have full access without a subscription, so there is nothing to manage.
+if(admin){manage.textContent=ADMIN_TEXT;manage.style.fontWeight='700';button.disabled=true;}
+else if(PORTAL_LINK){var a=document.createElement('a');a.href=PORTAL_LINK;a.textContent='Manage subscription (change or cancel your package)';a.rel='noopener';manage.appendChild(a);}
 else manage.textContent='To change or cancel your package, contact support.';
 card.insertBefore(manage,button);
 }

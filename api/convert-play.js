@@ -7,6 +7,8 @@ const recent = new Map();
 
 // Packages that include playbook uploads (and so AI conversion). The package is saved on the account
 // by api/stripe-webhook.js.
+// Admin accounts: Firebase user IDs with full access without paying (keep in step with plan-gate.js).
+const ADMIN_UIDS = new Set(['cWFX3I95tQWpMtypBirblOtLSBg1', 'NFqR0Qul43bOG2xFbk57ZIBiBrg2']);
 const PLAYBOOK_PLANS = new Set(['starter', 'pro', 'team']);
 // The pause switch. false = packages are paused: every signed-in user can use AI conversion.
 // Turn it back on together with PACKAGES_ON in plan-gate.js and PAYMENTS_ON in pricing-checkout.js.
@@ -30,6 +32,8 @@ async function verifyUser(request) {
   } catch (error) {
     plan = 'none';
   }
+  // Admin accounts (the same list as ADMIN_UIDS in plan-gate.js) have full access without paying.
+  if (ADMIN_UIDS.has(user.localId)) plan = 'team';
   return { id: user.localId, plan };
 }
 
