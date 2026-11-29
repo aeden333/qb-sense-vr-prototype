@@ -19,7 +19,7 @@ var ROUTE_KIND={Slant:'Q',Flat:'Q',Hitch:'Q',Go:'D',Clear:'D',Seam:'D',Post:'D',
 var ROUTE_SHAPES={};Object.keys(YARD_SHAPES).forEach(function(k){ROUTE_SHAPES[k]={p:YARD_SHAPES[k].map(function(pt){return [pt[0]*5,-pt[1]*5]}),c:ROUTE_KIND[k],oob:k==='Out'}});
 // Running back routes from his spot beside the quarterback, in yards [toward his side, upfield] (the 3D
 // drills' RB shapes), times five pixels.
-var RB_YARDS={Swing:[[2,0],[6,1],[10,3],[13,5]],Flat:[[2,1.5],[6,4],[11,5.5],[13,6]],Angle:[[2,1],[4,3],[1,7],[-3,10]],Wheel:[[10,1],[26,4],[38,9],[41,36]],Checkdown:[[0,2],[-0.5,6],[-1,7]]};
+var RB_YARDS={Swing:[[2,0],[6,1],[10,3],[13,5]],Flat:[[2,1.5],[6,4],[11,5.5],[13,6]],Angle:[[2,1],[4,3],[1,7],[-3,10]],Wheel:[[3,1],[10,4],[16,9],[20,36]],Checkdown:[[0,2],[-0.5,6],[-1,7]]};
 function rbPath(rb){var y=RB_YARDS[rb.n];return y?y.map(function(pt){return [pt[0]*5,-pt[1]*5]}):rb.p}
 // Routes by where the receivers line up. The core of each concept goes to the passing strength (the side
 // with more receivers), numbered from the outside in: s1 the widest, then s2, then s3. The backside runs
@@ -57,7 +57,7 @@ var READS={
 'China':['s2','s3','s1','wsolo','win','wout','rb'],
 'Shallow Cross':['s3','s2','s1','wsolo','win','wout','rb']
 };
-function shapeRoute(name,slot,role){var x=slot.x,t=ROUTE_SHAPES[name]||ROUTE_SHAPES.Slant,inward=x<320?1:-1;return {n:name,x:x,y:slot.y||0,p:t.p.map(function(pt){return [Math.max(40-x,Math.min(600-x,pt[0]*inward)),pt[1]]}),c:t.c,oob:!!t.oob,role:role}}
+function shapeRoute(name,slot,role){var x=slot.x,t=ROUTE_SHAPES[name]||ROUTE_SHAPES.Slant,inward=x<320?1:-1,k=typeof ROUTE_SIDE_SCALE==='number'?ROUTE_SIDE_SCALE:1;return {n:name,x:x,y:slot.y||0,p:t.p.map(function(pt){return [Math.max((40-x)/k,Math.min((600-x)/k,pt[0]*inward)),pt[1]]}),c:t.c,oob:!!t.oob,role:role}}
 // The receivers of a formation with their routes and roles.
 function layoutRoutes(conceptName,slots){var L=LAYOUT[conceptName]||LAYOUT.Slants;var left=slots.filter(function(s){return s.x<320}).sort(function(a,b){return a.x-b.x}),right=slots.filter(function(s){return s.x>=320}).sort(function(a,b){return b.x-a.x});var strongRight=right.length>left.length||(right.length===left.length&&Math.random()<.5);var strong=strongRight?right:left,weak=strongRight?left:right,out=[];strong.forEach(function(s,i){out.push(i<L.strong.length?shapeRoute(L.strong[i],s,'s'+(i+1)):shapeRoute(L.in,s,'win'))});if(weak.length===1)out.push(shapeRoute(L.solo,weak[0],'wsolo'));else weak.forEach(function(s,i){out.push(shapeRoute(i===0?L.out:L.in,s,i===0?'wout':'win'))});out.strongRight=strongRight;out.strongCount=strong.length;return out}
 // The back lines up away from a three-receiver side, so his release does not double the concept's routes.

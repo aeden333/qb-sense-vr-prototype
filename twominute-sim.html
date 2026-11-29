@@ -241,7 +241,7 @@ function dot(x,y,l){
 g.fillStyle='#DC2626';g.beginPath();g.arc(x,y,11,0,7);g.fill();
 if(l){g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText(l,x,y+4)}
 }
-function pts(i){var R=st.play.r[i],a=[[R.x,LOSY+R.y]];for(var k=0;k<R.p.length;k++){a.push([R.x+R.p[k][0],Math.max(10,LOSY+R.y+R.p[k][1])])}return a}
+function pts(i){var R=st.play.r[i],a=[[R.x,LOSY+R.y]];for(var k=0;k<R.p.length;k++){a.push([sideX(R.x,R.p[k][0]),Math.max(10,LOSY+R.y+R.p[k][1])])}return a}
 function rpos(i,p){
 var a=pts(i),L=0,s=[];
 for(var k=1;k<a.length;k++){var d=Math.hypot(a[k][0]-a[k-1][0],a[k][1]-a[k-1][1]);s.push(d);L+=d}
