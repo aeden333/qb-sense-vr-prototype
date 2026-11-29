@@ -153,17 +153,10 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </main>
 <script src="playbook.js"></script>
 <script src="play-calls.js"></script>
+<script src="route-layout.js"></script>
 <script>
 var cv=document.getElementById('c'),g=cv.getContext('2d');
-var W=640,H=440,LOSY=250,PX=5,QBX=320,QBY=312,SL=6,SR=634;
-var FORMATIONS=[
-{name:'2x2',wr3:[{x:90},{x:190},{x:450}],wr4:[{x:90},{x:190},{x:450},{x:550}]},
-{name:'Trips Right',wr3:[{x:90},{x:410},{x:450}],wr4:[{x:90},{x:410},{x:450},{x:550}]},
-{name:'Trips Left',wr3:[{x:130},{x:190},{x:450}],wr4:[{x:130},{x:190},{x:450},{x:550}]},
-{name:'Bunch Right',wr3:[{x:400},{x:430},{x:550}],wr4:[{x:400},{x:430},{x:460},{x:550}]},
-{name:'Bunch Left',wr3:[{x:90},{x:180},{x:210}],wr4:[{x:90},{x:180},{x:210},{x:240}]},
-{name:'Empty',wr3:[{x:70},{x:170},{x:470}],wr4:[{x:70},{x:170},{x:300},{x:470}]}
-];
+var W=640,H=440,LOSY=250,PX=5,QBX=320,QBY=280,SL=6,SR=634;
 
 var CONCEPTS=[
 {name:'Slants',wr3:[{n:'Slant',p:[[0,-25],[60,-85]],c:'Q'},{n:'Slant',p:[[0,-25],[-60,-85]],c:'Q'},{n:'Post',p:[[0,-170],[-110,-250]],c:'D'}],wr4:[{n:'Slant',p:[[0,-25],[60,-85]],c:'Q'},{n:'Slant',p:[[0,-25],[-60,-85]],c:'Q'},{n:'Post',p:[[0,-170],[-110,-250]],c:'D'},{n:'Seam',p:[[0,-150]],c:'D'}],rb:[{n:'Swing',p:[[0,-10],[80,-50]],c:'Q'},{n:'Flat',p:[[0,-20],[90,-40]],c:'Q'},{n:'Pass Pro',p:[[0,0]],c:'BLOCK'}]},
@@ -182,18 +175,12 @@ var CONCEPTS=[
 ];
 function pickPlay(){
 var want=st&&st.call&&st.call.concept,concept=CONCEPTS.filter(function(c){return c.name===want})[0]||CONCEPTS[Math.floor(Math.random()*CONCEPTS.length)];
-var use5=concept.wr4&&Math.random()<.5;
-var forms=FORMATIONS.filter(function(f){return (use5?f.wr4:f.wr3).length===(use5?4:3)});
-var form=forms[Math.floor(Math.random()*forms.length)];
-var side=Math.random()<.5?'Left':'Right',dir=side==='Left'?-1:1;
+var form=FORMATIONS[Math.floor(Math.random()*FORMATIONS.length)];
+// Routes by where the receivers line up (route-layout.js), with realistic depths.
+var wrs=layoutRoutes(concept.name,form.wr4);
+var side=backSide(wrs),dir=side==='Left'?-1:1;
 var rb=concept.rb[Math.floor(Math.random()*concept.rb.length)];
-var wr=use5?concept.wr4:concept.wr3,slots=use5?form.wr4:form.wr3;
-var routes=[
-{n:wr[0].n,x:slots[0].x,y:0,p:wr[0].p,c:wr[0].c,oob:wr[0].oob},
-{n:wr[1].n,x:slots[1].x,y:0,p:wr[1].p,c:wr[1].c,oob:wr[1].oob},
-{n:rb.n,x:side==='Left'?310:330,y:62,p:rb.p.map(function(pt){return [pt[0]*dir,pt[1]]}),c:rb.c,oob:rb.oob}
-];
-for(var i=2;i<wr.length;i++)routes.push({n:wr[i].n,x:slots[i].x,y:0,p:wr[i].p,c:wr[i].c,oob:wr[i].oob});
+var routes=[wrs[0],wrs[1],{n:rb.n,x:side==='Left'?285:355,y:30,p:rbPath(rb).map(function(pt){return [pt[0]*dir,pt[1]]}),c:rb.c,oob:rb.oob}].concat(wrs.slice(2));
 return {name:concept.name+' — '+form.name+' — RB '+side,r:routes};
 }
 var PROB={'Man':{Q:0.3,M:0.3,D:0.25},'Cover 0':{Q:0.45,M:0.4,D:0.45},'Cover 1':{Q:0.3,M:0.3,D:0.2},'Cover 2':{Q:0.55,M:0.35,D:0.35},'Cover 3':{Q:0.55,M:0.4,D:0.2},'Cover 4':{Q:0.5,M:0.35,D:0.15}};

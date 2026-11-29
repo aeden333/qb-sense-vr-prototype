@@ -107,8 +107,8 @@ var W=640,H=440,GL=60,PX=10,QBOFF=75,QB={x:320};
 var CON={
 sff:{name:'Slant / Fade / Flat',sx:[130,560,400],sy:[0,0,40],lab:['Slant','Fade','Flat'],routes:[[[0,-20],[60,-45]],[[10,-90]],[[70,-5]]],note:'Read the slant (#1), then the fade (#2), then the flat (#3).'},
 mesh:{name:'Mesh + Corner',sx:[200,440,560],sy:[0,0,0],lab:['Drag','Drag','Corner'],routes:[[[0,-30],[200,-35]],[[0,-35],[-200,-35]],[[0,-60],[40,-100]]],note:'Two drags cross in the middle, then the corner. Read the drags first.'},
-smash:{name:'Smash',sx:[540,440,320],sy:[0,0,40],lab:['Corner','Hitch','Checkdown'],routes:[[[0,-60],[40,-100]],[[0,-45],[0,-35]],[[60,-15]]],note:'Read the corner (#1), the hitch under it (#2), then the checkdown (#3).'},
-stick:{name:'Stick + Fade',sx:[400,80,270],sy:[0,0,40],lab:['Stick','Fade','Flat'],routes:[[[0,-45],[-6,-40]],[[-5,-90]],[[-80,-5]]],note:'Read the stick (#1), the fade (#2), then the flat (#3).'}
+smash:{name:'Smash',sx:[475,570,320],sy:[0,0,40],lab:['Corner','Hitch','Checkdown'],routes:[[[0,-60],[40,-100]],[[0,-45],[0,-35]],[[60,-15]]],note:'Read the corner (#1), the hitch under it (#2), then the checkdown (#3).'},
+stick:{name:'Stick + Fade',sx:[475,570,360],sy:[0,0,40],lab:['Stick','Fade','Flat'],routes:[[[0,-45],[-6,-40]],[[5,-90]],[[80,-5]]],note:'Read the stick (#1), the fade (#2), then the flat (#3).'}
 };
 var IDS=['sff','mesh','smash','stick'];
 var CLS={Slant:'Q',Flat:'Q',Hitch:'Q',Stick:'Q',Checkdown:'Q',Drag:'X',Fade:'V',Corner:'V'};
