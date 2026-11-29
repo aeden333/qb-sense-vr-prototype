@@ -633,6 +633,9 @@ function routeRun(route, top, delay = 0) {
 // Each defender: man (follow a receiver), zone (drop to a spot) or rush (reach the quarterback).
 const man = (target, delay = 0.25, speed = 7.3, inside = 1) => ({ type: 'man', target, delay, speed, inside });
 const zone = (x, d, speed = 5.5, delay = 0.15) => ({ type: 'zone', x, d, speed, delay });
+// Match coverage: carry the receiver if he goes vertical; if he breaks short, across or out under
+// "carry" yards, pass him off and play the zone ("fallback", a zone job) instead.
+const match = (target, fallback, carry = 8, delay = 0.35, speed = 7.2, inside = 0.8) => ({ type: 'match', target, zone: fallback, carry, delay, speed, inside });
 function classicAssignments(index) {
   if (index === 0) {
     return { CB1: zone(-19, 17), CB2: zone(19, 17), FS: zone(0, 19), SS: zone(10, 9), LB1: zone(-4, 9), LB2: zone(4, 9),
@@ -729,7 +732,8 @@ const COVERAGES = {
     back: SITUATIONS[0].back, plan: () => classicAssignments(0) },
   'Cover 4': { note: 'Cover 4: quarters. Four deep defenders, so take the flats, hitches and crossers underneath.',
     back: { CB1: [-19, 7], CB2: [19, 7], FS: [-7, 11], SS: [7, 11], Nickel: [-10, 5], ...NORMAL_LB },
-    plan: () => ({ CB1: zone(-19, 22), CB2: zone(19, 22), FS: zone(-7, 21), SS: zone(7, 21), Nickel: zone(-17, 5, 6.2, 0.3),
+    // Quarters: the safeties read #2, carrying him if he goes vertical, else helping over #1.
+    plan: () => ({ CB1: zone(-19, 22), CB2: zone(19, 22), FS: match('Slot', zone(-13, 21)), SS: match('TE', zone(13, 21)), Nickel: zone(-17, 5, 6.2, 0.3),
       LB1: zone(-4, 9), LB2: zone(8, 7, 6) }) },
   'Cover 2 Man': { note: 'Cover 2 Man: two deep, trail man underneath. Crossing routes and quick throws beat it.',
     back: { CB1: [-19, 4], CB2: [19, 4], Nickel: [-11, 4], FS: [-10, 14], SS: [10, 14], ...NORMAL_LB },
@@ -737,15 +741,18 @@ const COVERAGES = {
       LB1: rb ? man('RB', 0.35, 7) : zone(0, 8), FS: zone(-11, 21), SS: zone(11, 21) }) },
   'Cover 3 Match': { note: 'Cover 3 Match: three deep, matching routes underneath. Work the middle and short.',
     back: SITUATIONS[0].back,
-    plan: () => ({ CB1: man('X', 0.5, 7.2, -0.8), CB2: man('Z', 0.5, 7.2, -0.8), Nickel: man('Slot', 0.35, 7), SS: man('TE', 0.4, 6.8),
+    // Corners carry #1 vertical, else sink into their deep third; the nickel and strong safety carry
+    // #2 up the seam, else play the curl-flat and hook zones.
+    plan: () => ({ CB1: match('X', zone(-19, 17)), CB2: match('Z', zone(19, 17)), Nickel: match('Slot', zone(-12, 7), 7), SS: match('TE', zone(8, 8), 7),
       FS: zone(0, 19), LB1: zone(-4, 8), LB2: zone(4, 8) }) },
   'Cover 6': { note: 'Cover 6: quarters to the left, Cover 2 to the right. The half side is soft to the flat.',
     back: { CB1: [-19, 7], FS: [-7, 12], Nickel: [-10, 5], CB2: [18, 5], SS: [10, 13], ...NORMAL_LB },
-    plan: () => ({ CB1: zone(-19, 22), FS: zone(-7, 21), Nickel: zone(-15, 7), CB2: zone(21, 5, 6, 0.2), SS: zone(13, 21),
+    plan: () => ({ CB1: zone(-19, 22), FS: match('Slot', zone(-11, 21)), Nickel: zone(-15, 7), CB2: zone(21, 5, 6, 0.2), SS: zone(13, 21),
       LB1: zone(-3, 10), LB2: zone(5, 10) }) },
   'Cover 4 Palms': { note: 'Cover 4 Palms: the safeties take the slot and tight end vertically and the corners sit deep. Throw underneath.',
     back: { CB1: [-18, 6], CB2: [18, 6], FS: [-9, 9], SS: [9, 9], Nickel: [-10, 4.5], ...NORMAL_LB },
-    plan: () => ({ CB1: zone(-19, 21), CB2: zone(19, 21), FS: man('Slot', 0.5, 7, 0.5), SS: man('TE', 0.5, 6.8, 0.5),
+    // Palms: the safeties carry #2 vertical and otherwise help deep over #1; the corners sit deep.
+    plan: () => ({ CB1: zone(-19, 21), CB2: zone(19, 21), FS: match('Slot', zone(-15, 18), 8, 0.5, 7, 0.5), SS: match('TE', zone(15, 18), 8, 0.5, 6.8, 0.5),
       Nickel: zone(-17, 5, 6.2, 0.3), LB1: zone(-4, 8), LB2: zone(8, 6, 6) }) },
   'Fire Zone': { note: 'Fire zone: five rush, three deep, three under. Get rid of it fast, hot to where the blitz came from.',
     back: SITUATIONS[3].back, plan: () => classicAssignments(3) },
@@ -1152,6 +1159,28 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const pickup = !('RB' in setup.routes) && rushers.length
     ? rushers.reduce((a, b) => (gap(curve(start[a], plan[a].via, QB_SPOT, 0.5), BLOCKS.RB) < gap(curve(start[b], plan[b].via, QB_SPOT, 0.5), BLOCKS.RB) ? a : b))
     : null;
+  // Who each man defender is covering. Banjo: two man defenders on receivers lined up within 5 yards
+  // of each other (bunch or stack) switch at about 0.8 s, once the routes declare, so the inside defender takes whichever
+  // receiver breaks inside and the outside defender the one who breaks out.
+  const manOn = Object.fromEntries(Object.entries(plan).filter(([, job]) => job.type === 'man').map(([id, job]) => [id, job.target]));
+  // Match defenders carry their man ("man") until he breaks short, then play their zone ("zone").
+  const matchState = Object.fromEntries(Object.entries(plan).filter(([, job]) => job.type === 'match').map(([id, job]) => [id, job.target in setup.routes ? 'man' : 'zone']));
+  let banjoDone = false;
+  const banjo = (now) => {
+    const men = Object.keys(manOn).filter((id) => manOn[id] in setup.routes && start[manOn[id]][1] > -2.5);
+    for (let a = 0; a < men.length; a++) {
+      for (let b = a + 1; b < men.length; b++) {
+        const A = men[a], B = men[b], ta = manOn[A], tb = manOn[B];
+        if (Math.sign(start[ta][0]) !== Math.sign(start[tb][0]) || Math.abs(start[ta][0] - start[tb][0]) > 5) continue;
+        const insideDef = Math.abs(start[A][0]) < Math.abs(start[B][0]) ? A : B, outsideDef = insideDef === A ? B : A;
+        // The receiver who has moved more toward the middle since the snap is the one breaking inside.
+        const inward = (id) => Math.abs(start[id][0]) - Math.abs(now[id][0]);
+        const inRec = inward(ta) > inward(tb) ? ta : tb;
+        manOn[insideDef] = inRec;
+        manOn[outsideDef] = inRec === ta ? tb : ta;
+      }
+    }
+  };
   for (let t = STEP; t <= DURATION + 1e-6; t += STEP) {
     const previous = frames[frames.length - 1], older = frames[Math.max(0, frames.length - 6)];
     const now = {};
@@ -1191,7 +1220,22 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
         }
       }
     });
-    for (const [id, job] of Object.entries(plan)) {
+    if (!banjoDone && t >= 0.8) { banjo(previous); banjoDone = true; }
+    for (const [planned, job0] of Object.entries(plan)) {
+      const id = planned;
+      let job = job0;
+      if (job.type === 'match') {
+        const target = job.target;
+        if (matchState[id] === 'man' && t > 0.45) {
+          const r = previous[target], was = older[target] || r;
+          const vx = Math.abs(r[0] - was[0]), vd = r[1] - was[1];
+          // A route that breaks short, across or out under the carry depth is passed off.
+          if (r[1] < job.carry && vx > Math.abs(vd) * 1.1) matchState[id] = 'zone';
+        }
+        job = matchState[id] === 'man' ? { type: 'man', target, delay: job.delay, speed: job.speed, inside: job.inside } : job.zone;
+      } else if (job.type === 'man') {
+        job = { ...job, target: manOn[id] };
+      }
       if (job.type === 'rush') {
         const u = Math.min(1, Math.pow(t / sack, 1.25));
         const end = [QB_SPOT[0] - 0.8, QB_SPOT[1] + 0.4];
@@ -1217,8 +1261,14 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     separate(now);
     frames.push(now);
   }
-  // Each defender's job (man, zone or rush) is kept, since it decides how soon he sees a throw.
-  return { frames, sack, blitz, jobs: plan };
+  // Each defender's job (man, zone or rush) is kept, since it decides how soon he sees a throw: the job
+  // he ended with, after banjo switches and match hand-offs.
+  const jobs = Object.fromEntries(Object.entries(plan).map(([id, job]) => {
+    if (job.type === 'man') return [id, { ...job, target: manOn[id] }];
+    if (job.type === 'match') return [id, matchState[id] === 'man' ? { type: 'man', target: job.target, delay: job.delay, speed: job.speed, inside: job.inside } : job.zone];
+    return [id, job];
+  }));
+  return { frames, sack, blitz, jobs };
 }
 
 // A second body with moving legs and arms, shown while a player runs.
