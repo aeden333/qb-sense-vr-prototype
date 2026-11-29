@@ -67,6 +67,7 @@ function memberBox(team) {
   });
   return [el('h3', {}, 'Your team'),
     el('p', {}, `You are on `, el('b', {}, team.name), ` with the ${NAMES[team.plan] || team.plan} package${team.active ? '' : ' (the team is not active right now)'}. It works on any device you sign in on.`),
+    team.coachEmail ? el('p', {}, 'Your coach: ', el('b', {}, team.coachEmail), '. Your coach can see your drill stats.') : '',
     leave];
 }
 
@@ -130,6 +131,26 @@ function adminBox(all) {
     el('h4', {}, 'All teams'), ...rows];
 }
 
+// In the page header, on every tab: the player's team and coach (or, for a coach, the team they coach).
+function showBadge(data) {
+  let badge = document.getElementById('teamBadge');
+  const coached = (data.coached || []).filter((t) => t.active);
+  const member = data.member && !(data.coached || []).some((t) => t.code === data.member.code) ? data.member : null;
+  if (!member && !coached.length) { if (badge) badge.remove(); return; }
+  if (!badge) {
+    badge = el('div', { id: 'teamBadge', className: 'vest' });
+    badge.style.cursor = 'pointer';
+    badge.title = 'Open Coach & Team';
+    badge.addEventListener('click', () => { const b = document.querySelector('button[data-page="pricing"]'); if (b) b.click(); setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100); });
+    const vest = document.querySelector('header .vest');
+    if (vest) vest.before(badge); else (document.querySelector('header') || document.body).append(badge);
+  }
+  badge.replaceChildren(
+    el('div', { className: 'label' }, member ? 'Your team' : 'You coach'),
+    el('strong', {}, member ? member.name : coached.map((t) => t.name).join(', ')),
+    member && member.coachEmail ? el('div', { className: 'label' }, `Coach: ${member.coachEmail}`) : '');
+}
+
 async function render() {
   const user = auth.currentUser;
   card.replaceChildren(el('h2', {}, 'Coach & Team'));
@@ -139,8 +160,9 @@ async function render() {
   try { data = await call({ action: 'status' }); }
   catch (error) { card.replaceChildren(el('h2', {}, 'Coach & Team'), ...joinBox(), status); say(error.message); return; }
   card.replaceChildren(el('h2', {}, 'Coach & Team'));
+  showBadge(data);
   // A coach is shown as the coach of the team, not as one of its players.
-  if (data.member && !data.coached.some((t) => t.code === data.member.code)) card.append(...memberBox(data.member));
+  if (data.member &&!data.coached.some((t) => t.code === data.member.code)) card.append(...memberBox(data.member));
   data.coached.forEach((t) => card.append(...coachBox(t)));
   if (!data.member && !data.coached.length) card.append(...joinBox());
   if (data.admin) card.append(...adminBox(data.all || []));

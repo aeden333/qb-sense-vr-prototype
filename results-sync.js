@@ -37,6 +37,24 @@ function load(key) {
   }
 }
 
+// Early Game Situations sessions (before Nov 28, 2026) saved the decision time divided by 1000 twice,
+// so 1.9 s was stored as 0.0019 s. No real decision is under 0.05 s, so such times are put right here,
+// in the browser and in results downloaded from the account.
+function fixTime(record) {
+  const t = Number(record && record.avgTime);
+  if (t > 0 && t < 0.05) record.avgTime = Math.round(t * 1000 * 100) / 100;
+  return record;
+}
+function repairStored() {
+  for (const key of KEYS) {
+    const list = load(key);
+    let changed = false;
+    list.forEach((record) => { const before = record.avgTime; fixTime(record); if (record.avgTime !== before) changed = true; });
+    if (changed) localStorage.setItem(key, JSON.stringify(list));
+  }
+}
+repairStored();
+
 // The same result gets the same id on every device.
 const idFor = (key, record) => `${key}_${record.date}`.replace(/\//g, '-');
 
@@ -68,7 +86,7 @@ async function sync(user) {
     for (const [id, item] of remote) {
       if (item.key !== key || known.has(id)) continue;
       try {
-        local.push({ ...JSON.parse(item.data), email: user.email });
+        local.push(fixTime({ ...JSON.parse(item.data), email: user.email }));
         changed = true;
       } catch (error) {
         // Skip a damaged entry rather than losing the others.

@@ -83,7 +83,8 @@ export default async function handler(request, response) {
     if (action === 'status') {
       const attrs = (await readAttrs(user.uid, token)) || {};
       let member = null;
-      if (attrs.team) { const doc = await getDoc(`teams/${attrs.team}`, token); if (doc) member = summary(doc, false); }
+      // A player sees their team and who their coach is.
+      if (attrs.team) { const doc = await getDoc(`teams/${attrs.team}`, token); if (doc) member = { ...summary(doc, false), coachEmail: doc.data.coachEmail || '' }; }
       const coached = (await queryEqual('teams', 'coachUid', user.uid, token)).map((d) => summary(d, true));
       const all = admin ? (await listDocs('teams', token)).map((d) => summary(d, true)) : null;
       return response.status(200).json({ member, coached, admin, all });
@@ -147,6 +148,9 @@ export default async function handler(request, response) {
         try { record = JSON.parse(d.data.data || '{}'); } catch (error) { return null; }
         const out = { key: d.data.key };
         KEEP.forEach((k) => { if (record[k] !== undefined) out[k] = record[k]; });
+        // Early Game Situations sessions stored the decision time divided by 1000 twice (see results-sync.js).
+        const t = Number(out.avgTime);
+        if (t > 0 && t < 0.05) out.avgTime = Math.round(t * 1000 * 100) / 100;
         return out.date ? out : null;
       }).filter(Boolean).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 300);
       return response.status(200).json({ ok: true, results });
