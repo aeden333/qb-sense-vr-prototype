@@ -174,3 +174,36 @@ on. The list is `ADMIN_UIDS` in `plan-gate.js` (the pages) and in `api/convert-p
 keep both the same. Each entry is a Firebase **User UID** (Firebase console > Authentication > Users),
 not an email. To add or remove an admin, edit both lists and push. Admins see an "Admin account" note in
 the checkout instead of a buy button or "Manage subscription".
+
+## Team codes (Coach & Team)
+
+A coach's group gets one **team code** (for example `K7QF-2MXD`) and a number of seats. Each player
+creates their own account, then enters the code under **Coach & Team > Join your team** on the Pricing
+page. The team's package goes on that player's own account, so they can train at home or anywhere, and
+their results stay their own. The coach gets the package too, without using a seat.
+
+**Steps after a coach requests a quote:**
+1. Agree a price and send them a Stripe payment link for it (as before).
+2. When they have paid, sign in as an admin (Aeden or Rron), open Pricing > Coach & Team > **Admin:
+   teams**, and create the team: the coach's account email (they need an account first), a team name,
+   the number of seats and the package (usually All-Pro).
+3. Send the coach the code shown. Their page then shows the code, the seats used and their players.
+
+**Managing teams:** the coach can remove a player (frees the seat). Admins can change the seats, and
+**End team** when the coach stops paying: every player on it loses the team's package at once (a player's
+own subscription, if they have one, stays). **Reopen** gives it back.
+
+**How it works:** `api/team.js` does everything with the Firebase service account
+(`FIREBASE_SERVICE_ACCOUNT`, already set for the Stripe webhook). Teams are stored in Firestore under
+`teams/{code}`; the pages never read or write them directly. On each account, `ownPlan` is the player's
+own subscription, `teamPlan` the team's, and `plan` (what the site reads) the better of the two, so
+the Stripe webhook and team changes never undo each other.
+
+**Firestore rule:** add this inside `match /databases/{database}/documents { ... }` so nobody can
+read or change teams from a browser (the server is not affected by rules), then Publish:
+
+```
+match /teams/{code} {
+  allow read, write: if false;
+}
+```

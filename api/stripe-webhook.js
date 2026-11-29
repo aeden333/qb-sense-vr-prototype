@@ -79,16 +79,20 @@ async function savedPlan(uid, token) {
 
 // Saves the package on the Firebase account. The player's pages pick it up on their next token refresh.
 // A change to an old subscription (one the player already replaced) does not touch the current package.
+// A player on a team (api/team.js) keeps the team's package: "ownPlan" is the player's own
+// subscription, "teamPlan" the team's, and "plan" (what the pages read) the better of the two.
+const LEVEL = { none: 0, starter: 1, pro: 2, team: 3 };
 async function savePlan(uid, plan, subscription, onlyIfCurrent = false) {
   const token = await googleToken();
-  if (onlyIfCurrent) {
-    const saved = await savedPlan(uid, token);
-    if (saved.subscription && saved.subscription !== subscription) return;
-  }
+  const saved = await savedPlan(uid, token);
+  if (onlyIfCurrent && saved.subscription && saved.subscription !== subscription) return;
+  const teamPlan = saved.team ? saved.teamPlan || 'none' : 'none';
+  const best = (LEVEL[teamPlan] || 0) > (LEVEL[plan] || 0) ? teamPlan : plan;
+  const attrs = { ...saved, ownPlan: plan, subscription, plan: best };
   const result = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:update`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ localId: uid, customAttributes: JSON.stringify({ plan, subscription }) }),
+    body: JSON.stringify({ localId: uid, customAttributes: JSON.stringify(attrs) }),
   });
   if (!result.ok) throw new Error(`Saving the package failed (${result.status})`);
 }

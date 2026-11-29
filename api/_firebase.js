@@ -1,0 +1,165 @@
+// Shared server helpers for the API functions (Vercel does not turn files starting with "_" into
+// endpoints). They act as the Firebase service account, so they can change a player's package and the
+// team records; the pages never can.
+//
+// Settings needed on the server (never put these in the code):
+//   FIREBASE_SERVICE_ACCOUNT  - the Firebase service account key file, pasted whole (JSON)
+import crypto from 'node:crypto';
+
+export const PROJECT_ID = 'qb-sense';
+// Public Firebase web key, the same one the pages use (it only identifies the project).
+export const FIREBASE_API_KEY = 'AIzaSyDuvuM5uTaAY7tV3nazl7hZdCgC3GdxeC0';
+// Admin accounts (Firebase user IDs), the same list as ADMIN_UIDS in plan-gate.js and api/convert-play.js.
+export const ADMIN_UIDS = new Set(['cWFX3I95tQWpMtypBirblOtLSBg1', 'NFqR0Qul43bOG2xFbk57ZIBiBrg2']);
+
+// Packages from lowest to highest.
+export const LEVEL = { none: 0, starter: 1, pro: 2, team: 3 };
+export const PLANS = ['starter', 'pro', 'team'];
+export const better = (a, b) => ((LEVEL[a] || 0) >= (LEVEL[b] || 0) ? a || 'none' : b);
+
+// A short-lived Google access token for the Firebase service account.
+export async function googleToken() {
+  const account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/datastore',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const signature = crypto.sign('RSA-SHA256', Buffer.from(unsigned), account.private_key).toString('base64url');
+  const result = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${signature}` }),
+  });
+  if (!result.ok) throw new Error(`Google token request failed (${result.status})`);
+  return (await result.json()).access_token;
+}
+
+// The signed-in user making the request, from the Firebase ID token the page sends.
+export async function verifyUser(request) {
+  const header = request.headers?.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const result = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken: header.slice(7) }),
+  });
+  if (!result.ok) return null;
+  const user = ((await result.json()).users || [])[0];
+  return user?.localId ? { uid: user.localId, email: user.email || '' } : null;
+}
+
+// Accounts, read and written with the service account.
+async function lookup(body, token) {
+  const result = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:lookup`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!result.ok) throw new Error(`Reading the account failed (${result.status})`);
+  return (await result.json()).users || [];
+}
+export async function accountByEmail(email, token) {
+  const user = (await lookup({ email: [String(email).trim().toLowerCase()] }, token))[0];
+  return user ? { uid: user.localId, email: user.email || '' } : null;
+}
+export async function readAttrs(uid, token) {
+  const user = (await lookup({ localId: [uid] }, token))[0];
+  if (!user) return null;
+  try { return user.customAttributes ? JSON.parse(user.customAttributes) : {}; } catch (error) { return {}; }
+}
+export async function writeAttrs(uid, attrs, token) {
+  const result = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:update`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ localId: uid, customAttributes: JSON.stringify(attrs) }),
+  });
+  if (!result.ok) throw new Error(`Saving the package failed (${result.status})`);
+}
+
+// A player's package comes from two places, kept side by side: their own subscription ("ownPlan",
+// saved by the Stripe webhook) and a team they joined ("teamPlan"). "plan", which the pages and the
+// server read, is the better of the two, so leaving a team never removes a player's own package and a
+// change to their own subscription never removes their team access.
+export const ownPlanOf = (attrs) => (attrs.ownPlan !== undefined ? attrs.ownPlan : attrs.team ? 'none' : attrs.plan || 'none');
+export function withTeam(attrs, code, teamPlan) {
+  const own = ownPlanOf(attrs);
+  return { ...attrs, ownPlan: own, team: code, teamPlan, plan: better(own, teamPlan) };
+}
+export function withoutTeam(attrs) {
+  const own = ownPlanOf(attrs);
+  const rest = { ...attrs };
+  delete rest.team; delete rest.teamPlan;
+  return { ...rest, ownPlan: own, plan: own };
+}
+
+// Firestore, through its REST API.
+const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+function toValue(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'string') return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
+  return { mapValue: { fields: toFields(v) } };
+}
+export function toFields(object) { return Object.fromEntries(Object.entries(object).map(([k, v]) => [k, toValue(v)])); }
+function fromValue(x) {
+  if ('stringValue' in x) return x.stringValue;
+  if ('integerValue' in x) return Number(x.integerValue);
+  if ('doubleValue' in x) return x.doubleValue;
+  if ('booleanValue' in x) return x.booleanValue;
+  if ('timestampValue' in x) return x.timestampValue;
+  if ('arrayValue' in x) return (x.arrayValue.values || []).map(fromValue);
+  if ('mapValue' in x) return fromFields(x.mapValue.fields || {});
+  return null;
+}
+export function fromFields(fields) { return Object.fromEntries(Object.entries(fields || {}).map(([k, v]) => [k, fromValue(v)])); }
+const auth = (token) => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
+const docOf = (d) => ({ id: d.name.split('/').pop(), data: fromFields(d.fields), updateTime: d.updateTime });
+
+export async function getDoc(path, token) {
+  const result = await fetch(`${DOCS}/${path}`, { headers: auth(token) });
+  if (result.status === 404) return null;
+  if (!result.ok) throw new Error(`Reading ${path} failed (${result.status})`);
+  return docOf(await result.json());
+}
+// Creates a document; fails (returns false) if one with that id already exists.
+export async function createDoc(collection, id, data, token) {
+  const result = await fetch(`${DOCS}/${collection}?documentId=${encodeURIComponent(id)}`, { method: 'POST', headers: auth(token), body: JSON.stringify({ fields: toFields(data) }) });
+  if (result.status === 409) return false;
+  if (!result.ok) throw new Error(`Creating ${collection}/${id} failed (${result.status})`);
+  return true;
+}
+// Replaces a document, only if nobody changed it since it was read (returns false if they did).
+export async function replaceDoc(path, data, updateTime, token) {
+  const pre = updateTime ? `?currentDocument.updateTime=${encodeURIComponent(updateTime)}` : '';
+  const result = await fetch(`${DOCS}/${path}${pre}`, { method: 'PATCH', headers: auth(token), body: JSON.stringify({ fields: toFields(data) }) });
+  if (result.status === 400 || result.status === 409 || result.status === 412) return false;
+  if (!result.ok) throw new Error(`Saving ${path} failed (${result.status})`);
+  return true;
+}
+export async function listDocs(collection, token) {
+  const out = [];
+  let page = '';
+  do {
+    const result = await fetch(`${DOCS}/${collection}?pageSize=300${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, { headers: auth(token) });
+    if (!result.ok) throw new Error(`Listing ${collection} failed (${result.status})`);
+    const body = await result.json();
+    (body.documents || []).forEach((d) => out.push(docOf(d)));
+    page = body.nextPageToken || '';
+  } while (page);
+  return out;
+}
+export async function queryEqual(collection, field, value, token) {
+  const result = await fetch(`${DOCS}:runQuery`, {
+    method: 'POST', headers: auth(token),
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toValue(value) } } } }),
+  });
+  if (!result.ok) throw new Error(`Searching ${collection} failed (${result.status})`);
+  return (await result.json()).filter((row) => row.document).map((row) => docOf(row.document));
+}

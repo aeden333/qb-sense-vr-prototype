@@ -1,0 +1,182 @@
+// Team codes for Coach & Team packages. A coach's group gets one code and a number of seats; each
+// player signs in with their own account and enters the code once, which puts the team's package on
+// that player's account (so they can train anywhere, and keep their own results). Teams are stored in
+// Firestore under teams/{code}; only this server (the Firebase service account) reads or writes them.
+//
+// POST /api/team  with the player's Firebase ID token (Authorization: Bearer ...) and a JSON body:
+//   { action: 'status' }                         what the signed-in user sees: their team, the teams
+//                                                they coach, and (for admins) every team
+//   { action: 'join', code }                     a player joins a team (if it is active and not full)
+//   { action: 'leave' }                          a player leaves their team
+//   { action: 'remove', code, uid }              the coach (or an admin) frees a player's seat
+//   { action: 'create', coachEmail, name, seats, plan }   admin: a new team for a coach who paid
+//   { action: 'end', code } / { action: 'reopen', code }  admin: the team stops (or restarts): every
+//                                                player on it loses (or gets back) the team's package
+//   { action: 'seats', code, seats }             admin: change the number of seats
+import crypto from 'node:crypto';
+import { ADMIN_UIDS, PLANS, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
+  getDoc, createDoc, replaceDoc, listDocs, queryEqual } from './_firebase.js';
+
+// Codes: 8 letters and digits in two groups (no 0/O or 1/I), e.g. "K7QF-2MXD".
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode() {
+  const bytes = crypto.randomBytes(8);
+  const chars = [...bytes].map((b) => ALPHABET[b % ALPHABET.length]).join('');
+  return `${chars.slice(0, 4)}-${chars.slice(4)}`;
+}
+const cleanCode = (code) => {
+  const raw = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null;
+};
+const validUid = (uid) => typeof uid === 'string' && /^[A-Za-z0-9]{1,128}$/.test(uid);
+
+// A few join attempts per account, so codes cannot be guessed (kept per server instance).
+const attempts = new Map();
+function tooMany(uid) {
+  const now = Date.now(), recent = (attempts.get(uid) || []).filter((t) => now - t < 10 * 60 * 1000);
+  if (recent.length >= 10) return true;
+  recent.push(now); attempts.set(uid, recent); return false;
+}
+
+const summary = (doc, full) => {
+  const t = doc.data, members = Array.isArray(t.members) ? t.members : [];
+  const out = { code: doc.id, name: t.name, plan: t.plan, seats: t.seats, used: members.length, active: t.active !== false };
+  if (full) Object.assign(out, { coachEmail: t.coachEmail, members: members.map((m) => ({ uid: m.uid, email: m.email, joinedAt: m.joinedAt })) });
+  return out;
+};
+
+// Reads a team, changes it with "change" and saves it, retrying if someone changed it at the same time.
+async function updateTeam(code, token, change) {
+  for (let tries = 0; tries < 4; tries++) {
+    const doc = await getDoc(`teams/${code}`, token);
+    if (!doc) return { error: 'That team code does not exist.' };
+    const result = change(doc.data);
+    if (result && result.error) return result;
+    if (await replaceDoc(`teams/${code}`, doc.data, doc.updateTime, token)) return { doc, ...result };
+  }
+  return { error: 'The team is busy. Please try again.' };
+}
+
+// Gives (or takes back) the team's package on a player's account, only if they are on this team.
+async function grant(uid, code, plan, token) {
+  const attrs = await readAttrs(uid, token);
+  if (attrs) await writeAttrs(uid, withTeam(attrs, code, plan), token);
+}
+async function revoke(uid, code, token) {
+  const attrs = await readAttrs(uid, token);
+  if (attrs && attrs.team === code) await writeAttrs(uid, withoutTeam(attrs), token);
+}
+
+export default async function handler(request, response) {
+  if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Teams are not set up on the server yet.' });
+  const user = await verifyUser(request);
+  if (!user) return response.status(401).json({ error: 'Sign in first.' });
+  const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
+  const admin = ADMIN_UIDS.has(user.uid);
+  try {
+    const token = await googleToken();
+    const action = String(body.action || '');
+
+    if (action === 'status') {
+      const attrs = (await readAttrs(user.uid, token)) || {};
+      let member = null;
+      if (attrs.team) { const doc = await getDoc(`teams/${attrs.team}`, token); if (doc) member = summary(doc, false); }
+      const coached = (await queryEqual('teams', 'coachUid', user.uid, token)).map((d) => summary(d, true));
+      const all = admin ? (await listDocs('teams', token)).map((d) => summary(d, true)) : null;
+      return response.status(200).json({ member, coached, admin, all });
+    }
+
+    if (action === 'join') {
+      if (tooMany(user.uid)) return response.status(429).json({ error: 'Too many tries. Wait a few minutes and try again.' });
+      const code = cleanCode(body.code);
+      if (!code) return response.status(400).json({ error: 'Enter the 8-character code from your coach, like K7QF-2MXD.' });
+      const attrs = (await readAttrs(user.uid, token)) || {};
+      if (attrs.team && attrs.team !== code) return response.status(409).json({ error: 'You are already on a team. Leave it first, then join the new one.' });
+      const done = await updateTeam(code, token, (team) => {
+        if (team.active === false) return { error: 'This team is not active right now. Ask your coach.' };
+        team.members = Array.isArray(team.members) ? team.members : [];
+        if (team.coachUid === user.uid) return { error: 'You are the coach of this team; you already have its package.' };
+        if (team.members.some((m) => m.uid === user.uid)) return { already: true };
+        if (team.members.length >= team.seats) return { error: 'This team is full. Ask your coach to free a seat.' };
+        team.members.push({ uid: user.uid, email: user.email, joinedAt: Date.now() });
+        return {};
+      });
+      if (done.error) return response.status(400).json({ error: done.error });
+      await grant(user.uid, code, done.doc.data.plan, token);
+      return response.status(200).json({ ok: true, team: summary(done.doc, false) });
+    }
+
+    if (action === 'leave') {
+      const attrs = (await readAttrs(user.uid, token)) || {};
+      if (!attrs.team) return response.status(400).json({ error: 'You are not on a team.' });
+      const code = attrs.team;
+      await updateTeam(code, token, (team) => { team.members = (team.members || []).filter((m) => m.uid !== user.uid); return {}; });
+      await revoke(user.uid, code, token);
+      return response.status(200).json({ ok: true });
+    }
+
+    if (action === 'remove') {
+      const code = cleanCode(body.code), uid = body.uid;
+      if (!code || !validUid(uid)) return response.status(400).json({ error: 'Missing team or player.' });
+      const done = await updateTeam(code, token, (team) => {
+        if (team.coachUid !== user.uid && !admin) return { error: 'Only the coach can remove players.' };
+        team.members = (team.members || []).filter((m) => m.uid !== uid);
+        return {};
+      });
+      if (done.error) return response.status(403).json({ error: done.error });
+      await revoke(uid, code, token);
+      return response.status(200).json({ ok: true });
+    }
+
+    // Everything below is for admins only.
+    if (!admin) return response.status(403).json({ error: 'Admins only.' });
+
+    if (action === 'create') {
+      const name = String(body.name || '').trim().slice(0, 80), seats = Math.floor(Number(body.seats)), plan = String(body.plan || 'team');
+      if (!name) return response.status(400).json({ error: 'Enter a team name.' });
+      if (!(seats >= 1 && seats <= 500)) return response.status(400).json({ error: 'Seats must be from 1 to 500.' });
+      if (!PLANS.includes(plan)) return response.status(400).json({ error: 'Choose a package.' });
+      const coach = await accountByEmail(body.coachEmail, token);
+      if (!coach) return response.status(404).json({ error: 'No account with that email. The coach needs to create an account on the site first.' });
+      let code = null;
+      for (let tries = 0; tries < 5 && !code; tries++) {
+        const candidate = newCode();
+        if (await createDoc('teams', candidate, { name, seats, plan, active: true, coachUid: coach.uid, coachEmail: coach.email, members: [], createdAt: Date.now(), createdBy: user.uid }, token)) code = candidate;
+      }
+      if (!code) throw new Error('Could not make a unique code');
+      // The coach gets the team's package too, without using a seat.
+      await grant(coach.uid, code, plan, token);
+      return response.status(200).json({ ok: true, code });
+    }
+
+    if (action === 'end' || action === 'reopen') {
+      const code = cleanCode(body.code);
+      if (!code) return response.status(400).json({ error: 'Missing team.' });
+      const done = await updateTeam(code, token, (team) => { team.active = action === 'reopen'; return {}; });
+      if (done.error) return response.status(404).json({ error: done.error });
+      const team = done.doc.data, people = [team.coachUid, ...(team.members || []).map((m) => m.uid)].filter(validUid);
+      for (const uid of people) {
+        if (action === 'end') await revoke(uid, code, token);
+        else await grant(uid, code, team.plan, token);
+      }
+      return response.status(200).json({ ok: true });
+    }
+
+    if (action === 'seats') {
+      const code = cleanCode(body.code), seats = Math.floor(Number(body.seats));
+      if (!code || !(seats >= 1 && seats <= 500)) return response.status(400).json({ error: 'Seats must be from 1 to 500.' });
+      const done = await updateTeam(code, token, (team) => {
+        if ((team.members || []).length > seats) return { error: `This team already has ${(team.members || []).length} players. Remove some first.` };
+        team.seats = seats; return {};
+      });
+      if (done.error) return response.status(400).json({ error: done.error });
+      return response.status(200).json({ ok: true });
+    }
+
+    return response.status(400).json({ error: 'Unknown action.' });
+  } catch (error) {
+    console.error('Team:', error.message);
+    return response.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+}
