@@ -147,6 +147,10 @@ export async function replaceDoc(path, data, updateTime, token) {
   if (!result.ok) throw new Error(`Saving ${path} failed (${result.status})`);
   return true;
 }
+export async function deleteDoc(path, token) {
+  const result = await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: auth(token) });
+  if (!result.ok && result.status !== 404) throw new Error(`Deleting ${path} failed (${result.status})`);
+}
 export async function listDocs(collection, token) {
   const out = [];
   let page = '';

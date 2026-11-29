@@ -117,6 +117,11 @@ function adminBox(all) {
       try { await call({ action: 'seats', code: t.code, seats: Number(n) }); say('Seats changed.', true); render(); }
       catch (error) { say(error.message); }
     }));
+    if (!t.active && !t.used) actions.append(' ', button('Delete', async () => {
+      if (!confirm(`Delete ${t.name} for good? This cannot be undone.`)) return;
+      try { await call({ action: 'delete', code: t.code }); say('Team deleted.', true); render(); }
+      catch (error) { say(error.message); }
+    }));
     return el('details', {}, el('summary', {}, `${t.name} — ${t.code} — ${t.used}/${t.seats} — ${NAMES[t.plan] || t.plan}${t.active ? '' : ' (ended)'} — coach ${t.coachEmail}`), actions, rosterTable(t, true));
   }) : [el('p', {}, 'No teams yet.')];
   return [el('h3', {}, 'Admin: teams'),
@@ -134,7 +139,8 @@ async function render() {
   try { data = await call({ action: 'status' }); }
   catch (error) { card.replaceChildren(el('h2', {}, 'Coach & Team'), ...joinBox(), status); say(error.message); return; }
   card.replaceChildren(el('h2', {}, 'Coach & Team'));
-  if (data.member) card.append(...memberBox(data.member));
+  // A coach is shown as the coach of the team, not as one of its players.
+  if (data.member && !data.coached.some((t) => t.code === data.member.code)) card.append(...memberBox(data.member));
   data.coached.forEach((t) => card.append(...coachBox(t)));
   if (!data.member && !data.coached.length) card.append(...joinBox());
   if (data.admin) card.append(...adminBox(data.all || []));

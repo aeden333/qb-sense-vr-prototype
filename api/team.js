@@ -13,9 +13,10 @@
 //   { action: 'end', code } / { action: 'reopen', code }  admin: the team stops (or restarts): every
 //                                                player on it loses (or gets back) the team's package
 //   { action: 'seats', code, seats }             admin: change the number of seats
+//   { action: 'delete', code }                   admin: delete an ended team with no players
 import crypto from 'node:crypto';
 import { ADMIN_UIDS, PLANS, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
-  getDoc, createDoc, replaceDoc, listDocs, queryEqual } from './_firebase.js';
+  getDoc, createDoc, replaceDoc, deleteDoc, listDocs, queryEqual } from './_firebase.js';
 
 // Codes: 8 letters and digits in two groups (no 0/O or 1/I), e.g. "K7QF-2MXD".
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -160,6 +161,16 @@ export default async function handler(request, response) {
         if (action === 'end') await revoke(uid, code, token);
         else await grant(uid, code, team.plan, token);
       }
+      return response.status(200).json({ ok: true });
+    }
+
+    if (action === 'delete') {
+      // Only an ended team with no players can be deleted (for test teams and old records).
+      const code = cleanCode(body.code);
+      const doc = code && await getDoc(`teams/${code}`, token);
+      if (!doc) return response.status(404).json({ error: 'That team does not exist.' });
+      if (doc.data.active !== false || (doc.data.members || []).length) return response.status(400).json({ error: 'End the team and remove its players first.' });
+      await deleteDoc(`teams/${code}`, token);
       return response.status(200).json({ ok: true });
     }
 
