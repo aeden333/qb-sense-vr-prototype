@@ -10,8 +10,10 @@ var DEFAULT_PLAYS = [
 function isShallowRoute(route){return route&&route.assignment!=='block'&&/\b(shallow|drag)\b/i.test(String(route.n||''))}
 function shallowRouteDepth(route,pixelsPerYard,editor){if(!isShallowRoute(route)||!Array.isArray(route.p))return route;var y=Number(route.y)||0,depth=editor?y-1.5*pixelsPerYard:-y-1.5*pixelsPerYard;route.p=route.p.map(function(p){return [p[0],depth]});return route}
 /* A "swing/flat/wheel left or right" route goes that way on the field. Plays saved before this was fixed
-   could have it mirrored (a back behind the quarterback swinging the wrong way); this turns them around. */
-function routeWay(route){if(!route||!Array.isArray(route.p))return route;var m=/\b(swing|flat|wheel)[- ](left|right)\b/i.exec(String(route.n||''));if(!m)return route;var want=m[2].toLowerCase()==='right'?1:-1,first=0;for(var k=0;k<route.p.length;k++){var dx=Number(route.p[k]&&route.p[k][0]);if(dx){first=dx;break}}if(first&&(first>0?1:-1)!==want)route.p=route.p.map(function(p){return [-p[0],p[1]]});return route}
+   could have it mirrored (a back behind the quarterback swinging the wrong way); this turns them around.
+   Only the exact paths the Playbook menu made are repaired: a path drawn by hand always runs as drawn. */
+var MENU_SHAPES={swing:[[85,-20]],flat:[[70,-25]],wheel:[[55,-20],[75,-180]]};
+function routeWay(route){if(!route||!Array.isArray(route.p)||!route.p.length)return route;var m=/\b(swing|flat|wheel)[- ](left|right)\b/i.exec(String(route.n||''));if(!m)return route;var shape=MENU_SHAPES[m[1].toLowerCase()],want=m[2].toLowerCase()==='right'?1:-1,p=route.p,s=Math.sign(Number(p[0]&&p[0][0]));var menuMade=p.length===shape.length&&p.every(function(pt,k){return Array.isArray(pt)&&Math.abs(Number(pt[0]))===shape[k][0]&&Number(pt[1])===shape[k][1]&&Math.sign(Number(pt[0]))===s});if(menuMade&&s!==want)route.p=p.map(function(pt){return [-pt[0],pt[1]]});return route}
 /* Stored depth "y" is positive behind the line. Plays saved with the back set to Behind QB or QB left/right
    before this was fixed stored it negative (in front of the line); this puts those backs back behind it. */
 function behindLine(route){if(route&&Number(route.y)<0)route.y=-Number(route.y);return route}

@@ -833,13 +833,16 @@ function namedRoute(name, x, depth, backfield) {
   return ROUTE_SHAPES[shape].map(([i, d]) => [THREE.MathUtils.clamp(x + i * inward, -25.5, 25.5), Math.max(d, depth + 0.5)]);
 }
 // A "swing/flat/wheel left or right" route goes that way on the field. Plays saved before the Playbook
-// page was fixed could have it mirrored (a back swinging the wrong way); this turns those around.
+// page was fixed could have it mirrored (a back swinging the wrong way); this turns those around. Only
+// the exact paths that page's menu made are repaired: a path drawn by hand always runs as drawn.
+const MENU_SHAPES = { swing: [[85, -20]], flat: [[70, -25]], wheel: [[55, -20], [75, -180]] };
 function routeWay(name, points) {
   const m = /\b(swing|flat|wheel)[- ](left|right)\b/i.exec(String(name || ''));
   if (!m) return points;
-  const want = m[2].toLowerCase() === 'right' ? 1 : -1;
-  const first = points.map((pt) => Number(pt && pt[0])).find((dx) => dx);
-  return first && Math.sign(first) !== want ? points.map((pt) => (Array.isArray(pt) ? [-pt[0], pt[1]] : pt)) : points;
+  const shape = MENU_SHAPES[m[1].toLowerCase()], want = m[2].toLowerCase() === 'right' ? 1 : -1;
+  const menuMade = points.length === shape.length && points.every((pt, k) => Array.isArray(pt)
+    && Math.abs(Number(pt[0])) === shape[k][0] && Number(pt[1]) === shape[k][1] && Math.sign(Number(pt[0])) === Math.sign(Number(points[0][0])));
+  return menuMade && Math.sign(Number(points[0][0])) !== want ? points.map((pt) => [-pt[0], pt[1]]) : points;
 }
 // Turns a saved play into a 3D play against a coverage. Receivers are matched to the five 3D players:
 // a back behind the quarterback is the running back; on the line, the widest left is X and the widest
