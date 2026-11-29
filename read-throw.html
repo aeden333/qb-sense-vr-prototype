@@ -823,7 +823,8 @@ function namedRoute(name, x, depth, backfield) {
   if (backfield) {
     const hit = RB_NAME_TO_SHAPE.find(([re]) => re.test(text));
     if (hit) {
-      const side = x < 0 ? -1 : 1;
+      // "Swing right" goes right, "swing left" goes left; otherwise toward his side of the field.
+      const side = /\bright\b/.test(text) ? 1 : /\bleft\b/.test(text) ? -1 : x < 0 ? -1 : 1;
       return RB_SHAPES[hit[1]].map(([dx, d]) => [THREE.MathUtils.clamp(x + dx * side, -25.5, 25.5), depth + 5 + d]);
     }
   }
@@ -831,13 +832,23 @@ function namedRoute(name, x, depth, backfield) {
   const inward = x < 0 ? 1 : -1;
   return ROUTE_SHAPES[shape].map(([i, d]) => [THREE.MathUtils.clamp(x + i * inward, -25.5, 25.5), Math.max(d, depth + 0.5)]);
 }
+// A "swing/flat/wheel left or right" route goes that way on the field. Plays saved before the Playbook
+// page was fixed could have it mirrored (a back swinging the wrong way); this turns those around.
+function routeWay(name, points) {
+  const m = /\b(swing|flat|wheel)[- ](left|right)\b/i.exec(String(name || ''));
+  if (!m) return points;
+  const want = m[2].toLowerCase() === 'right' ? 1 : -1;
+  const first = points.map((pt) => Number(pt && pt[0])).find((dx) => dx);
+  return first && Math.sign(first) !== want ? points.map((pt) => (Array.isArray(pt) ? [-pt[0], pt[1]] : pt)) : points;
+}
 // Turns a saved play into a 3D play against a coverage. Receivers are matched to the five 3D players:
 // a back behind the quarterback is the running back; on the line, the widest left is X and the widest
 // right is Z, and the others are the Slot, the tight end and (if he is free) the running back.
 // Players the drawing does not use stay in to block. Returns null if the play has no pass route.
 function customPlay(saved, coverageName, options = {}) {
   const cover = COVERAGES[coverageName] || COVERAGES['Cover 3'];
-  const list = (saved && Array.isArray(saved.r) ? saved.r : []).map((r, k) => ({ r, k, x: playbookX(r.x), y: Number(r.y) || 0 }));
+  // Depth is positive behind the line; plays saved before the Playbook fix could store a back negative.
+  const list = (saved && Array.isArray(saved.r) ? saved.r : []).map((r, k) => ({ r, k, x: playbookX(r.x), y: Math.abs(Number(r.y) || 0) }));
   const eligible = list.filter(({ r }) => !isBlocker(r));
   if (!eligible.length) return null;
   const field = options.field || null, depthLimit = field ? field.ball + 9 : Infinity;
@@ -861,7 +872,7 @@ function customPlay(saved, coverageName, options = {}) {
     const depth = onLine ? (e.y > 0 ? -1.4 : (e.x === widestLeft || e.x === widestRight ? -0.5 : -1.4)) : -Math.min(7, Math.max(4, e.y / 9));
     align[id] = [e.x, depth];
     // Route points relative to his spot: five pixels per yard both ways, downfield positive here.
-    const drawn = Array.isArray(e.r.p) ? e.r.p.filter((pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) : [];
+    const drawn = Array.isArray(e.r.p) ? routeWay(e.r.n, e.r.p).filter((pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) : [];
     routes[id] = drawn.length
       ? drawn.map(([dx, dy]) => [THREE.MathUtils.clamp(e.x + Number(dx) / 5, -25.5, 25.5), Math.min(depth - Number(dy) / 5, depthLimit, 45)])
       : namedRoute(e.r.n, e.x, depth, !onLine).map(([x, d]) => [x, Math.min(d, depthLimit, 45)]);

@@ -9,7 +9,13 @@ var DEFAULT_PLAYS = [
 /* Shared stored/drill coordinates: negative depth, five pixels per yard. */
 function isShallowRoute(route){return route&&route.assignment!=='block'&&/\b(shallow|drag)\b/i.test(String(route.n||''))}
 function shallowRouteDepth(route,pixelsPerYard,editor){if(!isShallowRoute(route)||!Array.isArray(route.p))return route;var y=Number(route.y)||0,depth=editor?y-1.5*pixelsPerYard:-y-1.5*pixelsPerYard;route.p=route.p.map(function(p){return [p[0],depth]});return route}
-function shallowPlaybook(data){if(data&&Array.isArray(data.plays))data.plays.forEach(function(play){if(Array.isArray(play.r))play.r.forEach(function(route){shallowRouteDepth(route,5,false)})});return data}
+/* A "swing/flat/wheel left or right" route goes that way on the field. Plays saved before this was fixed
+   could have it mirrored (a back behind the quarterback swinging the wrong way); this turns them around. */
+function routeWay(route){if(!route||!Array.isArray(route.p))return route;var m=/\b(swing|flat|wheel)[- ](left|right)\b/i.exec(String(route.n||''));if(!m)return route;var want=m[2].toLowerCase()==='right'?1:-1,first=0;for(var k=0;k<route.p.length;k++){var dx=Number(route.p[k]&&route.p[k][0]);if(dx){first=dx;break}}if(first&&(first>0?1:-1)!==want)route.p=route.p.map(function(p){return [-p[0],p[1]]});return route}
+/* Stored depth "y" is positive behind the line. Plays saved with the back set to Behind QB or QB left/right
+   before this was fixed stored it negative (in front of the line); this puts those backs back behind it. */
+function behindLine(route){if(route&&Number(route.y)<0)route.y=-Number(route.y);return route}
+function shallowPlaybook(data){if(data&&Array.isArray(data.plays))data.plays.forEach(function(play){if(Array.isArray(play.r))play.r.forEach(function(route){routeWay(route);behindLine(route);shallowRouteDepth(route,5,false)})});return data}
 function getTeamPlaybook(){try{var raw=localStorage.getItem('qbsense_team_playbook');if(!raw)return null;var data=JSON.parse(raw);if(!data||!Array.isArray(data.plays)||!data.plays.length)return null;return shallowPlaybook(data)}catch(e){return null}}
 function saveTeamPlaybook(data){localStorage.setItem('qbsense_team_playbook',JSON.stringify(shallowPlaybook(data)))}
 function clearTeamPlaybook(){localStorage.removeItem('qbsense_team_playbook')}

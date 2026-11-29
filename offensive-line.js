@@ -96,10 +96,15 @@ var r=st.play.r;
 if(Array.isArray(r)){
 var before=r.length;
 if(r.length>5)r=r.slice(0,5);
+// The added receiver runs the called concept's own extra route (its 4-receiver version), so what is
+// drawn matches the play call. Only when the concept has none does he run a short checkdown.
+var called=typeof CONCEPTS!=='undefined'&&Array.isArray(CONCEPTS)?CONCEPTS.filter(function(c){return String(st.play.name||'').indexOf(c.name+' — ')===0})[0]:null;
+var spare=called&&called.wr4&&called.wr4[3]&&typeof orient==='function'?called.wr4[3]:null;
 while(r.length<5){
 var x=90;
 if(r.some(function(q){return Math.abs(q.x-90)<60})){x=550;if(r.some(function(q){return Math.abs(q.x-550)<60}))x=300}
-r.push({n:'Checkdown',x:x,y:0,p:[[0,-25]],c:'Q',oob:false});
+if(spare){r.push({n:spare.n,x:x,y:0,p:orient(spare,x),c:spare.c,oob:spare.oob});spare=null}
+else r.push({n:'Checkdown',x:x,y:0,p:[[0,-25]],c:'Q',oob:false});
 }
 st.play.r=r;
 // The open/covered draw ran before the added checkdowns existed. Keep that draw:
