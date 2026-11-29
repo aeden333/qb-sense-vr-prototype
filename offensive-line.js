@@ -49,9 +49,19 @@ var looks={
 'Cover 6':{cb:7,slot:5,s:[12,14],lb:5,split:true},
 'Cover 4 Palms':{cb:6,slot:5,s:[12,12],lb:5},
 'Fire Zone':{cb:8,slot:5,s:[14],lb:5},
-'Simulated Blitz':{cb:7,slot:5,s:[12,12],lb:5}
+'Simulated Blitz':{cb:7,slot:5,s:[12,12],lb:5},
+// Disguises: all three show two deep safeties before the snap, then rotate (see the post-snap engine).
+'Cover 3 Rotate':{cb:7,slot:5,s:[13,13],lb:5,rotate:'down'},
+'Cover 1 Robber':{cb:2,slot:4,s:[13,13],lb:5,man:true,rotate:'robber'},
+'Corner Blitz':{cb:5,slot:5,s:[13,13],lb:5,rotate:'corner'}
 };
 ALLCOV=Object.keys(looks);
+window.qbDefenseLooks=looks;
+// Coverages that sometimes rush only three and drop eight (the second tackle stands up and drops).
+var DROP8={'Cover 2':1,'Cover 3':1,'Cover 4':1,'Cover 6':1,'Cover 4 Palms':1,'Cover 3 Rotate':1};
+// Odds that a quick, medium or deep route is open against the new coverages (both drills).
+var NEW_PROB={'Cover 3 Rotate':{Q:0.5,M:0.38,D:0.2,BLOCK:0},'Cover 1 Robber':{Q:0.3,M:0.22,D:0.25,BLOCK:0},'Corner Blitz':{Q:0.52,M:0.35,D:0.28,BLOCK:0}};
+Object.keys(NEW_PROB).forEach(function(k){if(!PROB[k])PROB[k]=NEW_PROB[k]});
 if(/twominute-sim\.html$/.test(location.pathname))Object.assign(PROB,{
 'Cover 2 Man':{Q:0.30,M:0.28,D:0.18},
 'Cover 3 Match':{Q:0.48,M:0.32,D:0.18},
@@ -67,7 +77,10 @@ Object.assign(COVNOTE,{
 'Cover 6':'Cover 6: quarters to receiver strength and a deep half opposite in this teaching package.',
 'Cover 4 Palms':'Cover 4 Palms: the safeties read #2, carrying him vertical or helping over #1, with a trips poach check. Throw underneath.',
 'Fire Zone':'Fire Zone: five rush, three deep, three under. Get rid of it fast, hot to where the blitz came from.',
-'Simulated Blitz':'Simulated Blitz: shows extra pressure, but a linebacker and the strong-side end drop out, so only four rush. Read the real rush, not the look.'
+'Simulated Blitz':'Simulated Blitz: shows extra pressure, but a linebacker and the strong-side end drop out, so only four rush. Read the real rush, not the look.',
+'Cover 3 Rotate':'Cover 3 Rotate: it showed two deep safeties, then one rotated down at the snap and the other took the middle. Read the safeties after the snap, not before.',
+'Cover 1 Robber':'Cover 1 Robber: it showed two deep safeties, then one ran to the middle and the other dropped into the hole to rob crossers. Man everywhere else.',
+'Corner Blitz':'Corner Blitz: the corner blitzed off the edge and the safety on his side rotated over the top. Throw hot to where the corner left.'
 });
 var coach=document.querySelector('#setup .coach');
 var select=document.getElementById('coverageChoice');
@@ -84,7 +97,7 @@ st._coveragePrepared=st.play;
 if(select&&looks[select.value])st.cvg=select.value;
 var look=looks[st.cvg],maxExtra=Math.max(0,7-st.play.r.length-look.s.length);
 if(st.cvg==='Fire Zone')st.extra=Math.min(1,maxExtra);
-else if(st.cvg==='Simulated Blitz')st.extra=0;
+else if(st.cvg==='Simulated Blitz'||(look.rotate&&look.rotate!=='down'))st.extra=0;
 else st.extra=Math.min(st.extra,maxExtra);
 }
 if(st.play.r[i].c==='BLOCK')return 0;
@@ -114,6 +127,13 @@ while(st.cov.length<r.length)st.cov.push(true);
 var firstOpen=st.cov.indexOf(false);
 st.ans=firstOpen<0?r.length:firstOpen;
 }
+// The front for this snap: sometimes three down and eight in coverage (only on DROP8 coverages without
+// a blitz), which gives the quarterback more time; otherwise four down, and on about a third of
+// those snaps two linemen on one side run a stunt (twist). A corner blitz gets home faster.
+st.front=DROP8[st.cvg]&&!st.extra&&Math.random()<.35?'three':'four';
+st.stunt=st.front==='four'&&!st.extra&&st.cvg!=='Cover 0'&&st.cvg!=='Fire Zone'&&st.cvg!=='Corner Blitz'&&Math.random()<.35?(Math.random()<.5?-1:1):0;
+if(st.front==='three')st.press+=400;
+if(st.cvg==='Corner Blitz')st.press=Math.max(1500,st.press-550);
 };
 function legacyAlign(){
 var look=looks[st.cvg]||looks['Cover 3'],sf=[],lb=[];
@@ -161,7 +181,9 @@ function apex(n){var r=slot(n)||outside(n);return r?(center+n*box+r.x)/2:center+
 function safetyX(n){var r=slot(n)||outside(n);return Math.max(SL+8*scaleX,Math.min(SR-8*scaleX,r?r.x:center+n*10*scaleX))}
 // Consistent four-down front; technique widths follow the existing offensive line.
 var ppf=(SR-SL)/160,lt=QBX-9*ppf,lg=QBX-4*ppf,rg=QBX+4*ppf,rt=QBX+9*ppf;
-[lt-2.5*ppf,(lg+QBX)/2,(QBX+rg)/2,rt+2.5*ppf].forEach(function(x,i){add(lb,'DL'+i,x,1,'DL','rush')});
+// Three down: the ends and a nose over the center, and the other tackle stands up off the ball.
+if(st.front==='three'){[lt-1*ppf,QBX,rt+1*ppf].forEach(function(x,i){add(lb,['DL0','DL1','DL3'][i],x,1,'DL','rush')});add(lb,'DROP',QBX+strong*2*scaleX,4,'LB','middle hook (dropped tackle)')}
+else [lt-2.5*ppf,(lg+QBX)/2,(QBX+rg)/2,rt+2.5*ppf].forEach(function(x,i){add(lb,'DL'+i,x,1,'DL','rush')});
 if(look.man){
 var outerIds=[outside(-1),outside(1)].filter(Boolean).map(function(r){return r.i});
 routes.forEach(function(r){
@@ -206,7 +228,7 @@ add(lb,'U'+k,x,mug?2:look.lb,'LB',mug?'show pressure; one rushes, one drops':'ho
 for(var b=0;b<extras;b++)add(lb,'BL'+b,center+strong*(b?5:1.5)*scaleX,2,'BL','rush');
 return{cd:cd,sf:sf,lb:lb};
 };
-if(coach){var note=document.createElement('small');note.textContent='Formation-aware pre-snap teaching package: depths in yards, strength checks, bunch spacing and red-zone adjustments. Man uses a two-high man-under default. Coverage cannot be identified with certainty from alignment. After the snap every defender plays his assignment: man defenders trail and switch on bunched receivers, zone defenders drop and carry routes into their area, match defenders carry vertical routes and pass off short ones, and simulated pressure drops a linebacker and an end.';coach.parentNode.insertBefore(note,coach.nextSibling)}
+if(coach){var note=document.createElement('small');note.textContent='Formation-aware pre-snap teaching package: depths in yards, strength checks, bunch spacing and red-zone adjustments. Man uses a two-high man-under default. Coverage cannot be identified with certainty from alignment. After the snap every defender plays his assignment: man defenders trail and switch on bunched receivers, zone defenders drop and carry routes into their area, match defenders carry vertical routes and pass off short ones, and simulated pressure drops a linebacker and an end. Some snaps show a three-man front with eight in coverage, a line stunt, a two-deep shell that rotates at the snap, or a corner blitz.';coach.parentNode.insertBefore(note,coach.nextSibling)}
 })();
 (function(){
 if(typeof CONCEPTS==='undefined')return;
@@ -238,6 +260,7 @@ if(r.n==='Wheel')r.p=[[0,-8],[70,-18],[55,-150]];
 if(!/(?:twominute-sim|game-scenarios)\.html$/.test(location.pathname)||typeof align!=='function'||typeof rpos!=='function')return;
 var SX=(SR-SL)/(160/3);
 function cl1(v){return v<0?0:v>1?1:v}
+function looksFor(c){return window.qbDefenseLooks&&window.qbDefenseLooks[c]}
 function yards(a,b){return Math.hypot((a.x-b.x)/SX,(a.y-b.y)/PX)}
 function depthYd(y){return (LOSY-y)/PX}
 function routeYards(i){var a=pts(i),L=0;for(var k=1;k<a.length;k++)L+=Math.hypot((a[k][0]-a[k-1][0])/SX,(a[k][1]-a[k-1][1])/PX);return L}
@@ -264,7 +287,18 @@ else if(a==='deep half')job={type:'zone',lx:d.x,ld:17,half:13,deep:true};
 else if(/read #3|poach/.test(a)){var trips=sd.strong>0?sd.right:sd.left;job=trips[2]?{type:'match',target:trips[2].i,lx:QBX,ld:15,half:10}:{type:'zone',lx:QBX,ld:15,half:10,deep:true}}
 else if(/read #2|quarters/.test(a))job=side[1]?{type:'match',target:side[1].i,lx:d.x,ld:15,half:9}:{type:'zone',lx:d.x,ld:15,half:9,deep:true};
 else if(/show pressure/.test(a))job=d.id==='U0'?{type:'rush',arrive:1}:{type:'zone',lx:d.x+sd.strong*3*SX,ld:8,half:7,deep:false,late:.25};
+else if(/middle hook/.test(a))job={type:'zone',lx:QBX,ld:9,half:7,deep:false};
 else job={type:'zone',lx:d.x,ld:7,half:7,deep:false,rb:true};
+// Disguised rotations: the two safeties who showed a two-deep shell rotate at the snap.
+var rot=(looksFor(c)||{}).rotate;
+if(rot&&(d.id==='SL'||d.id==='SR')){
+var strongSafety=(d.id==='SR')===(sd.strong>0);
+if(rot==='down')job=strongSafety?{type:'zone',lx:QBX+sd.strong*6*SX,ld:8,half:7,deep:false}:{type:'zone',lx:QBX,ld:17,half:11,deep:true};
+else if(rot==='robber')job=strongSafety?{type:'zone',lx:QBX,ld:10,half:8,deep:false}:{type:'zone',lx:QBX,ld:17,half:11,deep:true};
+else if(rot==='corner')job=d.id==='SL'?{type:'zone',lx:list.filter(function(q){return q.id==='CBL'})[0]?list.filter(function(q){return q.id==='CBL'})[0].x:d.x,ld:16,half:9,deep:true}:{type:'zone',lx:QBX,ld:17,half:11,deep:true};
+}
+// Corner blitz: the left corner comes off the edge.
+if(rot==='corner'&&d.id==='CBL')job={type:'rush',arrive:.8,corner:true};
 // Simulated pressure: the strong-side end, who lined up to rush, drops into the hook zone.
 if(c==='Simulated Blitz'&&d.id===(sd.strong>0?'DL3':'DL0'))job={type:'zone',lx:QBX+sd.strong*6*SX,ld:6,half:7,deep:false,late:.2};
 var speed=job.type==='man'?(speeds[job.target]||top)*.97:job.deep||job.type==='match'?top*.9:top*.75;
@@ -322,7 +356,13 @@ var recv=st.play.r.map(function(r,i){var now=rpos(i,p),prev=rpos(i,Math.max(0,p-
 if(!S.banjo&&t>.8){banjo(S,recv);S.banjo=true}
 S.defs.forEach(function(d){
 var j=d.job,aim;
-if(j.type==='rush'){var q=cl1(el/(st.press*j.arrive)),side=d.sx<QBX?-1:1;d.x=d.sx+(QBX+side*14-d.sx)*q;d.y=d.sy+(QBY-10-d.sy)*q;return}
+if(j.type==='rush'){var q=cl1(el/(st.press*j.arrive)),side=d.sx<QBX?-1:1,ex=QBX+side*14,ey=QBY-10;
+// A stunt: on one side the tackle crashes outside first and the end loops inside behind him.
+var s=st.stunt,pair=s<0?{DL1:'out',DL0:'loop'}:s>0?{DL2:'out',DL3:'loop'}:{},role=pair[d.id],cx,cy;
+if(role==='out'){cx=d.sx+s*4*SX;cy=LOSY+.5*PX}else if(role==='loop'){cx=QBX+s*1.5*SX;cy=LOSY-2*PX}
+if(role){var a1=1-q;d.x=a1*a1*d.sx+2*a1*q*cx+q*q*ex;d.y=a1*a1*d.sy+2*a1*q*cy+q*q*ey}
+else{d.x=d.sx+(ex-d.sx)*q;d.y=d.sy+(ey-d.sy)*q}
+return}
 if(j.late&&t<j.late)return;
 aim=j.type==='man'?manAim(d,recv,t):j.type==='match'?matchAim(d,recv,t):zoneAim(d,recv,t);
 var dx=(aim.x-d.x)/SX,dy=(aim.y-d.y)/PX,far=Math.hypot(dx,dy),step=d.speed*dt;

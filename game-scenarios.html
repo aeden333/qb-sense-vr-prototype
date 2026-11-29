@@ -224,7 +224,7 @@ function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow
 function sit3d(){return {ball:G.ball,down:G.down,toGo:G.toGo,clock:G.clock,deficit:G.deficit}}
 // Uses the play call and coverage nextPlay() picked for this situation (play-calls.js).
 // The 3D view runs the same play nextPlay() picked and the diagram shows (a saved play or the drill's own).
-function setup3d(fresh){var call=st.call||QBCalls.pick(sit3d());var custom=st.play&&Array.isArray(st.play.r)&&st.play.r.length?JSON.parse(JSON.stringify(st.play)):null;to3d({type:'setup',fresh:fresh,concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:Math.min(G.toGo,G.ball),sackBonus:(10-G.level)*0.15})}
+function setup3d(fresh){var call=st.call||QBCalls.pick(sit3d());var custom=st.play&&Array.isArray(st.play.r)&&st.play.r.length?JSON.parse(JSON.stringify(st.play)):null;to3d({type:'setup',fresh:fresh,front:st.front||'four',concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:Math.min(G.toGo,G.ball),sackBonus:(10-G.level)*0.15})}
 function result3d(m){
 var msg=$('msg');
 G.times.push(m.time);G.plays++;st.dec=m.time;$('rt').textContent=m.time.toFixed(1)+'s';

@@ -10,7 +10,7 @@
   var CONCEPTS = ['Slant-Flat', 'Slants', 'Flood', 'Levels', 'Four Verticals', 'Mesh', 'Spacing', 'Smash',
     'Dagger', 'Curl-Flat', 'Stick', 'Y-Cross', 'China', 'Shallow Cross'];
   var COVERAGES = ['Man', 'Cover 0', 'Cover 1', 'Cover 2', 'Cover 3', 'Cover 4', 'Cover 2 Man', 'Cover 3 Match',
-    'Cover 6', 'Cover 4 Palms', 'Fire Zone', 'Simulated Blitz'];
+    'Cover 6', 'Cover 4 Palms', 'Fire Zone', 'Simulated Blitz', 'Cover 3 Rotate', 'Cover 1 Robber', 'Corner Blitz'];
 
   // Concept tendencies. A situation's table multiplies every concept's weight; concepts it leaves
   // out get its "other" weight.
@@ -22,7 +22,7 @@
     // Own 10 and in: safe, quick throws that keep the ball out of the end zone.
     backedUp: { other: 0.3, 'Slant-Flat': 3, 'Curl-Flat': 3, Spacing: 2.5, Stick: 2.5, Slants: 2, Smash: 1, Mesh: 1, 'Four Verticals': 0.1, Dagger: 0.3, 'Y-Cross': 0.3 },
     // 1 to 3 yards to go: win quickly at the sticks.
-    short: { other: 0.4, Slants: 3, Stick: 3, Mesh: 2.5, 'Slant-Flat': 2.5, Spacing: 2, China: 2, 'Shallow Cross': 1.5, 'Four Verticals': 0.2 },
+    short: { other: 0.4, 'Corner Blitz': 1.5, 'Cover 1 Robber': 1.2, Slants: 3, Stick: 3, Mesh: 2.5, 'Slant-Flat': 2.5, Spacing: 2, China: 2, 'Shallow Cross': 1.5, 'Four Verticals': 0.2 },
     // 3rd or 4th and 8 or more: routes that get past the sticks.
     long: { other: 0.3, Dagger: 3, Levels: 3, 'Y-Cross': 2.5, Flood: 2, 'Four Verticals': 2, 'Shallow Cross': 1.5, Smash: 1.5, 'Curl-Flat': 0.5, 'Slant-Flat': 0.4, Spacing: 0.4 },
     // Trailing or tied with 2:00 or less: sideline routes that stop the clock, and chunk plays.
@@ -38,21 +38,23 @@
   // Coverage tendencies, the same way.
   var DEFENSES = {
     goalLine: { other: 0.3, 'Cover 0': 3, 'Cover 1': 3, Man: 2.5, 'Cover 2 Man': 2, 'Fire Zone': 1.5, 'Simulated Blitz': 1, 'Cover 3 Match': 1, 'Cover 4': 0.2 },
-    redZone: { other: 0.6, 'Cover 1': 3, 'Cover 3 Match': 2, 'Cover 2 Man': 2, Man: 1.5, 'Cover 0': 1.5, 'Cover 4 Palms': 1.5, 'Fire Zone': 1.2, 'Simulated Blitz': 1.2, 'Cover 4': 0.4 },
+    redZone: { other: 0.6, 'Cover 1 Robber': 1.5, 'Corner Blitz': 1.2, 'Cover 1': 3, 'Cover 3 Match': 2, 'Cover 2 Man': 2, Man: 1.5, 'Cover 0': 1.5, 'Cover 4 Palms': 1.5, 'Fire Zone': 1.2, 'Simulated Blitz': 1.2, 'Cover 4': 0.4 },
     backedUp: { other: 0.8, 'Cover 1': 2, 'Cover 3': 2, 'Fire Zone': 1.5, 'Cover 0': 1.5, Man: 1.5, 'Cover 4': 0.6 },
-    short: { other: 0.4, 'Cover 0': 2.5, 'Cover 1': 2.5, Man: 2, 'Cover 2 Man': 1.5, 'Fire Zone': 1.5, 'Simulated Blitz': 1.2, 'Cover 4': 0.4 },
-    long: { other: 0.7, 'Cover 3': 2, 'Cover 2 Man': 2, 'Fire Zone': 2, 'Simulated Blitz': 2, 'Cover 4 Palms': 1.5, 'Cover 6': 1.5, 'Cover 1': 1.5, 'Cover 0': 0.6 },
+    short: { other: 0.4, 'Corner Blitz': 1.5, 'Cover 1 Robber': 1.2, 'Cover 0': 2.5, 'Cover 1': 2.5, Man: 2, 'Cover 2 Man': 1.5, 'Fire Zone': 1.5, 'Simulated Blitz': 1.2, 'Cover 4': 0.4 },
+    long: { other: 0.7, 'Cover 3 Rotate': 1.8, 'Cover 1 Robber': 1.2, 'Cover 3': 2, 'Cover 2 Man': 2, 'Fire Zone': 2, 'Simulated Blitz': 2, 'Cover 4 Palms': 1.5, 'Cover 6': 1.5, 'Cover 1': 1.5, 'Cover 0': 0.6 },
     // Defense ahead with 2:00 or less: keep everything in front, few blitzes.
-    hurry: { other: 0.5, 'Cover 2': 2.5, 'Cover 4': 2.5, 'Cover 3': 2, 'Cover 6': 2, 'Cover 4 Palms': 1.5, 'Cover 2 Man': 1.5, 'Cover 3 Match': 1.5, 'Cover 0': 0.2, 'Fire Zone': 0.5 },
+    hurry: { other: 0.5, 'Cover 3 Rotate': 1.5, 'Corner Blitz': 0.4, 'Cover 2': 2.5, 'Cover 4': 2.5, 'Cover 3': 2, 'Cover 6': 2, 'Cover 4 Palms': 1.5, 'Cover 2 Man': 1.5, 'Cover 3 Match': 1.5, 'Cover 0': 0.2, 'Fire Zone': 0.5 },
     // Last play of the half or game from distance: prevent, deep and soft.
     prevent: { other: 0.05, 'Cover 4': 5, 'Cover 2': 2, 'Cover 3': 1.5, 'Cover 6': 1.5, 'Cover 4 Palms': 1 },
     // Defense trailing late: it needs the ball back, so it pressures and plays man.
-    needStop: { other: 0.6, 'Cover 0': 2, 'Cover 1': 2.5, Man: 2, 'Fire Zone': 2, 'Simulated Blitz': 1.5, 'Cover 2 Man': 1.5 },
+    needStop: { other: 0.6, 'Corner Blitz': 1.8, 'Cover 1 Robber': 1.5, 'Cover 0': 2, 'Cover 1': 2.5, Man: 2, 'Fire Zone': 2, 'Simulated Blitz': 1.5, 'Cover 2 Man': 1.5 },
   };
 
   // How many extra rushers each coverage brings (for the 2D drills' blitz count).
   var BLITZ = { 'Cover 0': [2, 3], 'Fire Zone': [1, 1], 'Simulated Blitz': [0, 1], Man: [0, 1], 'Cover 1': [0, 1], 'Cover 2 Man': [0, 0],
-    'Cover 3 Match': [0, 1], 'Cover 3': [0, 1], 'Cover 2': [0, 0], 'Cover 4': [0, 0], 'Cover 6': [0, 0], 'Cover 4 Palms': [0, 0] };
+    'Cover 3 Match': [0, 1], 'Cover 3': [0, 1], 'Cover 2': [0, 0], 'Cover 4': [0, 0], 'Cover 6': [0, 0], 'Cover 4 Palms': [0, 0],
+    // The corner is the blitzer in a corner blitz, and the disguises send no extra rushers.
+    'Cover 3 Rotate': [0, 0], 'Cover 1 Robber': [0, 0], 'Corner Blitz': [0, 0] };
 
   function situations(s) {
     var out = [], ball = s.ball, toGo = Math.min(s.toGo, ball), late = s.clock !== undefined && s.clock <= 120;

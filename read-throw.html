@@ -760,7 +760,32 @@ const COVERAGES = {
     back: { CB1: [-19, 7], CB2: [19, 7], FS: [-8, 13], SS: [8, 13], Nickel: [-10, 3], LB1: [-2, 1.5], LB2: [2, 1.5] },
     plan: () => ({ LB1: rush([-2.4, -0.5]), LB2: zone(4, 8, 5.5, 0.35), DE2: zone(7, 5, 5, 0.3), Nickel: zone(-13, 7),
       CB1: zone(-19, 20), CB2: zone(19, 20), FS: zone(-8, 21), SS: zone(8, 21) }) },
+  // Disguises: these show two deep safeties before the snap, then rotate.
+  'Cover 3 Rotate': { note: 'Cover 3 rotate: it shows two deep safeties, then one rotates down at the snap and the other takes the middle. Read the safeties after the snap.',
+    back: { CB1: [-19, 7], CB2: [19, 7], FS: [-9, 13], SS: [9, 13], Nickel: [-10, 5], ...NORMAL_LB }, drop8: true,
+    plan: () => ({ CB1: zone(-19, 17), CB2: zone(19, 17), FS: zone(0, 19, 6.2), SS: zone(8, 8, 6.4), Nickel: zone(-18, 4, 6.4, 0.3),
+      LB1: zone(-4, 9), LB2: zone(3, 9) }) },
+  'Cover 1 Robber': { note: 'Cover 1 robber: it shows two deep safeties, then one runs to the middle and the other drops into the hole to rob crossers. Man everywhere else.',
+    back: { CB1: [-19, 3], CB2: [19, 3], FS: [-9, 13], SS: [9, 13], Nickel: [-11, 3], ...NORMAL_LB },
+    plan: (rb) => ({ CB1: man('X', 0.35, 7.2, -0.6), CB2: man('Z', 0.35, 7.2, -0.6), Nickel: man('Slot', 0.3), LB2: man('TE', 0.3, 6.8),
+      LB1: rb ? man('RB', 0.3, 7) : zone(0, 6), FS: zone(0, 19, 6.4), SS: zone(1, 10, 6.4) }) },
+  'Corner Blitz': { note: 'Corner blitz: the left corner blitzes off the edge, the safety on that side rotates over the top to his deep third. Throw hot to where the corner left.',
+    back: { CB1: [-17, 4], CB2: [19, 7], FS: [-9, 13], SS: [9, 13], Nickel: [-10, 5], ...NORMAL_LB },
+    plan: () => ({ CB1: rush([-8, -1.5]), FS: zone(-17, 17, 6.6), SS: zone(0, 19, 6.2), CB2: zone(19, 17), Nickel: zone(-17, 5, 6.6, 0.2),
+      LB1: zone(-4, 8), LB2: zone(4, 8) }) },
 };
+// Three-man fronts ("drop 8"): on these coverages the defense sometimes rushes only three, with the
+// nose over the center and the other tackle standing up and dropping into the middle hook.
+for (const name of ['Cover 2', 'Cover 3', 'Cover 4', 'Cover 6', 'Cover 4 Palms']) COVERAGES[name].drop8 = true;
+function applyFront(play, cover, options) {
+  const front = options.front || (cover.drop8 && Math.random() < 0.35 ? 'three' : 'four');
+  play.front = front;
+  if (front !== 'three') return play;
+  const plan = play.plan;
+  play.back = { ...play.back, DT1: [0, 0.8], DT2: [0.4, 5.6] };
+  play.plan = () => ({ ...plan(), DT2: zone(0, 9, 5.5, 0.1) });
+  return play;
+}
 // The original four situations, reached as Slant-Flat against these coverages.
 const CLASSIC_FOR = { 'Cover 3': [0], 'Cover 1': [1, 2], 'Fire Zone': [3] };
 const CLASSIC_COVERAGE = ['Cover 3', 'Cover 1', 'Cover 1', 'Fire Zone'];
@@ -796,6 +821,7 @@ function makePlay(conceptName, coverageName, options = {}) {
   const play = { classic: null, concept: conceptName, coverage: coverageName, name: `${conceptName} vs ${coverageName}`,
     back: cover.back, routes, speed: SPEED, delays, routeNames, order: concept.order.filter((id) => routes[id]), plan: () => cover.plan('RB' in routes),
     field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
+  applyFront(play, cover, options);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
   return play;
@@ -919,6 +945,7 @@ function customPlay(saved, coverageName, options = {}) {
   const play = { classic: null, custom: true, concept: name, coverage: coverageName, name: `${name} vs ${coverageName}`,
     back, align, routes, speed: SPEED, delays, routeNames, order, blockers: ['X', 'Slot', 'Z', 'TE'].filter((id) => !order.includes(id)),
     plan: () => cover.plan('RB' in routes && order.includes('RB')), field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
+  applyFront(play, cover, options);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
   return play;
@@ -1125,13 +1152,18 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const blitz = Object.values(plan).some((a) => a.type === 'rush');
   const [low, high] = blitz ? SACK_RANGE.blitz : SACK_RANGE.noBlitz;
   // Rounded to a tenth, the precision shown on the clock.
-  const sack = Math.round((low + draw * (high - low) + (setup.sackBonus || 0)) * 10) / 10;
+  // A three-man rush takes longer to get home.
+  const sack = Math.round((low + draw * (high - low) + (setup.sackBonus || 0) + (setup.front === 'three' ? 0.4 : 0)) * 10) / 10;
   const deepest = setup.depthLimit ?? Infinity;
   const frames = [{ ...start }];
   // Numbers between 0 and 1 that differ from rep to rep but stay the same on a replay.
   const vary = (k) => { const n = Math.sin((draw + 0.137) * 1000 + k * 12.9898) * 43758.5453; return n - Math.floor(n); };
   // Without a blitz, one of the two ends finally beats his tackle.
   const winner = blitz ? null : vary(1) < 0.5 ? 'DE1' : 'DE2';
+  // A stunt (twist): on one side the tackle crashes outside the offensive tackle and the end loops
+  // inside to the guard. -1 = left, 1 = right, 0 = none. Only with a four-man front and no blitz.
+  const stunt = !blitz && setup.front !== 'three' && setup.classic === null && vary(7) < 0.35 ? (vary(8) < 0.5 ? -1 : 1) : 0;
+  const STUNT = { '-1': { DT1: 'LT', DE1: 'LG' }, 1: { DT2: 'RT', DE2: 'RG' } };
   // Each receiver's run along his route, with real acceleration and cuts. Routes start from the
   // real line-up spot; the original routes list that spot first.
   const runs = Object.fromEntries(Object.entries(setup.routes).map(([id, points]) => {
@@ -1201,11 +1233,20 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
       const to = [set[0] + sway, set[1] - (id === 'RB' ? 0 : driven)];
       now[id] = lerp2(start[id], to, ease(Math.min(1, t / 1.1)));
     });
-    Object.entries(MATCHUP).forEach(([id, blocker], k) => {
+    Object.entries(MATCHUP).forEach(([id, blocker0], k) => {
+      // With three down, the nose plays over the center.
+      const blocker = setup.front === 'three' && id === 'DT1' ? 'C' : blocker0;
       const edge = id.startsWith('DE'), outside = id === 'DE1' ? -1 : 1;
       // Ends work around the outside shoulder; tackles push and twist.
       const angle = edge ? outside * Math.min(0.9, t * 0.35) : Math.sin(t * 2.6 + vary(k + 52) * 6) * 0.35;
-      const engaged = opposite(now[blocker], 1.1, angle);
+      let engaged = opposite(now[blocker], 1.1, angle);
+      const swap = stunt && STUNT[stunt][id];
+      if (swap) {
+        // Trade lanes after the first steps; the looping end swings a yard deeper as he comes around.
+        const u = ease(Math.min(1, Math.max(0, (t - 0.25) / 0.6)));
+        const lane = opposite(now[swap], 1.1, edge ? 0 : stunt * 0.6);
+        engaged = [engaged[0] + (lane[0] - engaged[0]) * u, engaged[1] + (lane[1] - engaged[1]) * u + (edge ? Math.sin(u * Math.PI) * 1.2 : 0)];
+      }
       // The right end ducks under the tight end, who is releasing across his path.
       const u0 = ease(Math.min(1, t / 0.7));
       now[id] = id === 'DE2' ? curve(start[id], [start[id][0] - 0.3, -1.5], engaged, u0) : lerp2(start[id], engaged, u0);
@@ -1268,7 +1309,7 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     if (job.type === 'match') return [id, matchState[id] === 'man' ? { type: 'man', target: job.target, delay: job.delay, speed: job.speed, inside: job.inside } : job.zone];
     return [id, job];
   }));
-  return { frames, sack, blitz, jobs };
+  return { frames, sack, blitz, jobs, stunt, front: setup.front || 'four' };
 }
 
 // A second body with moving legs and arms, shown while a player runs.
@@ -2266,7 +2307,8 @@ function applySetup(s) {
   hideNumber = true;
   yaw = 0;
   pitch = -0.08;
-  const options = { field: { ball: s.ball, toGo: s.toGo }, sackBonus: s.sackBonus || 0 };
+  // The drill page can send the front it showed in 2D ('four' or 'three'), so both views match.
+  const options = { field: { ball: s.ball, toGo: s.toGo }, sackBonus: s.sackBonus || 0, front: s.front };
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
   const custom = s.customPlay ? customPlay(s.customPlay, coverage, options) : null;
   setPlay(custom || makePlay(concept, coverage, options));
