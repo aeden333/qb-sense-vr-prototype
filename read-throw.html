@@ -844,6 +844,17 @@ function routeWay(name, points) {
     && Math.abs(Number(pt[0])) === shape[k][0] && Number(pt[1]) === shape[k][1] && Math.sign(Number(pt[0])) === Math.sign(Number(points[0][0])));
   return menuMade && Math.sign(Number(points[0][0])) !== want ? points.map((pt) => [-pt[0], pt[1]]) : points;
 }
+// Plays saved from the Playbook menu before its presets were fixed have depths about twice too deep (a
+// 24-yard dig). Those exact old menu paths run the route their name describes instead (realistic depths);
+// hand-drawn paths always run as drawn.
+const OLD_MENU_PATHS = { slant: [[0, -30], [70, -90]], out: [[0, -70], [-70, -70]], comeback: [[0, -170], [-40, -210], [-110, -140]],
+  curl: [[0, -110], [-50, -80]], dig: [[0, -120], [140, -120]], post: [[0, -170], [120, -250]], corner: [[0, -170], [-70, -250]],
+  seam: [[0, -220]], sit: [[0, -95], [0, -85]] };
+function oldMenuPath(r) {
+  const old = OLD_MENU_PATHS[String(r.n || '').toLowerCase()];
+  return Boolean(old && Array.isArray(r.p) && r.p.length === old.length
+    && r.p.every((pt, k) => Array.isArray(pt) && Math.abs(Number(pt[0])) === Math.abs(old[k][0]) && Number(pt[1]) === old[k][1]));
+}
 // Turns a saved play into a 3D play against a coverage. Receivers are matched to the five 3D players:
 // a back behind the quarterback is the running back; on the line, the widest left is X and the widest
 // right is Z, and the others are the Slot, the tight end and (if he is free) the running back.
@@ -875,7 +886,7 @@ function customPlay(saved, coverageName, options = {}) {
     const depth = onLine ? (e.y > 0 ? -1.4 : (e.x === widestLeft || e.x === widestRight ? -0.5 : -1.4)) : -Math.min(7, Math.max(4, e.y / 9));
     align[id] = [e.x, depth];
     // Route points relative to his spot: five pixels per yard both ways, downfield positive here.
-    const drawn = Array.isArray(e.r.p) ? routeWay(e.r.n, e.r.p).filter((pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) : [];
+    const drawn = Array.isArray(e.r.p) && !oldMenuPath(e.r) ? routeWay(e.r.n, e.r.p).filter((pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) : [];
     routes[id] = drawn.length
       ? drawn.map(([dx, dy]) => [THREE.MathUtils.clamp(e.x + Number(dx) / 5, -25.5, 25.5), Math.min(depth - Number(dy) / 5, depthLimit, 45)])
       : namedRoute(e.r.n, e.x, depth, !onLine).map(([x, d]) => [x, Math.min(d, depthLimit, 45)]);
