@@ -1,12 +1,18 @@
 // Stripe calls this after a checkout or any change to a subscription. It saves the player's package
 // (starter, pro or team; "none" when the subscription ends or stops being paid) on their Firebase
 // account as a custom claim. The pages and the AI conversion read it from there.
+// It also handles paid Coach & Team invoices (sent from api/quote.js): "invoice.paid" for an invoice
+// labelled metadata.kind = "team" creates the coach's team and emails the coach the team code.
 //
 // Settings needed on the server (never put these in the code):
 //   STRIPE_WEBHOOK_SECRET     - the webhook's signing secret, from the Stripe dashboard (whsec_...)
 //   STRIPE_SECRET_KEY         - a Stripe secret or restricted key that can update subscriptions
 //   FIREBASE_SERVICE_ACCOUNT  - the Firebase service account key file, pasted whole (JSON)
+//   RESEND_API_KEY            - for the team-code email (see api/team.js)
+// Events the webhook needs: checkout.session.completed, customer.subscription.updated,
+// customer.subscription.deleted and invoice.paid.
 import crypto from 'node:crypto';
+import { googleToken as firebaseToken, getDoc, replaceDoc, createTeam, sendEmail, esc, PLANS } from './_firebase.js';
 
 const PROJECT_ID = 'qb-sense';
 // The monthly price of each package, in cents, as charged by the Stripe payment links: $20, $30, $75.
@@ -111,6 +117,52 @@ async function labelSubscription(id, uid, plan) {
 // Firebase account ids are letters and digits.
 const validUid = (uid) => typeof uid === 'string' && /^[A-Za-z0-9]{1,128}$/.test(uid);
 
+// A paid Coach & Team invoice: create the team (once, even if Stripe sends the event twice) and email
+// the coach the code.
+const TEAM_NAMES = { starter: 'Rookie', pro: 'Varsity', team: 'All-Pro' };
+async function teamInvoicePaid(invoice) {
+  const meta = invoice.metadata || {};
+  const quoteId = String(meta.quoteId || '');
+  if (!/^[A-Za-z0-9]{1,64}$/.test(quoteId) || !validUid(meta.uid)) return;
+  const token = await firebaseToken();
+  const doc = await getDoc(`quoteRequests/${quoteId}`, token);
+  if (!doc) throw new Error(`Paid invoice ${invoice.id} has no quote ${quoteId}`);
+  const q = doc.data;
+  if (q.status === 'paid' && q.teamCode) return;
+  // Claim it, so a second delivery of the same event does not make a second team. A claim older than
+  // two minutes is a failed attempt, which is tried again.
+  if (q.status === 'creating' && Date.now() - (q.creatingAt || 0) < 2 * 60 * 1000) throw new Error('Team is being created; retry later');
+  if (!(await replaceDoc(`quoteRequests/${quoteId}`, { ...q, status: 'creating', creatingAt: Date.now() }, doc.updateTime, token))) throw new Error('Quote changed; retry');
+  const seats = Math.max(1, Math.min(500, Math.floor(Number(meta.seats)) || q.seats || 1));
+  const plan = PLANS.includes(meta.plan) ? meta.plan : 'team';
+  const months = Math.max(1, Math.min(36, Math.floor(Number(meta.months)) || 12));
+  const name = String(meta.teamName || q.teamName || q.organization || 'Team').slice(0, 80);
+  const paidUntil = Date.now() + Math.round(months * 30.44 * 24 * 60 * 60 * 1000);
+  const coachEmail = q.accountEmail || q.email;
+  const code = await createTeam({ coachUid: meta.uid, coachEmail, name, seats, plan, createdBy: 'stripe',
+    extra: { quoteId, invoiceId: invoice.id, paidUntil, amountPaid: invoice.amount_paid || 0 } }, token);
+  const fresh = await getDoc(`quoteRequests/${quoteId}`, token);
+  await replaceDoc(`quoteRequests/${quoteId}`, { ...fresh.data, status: 'paid', teamCode: code, paidAt: Date.now() }, fresh.updateTime, token);
+  const until = new Date(paidUntil).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const link = 'https://qbsense.com/index.html#players';
+  await sendEmail({
+    to: q.email, replyTo: 'hello@qbsense.com',
+    subject: `Your QB Sense team is ready: ${name}`,
+    text: `Hi ${q.name},\n\nThanks for your payment. Your team ${name} is ready.\n\nTeam code: ${code}\nSeats: ${seats} players (plus you)\nPackage: ${TEAM_NAMES[plan]}\nAccess until: ${until}\n\nAdd your players:\n1. Log in at ${link} with ${coachEmail}\n2. On the Players tab, under Team stats, add each player's email. They get an invite and join as soon as they sign in.\n   Or share the team code: they enter it under Pricing > Coach & Team.\n\nEach player trains on their own account, at practice or at home, and you see their drill stats on the Players tab.\n\nQuestions? Reply to this email.\n\nQB Sense`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:560px"><p>Hi ${esc(q.name)},</p><p>Thanks for your payment. Your team <b>${esc(name)}</b> is ready.</p>`
+      + `<p style="font-size:22px;letter-spacing:.08em;background:#F3F4F6;border-radius:8px;padding:12px 16px;display:inline-block;margin:4px 0"><b>${esc(code)}</b></p>`
+      + `<p>Seats: <b>${seats}</b> players (plus you)<br>Package: <b>${esc(TEAM_NAMES[plan])}</b><br>Access until: <b>${esc(until)}</b></p>`
+      + `<p><a href="${link}" style="display:inline-block;background:#14532D;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Add your players</a></p>`
+      + `<p>Log in with <b>${esc(coachEmail)}</b>. On the <b>Players</b> tab, under Team stats, add each player's email: they get an invite and join as soon as they sign in. Or share the team code; they enter it under Pricing &gt; Coach &amp; Team.</p>`
+      + `<p>Each player trains on their own account, at practice or at home, and you see their drill stats on the Players tab.</p><p style="color:#6B7280;font-size:13px">Questions? Reply to this email.</p></div>`,
+  });
+  await sendEmail({
+    to: 'hello@qbsense.com',
+    subject: `Paid: ${name} (${seats} seats) — team ${code} created`,
+    text: `${q.organization}: invoice ${invoice.id} paid (${(invoice.amount_paid / 100).toFixed(2)} ${String(invoice.currency).toUpperCase()}). Team ${code} was created for ${coachEmail}, ${seats} seats, ${TEAM_NAMES[plan]}, until ${until}. The coach was emailed the code.`,
+  });
+}
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -148,6 +200,8 @@ export default async function handler(request, response) {
         const plan = paying ? PLAN_BY_AMOUNT[price && price.unit_amount] || 'none' : 'none';
         await savePlan(uid, plan, item.id, true);
       }
+    } else if (event.type === 'invoice.paid' && item.metadata && item.metadata.kind === 'team') {
+      await teamInvoicePaid(item);
     }
     // Other events are acknowledged and ignored.
     return response.status(200).json({ received: true });

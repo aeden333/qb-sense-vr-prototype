@@ -1,11 +1,9 @@
-// "Request a quote" for the Coach & Team package. A signed-in coach fills in a short form, and it is
-// saved in Firestore under quoteRequests/{id}, where the owner reads it (Firebase console > Firestore).
-// The Firestore rules (see docs/PACKAGES_SETUP.md) let a signed-in user create a request for their own
-// account only, with these fields and sizes, and nobody can read, change or delete requests from the
-// site. Load it as a module after the page's other Firebase scripts.
+// "Request a quote" for the Coach & Team package. A signed-in coach fills in a short form; the server
+// (api/quote.js) saves it in Firestore under quoteRequests/{id}, emails hello@qbsense.com and sends the
+// coach a confirmation. Admins see the requests and send invoices under Pricing > Coach & Team.
+// Load it as a module after the page's other Firebase scripts.
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, collection, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-lite.js';
 
 const app = getApps().length ? getApp() : initializeApp({
   apiKey: 'AIzaSyDuvuM5uTaAY7tV3nazl7hZdCgC3GdxeC0',
@@ -14,7 +12,6 @@ const app = getApps().length ? getApp() : initializeApp({
   appId: '1:304842558509:web:0732a12a9ad5cd9e60bca4',
 });
 const auth = getAuth(app);
-const database = getFirestore(app);
 // One request every 10 minutes from the same browser, so a double click does not send two.
 const WAIT_MS = 10 * 60 * 1000;
 const LIMITS = { name: 100, email: 200, organization: 150, message: 2000 };
@@ -119,14 +116,21 @@ function start() {
       } else {
         const user = auth.currentUser;
         if (!user) throw new Error('signed out');
-        await addDoc(collection(database, 'quoteRequests'), { ...values, uid: user.uid, createdAt: serverTimestamp() });
+        // The server saves it, emails QB Sense and sends the coach a confirmation (api/quote.js).
+        const response = await fetch('/api/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+          body: JSON.stringify({ action: 'request', ...values }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'failed');
       }
       localStorage.setItem('qbsense_quote_sent', String(Date.now()));
       say(`Thanks! Your request was sent. We will reply to ${values.email}.`, true);
       form.card.querySelectorAll('input, textarea').forEach((element) => { element.disabled = true; });
     } catch (error) {
       form.send.disabled = false;
-      say(error.message === 'signed out' ? 'Sign in first, then send your request.' : 'The request could not be sent. Please try again in a moment.');
+      say(error.message === 'signed out' ? 'Sign in first, then send your request.' : error.message !== 'failed' ? error.message : 'The request could not be sent. Please try again in a moment.');
     }
   });
 }

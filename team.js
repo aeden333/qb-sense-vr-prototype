@@ -116,6 +116,79 @@ function coachBox(team) {
     rosterTable(team, true)];
 }
 
+// Admin: Coach & Team quote requests (api/quote.js). Send the coach a Stripe invoice for the agreed
+// price; when it is paid the team is created by itself and the coach is emailed the code.
+async function callQuote(body) {
+  const response = await fetch('/api/quote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
+    body: JSON.stringify(body),
+  });
+  let data = {};
+  try { data = await response.json(); } catch (error) { /* not JSON */ }
+  if (!response.ok) throw new Error(data.error || `The quote service did not answer (${response.status}).`);
+  return data;
+}
+const QUOTE_STATUS = { new: '🟡 New', invoicing: '⏳ Sending invoice', invoiced: '📨 Invoice sent', creating: '⏳ Creating team', paid: '✅ Paid', closed: '⚪ Filed away' };
+function quotesBox() {
+  const box = el('div', {}, el('h3', {}, 'Admin: quote requests'), el('p', {}, 'Loading quote requests…'));
+  callQuote({ action: 'list' }).then(({ quotes }) => {
+    box.replaceChildren(el('h3', {}, 'Admin: quote requests'),
+      el('p', {}, 'Each new request is emailed to hello@qbsense.com. Agree the price with the coach, then send the invoice here: Stripe emails it to them, and when they pay, their team is created and they get the code by email.'));
+    if (!quotes.length) { box.append(el('p', {}, 'No quote requests yet.')); return; }
+    const open = quotes.filter((q) => q.status !== 'closed'), filed = quotes.filter((q) => q.status === 'closed');
+    const row = (q) => {
+      const when = q.createdAt ? new Date(q.createdAt).toLocaleDateString() : '';
+      const d = el('details', {}, el('summary', {}, `${QUOTE_STATUS[q.status] || q.status} — ${q.organization} — ${q.quarterbacks} QBs — ${q.name} — ${when}`));
+      d.append(el('p', {}, `Email: ${q.email}`));
+      if (q.message) {
+        const m = el('p', {}, q.message);
+        m.style.cssText = 'white-space:pre-wrap;background:#F3F4F6;padding:8px 10px;border-radius:6px';
+        d.append(m);
+      }
+      if (q.status === 'paid') {
+        d.append(el('p', {}, `Paid: $${((q.amount || 0) / 100).toFixed(2)} for ${q.seats} seats. Team ${q.teamName}, code `, el('strong', { className: 'team-code' }, q.teamCode), '. The coach was emailed the code.'));
+      } else if (q.status === 'invoiced' || q.status === 'invoicing' || q.status === 'creating') {
+        const link = q.invoiceUrl ? el('a', { href: q.invoiceUrl, target: '_blank', rel: 'noopener' }, 'Open the invoice') : '';
+        d.append(el('p', {}, `Invoice sent: $${((q.amount || 0) / 100).toFixed(2)} for ${q.seats} seats (${q.teamName}). Waiting for the coach to pay. `, link));
+      }
+      if (q.status === 'new') {
+        const id = (s) => `q${q.id}${s}`;
+        const teamName = el('input', { id: id('name'), value: q.organization || '' });
+        const seats = el('input', { id: id('seats'), type: 'number', min: 1, max: 500, value: q.quarterbacks || 1 });
+        const amount = el('input', { id: id('amount'), type: 'number', min: 1, step: '0.01', placeholder: 'Example: 450' });
+        const months = el('input', { id: id('months'), type: 'number', min: 1, max: 36, value: 12 });
+        const plan = el('select', { id: id('plan') }, ...['team', 'pro', 'starter'].map((p) => el('option', { value: p }, NAMES[p])));
+        const note = el('input', { id: id('note'), maxLength: 500, placeholder: 'Optional line on the invoice' });
+        const field = (label, input) => el('div', { className: 'field' }, el('label', { htmlFor: input.id }, label), input);
+        const send = button('Send invoice', async () => {
+          const dollars = Number(amount.value);
+          if (!(dollars >= 1)) { say('Enter the price in dollars.'); amount.focus(); return; }
+          if (!confirm(`Email ${q.email} a Stripe invoice for $${dollars.toFixed(2)}: ${seats.value} seats, ${NAMES[plan.value]}, ${months.value} months, team "${teamName.value}"?`)) return;
+          send.disabled = true; say('Sending the invoice…', true);
+          try {
+            await callQuote({ action: 'invoice', id: q.id, amount: dollars, seats: Number(seats.value), months: Number(months.value), plan: plan.value, teamName: teamName.value, note: note.value });
+            say(`Invoice sent to ${q.email}. When they pay, their team is created and they get the code by email.`, true);
+            render();
+          } catch (error) { say(error.message); send.disabled = false; }
+        }, true);
+        d.append(field('Team name', teamName), field('Player seats', seats), field('Price (USD, total)', amount), field('Access (months)', months), field('Package', plan), field('Note', note), send, ' ');
+      }
+      if (q.status === 'new' || q.status === 'invoiced') d.append(button('File away', async () => {
+        try { await callQuote({ action: 'close', id: q.id }); say('Filed away.', true); render(); } catch (error) { say(error.message); }
+      }));
+      if (q.status === 'closed') d.append(button('Reopen', async () => {
+        try { await callQuote({ action: 'reopen', id: q.id }); say('Reopened.', true); render(); } catch (error) { say(error.message); }
+      }));
+      return d;
+    };
+    open.forEach((q) => box.append(row(q)));
+    if (!open.length) box.append(el('p', {}, 'No open quote requests.'));
+    if (filed.length) box.append(el('details', {}, el('summary', {}, `Filed away (${filed.length})`), ...filed.map(row)));
+  }).catch((error) => { box.replaceChildren(el('h3', {}, 'Admin: quote requests'), el('p', {}, error.message)); });
+  return box;
+}
+
 function adminBox(all) {
   const email = el('input', { id: 'teamCoachEmail', type: 'email', placeholder: 'coach@school.org' });
   const name = el('input', { id: 'teamName', placeholder: 'Example: Geneva Seahawks' });
@@ -146,8 +219,8 @@ function adminBox(all) {
     }));
     return el('details', {}, el('summary', {}, `${t.name} — ${t.code} — ${t.used}/${t.seats} — ${NAMES[t.plan] || t.plan}${t.active ? '' : ' (ended)'} — coach ${t.coachEmail}`), actions, rosterTable(t, true));
   }) : [el('p', {}, 'No teams yet.')];
-  return [el('h3', {}, 'Admin: teams'),
-    el('p', {}, 'After a coach pays for a quote, create their team here. The coach needs an account on the site first; they get the package too, without using a seat.'),
+  return [quotesBox(), el('h3', {}, 'Admin: teams'),
+    el('p', {}, 'Teams from paid quote invoices are created by themselves. To make one by hand (for example a team that paid another way), create it here. The coach needs an account on the site first; they get the package too, without using a seat.'),
     field('Coach’s account email', email), field('Team name', name), field('Seats (players)', seats), field('Package', plan), create,
     el('h4', {}, 'All teams'), ...rows];
 }

@@ -101,6 +101,68 @@ export function withoutTeam(attrs) {
   return { ...rest, ownPlan: own, plan: own };
 }
 
+// Team codes: 8 letters and digits in two groups (no 0/O or 1/I), e.g. "K7QF-2MXD".
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function newCode() {
+  const chars = [...crypto.randomBytes(8)].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  return `${chars.slice(0, 4)}-${chars.slice(4)}`;
+}
+// A random document id.
+export const newId = () => crypto.randomBytes(10).toString('hex');
+
+// A new team for a coach's account. The coach gets the team's package too, without using a seat.
+// "extra" is saved on the team as well (for example the quote and invoice it came from).
+export async function createTeam({ coachUid, coachEmail, name, seats, plan, createdBy, extra = {} }, token) {
+  let code = null;
+  for (let tries = 0; tries < 5 && !code; tries++) {
+    const candidate = newCode();
+    if (await createDoc('teams', candidate, { name, seats, plan, active: true, coachUid, coachEmail, members: [], invitedEmails: [],
+      createdAt: Date.now(), createdBy, ...extra }, token)) code = candidate;
+  }
+  if (!code) throw new Error('Could not make a unique team code');
+  const attrs = await readAttrs(coachUid, token);
+  if (attrs) await writeAttrs(coachUid, withTeam(attrs, code, plan), token);
+  return code;
+}
+
+// Email from QB Sense through Resend (resend.com), when the server has RESEND_API_KEY.
+// Returns true if the email was accepted for delivery.
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export async function sendEmail({ to, subject, text, html, replyTo, from = 'QB Sense <hello@qbsense.com>' }) {
+  if (!process.env.RESEND_API_KEY) return false;
+  try {
+    const result = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, to: [].concat(to), ...(replyTo ? { reply_to: replyTo } : {}), subject, text, html }),
+    });
+    if (!result.ok) console.error('Email failed:', result.status, (await result.text()).slice(0, 300));
+    return result.ok;
+  } catch (error) {
+    console.error('Email failed:', error.message);
+    return false;
+  }
+}
+
+// The Stripe API with the server's key (STRIPE_SECRET_KEY). "params" is a flat object of form fields,
+// such as { 'metadata[kind]': 'team' }.
+export async function stripe(path, params = null, method = params ? 'POST' : 'GET') {
+  const result = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params ? new URLSearchParams(params) : undefined,
+  });
+  const body = await result.json().catch(() => ({}));
+  if (!result.ok) {
+    const message = (body.error && body.error.message) || `Stripe answered ${result.status}`;
+    const error = new Error(message);
+    error.stripe = true;
+    error.status = result.status;
+    throw error;
+  }
+  return body;
+}
+
 // Firestore, through its REST API.
 const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 function toValue(v) {
