@@ -4,7 +4,7 @@
 //   Varsity  (pro)     - everything in Rookie plus the 3D drills (no VR)
 //   All-Pro  (team)    - everything in Varsity plus VR (Live Training, Coach Mode) and Players
 // Coach & Team is quote-only (quote-request.js); a quoted group is given the team package.
-// Signed in with no package: results and progress, plus a free sample of the 2D drills.
+// Signed in with no package: results and progress, plus a free sample: 3 sessions of any drill, 2D or 3D.
 // These locks stop normal use in the browser. Anything that costs money (AI playbook conversion) is
 // also checked on the server, since a page's files can always be opened directly.
 //
@@ -40,8 +40,10 @@ const PAGES = {
   'read-throw.html': 'pro',
   'pocket-pressure-3d.html': 'pro',
 };
-// The free sample: this many sessions of the 2D drills before a package is needed.
-const SAMPLE_PAGES = new Set(['blitz-sim.html', 'redzone-sim.html', 'progression-sim.html', 'game-scenarios.html', 'twominute-sim.html']);
+// The free sample: this many sessions of any drill, 2D or 3D, before a package is needed. During a
+// sample session everything in the drill is open, including the 3D quarterback view.
+const SAMPLE_PAGES = new Set(['blitz-sim.html', 'redzone-sim.html', 'progression-sim.html', 'game-scenarios.html', 'twominute-sim.html',
+  'read-throw.html', 'pocket-pressure-3d.html']);
 const FREE_SESSIONS = 3;
 // What each part of the home page needs, and what to call it on the lock.
 const SECTIONS = {
@@ -166,12 +168,11 @@ function drillPageGate(plan, uid) {
     return;
   }
   if (plan === 'none' && SAMPLE_PAGES.has(page)) {
-    // Each visit to a 2D drill uses one free session.
+    // Each visit to a drill (2D or 3D) uses one free session.
     const used = sampleUsed(uid);
     if (used < FREE_SESSIONS) {
       localStorage.setItem(sampleKey(uid), String(used + 1));
       banner(`Free sample: ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS} sessions left. `, 'Choose a package');
-      if (VIEW_3D_PAGES.has(page)) limit3dView(plan);
       return;
     }
   }
@@ -241,9 +242,22 @@ function homeGate(plan, uid) {
     note.id = 'qbSampleNote';
     note.className = 'qb-plan-note warn';
     note.textContent = left
-      ? `Free sample: ${left} of ${FREE_SESSIONS} sessions of the 2D drills left. Choose a package on the Pricing page to keep training.`
+      ? `Free sample: ${left} of ${FREE_SESSIONS} free sessions left. Try any drill, 2D or 3D. Choose a package on the Pricing page to keep training.`
       : 'Your free sample is used up. Choose a package on the Pricing page to keep training.';
     drills.prepend(note);
+    // Free-trial players see the 3D drills first (3D only, then 2D + 3D, then 2D), renumbered.
+    const rows = [...drills.querySelectorAll('.drill')];
+    const rank = (row) => {
+      const link = row.querySelector('a[href]');
+      const file = link ? link.getAttribute('href').split('#')[0].toLowerCase() : '';
+      if (DRILL_NEEDS[file]) return 0;
+      return /3D/.test((row.querySelector('.tag') || {}).textContent || '') ? 1 : 2;
+    };
+    rows.map((row, i) => ({ row, i, r: rank(row) })).sort((a, b) => a.r - b.r || a.i - b.i).forEach(({ row }, n) => {
+      row.parentNode.append(row);
+      const num = row.querySelector('.drill-num');
+      if (num) num.textContent = String(n + 1).padStart(2, '0');
+    });
   }
   // Pricing: show the current package.
   document.querySelectorAll('.price-card').forEach((card) => {
