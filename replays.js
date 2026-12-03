@@ -25,13 +25,20 @@
       tx.onerror = tx.onabort = function () { reject(tx.error); };
     });
   }
-  // Reps saved before drills were grouped count as a drill of their own.
-  function sessionOf(rec) { return rec.session || rec.id; }
+  // Reps saved before drills were grouped have no session: back-to-back reps of the same drill
+  // (less than 5 minutes apart) are taken as one drill.
+  var GAP = 5 * 60 * 1000;
   // The reps grouped into drills: [{ id, drill, started, last, reps (in the order they were played) }], newest drill first.
   function group(reps) {
-    var byId = {}, list = [];
-    reps.forEach(function (r) {
-      var id = sessionOf(r), g = byId[id];
+    var byId = {}, list = [], loose = null;
+    reps.slice().sort(function (a, b) { return a.date - b.date; }).forEach(function (r) {
+      var id = r.session;
+      if (!id) {
+        if (!loose || loose.drill !== r.drill || r.date - loose.last > GAP) loose = { id: 'old-' + r.id, drill: r.drill, last: r.date };
+        loose.last = r.date;
+        id = loose.id;
+      }
+      var g = byId[id];
       if (!g) { g = byId[id] = { id: id, drill: r.drill, started: r.date, last: r.date, reps: [] }; list.push(g); }
       g.reps.push(r);
       g.started = Math.min(g.started, r.date);
