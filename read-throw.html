@@ -2013,18 +2013,21 @@ function watchLast() {
   run('watch');
 }
 
-// "Watch every play": once the drive (or series) is over, every play of it again, one after the
-// other from the snap, each with its result card for a moment before the next one starts.
-const REEL_PAUSE = 2.5;
+// "Watch every play": once the drive (or series) is over, every play of it again, one at a time.
+// Each play waits at the line until the player presses Start, and stays on its result card until
+// they press Next play.
 function reelReady() { return drillReps.length > 0 && !series && (DRIVE ? driveOver : $('resultTitle').textContent === 'Series summary'); }
 function reelButton() {
   const b = $('reel');
   b.hidden = !reel && !(reelReady() && phase === 'over');
   b.textContent = reel ? 'Stop replays' : `Watch every play (${drillReps.length})`;
 }
+// Sets up play i at the line, before the snap, with its Start button.
 function playClip(i) {
   clearTimeout(reelTimer);
+  playing = false;
   reel.i = i;
+  reel.waiting = true;
   resetPlay();
   ({ sit, play, startSpots } = reel.list[i]);
   if (sit.field) setField(sit.field.ball, sit.field.toGo);
@@ -2032,13 +2035,21 @@ function playClip(i) {
   watchingLast = false;
   hideNumber = false;
   $('answer').textContent = sit.answer;
+  phase = 'over';
+  show(0);
+  $('resultTitle').textContent = `Play ${i + 1} of ${reel.list.length}`;
+  $('resultText').textContent = `${sit.name}\n\nPress Start to watch it from the snap.`;
+  $('replay').textContent = hint('Start (Space)');
+  $('replay').hidden = false;
+  $('next').hidden = true;
+  $('result').hidden = false;
   document.activeElement.blur();
-  run('watch');
+  controls();
 }
 function startReel() {
   if (reel || !reelReady() || phase !== 'over') return;
-  endCard = { title: $('resultTitle').textContent, text: $('resultText').textContent, next: $('next').textContent, replay: !$('replay').hidden, sit, play, startSpots };
-  reel = { list: drillReps.slice(), i: 0 };
+  endCard = { title: $('resultTitle').textContent, text: $('resultText').textContent, next: $('next').textContent, replay: !$('replay').hidden, replayLabel: $('replay').textContent, sit, play, startSpots };
+  reel = { list: drillReps.slice(), i: 0, waiting: true };
   resume = null;
   playClip(0);
 }
@@ -2046,6 +2057,7 @@ function stopReel() {
   if (!reel) return;
   clearTimeout(reelTimer);
   reel = null;
+  $('replay').textContent = endCard.replayLabel;
   if (phase === 'watch' || phase === 'live') { playing = false; if (DRIVE) toDrive({ type: 'replay', on: false }); }
   // Back to the card from the end of the drive, on the last play.
   ({ sit, play, startSpots } = endCard);
@@ -2467,8 +2479,7 @@ function finish() {
     const lastClip = reel.i === reel.list.length - 1;
     $('resultTitle').textContent = `Play ${reel.i + 1} of ${reel.list.length}: ${TITLES[grade]}`;
     $('next').textContent = hint(lastClip ? 'Done (Enter)' : 'Next play (Enter)');
-    clearTimeout(reelTimer);
-    if (!lastClip) reelTimer = setTimeout(() => { if (reel && phase === 'over') playClip(reel.i + 1); }, REEL_PAUSE * 1000);
+    $('replay').textContent = hint('Replay (Space)');
   }
   updateAim();
   controls();
@@ -2553,13 +2564,18 @@ function snap() {
     document.activeElement.blur();
     if (DRIVE) toDrive({ type: 'snapped' });
     run('live');
-  } else if (phase === 'over') run('watch');
+  } else if (phase === 'over') {
+    if (reel) reel.waiting = false;
+    run('watch');
+  }
 }
 
 const newRep = pickPlay;
 function next() {
   if (phase !== 'over') return;
   if (reel) {
+    // A play waiting at the line moves on only after it has been watched (Start, then Next play).
+    if (reel.waiting) return;
     if (reel.i < reel.list.length - 1) playClip(reel.i + 1);
     else stopReel();
     return;
@@ -2609,7 +2625,8 @@ addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (phase === 'live') startCharge(e.code === 'Space' ? 'bullet' : 'lob');
     // In a drive, Space after a play moves on to the next play (the Replay button still replays).
-    else if (e.code === 'Space') { if (DRIVE && phase === 'over') next(); else snap(); }
+    // While watching every play, Space starts (or replays) the play on screen; Enter moves on.
+    else if (e.code === 'Space') { if (DRIVE && phase === 'over' && !reel) next(); else snap(); }
   } else if (e.key === 'Enter' && phase === 'over') { e.preventDefault(); next(); }
   else if (e.key.toLowerCase() === 's' && !DRIVE) $('slow').click();
   else if (e.key.toLowerCase() === 'w') watchLast();
