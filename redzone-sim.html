@@ -71,6 +71,12 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<!-- Opened from the home screen, the site runs full screen (iPhone has no full screen for web pages otherwise). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QB Sense">
+<script src="fullscreen.js"></script>
 </head>
 <body>
 <header><a href="index.html#drills">&larr; Drills</a><span class="qb-brand" aria-label="QB Sense VR"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span></header>
@@ -336,14 +342,14 @@ if(!threeD)return;
 $('game').classList.add('fs');document.body.style.overflow='hidden';
 moveToHud(true);
 var el=$('game');
-if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(function(){});
+if(window.qbFullscreen)qbFullscreen.enter(el,true);else if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(function(){});
 syncFull();focus3d();
 }
 function leaveFull(){
 var was=$('game').classList.contains('fs');
 $('game').classList.remove('fs');document.body.style.overflow='';
 if(was)moveToHud(false);
-if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
+if(window.qbFullscreen)qbFullscreen.exit();else if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
 syncFull();
 }
 function syncFull(){
@@ -354,7 +360,7 @@ $('fsEnter').classList.toggle('hidden',on||!threeD);
 $('fsBack').addEventListener('click',leaveFull);
 $('fsEnter').addEventListener('click',enterFull);
 // Esc leaves the browser's full screen; leave the full-screen layout with it.
-document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&$('game').classList.contains('fs'))leaveFull()});
+['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){if(!document.fullscreenElement&&!document.webkitFullscreenElement&&$('game').classList.contains('fs'))leaveFull()})});
 showView();
 </script>
 <script src="back-button.js"></script>

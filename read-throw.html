@@ -106,6 +106,12 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<!-- Opened from the home screen, the site runs full screen (iPhone has no full screen for web pages otherwise). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QB Sense">
+<script src="fullscreen.js"></script>
 </head>
 <body>
 <div id="info" class="panel">
@@ -131,6 +137,7 @@
   <button id="reveal" class="extra">Show answer</button>
   <button id="view" class="extra">Top view (V)</button>
   <button id="labels" class="on extra">Names (N)</button>
+  <button id="fullscreen" class="extra touch-only" type="button">Full screen</button>
   <button id="more" class="touch-only" type="button" aria-expanded="false">More ⋯</button>
 </div>
 <div id="clock" class="panel" hidden></div>
@@ -171,6 +178,16 @@ if (TOUCH) {
     document.getElementById('more').textContent = open ? 'Less ▴' : 'More ⋯';
   };
   document.getElementById('settingsToggle').onclick = () => document.getElementById('info').classList.toggle('open');
+  // Full screen on phones: the first Snap goes full screen (a tap is needed to allow it), and More has
+  // a button to go in or out. Inside another drill, that drill's own full-screen mode is used instead.
+  const fsButton = document.getElementById('fullscreen');
+  const fsLabel = () => { fsButton.textContent = document.fullscreenElement || document.webkitFullscreenElement ? 'Exit full screen' : 'Full screen'; };
+  if (DRIVE || !window.qbFullscreen || !window.qbFullscreen.supported || window.qbFullscreen.active()) fsButton.remove();
+  else {
+    fsButton.onclick = () => { if (document.fullscreenElement || document.webkitFullscreenElement) window.qbFullscreen.exit(); else window.qbFullscreen.enter(); };
+    document.getElementById('snap').addEventListener('click', () => window.qbFullscreen.enter());
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, fsLabel));
+  }
 }
 
 const OFFENCE = [

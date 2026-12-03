@@ -49,6 +49,12 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<!-- Opened from the home screen, the site runs full screen (iPhone has no full screen for web pages otherwise). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QB Sense">
+<script src="fullscreen.js"></script>
 </head>
 <body>
 <main>
@@ -160,7 +166,7 @@ document.getElementById('time').textContent='0.0s';document.getElementById('pres
 const breakCount=level>=8?2:level>=5?1:0;const indexes=[0,1,2,3].sort(()=>Math.random()-.5).slice(0,breakCount);rushers=indexes;
 rushPlans=indexes.map(i=>({index:i,blocker:i,beatTime:1.1+Math.random()*1.5+(level>=7?0:.4),delay:.15+Math.random()*.45,curve:(Math.random()<.5?-1:1)*(.4+Math.random()*.6),speed:3+level*.12+Math.random()*.5}));}
 function beginRep(){clock.getDelta();playing=true;enableMovement(true);document.getElementById('msg').textContent=rushers.length?'Pressure is breaking through. Hold a movement button to step up, slide, or drop back. Do not cross the line of scrimmage.':'Offensive line is holding. Use the movement buttons or keyboard. Do not cross the line of scrimmage.';}
-function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}level=Number(document.getElementById('level').value);playing=false;reset();document.getElementById('game').classList.remove('hidden');if(focusMode){document.body.classList.add('rep-focus');window.scrollTo(0,0);}
+function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}if(focusMode&&window.qbFullscreen)window.qbFullscreen.enter();level=Number(document.getElementById('level').value);playing=false;reset();document.getElementById('game').classList.remove('hidden');if(focusMode){document.body.classList.add('rep-focus');window.scrollTo(0,0);}
 resizeScene();document.getElementById('done').classList.add('hidden');document.getElementById('start').classList.add('hidden');document.getElementById('again').classList.add('hidden');document.getElementById('msg').textContent='Get ready. Movement starts after the countdown.';
 const countdown=document.getElementById('countdown');const number=document.getElementById('countdownNumber');let remaining=3;number.textContent=remaining;countdown.style.display='grid';
 countdownTimer=setInterval(()=>{remaining--;if(remaining>0){number.textContent=remaining;}else{clearInterval(countdownTimer);countdownTimer=null;countdown.style.display='none';beginRep();}},1000);}

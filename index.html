@@ -134,6 +134,11 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<!-- Opened from the home screen, the site runs full screen (iPhone has no full screen for web pages otherwise). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QB Sense">
 </head>
 <body>
 <div id="authOverlay" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:#050B14;overflow:auto;">
