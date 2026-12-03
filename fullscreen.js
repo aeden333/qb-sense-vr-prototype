@@ -6,7 +6,7 @@
 //   qbFullscreen.touch           a phone or tablet (touch screen or small window).
 // iPhone Safari has no full screen for pages, only for videos: there the site runs full screen when it
 // is opened from the home screen (site.webmanifest, display "standalone"), so iPhone players get a
-// one-time tip showing how to add it.
+// tip (once per visit, until turned off) showing how to add it, via Safari when they are in another app's browser.
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -31,14 +31,45 @@
       if (done && done.catch) done.catch(function () {});
     } catch (error) { /* already out */ }
   }
-  // The iPhone tip, once per device, on the 3D drills only (they load this script).
+  // The iPhone tip, on the 3D drills only (they load this script). It shows once per visit until the
+  // player taps "Don't show again". Inside another app's browser (Google app, Chrome, Facebook,
+  // Instagram...) Add to Home Screen is missing or unreliable, so the tip first sends them to Safari.
+  var inAppBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Snapchat|LinkedInApp|Line\/|DuckDuckGo|YaBrowser/.test(navigator.userAgent);
+  var TIP_OFF = 'qbsense_fs_tip_off', TIP_SEEN = 'qbsense_fs_tip_seen';
   function iphoneTip() {
     if (!isIPhone || standalone || supported) return;
-    try { if (localStorage.getItem('qbsense_fs_tip')) return; localStorage.setItem('qbsense_fs_tip', '1'); } catch (error) { return; }
+    try {
+      if (localStorage.getItem(TIP_OFF)) return;
+      if (sessionStorage.getItem(TIP_SEEN)) return;
+      sessionStorage.setItem(TIP_SEEN, '1');
+    } catch (error) { /* storage blocked: still show it */ }
     var tip = document.createElement('div');
     tip.setAttribute('role', 'status');
-    tip.style.cssText = 'position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483000;width:min(92vw,420px);box-sizing:border-box;padding:12px 40px 12px 14px;border-radius:12px;background:#0A1628;color:#fff;font:600 14px/1.4 system-ui,Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)';
-    tip.innerHTML = '<b style="color:#FACC15">Play full screen on iPhone:</b> tap <b>Share</b> <span aria-hidden="true">⬆︎</span>, then <b>Add to Home Screen</b>, and open QB Sense from your home screen.';
+    tip.style.cssText = 'position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483000;width:min(92vw,440px);box-sizing:border-box;padding:12px 40px 12px 14px;border-radius:12px;background:#0A1628;color:#fff;font:600 14px/1.45 system-ui,Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+    var steps = inAppBrowser
+      ? '1. Open this page in <b>Safari</b> (browser menu <b>•••</b> &rarr; <b>Open in Safari</b>, or copy the link and paste it in Safari).<br>2. Tap <b>Share</b> <span aria-hidden="true">⬆︎</span> &rarr; <b>Add to Home Screen</b>.<br>3. Open QB Sense from your home screen.'
+      : 'Tap <b>Share</b> <span aria-hidden="true">⬆︎</span> &rarr; <b>Add to Home Screen</b>, then open QB Sense from your home screen.';
+    tip.innerHTML = '<b style="color:#FACC15">Play full screen with no browser bars:</b><br>' + steps;
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap';
+    function button(label, primary) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = 'border:0;border-radius:8px;padding:7px 12px;font:700 13px system-ui,Arial,sans-serif;cursor:pointer;' +
+        (primary ? 'background:#FACC15;color:#0A1628' : 'background:rgba(255,255,255,.12);color:#fff');
+      row.appendChild(b);
+      return b;
+    }
+    if (inAppBrowser && navigator.clipboard && navigator.clipboard.writeText) {
+      var copy = button('Copy link', true);
+      copy.onclick = function () {
+        navigator.clipboard.writeText(location.href).then(function () { copy.textContent = 'Link copied'; }, function () { copy.textContent = 'Copy failed'; });
+      };
+    }
+    var never = button("Don't show again", false);
+    never.onclick = function () { try { localStorage.setItem(TIP_OFF, '1'); } catch (error) { /* ignore */ } tip.remove(); };
+    tip.appendChild(row);
     var close = document.createElement('button');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close');
@@ -47,7 +78,7 @@
     close.onclick = function () { tip.remove(); };
     tip.appendChild(close);
     document.body.appendChild(tip);
-    setTimeout(function () { if (tip.isConnected) tip.remove(); }, 12000);
+    setTimeout(function () { if (tip.isConnected) tip.remove(); }, 25000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iphoneTip); else iphoneTip();
 
