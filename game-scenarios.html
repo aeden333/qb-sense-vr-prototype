@@ -345,6 +345,8 @@ $('fsEnter').classList.toggle('hidden',on||!threeD);
 $('fsBack').addEventListener('click',leaveFull);
 $('fsEnter').addEventListener('click',enterFull);
 // Esc leaves the browser's full screen; leave the full-screen layout with it.
+// Turning the phone sideways during the 3D view goes full screen (fullscreen.js); turning it back keeps it.
+if(window.qbFullscreen){qbFullscreen.autoTarget=function(){return $('game').classList.contains('fs')?$('game'):null};qbFullscreen.keepOnUpright=true}
 ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){if(!document.fullscreenElement&&!document.webkitFullscreenElement&&$('game').classList.contains('fs'))leaveFull()})});
 showView();
 </script>

@@ -164,6 +164,8 @@ const world = (x, d) => new THREE.Vector3(x * YD, 0, -d * YD);
 // Drive mode: the page runs inside the Two-Minute Drill, which owns the clock, downs and score.
 const DRIVE = new URLSearchParams(location.search).has('drive');
 if (DRIVE) document.documentElement.classList.add('drive');
+// Inside another drill, that drill decides what goes full screen when the phone turns sideways.
+if (DRIVE && window.qbFullscreen) window.qbFullscreen.autoTarget = () => null;
 // Phones and tablets get the touch layout (see the .touch styles): no keyboard hints, a compact bar.
 const TOUCH = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
 // Drops a keyboard hint such as " (Enter)" from a label on touch screens.

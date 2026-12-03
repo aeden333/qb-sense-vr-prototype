@@ -50,5 +50,58 @@
     setTimeout(function () { if (tip.isConnected) tip.remove(); }, 12000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iphoneTip); else iphoneTip();
-  window.qbFullscreen = { enter: enter, exit: exit, active: function () { return Boolean(current()) || standalone; }, touch: touch, supported: supported };
+
+  // Turning the phone sideways goes full screen; turning it back upright leaves it. Browsers only allow
+  // full screen right after a tap, so after the turn it starts at once if the player touched the screen
+  // a moment ago, and otherwise on their next touch (a small note says so). A page can say what goes
+  // full screen, or that nothing should right now, with qbFullscreen.autoTarget = function () {...}
+  // returning an element or null (default: the whole page). keepOnUpright: true leaves full screen on
+  // when the phone is turned back upright (for drills whose 3D view closes when full screen ends).
+  var api = { enter: enter, exit: exit, active: function () { return Boolean(current()) || standalone; }, touch: touch, supported: supported,
+    autoTarget: function () { return root; } };
+  var landscape = window.matchMedia('(orientation: landscape)');
+  var pending = false, note = null, enteredByTurn = false;
+  function showNote() {
+    if (note) return;
+    note = document.createElement('div');
+    note.setAttribute('role', 'status');
+    note.textContent = 'Tap for full screen';
+    note.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;padding:10px 18px;border-radius:999px;background:rgba(10,22,40,.88);color:#fff;font:700 15px system-ui,Arial,sans-serif;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+    document.body.appendChild(note);
+  }
+  function hideNote() { if (note) { note.remove(); note = null; } }
+  function goFull() {
+    var target = api.autoTarget();
+    if (!target) return false;
+    enter(target, true);
+    enteredByTurn = true;
+    return true;
+  }
+  function onTouch() {
+    if (!pending) return;
+    pending = false;
+    hideNote();
+    if (landscape.matches) goFull();
+  }
+  function onTurn() {
+    if (!touch || !supported || standalone) return;
+    if (landscape.matches) {
+      if (current() || !api.autoTarget()) return;
+      goFull();
+      // If the browser refused (no recent tap), wait for the next touch.
+      setTimeout(function () {
+        if (!current() && landscape.matches && api.autoTarget()) { pending = true; showNote(); }
+      }, 350);
+    } else {
+      pending = false;
+      hideNote();
+      if (enteredByTurn && current() && !api.keepOnUpright) exit();
+      enteredByTurn = false;
+    }
+  }
+  if (landscape.addEventListener) landscape.addEventListener('change', onTurn); else if (landscape.addListener) landscape.addListener(onTurn);
+  // The end of a touch is what lets a page go full screen (the start of one does not). Capture phase,
+  // so the touch counts even when the drill stops it from going further.
+  ['pointerup', 'touchend'].forEach(function (ev) { document.addEventListener(ev, onTouch, true); });
+  window.qbFullscreen = api;
 })();
