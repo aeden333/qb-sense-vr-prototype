@@ -32,6 +32,16 @@ h2{text-transform:uppercase;margin:0 0 8px}
 #qualityLabel{display:block;margin:12px 0}
 @media(max-width:600px),(pointer:coarse){main{padding:10px 10px max(24px,env(safe-area-inset-bottom))}.card{padding:12px}#scene{height:40vh;height:clamp(220px,40svh,440px)}.keys{display:none}#hud{gap:12px;font-size:14px}#msg{font-size:14px}}
 @media(max-height:500px) and (orientation:landscape){#scene{height:52vh;height:52svh}.touch-controls{grid-template-columns:repeat(4,minmax(0,1fr))}.move-button{font-size:14px}}
+/* Phones and tablets: while a rep runs the 3D field fills the screen (the instructions, logo bar and
+   Back button step aside until the rep ends). Held sideways, the status line is dropped for height. */
+body.rep-focus .qb-brand-bar,body.rep-focus .qb-back,body.rep-focus main>.card:not(#game):not(#done){display:none}
+body.rep-focus main{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+body.rep-focus #game{padding:8px;margin:0}
+body.rep-focus #hud{margin:0 0 6px}
+body.rep-focus #scene{height:calc(100svh - 112px)}
+body.rep-focus #msg{font-size:13px;min-height:0;margin:6px 0 0}
+body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
+@media(orientation:landscape) and (max-height:500px){body.rep-focus #scene{height:calc(100svh - 62px)}body.rep-focus #msg{display:none}body.rep-focus #hud{font-size:13px}}
 </style>
 <script src="analytics.js" defer></script>
 <link rel="stylesheet" href="/brand.css">
@@ -94,7 +104,13 @@ scene.background=new THREE.Color(park.haze);
 scene.fog=new THREE.Fog(park.haze,130,340);
 const camera=new THREE.PerspectiveCamera(62,1,.1,900);
 camera.position.set(0,3.3,5.6);camera.lookAt(0,1.15,-5.5);
-function resizeScene(){const width=canvas.clientWidth,height=canvas.clientHeight;if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}
+// Where the camera sits behind the quarterback. An upright phone gets a wider view from a little higher,
+// looking further down, so the pocket fills the middle of the tall screen instead of the stands.
+let rig={y:3.3,back:5.6,lookY:1.15};
+function placeCamera(){camera.position.set(qb.position.x,rig.y,qb.position.z+rig.back);camera.lookAt(qb.position.x,rig.lookY,qb.position.z-5.5);}
+function resizeScene(){const width=canvas.clientWidth,height=canvas.clientHeight;if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;const upright=width<height;camera.fov=upright?72:62;rig=upright?{y:5.2,back:6.6,lookY:-.4}:{y:3.3,back:5.6,lookY:1.15};camera.updateProjectionMatrix();}
+// Phones and tablets run each rep full screen (see body.rep-focus).
+const focusMode=mobileInput||Math.min(window.innerWidth,window.innerHeight)<560;
 window.addEventListener('resize',resizeScene);
 window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeScene));
 if(typeof ResizeObserver!=='undefined'){const sceneObserver=new ResizeObserver(resizeScene);sceneObserver.observe(canvas);}
@@ -139,12 +155,12 @@ button.addEventListener('blur',()=>{heldInputs.delete('keyboard-'+button.dataset
 window.addEventListener('blur',clearInputs);
 window.addEventListener('pagehide',clearInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs();});
-function reset(){enableMovement(false);qb.position.set(0,0,0);camera.position.set(0,3.3,5.6);camera.lookAt(0,1.15,-5.5);offensiveLine.forEach((o,i)=>o.position.set((i-2)*1.95,0,-1.6));defenders.forEach((d,i)=>d.position.set((i-1.5)*2.6,0,-5));pressure=0;elapsed=0;pocketCollapse=0;pocket.scale.z=1;
+function reset(){enableMovement(false);qb.position.set(0,0,0);placeCamera();offensiveLine.forEach((o,i)=>o.position.set((i-2)*1.95,0,-1.6));defenders.forEach((d,i)=>d.position.set((i-1.5)*2.6,0,-5));pressure=0;elapsed=0;pocketCollapse=0;pocket.scale.z=1;
 document.getElementById('time').textContent='0.0s';document.getElementById('pressure').textContent='0%';document.getElementById('best').textContent=best.toFixed(1)+'s';
 const breakCount=level>=8?2:level>=5?1:0;const indexes=[0,1,2,3].sort(()=>Math.random()-.5).slice(0,breakCount);rushers=indexes;
 rushPlans=indexes.map(i=>({index:i,blocker:i,beatTime:1.1+Math.random()*1.5+(level>=7?0:.4),delay:.15+Math.random()*.45,curve:(Math.random()<.5?-1:1)*(.4+Math.random()*.6),speed:3+level*.12+Math.random()*.5}));}
 function beginRep(){clock.getDelta();playing=true;enableMovement(true);document.getElementById('msg').textContent=rushers.length?'Pressure is breaking through. Hold a movement button to step up, slide, or drop back. Do not cross the line of scrimmage.':'Offensive line is holding. Use the movement buttons or keyboard. Do not cross the line of scrimmage.';}
-function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}level=Number(document.getElementById('level').value);playing=false;reset();document.getElementById('game').classList.remove('hidden');
+function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}level=Number(document.getElementById('level').value);playing=false;reset();document.getElementById('game').classList.remove('hidden');if(focusMode){document.body.classList.add('rep-focus');window.scrollTo(0,0);}
 resizeScene();document.getElementById('done').classList.add('hidden');document.getElementById('start').classList.add('hidden');document.getElementById('again').classList.add('hidden');document.getElementById('msg').textContent='Get ready. Movement starts after the countdown.';
 const countdown=document.getElementById('countdown');const number=document.getElementById('countdownNumber');let remaining=3;number.textContent=remaining;countdown.style.display='grid';
 countdownTimer=setInterval(()=>{remaining--;if(remaining>0){number.textContent=remaining;}else{clearInterval(countdownTimer);countdownTimer=null;countdown.style.display='none';beginRep();}},1000);}
@@ -157,7 +173,7 @@ const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().t
 survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,concept:'Survived '+survived.toFixed(1)+' s',result:sacked?'Sacked':'Pocket held'};
 try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));}catch(e){}
 }
-function end(sacked){playing=false;enableMovement(false);const survived=elapsed;saveRep(survived,!!sacked);const isBest=survived>best;if(isBest){best=survived;localStorage.setItem('qbsense_pocket_best',best.toFixed(1));}
+function end(sacked){playing=false;enableMovement(false);if(focusMode){document.body.classList.remove('rep-focus');requestAnimationFrame(()=>document.getElementById('done').scrollIntoView({block:'start'}));}const survived=elapsed;saveRep(survived,!!sacked);const isBest=survived>best;if(isBest){best=survived;localStorage.setItem('qbsense_pocket_best',best.toFixed(1));}
 document.getElementById('game').classList.add('hidden');document.getElementById('done').classList.remove('hidden');document.getElementById('start').classList.remove('hidden');document.getElementById('again').classList.remove('hidden');
 document.getElementById('result').textContent='You survived '+survived.toFixed(1)+' seconds at Level '+level+'.'+(isBest?' New personal best!':'');
 document.getElementById('tip').textContent=rushers.length?'A defender beat the protection. Step into the opening, slide away, or drop back without crossing the line of scrimmage.':'Good pocket presence. Keep your eyes downfield and reset your feet.';}
@@ -182,7 +198,7 @@ pressure=Math.min(100,pressure+dt*(1.5+level*.6+proximityPressure));
 const caught=defenders.some(d=>d.position.distanceTo(qb.position)<1.05);
 if(caught||pressure>=100){end(caught);}
 document.getElementById('time').textContent=elapsed.toFixed(1)+'s';document.getElementById('pressure').textContent=Math.round(pressure)+'%';document.getElementById('best').textContent=best.toFixed(1)+'s';
-camera.position.set(qb.position.x,3.3,qb.position.z+5.6);camera.lookAt(qb.position.x,1.15,qb.position.z-5.5);renderer.render(scene,camera);}
+placeCamera();renderer.render(scene,camera);}
 const clock=new THREE.Clock();animate();
 </script>
 <script src="back-button.js"></script>

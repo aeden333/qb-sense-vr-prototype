@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Read &amp; Throw | QB Sense VR</title>
 <script src="analytics.js" defer></script>
 <style>
@@ -50,6 +50,57 @@
   #resultText{white-space:pre-line;margin:8px 0 10px;line-height:1.45;text-align:left}
   #answer{margin-top:6px;color:#fde68a}
   #error{left:12px;right:12px;top:40%;display:none;text-align:center}
+  /* Phones and tablets (html.touch, set below for touch screens and small windows): short touch
+     instructions, a compact bar (Drills, Snap, More) with the other options behind More, and big
+     throw buttons while the ball is live. The play card and the instructions share the top. */
+  .tip-touch,.touch-only{display:none}
+  .touch .tip-desktop{display:none}
+  .touch .tip-touch{display:block}
+  .touch .touch-only{display:inline-block}
+  .touch .panel{font-size:13px;box-sizing:border-box}
+  .touch #info{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));max-width:calc(100vw - min(46vw,250px) - 24px);padding:8px 10px;line-height:1.35}
+  .touch #info .setting{display:none}
+  .touch.live #info .tip-touch{display:none}
+  .touch #info.open .setting{display:flex}
+  .touch #info .setting input{width:90px}
+  .touch #playcard{right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:min(46vw,250px);padding:6px 8px;font-size:12px}
+  .touch #bar{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));padding:8px;gap:6px;justify-content:center}
+  .touch #bar button,.touch #bar select{min-height:44px;font-size:14px}
+  .touch #bar .extra{display:none}
+  .touch #bar.open .extra{display:inline-block}
+  .touch #bar.open label.extra{display:flex}
+  .touch #snap{min-width:120px;font-size:16px}
+  .touch.live #bar > :not(#throw):not(#lob):not(#away){display:none}
+  .touch #throw,.touch #lob,.touch #away{min-height:58px;font-size:16px;flex:1 1 0;max-width:180px}
+  .touch #throw{background:#b45309;border-color:#f59e0b}
+  .touch #lob{background:#1d4ed8;border-color:#60a5fa}
+  .touch:not(.live) #throw,.touch:not(.live) #lob,.touch:not(.live) #away{display:none}
+  .touch #power{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 86px);width:min(260px,80vw)}
+  .touch #result{top:calc(max(8px,env(safe-area-inset-top)) + 58px);width:92vw;max-height:calc(100dvh - 170px);font-size:14px;background:rgba(10,22,40,.96)}
+  .touch:has(#result:not([hidden])) #info{visibility:hidden}
+  .touch #result button{min-height:46px;font-size:15px}
+  .touch #resultTitle{font-size:18px}
+  /* In the full-screen drive inside another drill, keep the play call clear of that drill's Back button. */
+  .touch.hud #info{left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 52px)}
+  .touch.hud #bar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
+  .touch.drive.hud #info{max-width:calc(100vw - min(46vw,250px) - 24px)}
+  /* Phones held sideways: the screen is short, so the buttons sit together in the bottom-right
+     corner (under the right thumb), the play card and instructions shrink, and the result card fits
+     between the top and bottom without covering the clock. */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .touch .rotate-tip{display:none}
+    .touch #info{font-size:12px;padding:6px 9px;max-width:calc(100vw - min(30vw,210px) - 24px)}
+    .touch #playcard{width:min(30vw,210px);font-size:11px}
+    .touch #bar{left:auto;right:max(8px,env(safe-area-inset-right));max-width:min(600px,72vw);padding:6px;gap:5px;justify-content:flex-end}
+    .touch #bar button,.touch #bar select{min-height:40px;font-size:13px;padding:6px 10px}
+    .touch #snap{min-width:100px;font-size:15px}
+    .touch #throw,.touch #lob,.touch #away{min-height:52px;flex:0 0 auto;min-width:108px;max-width:none}
+    .touch #power{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
+    .touch #result{top:max(8px,env(safe-area-inset-top));width:min(520px,62vw);max-height:calc(100dvh - 90px);font-size:13px}
+    .touch.hud #info{top:max(8px,env(safe-area-inset-top));left:calc(max(8px,env(safe-area-inset-left)) + 140px)}
+    .touch.hud #bar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px)}
+    .touch.drive.hud #info{max-width:calc(100vw - min(30vw,210px) - 170px)}
+  }
 </style>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -59,7 +110,8 @@
 <body>
 <div id="info" class="panel">
   <b id="title"></b>
-  <div>Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag.</div>
+  <div class="tip-desktop">Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag.</div>
+  <div class="tip-touch">Drag to look around. After the snap, hold <b>Bullet</b> or <b>Lob</b> to set the power, then let go to throw. <span class="rotate-tip">Turn your phone sideways for a wider view.</span> <button id="settingsToggle" type="button" style="padding:2px 8px;margin-top:4px">Settings</button></div>
   <div class="setting">Your height: <input id="height" type="range" min="160" max="205" value="185"> <span id="heightText">185 cm</span></div>
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
   <div id="answer" hidden></div>
@@ -67,18 +119,19 @@
 <div id="bar" class="panel">
   <a id="back" href="index.html#drills">← Drills</a>
   <button id="snap">Snap (Space)</button>
-  <button id="watch" disabled>Watch last rep (W)</button>
+  <button id="watch" class="extra" disabled>Watch last rep (W)</button>
   <button id="throw">Bullet pass (hold Space)</button>
   <button id="lob">Lob pass (hold L)</button>
   <button id="away" disabled>Throw away (T)</button>
-  <button id="series">10-rep series</button>
-  <button id="slow">Slow motion (S)</button>
-  <button id="random">Random situation (R)</button>
-  <label>Play <select id="conceptPick" title="Offensive concept"></select></label>
-  <label>Defense <select id="coveragePick" title="Defensive coverage"></select></label>
-  <button id="reveal">Show answer</button>
-  <button id="view">Top view (V)</button>
-  <button id="labels" class="on">Names (N)</button>
+  <button id="series" class="extra">10-rep series</button>
+  <button id="slow" class="extra">Slow motion (S)</button>
+  <button id="random" class="extra">Random situation (R)</button>
+  <label class="extra">Play <select id="conceptPick" title="Offensive concept"></select></label>
+  <label class="extra">Defense <select id="coveragePick" title="Defensive coverage"></select></label>
+  <button id="reveal" class="extra">Show answer</button>
+  <button id="view" class="extra">Top view (V)</button>
+  <button id="labels" class="on extra">Names (N)</button>
+  <button id="more" class="touch-only" type="button" aria-expanded="false">More ⋯</button>
 </div>
 <div id="clock" class="panel" hidden></div>
 <div id="playcard" class="panel" hidden><b id="pcTitle"></b><svg id="pcSvg" viewBox="0 0 240 170" role="img" aria-label="Overhead diagram of your play"></svg></div>
@@ -104,6 +157,21 @@ const world = (x, d) => new THREE.Vector3(x * YD, 0, -d * YD);
 // Drive mode: the page runs inside the Two-Minute Drill, which owns the clock, downs and score.
 const DRIVE = new URLSearchParams(location.search).has('drive');
 if (DRIVE) document.documentElement.classList.add('drive');
+// Phones and tablets get the touch layout (see the .touch styles): no keyboard hints, a compact bar.
+const TOUCH = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
+// Drops a keyboard hint such as " (Enter)" from a label on touch screens.
+const hint = (label) => (TOUCH ? label.replace(/ \((Enter|Space)\)$/, '') : label);
+if (TOUCH) {
+  document.documentElement.classList.add('touch');
+  const plain = { throw: 'Bullet', lob: 'Lob', away: 'Throw away', watch: 'Watch last rep', slow: 'Slow motion', random: 'New situation', view: 'Top view', labels: 'Names', replay: 'Replay' };
+  for (const [id, text] of Object.entries(plain)) { const b = document.getElementById(id); if (b) b.textContent = text; }
+  document.getElementById('more').onclick = () => {
+    const open = document.getElementById('bar').classList.toggle('open');
+    document.getElementById('more').setAttribute('aria-expanded', String(open));
+    document.getElementById('more').textContent = open ? 'Less ▴' : 'More ⋯';
+  };
+  document.getElementById('settingsToggle').onclick = () => document.getElementById('info').classList.toggle('open');
+}
 
 const OFFENCE = [
   ['LT', -3.2, -0.6], ['LG', -1.6, -0.5], ['C', 0, -0.3], ['RG', 1.6, -0.5], ['RT', 3.2, -0.6],
@@ -482,7 +550,8 @@ function refresh() {
     scene.fog.near = height + 40;
     scene.fog.far = height + 200;
   } else {
-    camera.fov = Number($('fov').value);
+    // A phone held upright sees a narrow slice of the field, so its view is widened.
+    camera.fov = Number($('fov').value) + (innerWidth < innerHeight ? 22 : 0);
     camera.up.set(0, 1, 0);
     camera.position.copy(world(0, -5)).setY(eyeHeight());
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -1810,7 +1879,7 @@ function resetPlay() {
 
 function controls() {
   $('throw').disabled = $('lob').disabled = phase !== 'live';
-  $('snap').textContent = phase === 'over' ? 'Replay (Space)' : 'Snap (Space)';
+  $('snap').textContent = phase === 'over' ? (TOUCH ? 'Replay' : 'Replay (Space)') : (TOUCH ? 'Snap' : 'Snap (Space)');
   $('snap').disabled = phase === 'live' || phase === 'watch';
   $('reveal').disabled = Boolean(series) && phase !== 'over';
   $('series').textContent = series ? `Rep ${Math.min(series.reps.length + (recorded ? 0 : 1), SERIES_LENGTH)} / ${SERIES_LENGTH}` : '10-rep series';
@@ -2214,7 +2283,7 @@ function finish() {
   const done = series && series.reps.length >= SERIES_LENGTH;
   $('resultTitle').textContent = (watchingLast ? 'Last rep: ' : '') + TITLES[grade];
   $('resultText').textContent = lines.join('\n') + '\n\nCoaching:\n• ' + coaching(thrown, grade).join('\n• ') + `\n\n${sit.answer}`;
-  $('next').textContent = resume ? 'Back to your rep (Enter)' : DRIVE ? driveNextLabel() : done ? 'See summary (Enter)' : series ? 'Next (Enter)' : 'Try again (Enter)';
+  $('next').textContent = hint(resume ? 'Back to your rep (Enter)' : DRIVE ? driveNextLabel() : done ? 'See summary (Enter)' : series ? 'Next (Enter)' : 'Try again (Enter)');
   $('result').hidden = false;
   $('next').hidden = false;
   $('replay').hidden = false;
@@ -2258,7 +2327,7 @@ function summary() {
   series = null;
   // Copy the new series to the player's account; it stays in the browser if this fails.
   if (saved && window.qbSyncResults) window.qbSyncResults();
-  $('next').textContent = 'Finish (Enter)';
+  $('next').textContent = hint('Finish (Enter)');
   $('replay').hidden = true;
   $('result').hidden = false;
   controls();
@@ -2380,7 +2449,7 @@ function applySetup(s) {
   const custom = s.customPlay ? customPlay(s.customPlay, coverage, options) : null;
   setPlay(custom || makePlay(concept, coverage, options));
 }
-function driveNextLabel() { return driveOver ? 'Drive over' : pendingSetup ? 'Next play (Enter)' : 'Next play'; }
+function driveNextLabel() { return hint(driveOver ? 'Drive over' : pendingSetup ? 'Next play (Enter)' : 'Next play'); }
 function reportToDrive(thrown, grade) {
   const nobodyOpen = Boolean(sit.best && sit.best.top < OPEN_YARDS);
   toDrive({ type: 'result', outcome: thrown ? thrown.outcome : 'sack', away: Boolean(thrown && thrown.away),

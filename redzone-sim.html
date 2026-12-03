@@ -51,6 +51,18 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 #rzBar #msg{flex:1;min-width:0;margin:0;min-height:0;font-size:14px;line-height:1.35;color:#f8fafc!important}
 #rzBar #go{flex:none;background:#b45309;border:1px solid #f59e0b;border-radius:8px;padding:10px 16px;font-size:12px}
 #rzBar #go:disabled{display:none}
+/* A Snap button for the 3D view, so phones and tablets (no Space key) can start the play. */
+#rzBar #snap3d{flex:none;background:#b45309;border:1px solid #f59e0b;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:800;color:#fff}
+#rzBar #snap3d[hidden]{display:none}
+/* Phones held sideways: a slimmer bar, so the 3D view keeps most of the short screen. */
+@media (orientation:landscape) and (max-height:500px){
+#rzBar{min-height:0;bottom:max(6px,env(safe-area-inset-bottom));padding-top:6px;padding-bottom:6px}
+#rzSpot{font-size:14px}#rzScore{font-size:11px}
+#rzBar #msg{font-size:12px}
+#rzBar #go{padding:8px 12px}
+#hudTop{left:max(8px,env(safe-area-inset-left));top:8px}
+#hudTop .btn{padding:6px 10px}
+}
 @media(max-width:760px){#rzBar{gap:10px;padding-left:12px}#rzInfo{padding-right:10px}#rzSpot{font-size:14px}#rzBar #msg{font-size:12px}}
 </style>
 <script src="analytics.js" defer></script>
@@ -92,7 +104,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <div id="covNote"></div>
 <button class="btn" id="go" disabled>Next rep</button>
 <div id="hudTop" class="hidden"></div>
-<div id="rzBar" class="hidden" role="status"><div id="rzInfo"><span id="rzSpot"></span><span id="rzScore"></span></div><span id="rzMsgSlot"></span><span id="rzGoSlot"></span></div>
+<div id="rzBar" class="hidden" role="status"><div id="rzInfo"><span id="rzSpot"></span><span id="rzScore"></span></div><span id="rzMsgSlot"></span><span id="rzGoSlot"></span><button class="btn" id="snap3d" type="button" hidden>Snap</button></div>
 </div>
 <div id="done" class="card hidden">
 <h2>Session complete</h2>
@@ -250,6 +262,9 @@ else if(m.type==='setup'||m.type==='end'||m.type==='hud')queued3d.push(m);
 function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow.focus()}catch(e){}}}
 // The user's saved plays (Playbook page), read straight from this browser.
 function savedPlays(){try{var t=JSON.parse(localStorage.getItem('qbsense_team_playbook')||'null');return t&&Array.isArray(t.plays)?t.plays.filter(function(p){return p&&Array.isArray(p.r)&&p.r.length}):[]}catch(e){return []}}
+// Phones and tablets have no Space key: they get a Snap button and "tap" wording.
+var TOUCH=window.matchMedia('(pointer:coarse)').matches;
+$('snap3d').addEventListener('click',function(){if(threeD&&!st.live3d&&!st.done){to3d({type:'snap'});$('snap3d').hidden=true;}});
 function startRep3d(down,dist){
 st.on=false;st.done=false;st.live3d=false;
 var bonus=(10-S.level)*0.15+(st.rush?0:2);
@@ -260,11 +275,12 @@ var mine=savedPlays(),custom=$('plays3d').value==='mine'&&mine.length?mine[Math.
 to3d({type:'setup',fresh:true,concept:concept,coverage:st.cvg,customPlay:custom,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
 $('repN').textContent=S.rep;$('sit').textContent=ord(down)+' & '+dist+' at the '+st.d+'-yard line';
 $('go').disabled=true;$('ta').disabled=true;$('sc').disabled=true;
-$('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent='Click the 3D view and press Space to snap. Throw to the first open receiver, or throw it away if nobody is open.';
+$('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent=(TOUCH?'Tap Snap to start. ':'Click the 3D view and press Space to snap. ')+'Throw to the first open receiver, or throw it away if nobody is open.';$('snap3d').hidden=false;
 rzSpot=ord(down)+' & '+dist+' at the '+st.d;renderBar();
 focus3d();
 }
 function result3d(m){
+$('snap3d').hidden=true;
 st.live3d=false;st.done=true;
 var msg=$('msg'),t=(m.time||0).toFixed(1);
 if(m.outcome==='sack')S.sacks++;else S.times.push(m.time);
@@ -286,7 +302,7 @@ addEventListener('message',function(e){
 if(!frame3d||e.source!==frame3d.contentWindow||e.origin!==location.origin||!e.data||e.data.source!=='qb3d')return;
 var m=e.data;
 if(m.type==='ready'){ready3d=true;var q=queued3d;queued3d=[];q.forEach(to3d)}
-else if(m.type==='snapped'){if(!threeD||st.done||st.live3d)return;st.live3d=true;$('ta').disabled=false;$('msg').style.color='#111827';$('msg').textContent='Ball snapped. Find the first open receiver.'}
+else if(m.type==='snapped'){if(!threeD||st.done||st.live3d)return;$('snap3d').hidden=true;st.live3d=true;$('ta').disabled=false;$('msg').style.color='#111827';$('msg').textContent='Ball snapped. Find the first open receiver.'}
 else if(m.type==='result'){if(st.live3d)result3d(m)}
 });
 function showView(){
