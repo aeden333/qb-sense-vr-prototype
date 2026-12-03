@@ -4,7 +4,7 @@
 // POST /api/referral  with the player's Firebase ID token (Authorization: Bearer ...) and a JSON body:
 //   { action: 'status' }        the player's invite code (made on first use) and how their invites are going
 //   { action: 'claim', code }   a new player records the invite they signed up with
-import { googleToken, verifyUser, readAttrs, accountCreatedAt, ownPlanOf, getDoc, createDoc, queryEqual, newCode } from './_firebase.js';
+import { googleToken, verifyUser, readAttrs, accountCreatedAt, ownPlanOf, getDoc, createDoc, queryEqual, newCode, stripe } from './_firebase.js';
 import { HALF_MONTH, creditRewards } from './_referral.js';
 
 // An invite only counts for a new account, made within this many days.
@@ -48,7 +48,18 @@ export default async function handler(request, response) {
       const count = (status) => friends.filter((d) => status.includes(d.data.status)).length;
       const attrs = (await readAttrs(user.uid, token)) || {};
       const plan = ownPlanOf(attrs);
+      // Yearly players: their rewards add up and all come off the next yearly bill.
+      let billing = null;
+      if (attrs.subscription && process.env.STRIPE_SECRET_KEY) {
+        try {
+          const sub = await stripe(`subscriptions/${encodeURIComponent(attrs.subscription)}`);
+          const price = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price;
+          if (price && price.recurring) billing = { interval: price.recurring.interval, priceCents: price.unit_amount };
+        } catch (error) { console.error('Invite billing:', error.message); }
+      }
       return response.status(200).json({
+        yearly: !!billing && billing.interval === 'year',
+        billPriceCents: billing ? billing.priceCents : null,
         code,
         joined: friends.length,
         bought: count(['earned', 'credited']),

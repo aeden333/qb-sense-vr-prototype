@@ -105,9 +105,13 @@ async function card(call) {
   row.append(status);
 
   // Half of the player's own package: Rookie $20 -> $10, Varsity $30 -> $15, All-Pro $75 -> $37.50.
-  const reward = s.rewardCents
-    ? `: your next month is ${dollars(s.rewardCents)} instead of ${dollars(s.rewardCents * 2)}`
-    : ' (Rookie $10 instead of $20, Varsity $15 instead of $30, All-Pro $37.50 instead of $75)';
+  // Yearly players: the rewards add up and come off the next yearly bill (Varsity, 3 friends: $300 - $45 = $255).
+  const yearlyBill = s.yearly && s.rewardCents && s.billPriceCents;
+  const reward = yearlyBill
+    ? `: ${dollars(s.rewardCents)} off your next yearly bill for each friend. Rewards add up: 3 friends who buy take ${dollars(s.rewardCents * 3)} off, so you pay ${dollars(Math.max(0, s.billPriceCents - s.rewardCents * 3))} instead of ${dollars(s.billPriceCents)}`
+    : s.rewardCents
+      ? `: your next month is ${dollars(s.rewardCents)} instead of ${dollars(s.rewardCents * 2)}`
+      : ' (Rookie $10 instead of $20, Varsity $15 instead of $30, All-Pro $37.50 instead of $75)';
   const stat = (n, label) => el('span', {}, el('b', { textContent: String(n) }), label);
   const notes = [];
   if (s.waiting) notes.push(s.rewardCents
@@ -118,7 +122,7 @@ async function card(call) {
   const box = el('div', { id: 'inviteCard' },
     style,
     el('h2', { textContent: 'Invite a friend, get 50% off a month' }),
-    el('p', { textContent: `Share your link. When a friend signs up with it and buys a package, you get 50% off a month of your package${reward}. Every friend who buys is another half-price month.` }),
+    el('p', { textContent: `Share your link. When a friend signs up with it and buys a package, you get 50% off a month of your package${reward}.${yearlyBill ? '' : ' Every friend who buys is another half-price month.'}` }),
     row,
     el('div', { className: 'invite-stats' }, stat(s.joined, 'signed up'), stat(s.bought, 'bought a package')),
     ...notes.map((text) => el('p', { className: 'invite-note', textContent: text })),
