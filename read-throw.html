@@ -18,6 +18,8 @@
   #bar label{display:flex;align-items:center;gap:4px}
   /* Inside the Two-Minute Drill the drive picks the plays, so series, menus, slow motion and the answer are hidden. */
   .drive #series,.drive #random,.drive #slow,.drive #reveal,.drive #bar label,.drive #back{display:none}
+  /* Watching a saved rep (read-throw.html?replay=<id>): only the controls for watching it. */
+  .replaying #throw,.replaying #lob,.replaying #away,.replaying #watch,.replaying #series,.replaying #random,.replaying #reveal,.replaying #bar label,.replaying #playcard,.replaying #answer{display:none}
   .drive #info{max-width:300px;font-size:12px}
   /* Full-screen drive, kept sparse: the play call (with the look-around tip) sits next to the drive's
      Back button, the height and view sliders are hidden, and the button bar only appears while the
@@ -155,6 +157,7 @@
   setTimeout(function(){ if(!window.qb) document.getElementById('error').style.display='block'; }, 8000);
 </script>
 <script src="stadium.js"></script>
+<script src="replays.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
@@ -164,6 +167,9 @@ const world = (x, d) => new THREE.Vector3(x * YD, 0, -d * YD);
 // Drive mode: the page runs inside the Two-Minute Drill, which owns the clock, downs and score.
 const DRIVE = new URLSearchParams(location.search).has('drive');
 if (DRIVE) document.documentElement.classList.add('drive');
+// Replay mode: the page only plays back one saved rep from the Replays tab.
+const REPLAY_ID = DRIVE ? null : new URLSearchParams(location.search).get('replay');
+if (REPLAY_ID) document.documentElement.classList.add('replaying');
 // Inside another drill, that drill decides what goes full screen when the phone turns sideways.
 if (DRIVE && window.qbFullscreen) window.qbFullscreen.autoTarget = () => null;
 // Phones and tablets get the touch layout (see the .touch styles): no keyboard hints, a compact bar.
@@ -2278,6 +2284,8 @@ function releaseThrow(type, distance, heading = yaw) {
   }
   charge = null;
   play.throw = resolve(trajectory(type, heading, distance), time);
+  // How the ball was thrown, so a saved replay can rebuild its flight.
+  play.throw.shot = { type, heading, distance };
   play.end = Math.min(DURATION, time + play.throw.at + 1.5);
   if (play.throw.outcome === 'complete') runToTackle(play.throw);
   phase = 'watch';
@@ -2441,7 +2449,9 @@ function coaching(thrown, grade) {
 function finish() {
   playing = false;
   phase = 'over';
+  if (REPLAY_ID) { replayCard(true); return; }
   const thrown = play.throw, grade = grading(thrown);
+  const fresh = !recorded;
   // A replay of a rep that was already reported: tell the drive the replay is over.
   if (DRIVE && recorded) toDrive({ type: 'replay', on: false });
   const lines = [];
@@ -2481,8 +2491,89 @@ function finish() {
     $('next').textContent = hint(lastClip ? 'Done (Enter)' : 'Next play (Enter)');
     $('replay').textContent = hint('Replay (Space)');
   }
+  // A new rep (not a replay of one) is kept for the Replays tab.
+  if (fresh) saveReplay(grade);
   updateAim();
   controls();
+}
+
+// ---------------------------------------------------------------- Replays tab
+// Every finished 3D rep is saved compactly (see replays.js): where everybody was in every frame
+// (hundredths of a yard), how the ball was thrown, and the result card as it was shown. The ball's
+// flight is rebuilt from the throw, so the replay matches the rep.
+function drillName() {
+  if (!DRIVE) return series ? 'Read & Throw (10-rep series)' : 'Read & Throw';
+  let path = '';
+  try { path = parent.location.pathname; } catch (error) { /* another site */ }
+  return /twominute/.test(path) ? 'Two-Minute Drill' : /redzone/.test(path) ? 'Red-Zone Decisions' : /game-scenarios/.test(path) ? 'Game Situations' : '3D drive';
+}
+function saveReplay(grade) {
+  if (!window.QBReplays) return;
+  try {
+    const ids = Object.keys(play.frames[0]);
+    const data = new Int16Array(play.frames.length * ids.length * 2);
+    let k = 0;
+    for (const frame of play.frames) for (const id of ids) { const p = frame[id] || [0, 0]; data[k++] = Math.round(p[0] * 100); data[k++] = Math.round(p[1] * 100); }
+    const t = play.throw;
+    // Plain copies only: the saved record cannot hold functions.
+    const thrown = t ? JSON.parse(JSON.stringify({ shot: t.shot, release: t.release, at: t.at, by: t.by, outcome: t.outcome, away: t.away, actions: t.actions, tackle: t.tackle })) : null;
+    const outcome = !t ? 'Sacked' : t.away ? 'Thrown away' : t.outcome === 'complete' ? (t.td ? 'Touchdown' : `Complete, ${t.gain} yd`) : t.outcome === 'intercepted' ? 'Intercepted' : 'Incomplete';
+    window.QBReplays.save({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
+      name: `${sit.concept} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage,
+      field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo } : null, routeIds: Object.keys(sit.routes || {}),
+      grade, title: TITLES[grade], outcome, text: $('resultText').textContent,
+      play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown },
+    }).catch(() => {});
+  } catch (error) { /* a replay that cannot be saved never stops the drill */ }
+}
+// The saved rep being watched, and its card: before the snap ("Start") or after it ends.
+let replayRec = null;
+function replayCard(after) {
+  const r = replayRec;
+  const when = new Date(r.date).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('resultTitle').textContent = after ? `Replay: ${r.title}` : `${r.name}`;
+  $('resultText').textContent = after ? r.text : `${r.drill} · ${when}\n${r.outcome}\n\nPress Start to watch it from the snap.`;
+  $('replay').textContent = hint(after ? 'Replay (Space)' : 'Start (Space)');
+  $('next').textContent = hint('Back to Replays (Enter)');
+  $('replay').hidden = false;
+  $('next').hidden = false;
+  $('result').hidden = false;
+  updateAim();
+  controls();
+}
+async function loadReplay(id) {
+  let rec = null;
+  try { rec = window.QBReplays ? await window.QBReplays.get(id) : null; } catch (error) { rec = null; }
+  if (!rec) {
+    $('resultTitle').textContent = 'Replay not found';
+    $('resultText').textContent = 'This rep is no longer saved on this device. The Replays tab keeps your last 10 reps from the 3D drills.';
+    $('replay').hidden = true;
+    $('next').textContent = hint('Back to Replays (Enter)');
+    $('next').hidden = false;
+    $('result').hidden = false;
+    phase = 'over';
+    return false;
+  }
+  replayRec = rec;
+  const { ids, count, data, thrown } = rec.play;
+  const frames = new Array(count);
+  for (let f = 0, k = 0; f < count; f++) {
+    const frame = {};
+    for (const pid of ids) { frame[pid] = [data[k] / 100, data[k + 1] / 100]; k += 2; }
+    frames[f] = frame;
+  }
+  if (thrown && thrown.shot) thrown.path = trajectory(thrown.shot.type, thrown.shot.heading, thrown.shot.distance);
+  sit = { concept: rec.concept, coverage: rec.coverage, name: rec.name, field: rec.field, answer: '',
+    routes: Object.fromEntries(rec.routeIds.map((pid) => [pid, []])) };
+  if (sit.field) setField(sit.field.ball, sit.field.toGo);
+  play = { frames, sack: rec.play.sack, end: rec.play.end, duration: rec.play.duration || undefined, throw: thrown || undefined };
+  hideNumber = false;
+  recorded = true;
+  phase = 'over';
+  show(0);
+  replayCard(false);
+  return true;
 }
 
 // The one value in a list, or "Mixed" when the series used several.
@@ -2558,6 +2649,8 @@ function snap() {
   if (phase === 'ready') {
     // In a drive, only a play the drive has set up can be snapped, and not after the drive ends.
     if (DRIVE && (driveOver || !sit.field)) return;
+    // A saved replay can only be watched.
+    if (REPLAY_ID) return;
     startSpots = Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, p.position.clone()]));
     play = simulate(sit);
     play.end = DURATION;
@@ -2573,6 +2666,7 @@ function snap() {
 const newRep = pickPlay;
 function next() {
   if (phase !== 'over') return;
+  if (REPLAY_ID) { location.href = 'index.html#replays'; return; }
   if (reel) {
     // A play waiting at the line moves on only after it has been watched (Start, then Next play).
     if (reel.waiting) return;
@@ -2703,7 +2797,12 @@ addEventListener('keyup', (e) => {
 });
 
 fillMenus();
-randomSituation();
+// A saved replay loads that rep; plan-gate.js waits for it (watching a replay uses no free session).
+if (REPLAY_ID) {
+  $('back').href = 'index.html#replays';
+  $('back').textContent = '← Replays';
+  window.qbReplayReady = loadReplay(REPLAY_ID);
+} else randomSituation();
 resize();
 toDrive({ type: 'ready' });
 // Used by automated checks.

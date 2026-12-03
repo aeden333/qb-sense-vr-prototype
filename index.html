@@ -247,6 +247,7 @@ if(location.hash==='#login'){showLoginTab();}
 <button data-page="playbook">Playbook</button>
 <button data-page="results">Results</button>
 <button data-page="progress">Progress</button>
+<button data-page="replays">Replays</button>
 <button data-page="pricing">Pricing</button>
 </nav>
 </div>
@@ -515,6 +516,12 @@ if(location.hash==='#login'){showLoginTab();}
 </div>
 </section>
 
+<section id="replays" class="page">
+<div class="card"><h2>Replays</h2><p>Your last 10 reps from the 3D drills (Read &amp; Throw, Two-Minute Drill, Red-Zone Decisions and Game Situations). Pick one to watch it again from the snap. Replays are kept in this browser on this device.</p>
+<div id="replayList"><p>Loading…</p></div>
+</div>
+</section>
+
 <section id="pricing" class="page">
 <div class="pricing-hero">
  <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:14px 16px;margin-bottom:16px;color:#78350F;font-weight:800;">
@@ -739,6 +746,48 @@ function go(page){
   if(page==='playbook'){renderPlaybooks();}
   if(page==='coach'){populateCoachPlaybooks();}
   if(page==='players'){renderPlayers();}
+  if(page==='replays'){renderReplays();}
+}
+// The Replays tab: the account's last 10 3D reps saved in this browser (replays.js), newest first.
+function renderReplays(){
+  const box=document.getElementById('replayList');
+  if(!box)return;
+  const empty=(text)=>{box.textContent='';const p=document.createElement('p');p.textContent=text;box.append(p);};
+  // Opened straight to #replays, this runs before replays.js has loaded: try again once the page has.
+  if(!window.QBReplays){if(document.readyState!=='complete'){addEventListener('load',renderReplays,{once:true});return;}empty('Replays are not available in this browser.');return;}
+  QBReplays.list().then(reps=>{
+    if(!reps.length){empty('No replays yet. Finish a rep in a 3D drill and it shows up here.');return;}
+    box.textContent='';
+    const list=document.createElement('div');
+    list.style.cssText='display:grid;gap:10px;margin-top:12px';
+    for(const r of reps){
+      const row=document.createElement('div');
+      row.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border:1px solid var(--border,#E2E8F0);border-radius:10px;background:#fff';
+      const info=document.createElement('div');
+      info.style.cssText='flex:1 1 240px;min-width:0';
+      const name=document.createElement('div');
+      name.style.cssText='font-weight:800;color:#0A1628';
+      name.textContent=r.name;
+      const meta=document.createElement('div');
+      meta.style.cssText='font-size:13px;color:#5B6B7C;margin-top:2px';
+      const when=new Date(r.date).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+      meta.textContent=`${r.drill} · ${when}`;
+      const result=document.createElement('div');
+      result.style.cssText='font-size:14px;margin-top:4px';
+      // "Sack · Sacked" says it twice: the outcome is only added when the grade does not already say it.
+      const same=r.title.toLowerCase().includes(String(r.outcome).toLowerCase().slice(0,4));
+      result.textContent=same?r.title:`${r.title} · ${r.outcome}`;
+      info.append(name,meta,result);
+      const watch=document.createElement('a');
+      watch.className='btn primary';
+      watch.style.cssText='padding:10px 14px;text-decoration:none';
+      watch.href='read-throw.html?replay='+encodeURIComponent(r.id);
+      watch.textContent='Watch';
+      row.append(info,watch);
+      list.append(row);
+    }
+    box.append(list);
+  }).catch(()=>empty('Replays could not be loaded in this browser.'));
 }
 document.querySelectorAll('#mainNav button').forEach(button=>{
   button.addEventListener('click',()=>go(button.dataset.page));
@@ -1135,6 +1184,7 @@ renderPlaybooks();
 renderPlayers();
 if(location.hash==='#drills'){go('drills');}
 if(location.hash==='#pricing'){go('pricing');}
+if(location.hash==='#replays'){go('replays');}
 </script>
 <script>
 (function(){
@@ -1149,7 +1199,7 @@ if(location.hash==='#pricing'){go('pricing');}
 })();
 </script>
 <script src="result-keys.js"></script>
-<script src="results-feed.js"></script><script src="progress-feed.js"></script>
+<script src="replays.js"></script><script src="results-feed.js"></script><script src="progress-feed.js"></script>
 <script src="progress-metrics.js"></script>
 <script src="clip-review.js"></script>
 <script src="pricing-checkout.js"></script>

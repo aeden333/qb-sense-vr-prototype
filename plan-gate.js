@@ -162,6 +162,15 @@ const sampleUsed = (uid) => Number(localStorage.getItem(sampleKey(uid)) || 0);
 function drillPageGate(plan, uid) {
   const need = PAGES[page];
   if (!need) return;
+  // Watching one of your own saved reps (Replays tab) needs no package and uses no free session: the
+  // page can only play the rep back. If that rep is not saved here, the drill's normal lock applies.
+  if (page === 'read-throw.html' && new URLSearchParams(location.search).has('replay') && window.qbReplayReady) {
+    window.qbReplayReady.then((loaded) => { if (!loaded) drillLock(plan, uid, need); }, () => drillLock(plan, uid, need));
+    return;
+  }
+  drillLock(plan, uid, need);
+}
+function drillLock(plan, uid, need) {
   if (LEVEL[plan] >= LEVEL[need]) {
     // Varsity and up get the 3D view of Red-Zone, Two-Minute and Game Situations; Rookie gets the 2D diagram.
     if (VIEW_3D_PAGES.has(page)) limit3dView(plan);
