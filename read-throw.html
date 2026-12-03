@@ -820,6 +820,8 @@ const CONCEPTS = {
   'Y-Cross': { routes: { X: 'go', Slot: 'drag', Z: 'post', TE: 'cross', RB: 'flat' }, order: ['Z', 'TE', 'RB', 'Slot', 'X'] },
   China: { routes: { X: 'go', Slot: 'china', Z: 'out', TE: 'drag', RB: 'swing' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] },
   'Shallow Cross': { routes: { X: 'corner', Slot: 'shallow', Z: 'dig', TE: 'seam', RB: 'angle' }, order: ['Slot', 'Z', 'X', 'TE', 'RB'] },
+  // Scissors: X's post and the Slot's corner cross; the corner beats a deep defender who follows the post.
+  Scissors: { routes: { X: 'post', Slot: 'corner', Z: 'dig', TE: 'drag', RB: 'checkdown' }, order: ['Slot', 'X', 'Z', 'TE', 'RB'] },
 };
 // All 12 Game Situations coverages. "back" places the seven players behind the line, in yards;
 // "plan" gives each one a job and is told whether the running back runs a route or blocks.

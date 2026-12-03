@@ -37,8 +37,14 @@ var LAYOUT={
 'Stick':{strong:['Clear','Stick','Flat'],solo:'Slant',out:'Go',in:'Slant'},
 'Y-Cross':{strong:['Go','Cross','Flat'],solo:'Post',out:'Go',in:'Dig'},
 'China':{strong:['Go','China','Flat'],solo:'Dig',out:'Go',in:'Slant'},
-'Shallow Cross':{strong:['Go','Dig','Shallow'],solo:'Post',out:'Go',in:'Post'}
+'Shallow Cross':{strong:['Go','Dig','Shallow'],solo:'Post',out:'Go',in:'Post'},
+// Scissors: the outside man runs a post and the inside man a corner, so the two cross; a third man
+// (trips) drags underneath, and the backside runs a dig.
+'Scissors':{strong:['Post','Corner','Shallow'],solo:'Dig',out:'Dig',in:'Shallow'}
 };
+// Concepts that are only called from some formations (every other concept uses all of them).
+var CONCEPT_FORMATIONS={'Scissors':['2x2','Trips Right','Trips Left']};
+function formationFor(conceptName){var ok=CONCEPT_FORMATIONS[conceptName];var pool=ok?FORMATIONS.filter(function(f){return ok.indexOf(f.name)>=0}):FORMATIONS;return pool[Math.floor(Math.random()*pool.length)]}
 // The progression for each concept: who the quarterback reads first, second, and so on. Receivers are
 // numbered in this order, so "Read 1, 2, 3" follows the real read. Clear-outs come late (they rarely get
 // the ball), and a back who stays in to block is never numbered.
@@ -55,7 +61,10 @@ var READS={
 'Stick':['s3','s2','rb','wsolo','win','s1','wout'],
 'Y-Cross':['s1','s2','s3','rb','wsolo','win','wout'],
 'China':['s2','s3','s1','wsolo','win','wout','rb'],
-'Shallow Cross':['s3','s2','s1','wsolo','win','wout','rb']
+'Shallow Cross':['s3','s2','s1','wsolo','win','wout','rb'],
+// Corner first (it beats a deep defender who chases the post inside), then the post, the backside dig,
+// and the drags underneath.
+'Scissors':['s2','s1','wsolo','wout','s3','win','rb']
 };
 function shapeRoute(name,slot,role){var x=slot.x,t=ROUTE_SHAPES[name]||ROUTE_SHAPES.Slant,inward=x<320?1:-1,k=typeof ROUTE_SIDE_SCALE==='number'?ROUTE_SIDE_SCALE:1;return {n:name,x:x,y:slot.y||0,p:t.p.map(function(pt){return [Math.max((40-x)/k,Math.min((600-x)/k,pt[0]*inward)),pt[1]]}),c:t.c,oob:!!t.oob,role:role}}
 // The receivers of a formation with their routes and roles.
