@@ -358,8 +358,9 @@ lastClockTick=now;
 var livePlay=phase==='read'||phase==='yac';
 var betweenPlays=phase==='pre'&&G.running;
 
-// The game clock pauses while a 3D replay of the last rep is playing.
-if((livePlay||betweenPlays)&&!replay3d){
+// The game clock pauses while a 3D replay of the last rep is playing, and on the 3D result card
+// until the player moves on to the next play.
+if((livePlay||betweenPlays)&&!replay3d&&!hold3d){
 G.clock=Math.max(0,G.clock-dt);
 $('clkT').textContent=fmt(G.clock);
 
@@ -531,7 +532,8 @@ if(k===' '&&!$('go').disabled&&!$('game').classList.contains('hidden')){e.preven
 // ---------------------------------------------------------------- 3D view
 // Each snap is played in Read & Throw's drive mode, in a frame on this page. This page keeps the
 // drive: clock, downs, timeouts, spikes, field goals, stats and saving. The frame reports each play.
-var threeD=false,frame3d=null,ready3d=false,queued3d=[],replay3d=false;
+// hold3d: after a 3D play the game clock waits on the result card until the player clicks Next play.
+var threeD=false,frame3d=null,ready3d=false,queued3d=[],replay3d=false,hold3d=false;
 function to3d(m){
 m.source='qb-drive';
 if(ready3d)frame3d.contentWindow.postMessage(m,location.origin);
@@ -549,6 +551,7 @@ if(!custom&&st.play&&Array.isArray(st.play.r)&&st.play.r.length)custom=JSON.pars
 to3d({type:'setup',fresh:fresh,front:st.front||'four',concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:G.toGo,sackBonus:(10-G.level)*0.15});
 }
 function result3d(m){
+hold3d=true;
 var msg=$('msg');
 G.times.push(m.time);G.plays++;st.dec=m.time;$('rt').textContent=m.time.toFixed(1)+'s';
 st.cvg=m.coverage;st.note3d=m.note;
@@ -567,12 +570,13 @@ var m=e.data;
 if(m.type==='ready'){ready3d=true;var q=queued3d;queued3d=[];q.forEach(to3d)}
 else if(m.type==='snapped'){
 if(phase!=='pre')return;
-lastClockTick=performance.now();st.t0=Date.now();
+hold3d=false;lastClockTick=performance.now();st.t0=Date.now();
 $('msg').style.color='#111827';$('msg').textContent='Ball snapped. Read the defense and find the open receiver before the rush gets home.';$('covNote').textContent='';
 setPhase('read');
 }
 else if(m.type==='result'){if(phase==='read')result3d(m)}
 else if(m.type==='replay'){replay3d=!!m.on}
+else if(m.type==='nextplay'){hold3d=false}
 else if(m.type==='key'){if(m.key==='m')useTimeout();else if(m.key==='p')spike();else if(m.key==='k')kick();focus3d()}
 });
 function showView(){
@@ -593,7 +597,7 @@ if($('scoreboard').classList.contains('hidden'))return;
 setText('sbUs',G.us);setText('sbThem',G.them);
 setText('sbClock',fmt(G.clock));
 var live=phase==='read'||phase==='yac'||(phase==='pre'&&G.running);
-if(replay3d)live=false;
+if(replay3d||hold3d)live=false;
 $('sbClock').classList.toggle('stopped',!live&&phase!=='end');
 $('sbClock').classList.toggle('low',G.clock<=10&&phase!=='end');
 $('sbRun').classList.toggle('off',!live);
@@ -750,7 +754,7 @@ $('start').addEventListener('click',function(){
   $('done').classList.add('hidden');
   $('game').classList.remove('hidden');
   showView();
-  replay3d=false;
+  replay3d=false;hold3d=false;
   setPhase('pre');
   nextPlay();
   if(threeD){setup3d(true);enterFull()}else syncFull();

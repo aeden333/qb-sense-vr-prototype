@@ -2645,6 +2645,8 @@ function toDrive(message) {
 }
 function applySetup(s) {
   pendingSetup = null;
+  // The drive holds its game clock on the result card until the next play comes up.
+  toDrive({ type: 'nextplay' });
   const concept = s.concept === 'random' ? randomOf(Object.keys(CONCEPTS)) : s.concept;
   const coverage = s.coverage === 'random' ? randomOf(Object.keys(COVERAGES)) : s.coverage;
   hideNumber = true;
