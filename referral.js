@@ -1,0 +1,126 @@
+// Invite links (see api/referral.js and api/_referral.js).
+// On every page that loads it (landing, login, home): a visit with ?ref=CODE remembers the code on this
+// device. On the home page (index.html), once the visitor is signed in, the remembered code is sent to
+// the server once, and the Pricing page shows the player's own invite link and how their invites are going.
+// Load it as a module after the page's other Firebase scripts.
+const KEY = 'qbsense_ref';
+const DAYS = 30;
+const clean = (code) => {
+  const raw = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null;
+};
+try {
+  const code = clean(new URLSearchParams(location.search).get('ref'));
+  if (code) localStorage.setItem(KEY, JSON.stringify({ code, at: Date.now() }));
+} catch (error) { /* storage blocked: the invite is not remembered */ }
+
+const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+if (page === 'index.html' || page === '') start().catch((error) => console.warn('Invites:', error.message));
+
+async function start() {
+  const { initializeApp, getApps, getApp } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js');
+  const { getAuth } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js');
+  const app = getApps().length ? getApp() : initializeApp({
+    apiKey: 'AIzaSyDuvuM5uTaAY7tV3nazl7hZdCgC3GdxeC0',
+    authDomain: 'qb-sense.firebaseapp.com',
+    projectId: 'qb-sense',
+    appId: '1:304842558509:web:0732a12a9ad5cd9e60bca4',
+  });
+  const auth = getAuth(app);
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user) return;
+  const call = async (body) => {
+    const response = await fetch('/api/referral', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+      body: JSON.stringify(body),
+    });
+    let data = {};
+    try { data = await response.json(); } catch (error) { /* not JSON */ }
+    return { ok: response.ok, status: response.status, data };
+  };
+  await claim(call);
+  await card(call);
+}
+
+// Sends the invite this player arrived with, once. A clear answer (accepted or refused) forgets it;
+// a server or network problem keeps it for the next visit.
+async function claim(call) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (error) { saved = null; }
+  if (!saved || !clean(saved.code)) return;
+  if (Date.now() - (saved.at || 0) > DAYS * 24 * 60 * 60 * 1000) { localStorage.removeItem(KEY); return; }
+  const answer = await call({ action: 'claim', code: saved.code });
+  if (answer.ok || (answer.status >= 400 && answer.status < 500 && answer.status !== 401)) localStorage.removeItem(KEY);
+}
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  children.flat().forEach((c) => node.append(c instanceof Node ? c : document.createTextNode(String(c))));
+  return node;
+}
+const dollars = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+
+async function card(call) {
+  const pricing = document.getElementById('pricing');
+  if (!pricing || document.getElementById('inviteCard')) return;
+  const answer = await call({ action: 'status' });
+  if (!answer.ok || !answer.data.code) return;
+  const s = answer.data;
+  const link = `https://qbsense.com/landing.html?ref=${encodeURIComponent(s.code)}`;
+
+  const style = el('style', { textContent: `
+#inviteCard{margin:0 0 18px;padding:18px 20px;border-radius:12px;background:linear-gradient(135deg,#0A1628,#14532D);color:#fff}
+#inviteCard h2{margin:0 0 6px;color:#FACC15;font-size:22px}
+#inviteCard p{margin:0 0 12px;color:#E5E7EB;line-height:1.45}
+#inviteCard .invite-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#inviteCard input{flex:1 1 260px;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0F172A;color:#fff;font-size:14px}
+#inviteCard button{padding:10px 16px;border:0;border-radius:8px;font-weight:800;cursor:pointer;background:#FACC15;color:#0A1628}
+#inviteCard button.ghost{background:#fff}
+#inviteCard .invite-stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:#D1D5DB}
+#inviteCard .invite-stats b{color:#fff;font-size:18px;margin-right:4px}
+#inviteCard .invite-note{margin:10px 0 0;font-size:13px;color:#CBD5E1}` });
+
+  const input = el('input', { type: 'text', value: link, readOnly: true, ariaLabel: 'Your invite link' });
+  input.addEventListener('focus', () => input.select());
+  const status = el('span', { role: 'status', style: 'font-size:13px;color:#BBF7D0' });
+  const copy = el('button', { type: 'button', textContent: 'Copy link' });
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); } catch (error) { input.select(); document.execCommand('copy'); }
+    status.textContent = 'Copied!';
+    setTimeout(() => { status.textContent = ''; }, 2500);
+  });
+  const row = el('div', { className: 'invite-row' }, input, copy);
+  if (navigator.share) {
+    const share = el('button', { type: 'button', className: 'ghost', textContent: 'Share' });
+    share.addEventListener('click', () => navigator.share({
+      title: 'QB Sense VR',
+      text: 'I train my quarterback reads on QB Sense VR. Sign up with my link and try 3 free drills:',
+      url: link,
+    }).catch(() => {}));
+    row.append(share);
+  }
+  row.append(status);
+
+  const reward = s.rewardCents ? ` (${dollars(s.rewardCents)} on your package)` : '';
+  const stat = (n, label) => el('span', {}, el('b', { textContent: String(n) }), label);
+  const notes = [];
+  if (s.waiting) notes.push(s.rewardCents
+    ? `${s.waiting} reward${s.waiting > 1 ? 's are' : ' is'} being added to your account.`
+    : `${s.waiting} reward${s.waiting > 1 ? 's are' : ' is'} saved for you: ${s.waiting > 1 ? 'they go' : 'it goes'} on as soon as you choose a package.`);
+  if (s.credited) notes.push(`${dollars(s.creditCents)} in credit has gone on your account so far. It comes off your next bills.`);
+
+  const box = el('div', { id: 'inviteCard' },
+    style,
+    el('h2', { textContent: 'Invite a friend, get 50% off a month' }),
+    el('p', { textContent: `Share your link. When a friend signs up with it and buys a package, you get 50% off your next month${reward}. Every friend who buys is another half-price month.` }),
+    row,
+    el('div', { className: 'invite-stats' }, stat(s.joined, 'signed up'), stat(s.bought, 'bought a package')),
+    ...notes.map((text) => el('p', { className: 'invite-note', textContent: text })),
+    el('p', { className: 'invite-note', textContent: 'The friend needs a new account made with your link. The reward is a credit on your QB Sense subscription, not cash.' }),
+  );
+  const grid = pricing.querySelector('.pricing-grid');
+  if (grid) grid.before(box); else pricing.prepend(box);
+}

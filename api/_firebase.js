@@ -71,6 +71,11 @@ export async function accountByEmail(email, token) {
   const user = (await lookup({ email: [String(email).trim().toLowerCase()] }, token))[0];
   return user ? { uid: user.localId, email: user.email || '' } : null;
 }
+// When the account was made (milliseconds), or null if there is no such account.
+export async function accountCreatedAt(uid, token) {
+  const user = (await lookup({ localId: [uid] }, token))[0];
+  return user ? Number(user.createdAt) || null : null;
+}
 export async function readAttrs(uid, token) {
   const user = (await lookup({ localId: [uid] }, token))[0];
   if (!user) return null;
@@ -145,11 +150,13 @@ export async function sendEmail({ to, subject, text, html, replyTo, from = 'QB S
 }
 
 // The Stripe API with the server's key (STRIPE_SECRET_KEY). "params" is a flat object of form fields,
-// such as { 'metadata[kind]': 'team' }.
-export async function stripe(path, params = null, method = params ? 'POST' : 'GET') {
+// such as { 'metadata[kind]': 'team' }. "idempotencyKey" makes a repeated call (a webhook retry) do
+// nothing the second time.
+export async function stripe(path, params = null, method = params ? 'POST' : 'GET', { idempotencyKey } = {}) {
   const result = await fetch(`https://api.stripe.com/v1/${path}`, {
     method,
-    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
     body: params ? new URLSearchParams(params) : undefined,
   });
   const body = await result.json().catch(() => ({}));

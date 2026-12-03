@@ -11,8 +11,11 @@
 //   RESEND_API_KEY            - for the team-code email (see api/team.js)
 // Events the webhook needs: checkout.session.completed, customer.subscription.updated,
 // customer.subscription.deleted and invoice.paid.
+// A paid checkout also gives invite rewards (api/_referral.js): STRIPE_SECRET_KEY must be allowed to
+// write customers (for the credit on the inviter's account).
 import crypto from 'node:crypto';
 import { googleToken as firebaseToken, getDoc, replaceDoc, createTeam, sendEmail, esc, PLANS } from './_firebase.js';
+import { referralPurchase } from './_referral.js';
 
 const PROJECT_ID = 'qb-sense';
 // The monthly price of each package, in cents, as charged by the Stripe payment links: $20, $30, $75.
@@ -191,6 +194,9 @@ export default async function handler(request, response) {
       if (item.mode === 'subscription' && item.subscription && validUid(uid) && plan) {
         await labelSubscription(item.subscription, uid, plan);
         await savePlan(uid, plan, item.subscription);
+        // Invite rewards, only once the package is saved. If this fails, Stripe retries the whole
+        // event; the steps above are safe to repeat, and so is the reward (it is never given twice).
+        if (item.payment_status === 'paid') await referralPurchase(uid, await firebaseToken());
       }
     } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
       const uid = item.metadata && item.metadata.uid;
