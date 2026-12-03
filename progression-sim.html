@@ -46,7 +46,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <label>Concept <select id="mode">
 <optgroup label="3 receivers"><option value="p3">3-receiver progression</option></optgroup>
 <optgroup label="4 receivers"><option value="fv">Four Verticals</option><option value="yankee">Yankee (post + dig + cross)</option><option value="dagger">Dagger (dig + curl + go)</option><option value="levels">Levels (dig + shallow in)</option><option value="snag">Snag (arrow + snag + corner)</option></optgroup>
-<optgroup label="5 receivers"><option value="flood">Flood + backside + checkdown</option><option value="mesh">Mesh (corner + sit + two drags + back)</option><option value="dagger5">Dagger full (dig + curl + two go + flat)</option></optgroup>
+<optgroup label="5 receivers"><option value="flood">Flood + backside + checkdown</option><option value="mesh">Mesh (corner + sit + two drags + back)</option><option value="dagger5">Dagger full (dig + curl + two go + flat)</option><option value="scissors">Scissors 2x2 (corner + post cross, dig + shallow + back)</option><option value="scissorsTR">Scissors Trips Right (corner + post + shallow, dig + back)</option><option value="scissorsTL">Scissors Trips Left (corner + post + shallow, dig + back)</option></optgroup>
 <optgroup label="Random"><option value="rand">Random 4/5-receiver concept (new each rep)</option></optgroup>
 </select></label>
 <button type="button" class="btn ghost" id="rnd">&#127922; Random concept</button>
@@ -74,7 +74,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p id="dSave" style="font-weight:800"></p>
 <button class="btn" id="again">Train again</button> <a class="btn ghost" id="dLink" href="index.html#results">Open Results tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
 </div>
-<div class="card"><b>Coaching cues</b><ul><li>Read before the drop ends.</li><li>Throw the first open receiver, not the deepest.</li><li>Do not peek at #2 before checking #1.</li><li>Cover 2 leaves the deep middle and the short sidelines soft. Cover 3 leaves the short and medium zones soft.</li><li>Four Verticals: identify the safety shell first. Against two high, look to the seams. Against one high, look outside.</li><li>Flood: read the flat defender. If he widens with the flat, throw the sail behind him. If he sinks under the sail, throw the flat.</li><li>Yankee: key the middle safety. If he drives on the cross, throw the post. If he runs with the post, throw the cross. If both are capped, check down.</li><li>Dagger: the dig is the primary read. If a hook defender sinks under it, the curl opens. The flat is the outlet.</li><li>Levels: read the hook defender. If he drops under the dig, throw the shallow in. If he sits on the in, throw the dig.</li><li>Snag: scan from the arrow to the snag to the corner, then the backside.</li><li>Mesh: against man, hit the drag coming clean out of traffic. Against zone, work corner, sit, drag, back.</li></ul></div>
+<div class="card"><b>Coaching cues</b><ul><li>Read before the drop ends.</li><li>Throw the first open receiver, not the deepest.</li><li>Do not peek at #2 before checking #1.</li><li>Cover 2 leaves the deep middle and the short sidelines soft. Cover 3 leaves the short and medium zones soft.</li><li>Four Verticals: identify the safety shell first. Against two high, look to the seams. Against one high, look outside.</li><li>Flood: read the flat defender. If he widens with the flat, throw the sail behind him. If he sinks under the sail, throw the flat.</li><li>Yankee: key the middle safety. If he drives on the cross, throw the post. If he runs with the post, throw the cross. If both are capped, check down.</li><li>Dagger: the dig is the primary read. If a hook defender sinks under it, the curl opens. The flat is the outlet.</li><li>Levels: read the hook defender. If he drops under the dig, throw the shallow in. If he sits on the in, throw the dig.</li><li>Snag: scan from the arrow to the snag to the corner, then the backside.</li><li>Mesh: against man, hit the drag coming clean out of traffic. Against zone, work corner, sit, drag, back.</li><li>Scissors: the corner and post cross. If the deep defender follows the post inside, throw the corner; if he sits on the corner, throw the post. Then the dig, the shallow and the back.</li></ul></div>
 </main>
 <script>
 var cv=document.getElementById('c'),g=cv.getContext('2d');
@@ -93,9 +93,13 @@ levels:{n:4,name:'Levels',sx:[440,380,560,100],sy:[0,0,0,0],lab:['Dig','Shallow 
 snag:{n:4,name:'Snag',sx:[320,540,440,120],sy:[45,0,0,0],lab:['Arrow','Snag','Corner','Slant'],fixed:[[[150,-20]],[[0,-70],[0,-60]],[[0,-120],[40,-170]],[[0,-25],[60,-80]]],note:'Scan from the arrow (#1) to the snag (#2) to the corner (#3), then the backside slant (#4).'},
 flood:{n:5,name:'Flood + backside + checkdown',sx:[540,450,370,120,320],sy:[0,0,0,0,45],lab:['Clear','Sail','Flat','Slant','Checkdown'],fixed:[[[0,-250]],[[0,-120],[50,-140]],[[40,-30],[90,-40]],[[0,-25],[60,-80]],[[-60,-30]]],note:'Flood to the right: clear (#1), sail (#2) and flat (#3), then the backside slant (#4) and the running back checkdown (#5).'},
 mesh:{n:5,name:'Mesh',sx:[540,330,200,440,320],sy:[0,0,0,0,45],lab:['Corner','Sit','Drag','Drag','Back'],fixed:[[[0,-120],[50,-170]],[[0,-100],[0,-90]],[[0,-55],[220,-55]],[[0,-65],[-220,-65]],[[80,-30]]],note:'Two shallow drags cross in the middle. Read the corner (#1), the sit (#2), the two drags (#3 and #4), then the back (#5).'},
-dagger5:{n:5,name:'Dagger (full)',sx:[560,200,100,380,320],sy:[0,0,0,0,45],lab:['Dig','Curl','Go','Go','Flat'],fixed:[[[0,-120],[-120,-120]],[[0,-130],[10,-110]],[[0,-250]],[[0,-250]],[[70,-30]]],note:'Dig (#1) is the primary read, then the curl (#2), the two clear-out go routes (#3 and #4) and the flat outlet (#5).'}
+dagger5:{n:5,name:'Dagger (full)',sx:[560,200,100,380,320],sy:[0,0,0,0,45],lab:['Dig','Curl','Go','Go','Flat'],fixed:[[[0,-120],[-120,-120]],[[0,-130],[10,-110]],[[0,-250]],[[0,-250]],[[70,-30]]],note:'Dig (#1) is the primary read, then the curl (#2), the two clear-out go routes (#3 and #4) and the flat outlet (#5).'},
+// Scissors: the inside receiver's corner crosses the outside receiver's post.
+scissors:{n:5,name:'Scissors (2x2)',sx:[450,550,90,190,320],sy:[0,0,0,0,45],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[60,-190]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[0,-30],[220,-30]],[[-60,-30]]],note:'Scissors to the right: the slot\'s corner (#1) crosses the outside post (#2). Then the backside dig (#3), the shallow (#4) and the back (#5).'},
+scissorsTR:{n:5,name:'Scissors (Trips Right)',sx:[470,550,90,410,285],sy:[0,0,0,0,45],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[60,-190]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[0,-30],[-220,-30]],[[-50,-30]]],note:'Scissors from trips right: corner (#1) and post (#2) cross, then the backside dig (#3), the shallow under them (#4) and the back (#5).'},
+scissorsTL:{n:5,name:'Scissors (Trips Left)',sx:[170,90,550,230,355],sy:[0,0,0,0,45],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[-60,-190]],[[0,-120],[90,-220]],[[0,-120],[-110,-120]],[[0,-30],[220,-30]],[[50,-30]]],note:'Scissors from trips left: corner (#1) and post (#2) cross, then the backside dig (#3), the shallow under them (#4) and the back (#5).'}
 };
-var RANDIDS=['fv','yankee','dagger','levels','snag','flood','mesh','dagger5'];
+var RANDIDS=['fv','yankee','dagger','levels','snag','flood','mesh','dagger5','scissors','scissorsTR','scissorsTL'];
 var OPEN={
 p3:{'Man':[0.25,0.25,0.25],'Cover 2':[0.6,0.4,0.2],'Cover 3':[0.6,0.5,0.2]},
 fv:{'Man':[0.25,0.25,0.3,0.45],'Cover 2':[0.4,0.5,0.4,0.6],'Cover 3':[0.5,0.5,0.3,0.65]},
@@ -105,10 +109,13 @@ levels:{'Man':[0.25,0.35,0.2,0.4],'Cover 2':[0.55,0.5,0.2,0.5],'Cover 3':[0.4,0.
 snag:{'Man':[0.35,0.3,0.25,0.3],'Cover 2':[0.5,0.5,0.4,0.35],'Cover 3':[0.5,0.45,0.3,0.4]},
 flood:{'Man':[0.2,0.25,0.4,0.3,0.5],'Cover 2':[0.3,0.35,0.5,0.4,0.6],'Cover 3':[0.25,0.5,0.6,0.35,0.6]},
 mesh:{'Man':[0.2,0.25,0.5,0.5,0.4],'Cover 2':[0.35,0.45,0.35,0.35,0.5],'Cover 3':[0.3,0.5,0.4,0.4,0.5]},
-dagger5:{'Man':[0.25,0.3,0.2,0.2,0.45],'Cover 2':[0.35,0.5,0.3,0.3,0.6],'Cover 3':[0.4,0.45,0.2,0.2,0.55]}
+dagger5:{'Man':[0.25,0.3,0.2,0.2,0.45],'Cover 2':[0.35,0.5,0.3,0.3,0.6],'Cover 3':[0.4,0.45,0.2,0.2,0.55]},
+// Scissors (corner, post, dig, shallow, back): the corner beats Cover 3, the post splits Cover 2.
+scissors:{'Man':[0.3,0.3,0.3,0.5,0.45],'Cover 2':[0.4,0.5,0.4,0.45,0.6],'Cover 3':[0.6,0.3,0.45,0.5,0.6]}
 };
+OPEN.scissorsTR=OPEN.scissors;OPEN.scissorsTL=OPEN.scissors;
 var ALLCOV=['Man','Cover 0','Cover 1','Cover 2','Tampa 2','Cover 3','Cover 4','Cover 6'];
-var CL={Slant:'S',Out:'S',Hitch:'S',Flat:'S',Arrow:'S',Snag:'S','Shallow In':'S',Drag:'S',Sit:'S',Checkdown:'C',Back:'C',Curl:'M',Dig:'M',In:'M',Crosser:'M',Sail:'M',Seam:'D',Go:'D',Post:'D',Corner:'D',Clear:'D'};
+var CL={Shallow:'S',Slant:'S',Out:'S',Hitch:'S',Flat:'S',Arrow:'S',Snag:'S','Shallow In':'S',Drag:'S',Sit:'S',Checkdown:'C',Back:'C',Curl:'M',Dig:'M',In:'M',Crosser:'M',Sail:'M',Seam:'D',Go:'D',Post:'D',Corner:'D',Clear:'D'};
 var CLS={
 'Cover 0':{t:{S:0.3,M:0.3,D:0.3,C:0.3},b:{}},
 'Cover 1':{t:{S:0.3,M:0.25,D:0.2,C:0.4},b:{}},

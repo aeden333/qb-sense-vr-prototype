@@ -602,7 +602,23 @@ function pickPlay() {
   }
   const concept = c === 'random' || c.startsWith('mine') ? randomOf(Object.keys(CONCEPTS)) : c;
   if (concept === 'Slant-Flat' && CLASSIC_FOR[coverage]) setPlay(classicPlay(randomOf(CLASSIC_FOR[coverage])));
+  else if (concept === 'Scissors') setPlay(scissorsPlay(coverage));
   else setPlay(makePlay(concept, coverage));
+}
+// Scissors is run from 2x2 (the drill's usual formation) or from trips to either side, like the 2D
+// drills (route-layout.js). Trips is built as a drawn play: the inside man's corner crosses the outside
+// man's post, the third man runs a shallow, the backside receiver a dig and the back a checkdown away
+// from the trips side. Receivers are listed in read order.
+function scissorsTrips(side) {
+  const s = side === 'Right' ? 1 : -1, at = (px) => 320 + s * (px - 320);
+  return { name: `Scissors (Trips ${side})`, r: [{ n: 'Corner', x: at(470), y: 0 }, { n: 'Post', x: at(550), y: 0 },
+    { n: 'Dig', x: at(90), y: 0 }, { n: 'Shallow', x: at(410), y: 0 }, { n: 'Checkdown', x: 320 - s * 35, y: 45 }] };
+}
+// A drill page can ask for one look: "Scissors (2x2)", "Scissors (Trips Right)" or "Scissors (Trips Left)".
+function scissorsPlay(coverage, options = {}, asked = '') {
+  const named = /Trips (Right|Left)|2x2/.exec(asked);
+  const look = named ? (named[1] || '2x2') : randomOf(['2x2', 'Right', 'Left']);
+  return (look !== '2x2' && customPlay(scissorsTrips(look), coverage, options)) || makePlay('Scissors', coverage, options);
 }
 const randomSituation = pickPlay;
 const toggleView = () => { topView = !topView; refresh(); };
@@ -2468,7 +2484,8 @@ function applySetup(s) {
   const options = { field: { ball: s.ball, toGo: s.toGo }, sackBonus: s.sackBonus || 0, front: s.front };
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
   const custom = s.customPlay ? customPlay(s.customPlay, coverage, options) : null;
-  setPlay(custom || makePlay(concept, coverage, options));
+  const scissors = /^Scissors\b/.test(concept);
+  setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
 }
 function driveNextLabel() { return hint(driveOver ? 'Drive over' : pendingSetup ? 'Next play (Enter)' : 'Next play'); }
 function reportToDrive(thrown, grade) {
