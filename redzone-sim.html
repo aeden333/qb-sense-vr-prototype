@@ -116,7 +116,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <h2>Session complete</h2>
 <div class="stats"><span>Accuracy <b id="dAcc">0%</b></span><span>Correct <b id="dOk">0/10</b></span><span>Avg decision time <b id="dTime">0s</b></span><span>Pressure response <b id="dPr">0%</b></span><span>Forced throws <b id="dInt">0</b></span><span>Read timeouts <b id="dTimeout">0</b></span></div>
 <p id="dTip"></p><p id="dSave" style="font-weight:800"></p>
-<button class="btn" id="again">Train again</button> <a class="btn ghost" id="dLink" href="index.html#results">Open Results tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
+<button class="btn" id="again">Train again</button> <button class="btn ghost hidden" id="reel3d">Watch every play in 3D</button> <a class="btn ghost" id="dLink" href="index.html#results">Open Results tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
 </div>
 <div class="card"><b>Coaching cues</b><ul><li>Before the snap, find the best matchup, find the extra defender and know your second answer.</li><li>Throw the first open receiver. Do not wait for a better one.</li><li>A throwaway is a good play. An interception in the red zone steals points.</li><li>Scramble only when the lane is open. A spy takes the lane away.</li><li>Fades and corners lose space near the goal line. Quick routes like slants, sticks and flats gain value.</li><li>Man coverage and Cover 0: crossing routes (mesh) get free from traffic. Cover 3 and Cover 4: take the underneath routes.</li></ul></div>
 </main>
@@ -247,7 +247,7 @@ function loadPlayers(){openDB().then(function(db){return new Promise(function(re
 function saveSession(rec){return openDB().then(function(db){return new Promise(function(res,rej){var t=db.transaction('sessions','readwrite');t.objectStore('sessions').put(rec);t.oncomplete=res;t.onerror=function(){rej(t.error)}})})}
 function showDone(){
 if(typeof leaveFull==='function')leaveFull();
-$('game').classList.add('hidden');$('done').classList.remove('hidden');
+$('game').classList.add('hidden');$('done').classList.remove('hidden');$('reel3d').classList.toggle('hidden',!threeD);
 var acc=Math.round(S.correct/S.total*100),avg=S.times.length?S.times.reduce(function(a,b){return a+b},0)/S.times.length:0,pr=st.rush||threeD?Math.round((S.total-S.sacks)/S.total*100):null,cname=threeD?'Random plays (3D)':S.rand?'Random concepts':cfg.name;
 $('dAcc').textContent=acc+'%';$('dOk').textContent=S.correct+'/'+S.total;$('dTime').textContent=S.times.length?avg.toFixed(1)+'s':'-';$('dPr').textContent=pr===null?'N/A':pr+'%';$('dInt').textContent=S.ints;$('dTimeout').textContent=S.timeouts;
 $('dTip').textContent=S.ints>=2?'You forced '+S.ints+' throws into coverage. In the red zone, a throwaway or a scramble beats an interception.':acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite red-zone decisions at the top level.':'Keep working this level. Read in order, throw to the first open receiver, and know when to throw it away.';
@@ -259,7 +259,7 @@ $('dLink').textContent='Open Players tab';$('dLink').href='index.html#players';o
 function setMode(m){if(m==='rand'){S.rand=true;applyCfg('sff');$('modeNote').textContent='A new concept is picked at random on every rep.';return}S.rand=false;applyCfg(m);$('modeNote').textContent=cfg.note}
 $('mode').addEventListener('change',function(){setMode($('mode').value)});$('lvl').addEventListener('input',function(){$('lvlVal').textContent=$('lvl').value});
 $('start').addEventListener('click',function(){setMode($('mode').value);S.level=Number($('lvl').value);S.rep=0;S.correct=0;S.times=[];S.sacks=0;S.timeouts=0;S.ints=0;S.cvSel=$('cov').value;st.rush=$('rush').checked;var pid=$('player').value;S.player=null;for(var i=0;i<players.length;i++)if(players[i].id===pid)S.player=players[i];st.cov=[];st.on=false;st.done=false;st.los=GL+10*PX;$('lvN').textContent=S.level;$('okN').textContent=0;$('rt').textContent='-';$('setup').classList.add('hidden');$('done').classList.add('hidden');$('game').classList.remove('hidden');startRep();if(threeD)enterFull();else syncFull()});
-$('go').addEventListener('click',function(){if(S.rep>=S.total)showDone();else startRep()});$('again').addEventListener('click',function(){$('done').classList.add('hidden');$('setup').classList.remove('hidden');st.on=false;st.done=false;if(S.rand)applyCfg('sff')});
+$('go').addEventListener('click',function(){if(S.rep>=S.total)showDone();else startRep()});$('reel3d').addEventListener('click',function(){$('done').classList.add('hidden');$('game').classList.remove('hidden');enterFull();to3d({type:'reel'});focus3d()});$('again').addEventListener('click',function(){$('done').classList.add('hidden');$('setup').classList.remove('hidden');st.on=false;st.done=false;if(S.rand)applyCfg('sff')});
 setMode('sff');loadPlayers();tick();
 // ---------------------------------------------------------------- 3D view
 // Each rep is played in Read & Throw's drive mode, in a frame on this page, at the rep's spot inside the 20.

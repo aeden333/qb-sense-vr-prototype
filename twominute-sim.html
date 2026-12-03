@@ -164,7 +164,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <div class="stats"><span>Passing <b id="dPass">0/0</b></span><span>Yards <b id="dYds">0</b></span><span>TD <b id="dTd">0</b></span><span>INT <b id="dInt">0</b></span><span>Passer rating <b id="dRat">--</b></span></div>
 <p id="dTip"></p>
 <p id="dSave" style="font-weight:800"></p>
-<button class="btn" id="again">Run another drive</button> <a class="btn ghost" id="dLink" href="index.html#progress">Open Progress tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
+<button class="btn" id="again">Run another drive</button> <button class="btn ghost hidden" id="reel3d">Watch every play in 3D</button> <a class="btn ghost" id="dLink" href="index.html#progress">Open Progress tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
 </div>
 <div class="card"><b>Coaching cues</b><ul><li>Look at the safeties first. Two deep safeties often mean Cover 2 or man. One deep safety often means Cover 1 or Cover 3. No deep safety means Cover 0 and a blitz.</li><li>Defenders close to the line over your receivers usually mean man coverage.</li><li>Sidelines and incompletions stop the clock. Middle-of-the-field catches do not.</li><li>With the clock running and under about 30 seconds, call a timeout or spike before you snap.</li><li>Throwing it away is a good play. It stops the clock and keeps the drive alive.</li><li>Do not force it. An interception ends the drive.</li></ul></div>
 </main>
@@ -516,6 +516,8 @@ $('to').addEventListener('click',useTimeout);
 $('sp').addEventListener('click',spike);
 $('fg').addEventListener('click',kick);
 $('ta').addEventListener('click',throwAway);
+// After the drive: every play of it again in the 3D view.
+$('reel3d').addEventListener('click',function(){$('done').classList.add('hidden');$('game').classList.remove('hidden');enterFull();to3d({type:'reel'});focus3d()});
 $('again').addEventListener('click',function(){$('done').classList.add('hidden');$('setup').classList.remove('hidden');phase='setup'});
 document.addEventListener('keydown',function(e){
 var k=e.key;
@@ -700,7 +702,7 @@ t.onerror=function(){rej(t.error)};
 }
 function showDone(){
 leaveFull();
-$('game').classList.add('hidden');$('done').classList.remove('hidden');
+$('game').classList.add('hidden');$('done').classList.remove('hidden');$('reel3d').classList.toggle('hidden',!threeD);
 var n=G.plays,acc=n?Math.round(G.correct/n*100):0;
 var avg=G.times.length?G.times.reduce(function(a,b){return a+b},0)/G.times.length:0;
 var pr=n?Math.round((n-G.sacks)/n*100):100;

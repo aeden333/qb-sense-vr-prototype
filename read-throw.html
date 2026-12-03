@@ -147,7 +147,7 @@
 <div id="result" class="panel" hidden>
   <b id="resultTitle"></b>
   <div id="resultText"></div>
-  <button id="replay">Replay (Space)</button> <button id="next"></button>
+  <button id="replay">Replay (Space)</button> <button id="next"></button> <button id="reel" hidden></button>
 </div>
 <div id="error" class="panel">The 3D view could not load. Check your internet connection, then reload the page.</div>
 <script>
@@ -518,6 +518,8 @@ const $ = (id) => document.getElementById(id);
 // A play is one concept against one coverage. The four original situations keep their
 // hand-written routes, defenses and reads; every other pairing is built from the tables below.
 function setPlay(play) {
+  // A new play ends any replays of the drive that were running.
+  if (reel) { clearTimeout(reelTimer); reel = null; }
   resetPlay();
   resume = null;
   watchingLast = false;
@@ -1956,6 +1958,9 @@ let phase = 'ready', play = null, time = 0, playing = false, slow = false, last 
 let charge = null, series = null, recorded = false;
 // lastRep: the most recent finished rep. resume: the rep to go back to after watching it again.
 let lastRep = null, resume = null, watchingLast = false;
+// Every play of the current drive (or 10-rep series), so all of them can be watched again at the
+// end. reel: the replays being watched ({ list, i }); endCard: the card to bring back afterwards.
+let drillReps = [], reel = null, reelTimer = null, endCard = null;
 
 function resetPlay() {
   playing = false;
@@ -1988,12 +1993,13 @@ function controls() {
   $('away').disabled = phase !== 'live';
   document.documentElement.classList.toggle('live', phase === 'live');
   if (DRIVE && driveOver) $('snap').disabled = true;
+  reelButton();
 }
 
 // Plays the previous rep again from the snap, with its result and coaching at the end.
 // From a rep that has not been snapped yet, "Back to your rep" returns to it afterwards.
 function watchLast() {
-  if (!lastRep || phase === 'live' || phase === 'watch') return;
+  if (!lastRep || reel || phase === 'live' || phase === 'watch') return;
   const back = resume || (phase === 'ready' ? { sit, hide: hideNumber } : null);
   resetPlay();
   ({ sit, play, startSpots } = lastRep);
@@ -2005,6 +2011,54 @@ function watchLast() {
   $('answer').textContent = sit.answer;
   document.activeElement.blur();
   run('watch');
+}
+
+// "Watch every play": once the drive (or series) is over, every play of it again, one after the
+// other from the snap, each with its result card for a moment before the next one starts.
+const REEL_PAUSE = 2.5;
+function reelReady() { return drillReps.length > 0 && !series && (DRIVE ? driveOver : $('resultTitle').textContent === 'Series summary'); }
+function reelButton() {
+  const b = $('reel');
+  b.hidden = !reel && !(reelReady() && phase === 'over');
+  b.textContent = reel ? 'Stop replays' : `Watch every play (${drillReps.length})`;
+}
+function playClip(i) {
+  clearTimeout(reelTimer);
+  reel.i = i;
+  resetPlay();
+  ({ sit, play, startSpots } = reel.list[i]);
+  if (sit.field) setField(sit.field.ball, sit.field.toGo);
+  recorded = true;
+  watchingLast = false;
+  hideNumber = false;
+  $('answer').textContent = sit.answer;
+  document.activeElement.blur();
+  run('watch');
+}
+function startReel() {
+  if (reel || !reelReady() || phase !== 'over') return;
+  endCard = { title: $('resultTitle').textContent, text: $('resultText').textContent, next: $('next').textContent, replay: !$('replay').hidden, sit, play, startSpots };
+  reel = { list: drillReps.slice(), i: 0 };
+  resume = null;
+  playClip(0);
+}
+function stopReel() {
+  if (!reel) return;
+  clearTimeout(reelTimer);
+  reel = null;
+  if (phase === 'watch' || phase === 'live') { playing = false; if (DRIVE) toDrive({ type: 'replay', on: false }); }
+  // Back to the card from the end of the drive, on the last play.
+  ({ sit, play, startSpots } = endCard);
+  if (sit.field) setField(sit.field.ball, sit.field.toGo);
+  phase = 'over';
+  show(play.end || DURATION);
+  $('resultTitle').textContent = endCard.title;
+  $('resultText').textContent = endCard.text;
+  $('next').textContent = endCard.next;
+  $('next').hidden = false;
+  $('replay').hidden = !endCard.replay;
+  $('result').hidden = false;
+  controls();
 }
 
 function placeBall() {
@@ -2396,6 +2450,7 @@ function finish() {
     recorded = true;
     // Kept so the rep can be watched again after moving on.
     lastRep = { sit, play, startSpots };
+    if (DRIVE || series) drillReps.push(lastRep);
     if (DRIVE) reportToDrive(thrown, grade);
     if (series) {
       series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, outcome: thrown ? thrown.outcome : 'sack', release: thrown ? thrown.release : null });
@@ -2408,6 +2463,13 @@ function finish() {
   $('result').hidden = false;
   $('next').hidden = false;
   $('replay').hidden = false;
+  if (reel) {
+    const lastClip = reel.i === reel.list.length - 1;
+    $('resultTitle').textContent = `Play ${reel.i + 1} of ${reel.list.length}: ${TITLES[grade]}`;
+    $('next').textContent = hint(lastClip ? 'Done (Enter)' : 'Next play (Enter)');
+    clearTimeout(reelTimer);
+    if (!lastClip) reelTimer = setTimeout(() => { if (reel && phase === 'over') playClip(reel.i + 1); }, REEL_PAUSE * 1000);
+  }
   updateAim();
   controls();
 }
@@ -2497,6 +2559,11 @@ function snap() {
 const newRep = pickPlay;
 function next() {
   if (phase !== 'over') return;
+  if (reel) {
+    if (reel.i < reel.list.length - 1) playClip(reel.i + 1);
+    else stopReel();
+    return;
+  }
   if (resume) {
     const back = resume;
     setPlay(back.sit);
@@ -2521,9 +2588,11 @@ $('away').onclick = throwAway;
 $('slow').onclick = () => { slow = !slow; $('slow').classList.toggle('on', slow); };
 $('replay').onclick = snap;
 $('next').onclick = next;
+$('reel').onclick = () => { if (reel) stopReel(); else startReel(); };
 $('series').onclick = () => {
   if (series) return;
   series = { reps: [] };
+  drillReps = [];
   newRep();
 };
 // Picking a situation by hand leaves the series.
@@ -2586,6 +2655,8 @@ addEventListener('message', (e) => {
   if (!DRIVE || e.source !== parent || e.origin !== location.origin || !e.data || e.data.source !== 'qb-drive') return;
   const m = e.data;
   if (m.type === 'setup') {
+    // The first play of a new drive: the replays of the last drive are dropped.
+    if (driveOver) { if (reel) stopReel(); drillReps = []; }
     driveOver = false;
     // "fresh" starts a new drive: load the play at once, whatever is on screen.
     if (phase === 'ready' || m.fresh) applySetup(m);
@@ -2596,6 +2667,8 @@ addEventListener('message', (e) => {
     else if (phase === 'over' && pendingSetup) next();
   }
   else if (m.type === 'throwaway') throwAway();
+  // From the drive's results screen: watch every play of the drive.
+  else if (m.type === 'reel') startReel();
   else if (m.type === 'hud') document.documentElement.classList.toggle('hud', Boolean(m.on));
   else if (m.type === 'end') {
     driveOver = true;
