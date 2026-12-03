@@ -736,26 +736,87 @@ function cornerSpeed(a, b, c, top) {
   const turn = Math.acos(THREE.MathUtils.clamp(cos, -1, 1));
   return top * Math.pow(Math.cos(turn / 2), 1.6);
 }
-function routeRun(route, top, delay = 0) {
+// A receiver does not freeze at the end of his route. "tail" (from routeTail) is where he goes next:
+// on a route that ends on the move he keeps running the same way (turning up the sideline if he
+// reaches it); on a route that settles (hitch, curl, sit, stick, comeback, checkdown) he stops, then
+// works slowly back toward the quarterback and slides in the window, like a real receiver.
+function routeRun(route, top, delay = 0, tail = null) {
+  const path = tail ? [...route, ...tail.points] : route;
+  const cut = route.length - 1;
   const marks = [];
-  let total = 0;
-  for (let i = 1; i < route.length; i++) {
-    total += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
-    marks.push([total, i < route.length - 1 ? cornerSpeed(route[i - 1], route[i], route[i + 1], top) : 0]);
+  let total = 0, tailStart = Infinity;
+  for (let i = 1; i < path.length; i++) {
+    total += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    if (i === cut && tail) tailStart = total;
+    const speed = i >= cut && tail ? tail.top : top;
+    const limit = i === path.length - 1 ? 0 : (i === cut && tail && tail.settle) ? 0 : cornerSpeed(path[i - 1], path[i], path[i + 1], speed);
+    marks.push([total, limit]);
   }
   const run = [0];
-  let d = 0, v = 0;
+  let d = 0, v = 0, holdUntil = -1, held = false;
   for (let k = 1; k * STEP <= DURATION + 1e-6; k++) {
-    if (k * STEP > delay) {
+    const t = k * STEP;
+    if (t > delay && t >= holdUntil) {
+      const want = d >= tailStart - 1e-6 ? tail.top : top;
       // Never so fast that he could not slow down in time for the next cut.
-      let cap = top;
-      for (const [at, limit] of marks) if (at > d) cap = Math.min(cap, Math.sqrt(limit * limit + 2 * DECELERATE * (at - d)));
-      v = Math.min(cap, v + (top - v) * STEP / ACCELERATE);
+      let cap = want;
+      for (const [at, limit] of marks) if (at > d + 1e-6) cap = Math.min(cap, Math.sqrt(limit * limit + 2 * DECELERATE * (at - d)));
+      v = Math.min(cap, v + (want - v) * STEP / ACCELERATE);
       d = Math.min(total, d + v * STEP);
+      // At the top of a settle route he plants and holds for a beat before working again.
+      if (tail && tail.settle && !held && tailStart - d < 0.08) {
+        d = tailStart; v = 0; held = true; holdUntil = t + tail.hold;
+      }
     }
     run.push(d);
   }
   return run;
+}
+const SETTLE_NAME = /hitch|curl|hook|\bsit\b|stick|whip|comeback|check|dump|\bstop\b/i;
+// Where a receiver goes after the last point of his route (see routeRun). depthCap keeps him in
+// the field (the back of the end zone in drive mode).
+function routeTail(route, name, top, depthCap = 45) {
+  const end = route[route.length - 1];
+  let prev = null;
+  for (let i = route.length - 2; i >= 0; i--) if (Math.hypot(route[i][0] - end[0], route[i][1] - end[1]) > 0.05) { prev = route[i]; break; }
+  if (!prev) return null;
+  const dx = end[0] - prev[0], dd = end[1] - prev[1], len = Math.hypot(dx, dd);
+  const settle = SETTLE_NAME.test(String(name || '')) || len < 0.5 || (dd < -0.25 && len < 4);
+  const EDGE = 24.5, cap = Math.max(end[1] + 1, Math.min(depthCap, 45));
+  const wide = Math.max(EDGE, Math.abs(end[0]));
+  const inField = ([x, d]) => [THREE.MathUtils.clamp(x, -wide, wide), THREE.MathUtils.clamp(d, -2, cap)];
+  if (settle) {
+    // Work back a step toward the quarterback, slide a couple of yards toward the middle, and if the
+    // ball still has not come, keep drifting into open grass the way a receiver does when the
+    // quarterback holds it.
+    const toQb = [QB_SPOT[0] - end[0], QB_SPOT[1] - end[1]], q = Math.hypot(...toQb) || 1;
+    const back = [end[0] + toQb[0] / q * 1.2, end[1] + toQb[1] / q * 1.2];
+    const inward = end[0] < 0 ? 1 : -1;
+    const slide = [back[0] + inward * 2.2, back[1]];
+    const drift = [slide[0] + inward * 3.5, Math.max(slide[1] - 1, Math.min(slide[1], 1))];
+    return { settle: true, hold: 0.35, top: 1.7, points: [inField(back), inField(slide), inField(drift)] };
+  }
+  // On the move: keep going the way the last leg points (never back toward the line), then up the
+  // sideline if he reaches it, easing a little off full speed as he looks for the ball.
+  let ux = dx / len, ud = dd / len;
+  if (ud < 0) { ud = 0; ux = ux < 0 ? -1 : 1; }
+  const points = [];
+  let at = end.slice();
+  if (Math.abs(at[0]) >= EDGE - 0.5) {
+    // Already at the sideline: turn up it.
+    ux = 0; ud = 1;
+  } else if (Math.abs(ux) > 1e-3) {
+    // Run to the sideline (or the depth cap) along the same line.
+    const toEdge = ((ux > 0 ? EDGE : -EDGE) - at[0]) / ux;
+    const toCap = ud > 1e-3 ? (cap - at[1]) / ud : Infinity;
+    const s = Math.min(toEdge, toCap, 60);
+    at = [at[0] + ux * s, at[1] + ud * s];
+    points.push(inField(at));
+    if (toCap <= toEdge) return { settle: false, top: top * 0.92, points };
+    ux = 0; ud = 1;
+  }
+  points.push(inField([at[0] + ux * 60, at[1] + ud * 60]));
+  return { settle: false, top: top * 0.92, points };
 }
 
 // Each defender: man (follow a receiver), zone (drop to a spot) or rush (reach the quarterback).
@@ -1327,7 +1388,9 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   // real line-up spot; the original routes list that spot first.
   const runs = Object.fromEntries(Object.entries(setup.routes).map(([id, points]) => {
     const route = [start[id], ...(setup.classic !== null ? points.slice(1) : points)];
-    return [id, { route, run: routeRun(route, setup.speed[id], (setup.delays || {})[id] || 0) }];
+    const tail = routeTail(route, (setup.routeNames || {})[id], setup.speed[id], Number.isFinite(setup.depthLimit) ? setup.depthLimit : 45);
+    const path = tail ? [...route, ...tail.points] : route;
+    return [id, { route: path, run: routeRun(route, setup.speed[id], (setup.delays || {})[id] || 0, tail) }];
   }));
   // Defenders in space have momentum: they speed up, slow down and change direction at a limited
   // rate, so a sharp cut by a receiver gains him a step, just like on a real field.
