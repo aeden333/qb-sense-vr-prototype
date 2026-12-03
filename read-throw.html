@@ -2776,7 +2776,8 @@ addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'setup') {
     // The first play of a new drive: the replays of the last drive are dropped.
-    if (driveOver) { if (reel) stopReel(); drillReps = []; replaySession = null; }
+    // In the Replays tab a drive is one drill, but every Red-Zone set of one visit stays on one card.
+    if (driveOver) { if (reel) stopReel(); drillReps = []; if (drillName() !== 'Red-Zone Decisions') replaySession = null; }
     driveOver = false;
     // "fresh" starts a new drive: load the play at once, whatever is on screen.
     if (phase === 'ready' || m.fresh) applySetup(m);
