@@ -1967,6 +1967,9 @@ let lastRep = null, resume = null, watchingLast = false;
 // Every play of the current drive (or 10-rep series), so all of them can be watched again at the
 // end. reel: the replays being watched ({ list, i }); endCard: the card to bring back afterwards.
 let drillReps = [], reel = null, reelTimer = null, endCard = null;
+// The drill session the saved reps belong to (one drive, one series, or the free reps of one visit),
+// so the Replays tab can group them.
+let replaySession = null;
 
 function resetPlay() {
   playing = false;
@@ -2518,8 +2521,9 @@ function saveReplay(grade) {
     // Plain copies only: the saved record cannot hold functions.
     const thrown = t ? JSON.parse(JSON.stringify({ shot: t.shot, release: t.release, at: t.at, by: t.by, outcome: t.outcome, away: t.away, actions: t.actions, tackle: t.tackle })) : null;
     const outcome = !t ? 'Sacked' : t.away ? 'Thrown away' : t.outcome === 'complete' ? (t.td ? 'Touchdown' : `Complete, ${t.gain} yd`) : t.outcome === 'intercepted' ? 'Intercepted' : 'Incomplete';
+    if (!replaySession) replaySession = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     window.QBReplays.save({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
+      session: replaySession, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
       name: `${sit.concept} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage,
       field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo } : null, routeIds: Object.keys(sit.routes || {}),
       grade, title: TITLES[grade], outcome, text: $('resultText').textContent,
@@ -2610,6 +2614,7 @@ function summary() {
     `With blitz: ${good(withBlitz)} / ${withBlitz.length}   Without blitz: ${good(without)} / ${without.length}`,
   ].join('\n');
   series = null;
+  replaySession = null;
   // Copy the new series to the player's account; it stays in the browser if this fails.
   if (saved && window.qbSyncResults) window.qbSyncResults();
   $('next').textContent = hint('Finish (Enter)');
@@ -2689,6 +2694,7 @@ function next() {
 }
 function abortSeries() {
   series = null;
+  replaySession = null;
   controls();
 }
 
@@ -2703,6 +2709,7 @@ $('series').onclick = () => {
   if (series) return;
   series = { reps: [] };
   drillReps = [];
+  replaySession = null;
   newRep();
 };
 // Picking a situation by hand leaves the series.
@@ -2769,7 +2776,7 @@ addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'setup') {
     // The first play of a new drive: the replays of the last drive are dropped.
-    if (driveOver) { if (reel) stopReel(); drillReps = []; }
+    if (driveOver) { if (reel) stopReel(); drillReps = []; replaySession = null; }
     driveOver = false;
     // "fresh" starts a new drive: load the play at once, whatever is on screen.
     if (phase === 'ready' || m.fresh) applySetup(m);

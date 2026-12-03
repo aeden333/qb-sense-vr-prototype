@@ -517,7 +517,7 @@ if(location.hash==='#login'){showLoginTab();}
 </section>
 
 <section id="replays" class="page">
-<div class="card"><h2>Replays</h2><p>Your last 10 reps from the 3D drills (Read &amp; Throw, Two-Minute Drill, Red-Zone Decisions and Game Situations). Pick one to watch it again from the snap. Replays are kept in this browser on this device.</p>
+<div class="card"><h2>Replays</h2><p>Your last 10 drills in 3D (Read &amp; Throw, Two-Minute Drill, Red-Zone Decisions and Game Situations). Pick a rep from a drill's list to watch it again from the snap. Replays are kept in this browser on this device.</p>
 <div id="replayList"><p>Loading…</p></div>
 </div>
 </section>
@@ -748,40 +748,52 @@ function go(page){
   if(page==='players'){renderPlayers();}
   if(page==='replays'){renderReplays();}
 }
-// The Replays tab: the account's last 10 3D reps saved in this browser (replays.js), newest first.
+// The Replays tab: the account's last 10 3D drills saved in this browser (replays.js), newest first.
+// Each drill is one card with a dropdown of its reps and a Watch button for the picked rep.
 function renderReplays(){
   const box=document.getElementById('replayList');
   if(!box)return;
   const empty=(text)=>{box.textContent='';const p=document.createElement('p');p.textContent=text;box.append(p);};
   // Opened straight to #replays, this runs before replays.js has loaded: try again once the page has.
   if(!window.QBReplays){if(document.readyState!=='complete'){addEventListener('load',renderReplays,{once:true});return;}empty('Replays are not available in this browser.');return;}
-  QBReplays.list().then(reps=>{
-    if(!reps.length){empty('No replays yet. Finish a rep in a 3D drill and it shows up here.');return;}
+  QBReplays.drills().then(drills=>{
+    if(!drills.length){empty('No replays yet. Finish a rep in a 3D drill and it shows up here.');return;}
     box.textContent='';
     const list=document.createElement('div');
     list.style.cssText='display:grid;gap:10px;margin-top:12px';
-    for(const r of reps){
+    for(const d of drills){
       const row=document.createElement('div');
+      row.className='replay-drill';
       row.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border:1px solid var(--border,#E2E8F0);border-radius:10px;background:#fff';
       const info=document.createElement('div');
       info.style.cssText='flex:1 1 240px;min-width:0';
       const name=document.createElement('div');
       name.style.cssText='font-weight:800;color:#0A1628';
-      name.textContent=r.name;
+      name.textContent=d.drill;
       const meta=document.createElement('div');
       meta.style.cssText='font-size:13px;color:#5B6B7C;margin-top:2px';
-      const when=new Date(r.date).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-      meta.textContent=`${r.drill} · ${when}`;
-      const result=document.createElement('div');
-      result.style.cssText='font-size:14px;margin-top:4px';
-      // "Sack · Sacked" says it twice: the outcome is only added when the grade does not already say it.
-      const same=r.title.toLowerCase().includes(String(r.outcome).toLowerCase().slice(0,4));
-      result.textContent=same?r.title:`${r.title} · ${r.outcome}`;
-      info.append(name,meta,result);
+      const when=new Date(d.started).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+      const good=d.reps.filter(r=>r.grade==='good').length;
+      meta.textContent=`${when} · ${d.reps.length} ${d.reps.length===1?'rep':'reps'} · ${good} good ${good===1?'read':'reads'}`;
+      // The reps of the drill in the order they were played.
+      const pick=document.createElement('select');
+      pick.setAttribute('aria-label','Rep to watch');
+      pick.style.cssText='display:block;width:100%;max-width:520px;margin-top:8px;padding:8px 10px;border:1px solid var(--border,#E2E8F0);border-radius:8px;font:inherit;font-size:14px;background:#fff;color:#0A1628';
+      d.reps.forEach((r,i)=>{
+        // "Sack · Sacked" says it twice: the outcome is only added when the grade does not already say it.
+        const same=r.title.toLowerCase().includes(String(r.outcome).toLowerCase().slice(0,4));
+        const option=document.createElement('option');
+        option.value=r.id;
+        option.textContent=`Rep ${i+1}: ${r.name} — ${same?r.title:`${r.title} · ${r.outcome}`}`;
+        pick.append(option);
+      });
+      info.append(name,meta,pick);
       const watch=document.createElement('a');
       watch.className='btn primary';
       watch.style.cssText='padding:10px 14px;text-decoration:none';
-      watch.href='read-throw.html?replay='+encodeURIComponent(r.id);
+      const aim=()=>{watch.href='read-throw.html?replay='+encodeURIComponent(pick.value);};
+      pick.addEventListener('change',aim);
+      aim();
       watch.textContent='Watch';
       row.append(info,watch);
       list.append(row);

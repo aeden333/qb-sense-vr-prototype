@@ -1,7 +1,9 @@
-// Saved 3D reps for the Replays tab. The last 10 reps of each account are kept in this browser
-// (IndexedDB), so they can be watched again in Read & Throw's replay mode (read-throw.html?replay=<id>).
+// Saved 3D reps for the Replays tab. Reps are grouped by drill session (one drive, one 10-rep
+// series, or one visit to Read & Throw). The last 10 drill sessions of each account are kept in
+// this browser (IndexedDB), and any rep in them can be watched again in Read & Throw's replay mode
+// (read-throw.html?replay=<id>).
 (function () {
-  var DB = 'qbsense_replays', STORE = 'reps', KEEP = 10;
+  var DB = 'qbsense_replays', STORE = 'reps', KEEP = 10, PER_DRILL = 40;
   function user() {
     try { return localStorage.getItem('qbsense_user') || 'guest'; } catch (e) { return 'guest'; }
   }
@@ -23,7 +25,23 @@
       tx.onerror = tx.onabort = function () { reject(tx.error); };
     });
   }
-  // Saves a rep for the signed-in account and drops that account's older reps beyond the last 10.
+  // Reps saved before drills were grouped count as a drill of their own.
+  function sessionOf(rec) { return rec.session || rec.id; }
+  // The reps grouped into drills: [{ id, drill, started, last, reps (in the order they were played) }], newest drill first.
+  function group(reps) {
+    var byId = {}, list = [];
+    reps.forEach(function (r) {
+      var id = sessionOf(r), g = byId[id];
+      if (!g) { g = byId[id] = { id: id, drill: r.drill, started: r.date, last: r.date, reps: [] }; list.push(g); }
+      g.reps.push(r);
+      g.started = Math.min(g.started, r.date);
+      g.last = Math.max(g.last, r.date);
+    });
+    list.forEach(function (g) { g.reps.sort(function (a, b) { return a.date - b.date; }); });
+    return list.sort(function (a, b) { return b.last - a.last; });
+  }
+  // Saves a rep for the signed-in account. Only that account's last 10 drills are kept (and at most
+  // 40 reps of one drill), so older reps are dropped.
   function save(rec) {
     rec.user = user();
     return open().then(function (db) {
@@ -31,21 +49,27 @@
       store.put(rec);
       var all = store.index('user').getAll(rec.user);
       all.onsuccess = function () {
-        all.result.sort(function (a, b) { return b.date - a.date; }).slice(KEEP).forEach(function (old) { store.delete(old.id); });
+        group(all.result).forEach(function (g, i) {
+          var drop = i >= KEEP ? g.reps : g.reps.slice(0, Math.max(0, g.reps.length - PER_DRILL));
+          drop.forEach(function (old) { store.delete(old.id); });
+        });
       };
       return done(tx);
     });
   }
-  // The account's saved reps, newest first.
-  function list() {
+  function all() {
     return open().then(function (db) {
       return new Promise(function (resolve, reject) {
         var rq = db.transaction(STORE, 'readonly').objectStore(STORE).index('user').getAll(user());
-        rq.onsuccess = function () { resolve(rq.result.sort(function (a, b) { return b.date - a.date; }).slice(0, KEEP)); };
+        rq.onsuccess = function () { resolve(rq.result); };
         rq.onerror = function () { reject(rq.error); };
       });
     });
   }
+  // The account's last 10 drills, newest first, each with its reps.
+  function drills() { return all().then(function (reps) { return group(reps).slice(0, KEEP); }); }
+  // Every saved rep of the account, newest first.
+  function list() { return all().then(function (reps) { return reps.sort(function (a, b) { return b.date - a.date; }); }); }
   // One saved rep of the signed-in account, or null.
   function get(id) {
     return open().then(function (db) {
@@ -56,5 +80,5 @@
       });
     });
   }
-  window.QBReplays = { save: save, list: list, get: get, KEEP: KEEP };
+  window.QBReplays = { save: save, drills: drills, list: list, get: get, KEEP: KEEP };
 })();
