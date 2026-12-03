@@ -2052,6 +2052,28 @@ function reactionPose(r, action, id, spot) {
     reachUp(1.7, 0.05, 0.6);
     return;
   }
+  if (action.kind === 'stretch') {
+    // A catch at full extension: arms out in front, leaning into it, still on his feet.
+    if (since > 0.6) return;
+    const lean = ease(Math.max(0, 1 - Math.abs(since) / 0.4));
+    if (Math.hypot(action.toward[0] - spot[0], action.toward[1] - spot[1]) > 0.3 && since < 0.1) r.body.rotation.y = aim;
+    r.body.rotation.x = -0.45 * lean;
+    reachUp(1.9, 0.08, 0.25);
+    return;
+  }
+  if (action.kind === 'tackled') {
+    // The ball carrier stays up until the tackler gets to him, then goes down with the ball.
+    if (since < 0) return;
+    const down = ease(Math.min(1, since / 0.45));
+    r.body.rotation.x = -1.45 * down;
+    r.body.rotation.z = 0.3 * down;
+    r.body.position.y = 0.22 * down;
+    for (const { leg, knee, side } of r.legs) {
+      leg.rotation.x = (side > 0 ? 0.35 : -0.1) * down;
+      knee.rotation.x = -(side > 0 ? 0.9 : 0.25) * down;
+    }
+    return;
+  }
   if (action.kind === 'jump') {
     if (since > 0.9) return;
     const u = (since + 0.3) / 0.6;
@@ -2150,7 +2172,7 @@ function show(t) {
     // The tackle: the ball carrier goes down and the tackler dives into him.
     const tackle = play.throw && play.throw.tackle;
     if (tackle && (id === tackle.carrier || id === tackle.by)) {
-      reactionPose(r, { kind: id === tackle.carrier ? 'fall' : 'dive', arrive: tackle.at, toward: tackle.spot }, id, spot);
+      reactionPose(r, { kind: id === tackle.carrier ? 'tackled' : 'dive', arrive: tackle.at, toward: tackle.spot }, id, spot);
     }
   }
   placeBall();
@@ -2218,12 +2240,11 @@ function runToTackle(thrown) {
   const spot = frames[first][carrier];
   thrown.caughtAt = spot[1];
   let end = null;
-  // A catch in the end zone is a touchdown. After a diving catch he gets back up and runs, unless
-  // a defender touches him while he is down (down by contact).
+  // A catch in the end zone is a touchdown. A receiver who has to stretch for the ball makes the
+  // catch at full extension and stays on his feet: nobody goes down until a defender gets to him.
   if (spot[1] >= goal) end = { kind: 'td', k: first };
-  const dived = thrown.actions[carrier] && thrown.actions[carrier].kind === 'dive';
-  if (dived) thrown.actions[carrier].getUp = true;
-  const getUp = dived ? GET_UP : 0;
+  if (thrown.actions[carrier] && thrown.actions[carrier].kind === 'dive') thrown.actions[carrier].kind = 'stretch';
+  const getUp = 0;
   const before = frames[Math.max(0, first - 6)][carrier];
   let vel = [(spot[0] - before[0]) / (6 * STEP), (spot[1] - before[1]) / (6 * STEP)];
   const chaseVel = Object.fromEntries(chasers.map((id) => [id, [0, 0]]));
