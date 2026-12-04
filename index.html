@@ -344,6 +344,56 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .cm-note{display:block;color:var(--muted);font-size:12px;line-height:1.45}
 @media(max-width:900px){.cm-hero{grid-template-columns:1fr}.cm-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.rs-hero.cm-hero{display:grid;padding:20px}.cm-hero-btns .btn{flex:1}}
+/* Live Training tab (startRep, triggerPressure and endRep set #live's data-state) */
+.lv-hero{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
+.lv-hero .rs-main{flex:1 1 360px}
+.lv-hero .rs-kicker{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lv-live{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#E2E8F0;border-radius:99px;padding:3px 10px;letter-spacing:.08em}
+.lv-live i{width:8px;height:8px;border-radius:50%;background:#94A3B8}
+#live[data-state=active] .lv-live i{background:#4ADE80;animation:lvBlink 1.2s infinite}
+#live[data-state=pressure] .lv-live i{background:#F87171;animation:lvBlink .6s infinite}
+#live[data-state=pressure] .lv-live{border-color:rgba(248,113,113,.6);color:#FECACA}
+@keyframes lvBlink{50%{opacity:.25}}
+.lv-hero p{margin:10px 0 8px}
+.lv-hero p b{color:#fff}
+.lv-note{display:block;color:#94A3B8;font-size:12px;font-weight:600}
+.lv-actions{position:relative;z-index:1;display:grid;gap:10px;min-width:250px}
+.lv-actions .btn{padding:13px 18px;font-size:13px}
+.lv-start{background:#fff;color:var(--navy);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.lv-start:hover{background:#DCFCE7}
+.lv-blitz{background:#DC2626;color:#fff;border:0}
+.lv-blitz:hover{background:#B91C1C}
+.lv-end{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.lv-end:hover{background:rgba(255,255,255,.18)}
+.lv-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.lv-grid .rs-card{margin:0}
+.lv-grid h3,.lv-coach h3{justify-content:flex-start;font-size:16px;margin-bottom:12px}
+.lv-meter{background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.lv-meter-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.lv-scale{display:flex;gap:14px;font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.lv-bar{position:relative;height:14px;border-radius:99px;background:#E2E8F0;overflow:hidden;margin-top:10px}
+.lv-bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#16A34A,#4ADE80);transition:width .35s ease}
+#live[data-state=pressure] .lv-bar span{background:linear-gradient(90deg,#F59E0B,#DC2626)}
+.lv-vest{display:flex;align-items:center;gap:12px;border:2px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.lv-vest-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#F1F5F9;font-size:22px;flex:none}
+.lv-vest b{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.lv-vest span{display:block;font-weight:800;color:var(--navy);font-size:14px;margin-top:2px}
+#live[data-state=pressure] .lv-vest{border-color:#FCA5A5;background:#FEF2F2}
+#live[data-state=pressure] .lv-vest-icon{background:#FEE2E2}
+.lv-timeouts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lv-btns{display:flex;gap:8px;flex-wrap:wrap}
+.lv-soon{background:#FEF3C7!important;color:#92400E!important}
+.lv-field{aspect-ratio:auto;height:340px;border-radius:14px;background:linear-gradient(180deg,#0A1628 0%,#0F2A1C 45%,#14532D 100%)}
+.lv-field:before{background:repeating-linear-gradient(180deg,transparent 0 46px,rgba(255,255,255,.12) 46px 48px)!important}
+.lv-hash{position:absolute;left:50%;top:18%;bottom:0;width:60%;transform:translateX(-50%);border-left:2px dashed rgba(255,255,255,.18);border-right:2px dashed rgba(255,255,255,.18)}
+.lv-field .vr-overlay b{font-size:18px}
+.lv-status{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lv-status .coach-item{border-radius:12px;border-left:4px solid var(--border);min-width:0}
+.lv-status .coach-item span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#live[data-state=active] .lv-status .coach-item:nth-child(-n+2),#live[data-state=pressure] .lv-status .coach-item:nth-child(-n+2){border-left-color:#16A34A}
+#live[data-state=pressure] .lv-status .coach-item:nth-child(3),#live[data-state=pressure] .lv-status .coach-item:nth-child(4){border-left-color:#DC2626;background:#FEF2F2}
+@media(max-width:900px){.lv-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.rs-hero.lv-hero{flex-direction:column;align-items:stretch}.lv-hero .rs-main{flex:none}.lv-actions{min-width:0}.lv-status{grid-template-columns:repeat(2,minmax(0,1fr))}.lv-field .vr-overlay b{font-size:15px}.lv-field{height:220px}}
 </style>
 <script src="analytics.js" defer></script>
 
@@ -529,33 +579,32 @@ if(location.hash==='#login'){showLoginTab();}
 </div>
 </section>
 
-<section id="live" class="page">
-<div class="card">
-<h2>Live Training: Nickel Blitz</h2>
-<p><b>Preview:</b> this screen simulates the headset and haptic vest. No hardware is connected.</p>
-<p id="liveScenario">Pressure incoming from the left A-gap. Step up, reset, and throw to the open receiver.</p>
-<div id="livePlayInfo" class="card" style="box-shadow:none"><b>Coach playbook:</b> <span id="livePlayText">No play selected</span></div>
-<div class="label">Pocket pressure</div>
-<div class="bar"><span id="pressureBar" style="width:20%"></span></div>
-<div id="vestCard" class="card" style="box-shadow:none"><b>Haptic vest:</b> <span id="vestText">Waiting for pressure…</span></div>
-<div id="liveTimeoutInfo" class="card" style="box-shadow:none"><b>Timeouts remaining:</b> <span id="liveTimeoutCount">—</span></div>
-<button class="btn primary" onclick="startRep()">Start rep</button>
-<button class="btn ghost" onclick="triggerPressure()">Simulate blitz pressure</button>
-<button class="btn ghost" id="liveUseTimeout" onclick="useTimeout()">Use timeout</button>
-<button class="btn ghost" id="openSelectedPlaybookBtn" onclick="openSelectedPlaybook()" disabled>Open selected playbook</button>
-<button class="btn ghost" onclick="endRep()">End rep</button>
+<section id="live" class="page" data-state="idle">
+<div class="rs-hero lv-hero"><div class="rs-main"><div class="rs-kicker">Live training · Preview <span class="lv-live"><i></i><span id="lvStateText">Ready</span></span></div><h2>Live rep</h2><p id="liveScenario"><b>Normal Down and Distance:</b> Read the defense, take what the coverage gives you, and move the chains.</p><small class="lv-note">This screen simulates the VR headset and haptic vest. No hardware is connected.</small></div>
+<div class="lv-actions"><button class="btn lv-start" onclick="startRep()">▶ Start rep</button><button class="btn lv-blitz" onclick="triggerPressure()">⚡ Simulate blitz pressure</button><button class="btn lv-end" onclick="endRep()">End rep</button></div></div>
+<div class="lv-grid">
+<div class="rs-card lv-pocket"><h3>Pocket</h3>
+<div class="lv-meter"><div class="lv-meter-top"><span class="label">Pocket pressure</span><span class="lv-scale"><span>Clean</span><span>Collapsing</span></span></div><div class="lv-bar"><span id="pressureBar" style="width:20%"></span></div></div>
+<div id="vestCard" class="lv-vest"><span class="lv-vest-icon" aria-hidden="true">🦺</span><div><b>Haptic vest</b><span id="vestText">Waiting for pressure…</span></div></div>
+<div class="lv-timeouts"><div id="liveTimeoutInfo" class="cm-pill"><b>Timeouts remaining:</b> <span id="liveTimeoutCount">—</span></div><button class="btn ghost" id="liveUseTimeout" onclick="useTimeout()" style="color:var(--navy);border-color:var(--border)">Use timeout</button></div>
 </div>
-<div class="card">
-<h2>Coach View</h2>
-<p>Coming soon: the coach will watch what the player sees in the VR headset and monitor the live session.</p>
-<div class="vr-view">
+<div class="rs-card lv-play"><h3>Play call</h3>
+<div id="livePlayInfo" class="cm-callout cm-play"><b>Coach playbook:</b> <span id="livePlayText">No play selected</span></div>
+<p class="rs-sub">Pick the situation, play, defense and level in Coach Mode, then come back here to run the rep.</p>
+<div class="lv-btns"><button class="btn ghost" id="openSelectedPlaybookBtn" onclick="openSelectedPlaybook()" disabled style="color:var(--navy);border-color:var(--border)">Open selected playbook</button><button class="btn ghost" data-goto="coach" style="color:var(--navy);border-color:var(--border)">⚙ Set up in Coach Mode</button></div>
+</div>
+</div>
+<div class="rs-card lv-coach"><h3>Coach View <span class="rs-count lv-soon">Coming soon</span></h3>
+<p class="rs-sub">The coach will watch what the player sees in the VR headset and follow the live session.</p>
+<div class="vr-view lv-field">
 <span class="vr-badge">VR Headset View</span>
+<div class="lv-hash" aria-hidden="true"></div>
 <div class="vr-overlay">
 <b id="coachScenario">Normal Down and Distance</b><br>
 <small id="coachPressure">Waiting for rep to start…</small>
 </div>
 </div>
-<div class="coach-status">
+<div class="coach-status lv-status">
 <div class="coach-item"><b>Headset</b><span id="coachHeadset">Not connected</span></div>
 <div class="coach-item"><b>Rep status</b><span id="coachRepStatus">Idle</span></div>
 <div class="coach-item"><b>Pressure</b><span id="coachPressureSide">None</span></div>
@@ -1091,6 +1140,13 @@ function updateCoachView(){
  document.getElementById('coachSelectedPlay').textContent=selectedPlayText;
  paintCoachSummary();
 }
+// The Live Training banner light: Ready, Rep active, or Pressure (styled from #live[data-state]).
+function setLiveState(state){
+ const live=document.getElementById('live');
+ if(live)live.dataset.state=state;
+ const text=document.getElementById('lvStateText');
+ if(text)text.textContent={idle:'Ready',active:'Rep active',pressure:'Pressure'}[state];
+}
 function startRep(){
  document.getElementById('vestStatus').textContent='Simulated';
  document.getElementById('vestText').textContent='Rep active. Reading defense…';
@@ -1100,6 +1156,8 @@ function startRep(){
  document.getElementById('coachVest').textContent='Waiting';
  document.getElementById('coachPressure').textContent='Player is reading the defense…';
  assignTimeouts();
+ document.getElementById('pressureBar').style.width='20%';
+ setLiveState('active');
 }
 function speak(text){
   if(!('speechSynthesis' in window))return;
@@ -1125,6 +1183,7 @@ function triggerPressure(){
   if(side==='None'){
     return;
   }
+  setLiveState('pressure');
   if(level<=3){
     card.classList.add('pulse');
     document.getElementById('vestText').textContent='Pressure detected from the '+side.toLowerCase()+' side. Haptic pulse simulated.';
@@ -1146,7 +1205,7 @@ function triggerPressure(){
   document.getElementById('coachVest').textContent='Pressure detected';
   document.getElementById('coachPressure').textContent='Pressure incoming from the '+side.toLowerCase()+' side.';
 }
-function endRep(){go('results');}
+function endRep(){setLiveState('idle');go('results');}
 function getCoachEmail(){
  return localStorage.getItem('qbsense_user') || 'guest';
 }
