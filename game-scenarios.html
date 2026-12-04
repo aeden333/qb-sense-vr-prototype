@@ -242,7 +242,10 @@ function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow
 function sit3d(){return {ball:G.ball,down:G.down,toGo:G.toGo,clock:G.clock,deficit:G.deficit}}
 // Uses the play call and coverage nextPlay() picked for this situation (play-calls.js).
 // The 3D view runs the same play nextPlay() picked and the diagram shows (a saved play or the drill's own).
-function setup3d(fresh){var call=st.call||QBCalls.pick(sit3d());var custom=st.play&&Array.isArray(st.play.r)&&st.play.r.length?JSON.parse(JSON.stringify(st.play)):null;to3d({type:'setup',fresh:fresh,front:st.front||'four',concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:Math.min(G.toGo,G.ball),sackBonus:(10-G.level)*0.15})}
+// Where the 3D ball sits across the field (0 the middle, a hash otherwise): the 3D view works it out from
+// where the last play ended (see the result's nextX); a new drive starts in the middle.
+var spot3d=0;
+function setup3d(fresh){if(fresh)spot3d=0;var call=st.call||QBCalls.pick(sit3d());var custom=st.play&&Array.isArray(st.play.r)&&st.play.r.length?JSON.parse(JSON.stringify(st.play)):null;to3d({type:'setup',fresh:fresh,x:spot3d,front:st.front||'four',concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:Math.min(G.toGo,G.ball),sackBonus:(10-G.level)*0.15})}
 function result3d(m){
 hold3d=true;
 var msg=$('msg');
@@ -267,7 +270,7 @@ hold3d=false;last=performance.now();st.t0=Date.now();
 $('msg').style.color='#111827';$('msg').textContent='Ball snapped. Read the defense and find the open receiver before the rush gets home.';$('covNote').textContent='';
 setPhase('read');
 }
-else if(m.type==='result'){if(phase==='read')result3d(m)}
+else if(m.type==='result'){if(phase==='read'){spot3d=Number(m.nextX)||0;result3d(m)}}
 else if(m.type==='replay'){replay3d=!!m.on}
 else if(m.type==='nextplay'){hold3d=false}
 else if(m.type==='key'){if(m.key==='m')useTimeout();else if(m.key==='p')spike();else if(m.key==='k')kick();focus3d()}

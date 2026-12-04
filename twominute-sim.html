@@ -545,13 +545,16 @@ else if(m.type==='setup'||m.type==='end'||m.type==='hud')queued3d.push(m);
 function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow.focus()}catch(e){}}}
 // Random concept and coverage each snap, at the current ball spot. Levels below 10 add 0.15 s of
 // rush time per level, as in the 2D drill. "fresh" loads the play at once at the start of a drive.
-function setup3d(fresh){
+// Where the 3D ball sits across the field (0 the middle, a hash otherwise): the 3D view works it out from
+// where the last play ended (see the result's nextX); a new drive starts in the middle.
+var spot3d=0;
+function setup3d(fresh){if(fresh)spot3d=0;
 var call=st.call||QBCalls.pick({ball:G.ball,down:G.down,toGo:G.toGo,clock:G.clock,deficit:-G.deficit});
 // With the team playbook turned on, each 3D snap is a random play from it (the user's own plays).
 var team=getTeamPlaybook(),custom=team&&isTeamPlaybookActive()&&team.plays.length?JSON.parse(JSON.stringify(team.plays[Math.floor(Math.random()*team.plays.length)])):null;
 // Otherwise the 3D view runs the same play the 2D diagram shows.
 if(!custom&&st.play&&Array.isArray(st.play.r)&&st.play.r.length)custom=JSON.parse(JSON.stringify(st.play));
-to3d({type:'setup',fresh:fresh,front:st.front||'four',concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:G.toGo,sackBonus:(10-G.level)*0.15});
+to3d({type:'setup',fresh:fresh,front:st.front||'four',concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:G.toGo,x:spot3d,sackBonus:(10-G.level)*0.15});
 }
 function result3d(m){
 hold3d=true;
@@ -577,7 +580,7 @@ hold3d=false;lastClockTick=performance.now();st.t0=Date.now();
 $('msg').style.color='#111827';$('msg').textContent='Ball snapped. Read the defense and find the open receiver before the rush gets home.';$('covNote').textContent='';
 setPhase('read');
 }
-else if(m.type==='result'){if(phase==='read')result3d(m)}
+else if(m.type==='result'){if(phase==='read'){spot3d=Number(m.nextX)||0;result3d(m)}}
 else if(m.type==='replay'){replay3d=!!m.on}
 else if(m.type==='nextplay'){hold3d=false}
 else if(m.type==='key'){if(m.key==='m')useTimeout();else if(m.key==='p')spike();else if(m.key==='k')kick();focus3d()}
