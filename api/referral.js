@@ -1,11 +1,11 @@
 // Invite links: each player gets a personal link (https://qbsense.com/landing.html?ref=CODE). When a
-// friend signs up with it and buys a package, the player gets 50% off a month (see api/_referral.js).
+// friend signs up with it and buys a package, the player gets 25% off a month (see api/_referral.js).
 //
 // POST /api/referral  with the player's Firebase ID token (Authorization: Bearer ...) and a JSON body:
 //   { action: 'status' }        the player's invite code (made on first use) and how their invites are going
 //   { action: 'claim', code }   a new player records the invite they signed up with
 import { googleToken, verifyUser, readAttrs, accountCreatedAt, ownPlanOf, getDoc, createDoc, queryEqual, newCode, stripe } from './_firebase.js';
-import { HALF_MONTH, creditRewards } from './_referral.js';
+import { rewardCents, creditRewards } from './_referral.js';
 
 // An invite only counts for a new account, made within this many days.
 const NEW_ACCOUNT_DAYS = 14;
@@ -66,7 +66,7 @@ export default async function handler(request, response) {
         credited: count(['credited']),
         waiting: count(['earned']),
         creditCents: friends.reduce((sum, d) => sum + (d.data.status === 'credited' ? Number(d.data.amount) || 0 : 0), 0),
-        rewardCents: HALF_MONTH[plan] || null,
+        rewardCents: rewardCents(plan),
       });
     }
 

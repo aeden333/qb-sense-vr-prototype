@@ -2,9 +2,11 @@
 // starting with "_" into endpoints).
 //
 // The deal: a player shares their invite link. When a friend who signed up with it buys a package,
-// the player gets 50% off a month: half of their own package's monthly price ($10 on Rookie, $15 on
-// Varsity), as a credit on their Stripe account that comes off their next bill. Rewards add up.
-// A player with no package of their own yet keeps the reward until they buy one.
+// the player gets 25% off a month: a quarter of their own package's monthly price ($5 on Rookie,
+// $7.50 on Varsity, $18.75 on All-Pro), as a credit on their Stripe account that comes off their next
+// bill. Rewards add up. A player with no package of their own yet keeps the reward until they buy one.
+// Each reward keeps the rate it was earned at ("rate" on the referral): rewards earned before the
+// change to 25% have no rate and still pay 50%.
 //
 // Stored in Firestore, written only by this server (the Firebase service account):
 //   referralCodes/{CODE}    { uid, createdAt }           whose invite code this is
@@ -15,8 +17,12 @@
 //            "credited"  the reward is on the inviter's Stripe account ("amount" in cents)
 import { readAttrs, ownPlanOf, getDoc, replaceDoc, queryEqual, stripe } from './_firebase.js';
 
-// Half of each package's monthly price, in cents.
-export const HALF_MONTH = { starter: 1000, pro: 1500, team: 3750 };
+// Each package's monthly price, in cents, and the share of it an invite reward takes off (percent).
+export const MONTH_PRICE = { starter: 2000, pro: 3000, team: 7500 };
+export const REWARD_RATE = 25;
+// Rewards earned before REWARD_RATE was set have no "rate" and keep the old 50%.
+const OLD_RATE = 50;
+export const rewardCents = (plan, rate = REWARD_RATE) => (MONTH_PRICE[plan] ? Math.round(MONTH_PRICE[plan] * rate / 100) : null);
 const PAYING = new Set(['active', 'trialing', 'past_due']);
 
 // A friend (uid) just paid for a package: if a player invited them, that player earns their reward.
@@ -25,7 +31,7 @@ const PAYING = new Set(['active', 'trialing', 'past_due']);
 export async function referralPurchase(uid, token) {
   const ref = await getDoc(`referrals/${uid}`, token);
   if (ref && ref.data.status === 'joined') {
-    await replaceDoc(`referrals/${uid}`, { ...ref.data, status: 'earned', paidAt: Date.now() }, ref.updateTime, token);
+    await replaceDoc(`referrals/${uid}`, { ...ref.data, status: 'earned', paidAt: Date.now(), rate: REWARD_RATE }, ref.updateTime, token);
   }
   const inviter = ref && ref.data.inviter;
   if (inviter) await creditRewards(inviter, token);
@@ -39,22 +45,23 @@ export async function creditRewards(inviter, token) {
   const attrs = (await readAttrs(inviter, token)) || {};
   const plan = ownPlanOf(attrs);
   // No package of their own (or only a team's): the reward waits until they buy one.
-  if (!HALF_MONTH[plan] || !attrs.subscription) return 0;
+  if (!MONTH_PRICE[plan] || !attrs.subscription) return 0;
   const subscription = await stripe(`subscriptions/${encodeURIComponent(attrs.subscription)}`);
   if (!PAYING.has(subscription.status) || !subscription.customer) return 0;
   const customer = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id;
   const currency = subscription.currency || 'usd';
-  const amount = HALF_MONTH[plan];
   // Credits already on the account (from an earlier try that stopped half way), by friend.
   const done = new Set(((await stripe(`customers/${encodeURIComponent(customer)}/balance_transactions?limit=100`)).data || [])
     .map((t) => t.metadata && t.metadata.referralFriend).filter(Boolean));
   let credited = 0;
   for (const d of waiting) {
+    const rate = Number(d.data.rate) || OLD_RATE;
+    const amount = rewardCents(plan, rate);
     if (!done.has(d.id)) {
       // A negative balance is a credit: Stripe takes it off the next bill.
       await stripe(`customers/${encodeURIComponent(customer)}/balance_transactions`, {
         amount: String(-amount), currency,
-        description: 'Invite reward: 50% off a month (a friend you invited joined QB Sense)',
+        description: `Invite reward: ${rate}% off a month (a friend you invited joined QB Sense)`,
         'metadata[referralFriend]': d.id,
       }, 'POST', { idempotencyKey: `qbsense-referral-${d.id}` });
     }
