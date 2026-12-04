@@ -51,7 +51,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </select></label>
 <button type="button" class="btn ghost" id="rnd">&#127922; Random concept</button>
 <label id="playerWrap" class="hidden">Player <select id="player"><option value="">Results tab (just me)</option></select></label>
-<label>Coverage <select id="cov"><option>Random</option><optgroup label="Man"><option>Man</option><option>Cover 0</option><option>Cover 1</option></optgroup><optgroup label="Zone"><option>Cover 2</option><option>Tampa 2</option><option>Cover 3</option><option>Cover 4</option><option>Cover 6</option></optgroup></select></label>
+<label>Coverage <select id="cov"><option>Random</option><optgroup label="Man"><option>Man</option><option>Cover 0</option><option>Cover 1</option></optgroup><optgroup label="Zone"><option>Cover 2</option><option>Tampa 2</option><option>Cover 3</option><option>Cover 3 Cloud</option><option>Cover 4</option><option>Cover 6</option></optgroup></select></label>
 <label><input type="checkbox" id="rush" checked> Pass rush</label>
 </div>
 <p id="modeNote" style="font-size:13px;color:#5B6B7C"></p>
@@ -126,14 +126,16 @@ postWheel:{'Man':[0.35,0.3,0.3,0.45,0.45],'Cover 2':[0.45,0.4,0.45,0.4,0.6],'Cov
 postDig:{'Man':[0.3,0.3,0.3,0.45,0.45],'Cover 2':[0.5,0.45,0.4,0.4,0.6],'Cover 3':[0.35,0.55,0.4,0.45,0.6]}
 };
 OPEN.scissorsTR=OPEN.scissors;OPEN.scissorsTL=OPEN.scissors;
-var ALLCOV=['Man','Cover 0','Cover 1','Cover 2','Tampa 2','Cover 3','Cover 4','Cover 6'];
+var ALLCOV=['Man','Cover 0','Cover 1','Cover 2','Tampa 2','Cover 3','Cover 3 Cloud','Cover 4','Cover 6'];
 var CL={Wheel:'D',Shallow:'S',Slant:'S',Out:'S',Hitch:'S',Flat:'S',Arrow:'S',Snag:'S','Shallow In':'S',Drag:'S',Sit:'S',Checkdown:'C',Back:'C',Curl:'M',Dig:'M',In:'M',Crosser:'M',Sail:'M',Seam:'D',Go:'D',Post:'D',Corner:'D',Clear:'D'};
 var CLS={
 'Cover 0':{t:{S:0.3,M:0.3,D:0.3,C:0.3},b:{}},
 'Cover 1':{t:{S:0.3,M:0.25,D:0.2,C:0.4},b:{}},
 'Cover 4':{t:{S:0.5,M:0.35,D:0.12,C:0.65},b:{Drag:0.1,Crosser:0.1,Flat:0.1,Arrow:0.1,'Shallow In':0.1}},
 'Cover 6':{t:{S:0.5,M:0.4,D:0.25,C:0.55},b:{Crosser:0.05,Drag:0.05}},
-'Tampa 2':{t:{S:0.55,M:0.35,D:0.2,C:0.6},b:{Corner:0.25,Sail:0.2,Dig:0.15,In:0.15,Seam:-0.1}}
+'Tampa 2':{t:{S:0.55,M:0.35,D:0.2,C:0.6},b:{Corner:0.25,Sail:0.2,Dig:0.15,In:0.15,Seam:-0.1}},
+// Cover 3 Cloud: the corner squats in the flat, so flat routes close and the hole behind him opens.
+'Cover 3 Cloud':{t:{S:0.5,M:0.45,D:0.2,C:0.6},b:{Flat:-0.15,Arrow:-0.15,Out:-0.1,Corner:0.2,Sail:0.2,Curl:0.1}}
 };
 var COVNOTE={
 'Man':'Man: there are no zones to find. Win with routes that separate quickly.',
@@ -142,6 +144,7 @@ var COVNOTE={
 'Cover 2':'Cover 2: two deep safeties. Look underneath and for the sideline holes behind the corners.',
 'Tampa 2':'Tampa 2: the middle linebacker runs the seam. Attack the corner and sail holes and the void he leaves.',
 'Cover 3':'Cover 3: three deep. The short and medium zones are soft.',
+'Cover 3 Cloud':'Cover 3 Cloud: one corner sits in the flat and the safety behind him takes the deep third. Throw the corner or sail behind the squatting corner, or the soft middle.',
 'Cover 4':'Cover 4: four deep defenders. Take the flats, hitches and crossers underneath. Do not force verticals.',
 'Cover 6':'Cover 6: quarters to one side and Cover 2 to the other. Watch crossers moving between the two.'
 };

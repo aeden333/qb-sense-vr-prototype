@@ -9,7 +9,7 @@
 
   var CONCEPTS = ['Slant-Flat', 'Slants', 'Flood', 'Levels', 'Four Verticals', 'Mesh', 'Spacing', 'Smash',
     'Dagger', 'Curl-Flat', 'Stick', 'Y-Cross', 'China', 'Shallow Cross', 'Scissors', 'Drive', 'Post-Wheel', 'Post-Dig'];
-  var COVERAGES = ['Man', 'Cover 0', 'Cover 1', 'Cover 2', 'Cover 3', 'Cover 4', 'Cover 2 Man', 'Cover 3 Match',
+  var COVERAGES = ['Man', 'Cover 0', 'Cover 1', 'Cover 2', 'Tampa 2', 'Cover 3', 'Cover 3 Cloud', 'Cover 4', 'Cover 2 Man', 'Cover 3 Match',
     'Cover 6', 'Cover 4 Palms', 'Fire Zone', 'Simulated Blitz', 'Cover 3 Rotate', 'Cover 1 Robber', 'Corner Blitz'];
 
   // Concept tendencies. A situation's table multiplies every concept's weight; concepts it leaves
@@ -38,21 +38,21 @@
   // Coverage tendencies, the same way.
   var DEFENSES = {
     goalLine: { other: 0.3, 'Cover 0': 3, 'Cover 1': 3, Man: 2.5, 'Cover 2 Man': 2, 'Fire Zone': 1.5, 'Simulated Blitz': 1, 'Cover 3 Match': 1, 'Cover 4': 0.2 },
-    redZone: { other: 0.6, 'Cover 1 Robber': 1.5, 'Corner Blitz': 1.2, 'Cover 1': 3, 'Cover 3 Match': 2, 'Cover 2 Man': 2, Man: 1.5, 'Cover 0': 1.5, 'Cover 4 Palms': 1.5, 'Fire Zone': 1.2, 'Simulated Blitz': 1.2, 'Cover 4': 0.4 },
-    backedUp: { other: 0.8, 'Cover 1': 2, 'Cover 3': 2, 'Fire Zone': 1.5, 'Cover 0': 1.5, Man: 1.5, 'Cover 4': 0.6 },
+    redZone: { other: 0.6, 'Cover 3 Cloud': 1.2, 'Cover 1 Robber': 1.5, 'Corner Blitz': 1.2, 'Cover 1': 3, 'Cover 3 Match': 2, 'Cover 2 Man': 2, Man: 1.5, 'Cover 0': 1.5, 'Cover 4 Palms': 1.5, 'Fire Zone': 1.2, 'Simulated Blitz': 1.2, 'Cover 4': 0.4 },
+    backedUp: { other: 0.8, 'Cover 3 Cloud': 1.5, 'Cover 1': 2, 'Cover 3': 2, 'Fire Zone': 1.5, 'Cover 0': 1.5, Man: 1.5, 'Cover 4': 0.6 },
     short: { other: 0.4, 'Corner Blitz': 1.5, 'Cover 1 Robber': 1.2, 'Cover 0': 2.5, 'Cover 1': 2.5, Man: 2, 'Cover 2 Man': 1.5, 'Fire Zone': 1.5, 'Simulated Blitz': 1.2, 'Cover 4': 0.4 },
-    long: { other: 0.7, 'Cover 3 Rotate': 1.8, 'Cover 1 Robber': 1.2, 'Cover 3': 2, 'Cover 2 Man': 2, 'Fire Zone': 2, 'Simulated Blitz': 2, 'Cover 4 Palms': 1.5, 'Cover 6': 1.5, 'Cover 1': 1.5, 'Cover 0': 0.6 },
+    long: { other: 0.7, 'Tampa 2': 1.8, 'Cover 3 Cloud': 1.2, 'Cover 3 Rotate': 1.8, 'Cover 1 Robber': 1.2, 'Cover 3': 2, 'Cover 2 Man': 2, 'Fire Zone': 2, 'Simulated Blitz': 2, 'Cover 4 Palms': 1.5, 'Cover 6': 1.5, 'Cover 1': 1.5, 'Cover 0': 0.6 },
     // Defense ahead with 2:00 or less: keep everything in front, few blitzes.
-    hurry: { other: 0.5, 'Cover 3 Rotate': 1.5, 'Corner Blitz': 0.4, 'Cover 2': 2.5, 'Cover 4': 2.5, 'Cover 3': 2, 'Cover 6': 2, 'Cover 4 Palms': 1.5, 'Cover 2 Man': 1.5, 'Cover 3 Match': 1.5, 'Cover 0': 0.2, 'Fire Zone': 0.5 },
+    hurry: { other: 0.5, 'Tampa 2': 2.5, 'Cover 3 Cloud': 1.5, 'Cover 3 Rotate': 1.5, 'Corner Blitz': 0.4, 'Cover 2': 2.5, 'Cover 4': 2.5, 'Cover 3': 2, 'Cover 6': 2, 'Cover 4 Palms': 1.5, 'Cover 2 Man': 1.5, 'Cover 3 Match': 1.5, 'Cover 0': 0.2, 'Fire Zone': 0.5 },
     // Last play of the half or game from distance: prevent, deep and soft.
-    prevent: { other: 0.05, 'Cover 4': 5, 'Cover 2': 2, 'Cover 3': 1.5, 'Cover 6': 1.5, 'Cover 4 Palms': 1 },
+    prevent: { other: 0.05, 'Cover 4': 5, 'Cover 2': 2, 'Tampa 2': 2, 'Cover 3': 1.5, 'Cover 6': 1.5, 'Cover 4 Palms': 1 },
     // Defense trailing late: it needs the ball back, so it pressures and plays man.
     needStop: { other: 0.6, 'Corner Blitz': 1.8, 'Cover 1 Robber': 1.5, 'Cover 0': 2, 'Cover 1': 2.5, Man: 2, 'Fire Zone': 2, 'Simulated Blitz': 1.5, 'Cover 2 Man': 1.5 },
   };
 
   // How many extra rushers each coverage brings (for the 2D drills' blitz count).
   var BLITZ = { 'Cover 0': [2, 3], 'Fire Zone': [1, 1], 'Simulated Blitz': [0, 1], Man: [0, 1], 'Cover 1': [0, 1], 'Cover 2 Man': [0, 0],
-    'Cover 3 Match': [0, 1], 'Cover 3': [0, 1], 'Cover 2': [0, 0], 'Cover 4': [0, 0], 'Cover 6': [0, 0], 'Cover 4 Palms': [0, 0],
+    'Cover 3 Match': [0, 1], 'Cover 3': [0, 1], 'Cover 3 Cloud': [0, 0], 'Cover 2': [0, 0], 'Tampa 2': [0, 0], 'Cover 4': [0, 0], 'Cover 6': [0, 0], 'Cover 4 Palms': [0, 0],
     // The corner is the blitzer in a corner blitz, and the disguises send no extra rushers.
     'Cover 3 Rotate': [0, 0], 'Cover 1 Robber': [0, 0], 'Corner Blitz': [0, 0] };
 

@@ -7,7 +7,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 // The concepts and coverages of the 3D drill (read-throw.html), offered as suggestions so a clip's tags
 // match a play there; Read & Throw also matches looser names ("4 verts", "quarters").
 var CONCEPTS=['Slant-Flat','Slants','Flood','Levels','Four Verticals','Mesh','Spacing','Smash','Dagger','Curl-Flat','Stick','Y-Cross','China','Shallow Cross','Scissors','Drive','Post-Wheel','Post-Dig'];
-var COVERAGES=['Man','Cover 0','Cover 1','Cover 2','Cover 3','Cover 4','Cover 2 Man','Cover 3 Match','Cover 6','Cover 4 Palms','Fire Zone','Simulated Blitz','Cover 3 Rotate','Cover 1 Robber','Corner Blitz'];
+var COVERAGES=['Man','Cover 0','Cover 1','Cover 2','Tampa 2','Cover 3','Cover 3 Cloud','Cover 4','Cover 2 Man','Cover 3 Match','Cover 6','Cover 4 Palms','Fire Zone','Simulated Blitz','Cover 3 Rotate','Cover 1 Robber','Corner Blitz'];
 // Ghost buttons are styled for dark panels; on this white card they need dark text (as the Playbook list does).
 var GHOST='color:var(--navy);border-color:var(--border);text-decoration:none';
 function options(id,list){return '<datalist id="'+id+'">'+list.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'}

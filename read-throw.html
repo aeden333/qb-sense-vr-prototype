@@ -1034,8 +1034,18 @@ const COVERAGES = {
     back: { CB1: [-18, 5], CB2: [18, 5], FS: [-10, 13], SS: [10, 13], Nickel: [-10, 4.5], ...NORMAL_LB },
     plan: () => ({ CB1: zone(-21, 5, 6, 0.2), CB2: zone(21, 5, 6, 0.2), FS: zone(-13, 21), SS: zone(13, 21),
       Nickel: zone(-11, 10), LB1: zone(-3, 11), LB2: zone(5, 10) }) },
+  // Tampa 2: Cover 2 with the middle linebacker running down the middle to take the seams and the deep hole.
+  'Tampa 2': { note: 'Tampa 2: two deep safeties, and the middle linebacker runs down the middle of the field. Throw the flats, the hole behind the corners, or the dig in front of the linebacker.',
+    back: { CB1: [-18, 5], CB2: [18, 5], FS: [-10, 13], SS: [10, 13], Nickel: [-10, 4.5], LB1: [-2.8, 4.5], LB2: [2.8, 4.5] },
+    plan: () => ({ CB1: zone(-21, 5, 6, 0.2), CB2: zone(21, 5, 6, 0.2), FS: zone(-14, 21), SS: zone(14, 21),
+      LB2: zone(0, 16, 6.6, 0.1), Nickel: zone(-10, 9), LB1: zone(-4, 9) }) },
   'Cover 3': { note: 'Cover 3: three deep. The short and medium zones are soft.',
     back: SITUATIONS[0].back, plan: () => classicAssignments(0) },
+  // Cover 3 Cloud: the right corner squats in the flat and the safety on his side takes his deep third.
+  'Cover 3 Cloud': { note: 'Cover 3 Cloud: the right corner sits in the flat and the safety behind him takes the deep third. Three deep. Throw the hole behind the squatting corner, or the soft middle underneath.',
+    back: { CB1: [-19, 7], CB2: [18, 4.5], FS: [-5, 13], SS: [12, 12], Nickel: [-10, 5], ...NORMAL_LB },
+    plan: () => ({ CB1: zone(-19, 17), CB2: zone(21, 5, 6, 0.2), SS: zone(18, 18, 6.2), FS: zone(0, 19, 6),
+      Nickel: zone(-18, 4, 6.4, 0.3), LB1: zone(-4, 9), LB2: zone(6, 9) }) },
   'Cover 4': { note: 'Cover 4: quarters. Four deep defenders, so take the flats, hitches and crossers underneath.',
     back: { CB1: [-19, 7], CB2: [19, 7], FS: [-7, 11], SS: [7, 11], Nickel: [-10, 5], ...NORMAL_LB },
     // Quarters: the safeties read #2, carrying him if he goes vertical, else helping over #1.
@@ -1082,7 +1092,7 @@ const COVERAGES = {
 };
 // Three-man fronts ("drop 8"): on these coverages the defense sometimes rushes only three, with the
 // nose over the center and the other tackle standing up and dropping into the middle hook.
-for (const name of ['Cover 2', 'Cover 3', 'Cover 4', 'Cover 6', 'Cover 4 Palms']) COVERAGES[name].drop8 = true;
+for (const name of ['Cover 2', 'Tampa 2', 'Cover 3', 'Cover 3 Cloud', 'Cover 4', 'Cover 6', 'Cover 4 Palms']) COVERAGES[name].drop8 = true;
 function applyFront(play, cover, options) {
   const front = options.front || (cover.drop8 && Math.random() < 0.35 ? 'three' : 'four');
   play.front = front;
@@ -3034,11 +3044,11 @@ const CONCEPT_WORDS = [[/4verts|fourverts|verticals|vertical/, 'Four Verticals']
   [/ycross|ycrosser/, 'Y-Cross'], [/shallowcross|shallow/, 'Shallow Cross'], [/curlflat/, 'Curl-Flat'], [/slantflat/, 'Slant-Flat'], [/snag|spacing/, 'Spacing'],
   [/^slants?$/, 'Slants']];
 // Checked in order, most specific first ("cover 4 match" is quarters, a bare "match" is Cover 3 Match).
-const COVERAGE_WORDS = [[/cover2man|2man|c2m|twoman/, 'Cover 2 Man'], [/palms/, 'Cover 4 Palms'], [/robber/, 'Cover 1 Robber'],
+const COVERAGE_WORDS = [[/tampa|invert/, 'Tampa 2'], [/cloud/, 'Cover 3 Cloud'], [/cover2man|2man|c2m|twoman/, 'Cover 2 Man'], [/palms/, 'Cover 4 Palms'], [/robber/, 'Cover 1 Robber'],
   [/cornerblitz|cblitz/, 'Corner Blitz'], [/rotate/, 'Cover 3 Rotate'], [/cover3match|3match/, 'Cover 3 Match'],
   [/cover6|quarterquarterhalf|qqh/, 'Cover 6'], [/cover4|quarters|c4/, 'Cover 4'], [/match/, 'Cover 3 Match'],
-  [/firezone|zoneblitz/, 'Fire Zone'], [/simulated|simpressure|^sim/, 'Simulated Blitz'], [/cover3|c3|sky|cloud/, 'Cover 3'],
-  [/tampa|cover2|c2/, 'Cover 2'], [/cover1|c1|manfree/, 'Cover 1'], [/cover0|c0|zero/, 'Cover 0'], [/man/, 'Man']];
+  [/firezone|zoneblitz/, 'Fire Zone'], [/simulated|simpressure|^sim/, 'Simulated Blitz'], [/cover3|c3|sky/, 'Cover 3'],
+  [/cover2|c2/, 'Cover 2'], [/cover1|c1|manfree/, 'Cover 1'], [/cover0|c0|zero/, 'Cover 0'], [/man/, 'Man']];
 function matchName(text, names, words) {
   const s = squash(text);
   if (!s) return null;

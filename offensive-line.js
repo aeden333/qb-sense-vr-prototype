@@ -45,7 +45,12 @@ var looks={
 'Cover 0':{cb:1,slot:4,s:[],lb:4,man:true},
 'Cover 1':{cb:2,slot:5,s:[14],lb:5,man:true},
 'Cover 2':{cb:2,slot:5,s:[14,14],lb:5},
+// Tampa 2: a Cover 2 shell; the middle linebacker runs down the middle after the snap.
+'Tampa 2':{cb:2,slot:5,s:[14,14],lb:5,tampa:true},
 'Cover 3':{cb:8,slot:5,s:[14],lb:5},
+// Cover 3 Cloud: the strong-side corner squats in the flat; at the snap the safety behind him takes
+// the deep third and the other safety the middle third.
+'Cover 3 Cloud':{cb:7,slot:5,s:[13,13],lb:5,rotate:'cloud'},
 'Cover 4':{cb:7,slot:5,s:[12,12],lb:5},
 'Cover 2 Man':{cb:1,slot:4,s:[14,14],lb:5,man:true},
 'Cover 3 Match':{cb:7,slot:5,s:[14],lb:5},
@@ -61,9 +66,9 @@ var looks={
 ALLCOV=Object.keys(looks);
 window.qbDefenseLooks=looks;
 // Coverages that sometimes rush only three and drop eight (the second tackle stands up and drops).
-var DROP8={'Cover 2':1,'Cover 3':1,'Cover 4':1,'Cover 6':1,'Cover 4 Palms':1,'Cover 3 Rotate':1};
+var DROP8={'Cover 2':1,'Tampa 2':1,'Cover 3':1,'Cover 3 Cloud':1,'Cover 4':1,'Cover 6':1,'Cover 4 Palms':1,'Cover 3 Rotate':1};
 // Odds that a quick, medium or deep route is open against the new coverages (both drills).
-var NEW_PROB={'Cover 3 Rotate':{Q:0.5,M:0.38,D:0.2,BLOCK:0},'Cover 1 Robber':{Q:0.3,M:0.22,D:0.25,BLOCK:0},'Corner Blitz':{Q:0.52,M:0.35,D:0.28,BLOCK:0}};
+var NEW_PROB={'Tampa 2':{Q:0.55,M:0.32,D:0.3,BLOCK:0},'Cover 3 Cloud':{Q:0.5,M:0.4,D:0.22,BLOCK:0},'Cover 3 Rotate':{Q:0.5,M:0.38,D:0.2,BLOCK:0},'Cover 1 Robber':{Q:0.3,M:0.22,D:0.25,BLOCK:0},'Corner Blitz':{Q:0.52,M:0.35,D:0.28,BLOCK:0}};
 Object.keys(NEW_PROB).forEach(function(k){if(!PROB[k])PROB[k]=NEW_PROB[k]});
 if(/twominute-sim\.html$/.test(location.pathname))Object.assign(PROB,{
 'Cover 2 Man':{Q:0.30,M:0.28,D:0.18},
@@ -76,6 +81,8 @@ if(/twominute-sim\.html$/.test(location.pathname))Object.assign(PROB,{
 Object.assign(COVNOTE,{
 'Man':'Man: this teaching package uses two-high man-under, the same family as Cover 2 Man.',
 'Cover 2 Man':'Cover 2 Man: man underneath with two deep safeties. Read leverage and help.',
+'Tampa 2':'Tampa 2: two deep safeties, and the middle linebacker ran down the middle of the field. Throw the flats, the hole behind the corners, or the dig in front of the linebacker.',
+'Cover 3 Cloud':'Cover 3 Cloud: the corner to the strength sat in the flat and the safety behind him took the deep third. Throw the hole behind the squatting corner, or the soft middle underneath.',
 'Cover 3 Match':'Cover 3 Match: three deep. Corners carry #1 if he goes vertical and pass off short routes; the underneath players carry #2 up the seam. Work the middle and short.',
 'Cover 6':'Cover 6: quarters to receiver strength and a deep half opposite in this teaching package.',
 'Cover 4 Palms':'Cover 4 Palms: the safeties read #2, carrying him vertical or helping over #1, with a trips poach check. Throw underneath.',
@@ -202,7 +209,8 @@ add(cd,'M'+r.i,r.x+leverage*scaleX*.75,d,outer?'CB':'MAN','receiver '+r.i);
 var r=outside(n),d=look.cb;
 if(c==='Cover 6')d=n===strong?7:2;
 if(bunch(n))d=Math.max(d,7);
-var cloud=c==='Cover 2'||(c==='Cover 6'&&n!==strong);
+var cloud=c==='Cover 2'||c==='Tampa 2'||(c==='Cover 6'&&n!==strong)||(c==='Cover 3 Cloud'&&n===strong);
+if(c==='Cover 3 Cloud'&&n===strong)d=Math.min(d,4);
 add(cd,n<0?'CBL':'CBR',(r?r.x:center+n*10*scaleX)+(cloud?n:-n)*scaleX,d,'CB',cloud?'flat / reroute':'outside deep / match');
 });
 }
@@ -224,9 +232,10 @@ for(var k=0;k<count;k++){
 var x=positions[k]===undefined?center:positions[k];
 if(count===2&&slot(k?1:-1))x=apex(k?1:-1);
 if(count===3&&k===1&&Math.max(left.length,right.length)>=3)x=center+strong*4*scaleX;
-var mug=c==='Simulated Blitz'&&k<2;
+var mug=c==='Simulated Blitz'&&k<2,tampa=look.tampa&&count>=3&&k===1;
+if(tampa)x=center;
 if(mug)x=center+(k?1:-1)*2.5*scaleX;
-add(lb,'U'+k,x,mug?2:look.lb,'LB',mug?'show pressure; one rushes, one drops':'hook / apex / back release');
+add(lb,'U'+k,x,mug?2:tampa?6:look.lb,'LB',mug?'show pressure; one rushes, one drops':tampa?'run the deep middle (Tampa)':'hook / apex / back release');
 }
 for(var b=0;b<extras;b++)add(lb,'BL'+b,center+strong*(b?5:1.5)*scaleX,2,'BL','rush');
 return{cd:cd,sf:sf,lb:lb};
@@ -291,12 +300,14 @@ else if(/read #3|poach/.test(a)){var trips=sd.strong>0?sd.right:sd.left;job=trip
 else if(/read #2|quarters/.test(a))job=side[1]?{type:'match',target:side[1].i,lx:d.x,ld:15,half:9}:{type:'zone',lx:d.x,ld:15,half:9,deep:true};
 else if(/show pressure/.test(a))job=d.id==='U0'?{type:'rush',arrive:1}:{type:'zone',lx:d.x+sd.strong*3*SX,ld:8,half:7,deep:false,late:.25};
 else if(/middle hook/.test(a))job={type:'zone',lx:QBX,ld:9,half:7,deep:false};
+else if(/deep middle/.test(a))job={type:'zone',lx:QBX,ld:15,half:9,deep:true};
 else job={type:'zone',lx:d.x,ld:7,half:7,deep:false,rb:true};
 // Disguised rotations: the two safeties who showed a two-deep shell rotate at the snap.
 var rot=(looksFor(c)||{}).rotate;
 if(rot&&(d.id==='SL'||d.id==='SR')){
 var strongSafety=(d.id==='SR')===(sd.strong>0);
 if(rot==='down')job=strongSafety?{type:'zone',lx:QBX+sd.strong*6*SX,ld:8,half:7,deep:false}:{type:'zone',lx:QBX,ld:17,half:11,deep:true};
+else if(rot==='cloud'){var cloudCB=list.filter(function(q){return q.id===(sd.strong>0?'CBR':'CBL')})[0];job=strongSafety?{type:'zone',lx:cloudCB?cloudCB.x:QBX+sd.strong*16*SX,ld:17,half:10,deep:true}:{type:'zone',lx:QBX,ld:17,half:11,deep:true}}
 else if(rot==='robber')job=strongSafety?{type:'zone',lx:QBX,ld:10,half:8,deep:false}:{type:'zone',lx:QBX,ld:17,half:11,deep:true};
 else if(rot==='corner')job=d.id==='SL'?{type:'zone',lx:list.filter(function(q){return q.id==='CBL'})[0]?list.filter(function(q){return q.id==='CBL'})[0].x:d.x,ld:16,half:9,deep:true}:{type:'zone',lx:QBX,ld:17,half:11,deep:true};
 }

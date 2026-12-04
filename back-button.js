@@ -30,16 +30,18 @@ document.body.insertBefore(bar,document.body.firstChild);
 if(!/redzone-sim\.html$/.test(location.pathname)||typeof startRep!=='function'||typeof cfg==='undefined')return;
 var looks={
 'Man':{cb:1,s:2,man:true},'Cover 0':{cb:1,s:0,man:true},'Cover 1':{cb:2,s:1,man:true},
-'Cover 2':{cb:2,s:2},'Cover 3':{cb:8,s:1},'Cover 4':{cb:7,s:2},
+'Cover 2':{cb:2,s:2},'Tampa 2':{cb:2,s:2,tampa:true},'Cover 3':{cb:8,s:1},'Cover 3 Cloud':{cb:7,s:2,cloud:true},'Cover 4':{cb:7,s:2},
 'Cover 2 Man':{cb:1,s:2,man:true},'Cover 3 Match':{cb:7,s:1},'Cover 6':{cb:7,s:2},
 'Cover 4 Palms':{cb:6,s:2},'Fire Zone':{cb:8,s:1},'Simulated Blitz':{cb:7,s:2}
 };
 ALLCOV=Object.keys(looks);
-var extraProbs={'Cover 2 Man':{Q:.35,X:.25,V:.3},'Cover 3 Match':{Q:.5,X:.3,V:.25},'Cover 6':{Q:.5,X:.3,V:.2},'Cover 4 Palms':{Q:.5,X:.3,V:.2},'Fire Zone':{Q:.4,X:.35,V:.3},'Simulated Blitz':{Q:.35,X:.3,V:.35}};
+var extraProbs={'Tampa 2':{Q:.5,X:.3,V:.3},'Cover 3 Cloud':{Q:.45,X:.4,V:.25},'Cover 2 Man':{Q:.35,X:.25,V:.3},'Cover 3 Match':{Q:.5,X:.3,V:.25},'Cover 6':{Q:.5,X:.3,V:.2},'Cover 4 Palms':{Q:.5,X:.3,V:.2},'Fire Zone':{Q:.4,X:.35,V:.3},'Simulated Blitz':{Q:.35,X:.3,V:.35}};
 Object.keys(extraProbs).forEach(function(c){if(!PROB[c])PROB[c]=extraProbs[c]});
 Object.assign(COVNOTE,{
 'Man':'Man: two-high man-under is the default in this teaching package.',
 'Cover 2 Man':'Cover 2 Man: two safeties over man coverage; red-zone spacing compresses the help.',
+'Tampa 2':'Tampa 2: two deep safeties, and the middle linebacker runs down the middle. Throw the flats, the corner behind the cornerback, or in front of the linebacker.',
+'Cover 3 Cloud':'Cover 3 Cloud: the corner to the strength sits in the flat and the safety behind him takes the deep third. Throw the fade or corner behind the squatting corner, or the soft middle.',
 'Cover 3 Match':'Cover 3 Match: one-high formation-aware pre-snap spacing; full matching is not simulated.',
 'Cover 6':'Cover 6: quarters toward receiver strength, deep half opposite, with compressed red-zone depths.',
 'Cover 4 Palms':'Cover 4 Palms: two-high read-2 pre-snap spacing; full matching is not simulated.',
@@ -84,7 +86,7 @@ if(!r.back&&bunch(n))d=outer?5:7;
 put(r.x-n*.75*sx,d,outer?'CB':'MAN');
 });
 }else{
-[-1,1].forEach(function(n){var r=side(n)[0],cloud=c==='Cover 2'||(c==='Cover 6'&&n!==strong),d=c==='Cover 6'?(n===strong?7:2):look.cb;
+[-1,1].forEach(function(n){var r=side(n)[0],cloud=c==='Cover 2'||c==='Tampa 2'||(c==='Cover 6'&&n!==strong)||(look.cloud&&n===strong),d=c==='Cover 6'?(n===strong?7:2):look.cloud&&n===strong?3:look.cb;
 if(bunch(n))d=Math.max(d,7);
 put((r?r.x:cx+n*10*sx)+(cloud?n:-n)*sx,d,'CB');
 });
@@ -98,10 +100,11 @@ put(x,c==='Cover 6'?(n===strong?12:14):(c==='Cover 4'||c==='Cover 4 Palms'?12:14
 var remaining=11-out.length;
 for(var k=0;k<remaining;k++){
 var x=remaining===4?[apex(-1),cx-2*sx,cx+2*sx,apex(1)][k]:remaining===3?[apex(-1),cx+strong*sx,apex(1)][k]:remaining===2?[apex(-1),apex(1)][k]:cx;
-var mug=c==='Simulated Blitz'&&k<2,fire=c==='Fire Zone'&&k===0;
+var mug=c==='Simulated Blitz'&&k<2,fire=c==='Fire Zone'&&k===0,mike=look.tampa&&remaining===3&&k===1;
+if(mike)x=cx;
 if(mug)x=cx+(k?1:-1)*2.5*sx;
 if(fire)x=cx+strong*1.5*sx;
-put(x,mug||fire?2:4.5,mug||fire?'THREAT':'LB');
+put(x,mug||fire?2:mike?6.5:4.5,mug||fire?'THREAT':'LB');
 }
 return out;
 }
