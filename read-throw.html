@@ -3026,11 +3026,43 @@ addEventListener('keyup', (e) => {
 });
 
 fillMenus();
+// A play asked for in the address, as typed by the user on a film clip (Results > Clip Review):
+// read-throw.html?concept=Mesh&coverage=Cover 2 Man. The names are matched loosely ("4 verts",
+// "cover 2 man", "quarters", "Tampa 2"); a name that matches nothing stays Random.
+const squash = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const CONCEPT_WORDS = [[/4verts|fourverts|verticals|vertical/, 'Four Verticals'], [/mills|postdig/, 'Post-Dig'], [/postwheel/, 'Post-Wheel'],
+  [/ycross|ycrosser/, 'Y-Cross'], [/shallowcross|shallow/, 'Shallow Cross'], [/curlflat/, 'Curl-Flat'], [/slantflat/, 'Slant-Flat'], [/snag|spacing/, 'Spacing'],
+  [/^slants?$/, 'Slants']];
+// Checked in order, most specific first ("cover 4 match" is quarters, a bare "match" is Cover 3 Match).
+const COVERAGE_WORDS = [[/cover2man|2man|c2m|twoman/, 'Cover 2 Man'], [/palms/, 'Cover 4 Palms'], [/robber/, 'Cover 1 Robber'],
+  [/cornerblitz|cblitz/, 'Corner Blitz'], [/rotate/, 'Cover 3 Rotate'], [/cover3match|3match/, 'Cover 3 Match'],
+  [/cover6|quarterquarterhalf|qqh/, 'Cover 6'], [/cover4|quarters|c4/, 'Cover 4'], [/match/, 'Cover 3 Match'],
+  [/firezone|zoneblitz/, 'Fire Zone'], [/simulated|simpressure|^sim/, 'Simulated Blitz'], [/cover3|c3|sky|cloud/, 'Cover 3'],
+  [/tampa|cover2|c2/, 'Cover 2'], [/cover1|c1|manfree/, 'Cover 1'], [/cover0|c0|zero/, 'Cover 0'], [/man/, 'Man']];
+function matchName(text, names, words) {
+  const s = squash(text);
+  if (!s) return null;
+  const exact = names.find((n) => squash(n) === s);
+  if (exact) return exact;
+  const word = words.find(([re]) => re.test(s));
+  if (word && names.includes(word[1])) return word[1];
+  return [...names].sort((a, b) => b.length - a.length).find((n) => s.includes(squash(n))) || null;
+}
+const ASKED = new URLSearchParams(location.search);
+const askedConcept = !DRIVE && !REPLAY_ID ? matchName(ASKED.get('concept'), Object.keys(CONCEPTS), CONCEPT_WORDS) : null;
+const askedCoverage = !DRIVE && !REPLAY_ID ? matchName(ASKED.get('coverage'), Object.keys(COVERAGES), COVERAGE_WORDS) : null;
+if (askedConcept) $('conceptPick').value = askedConcept;
+if (askedCoverage) $('coveragePick').value = askedCoverage;
 // A saved replay loads that rep; plan-gate.js waits for it (watching a replay uses no free session).
 if (REPLAY_ID) {
   $('back').href = 'index.html#replays';
   $('back').textContent = '← Replays';
   window.qbReplayReady = loadReplay(REPLAY_ID);
+} else if (askedConcept || askedCoverage) {
+  // From a film clip: back goes to Results, and every rep runs that concept and/or coverage (the
+  // formation and side still change, as on film) until the user changes the menus.
+  if (ASKED.get('from') === 'clip') { $('back').href = 'index.html#results'; $('back').textContent = '← Results'; }
+  pickPlay();
 } else randomSituation();
 resize();
 toDrive({ type: 'ready' });
