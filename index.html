@@ -240,6 +240,36 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .rs-trend svg{width:100%;height:auto;display:block;margin-top:10px}
 @media(max-width:900px){.rs-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.rs-hero{flex-direction:column-reverse;align-items:flex-start;padding:20px}.rs-hero h2{font-size:21px}.rs-score{width:auto;display:flex;align-items:center;gap:12px}.rs-score svg{width:84px;height:84px}.rs-form{grid-template-columns:1fr}.rs-clip{grid-template-columns:40px minmax(0,1fr)}.rs-play{width:40px;height:40px}.rs-actions{grid-column:1/-1;justify-content:flex-start}}
+/* Drills tab (drills-tab.js fills the stats) */
+.dr-hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between}
+.dr-hero .rs-main{flex:1 1 320px}
+.dr-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--muted);font-weight:700;margin:0 0 12px}
+.dr-legend span{display:inline-flex;align-items:center;gap:6px}
+.dr-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dr-dot.d3{background:#22D3EE}.dr-dot.d2{background:#4ADE80}
+.dr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+#drills .dr-card{display:flex;flex-direction:column;gap:0;align-items:stretch;padding:0;margin:0;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05);transition:transform .15s,box-shadow .15s,border-color .15s}
+#drills .dr-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(10,22,40,.12);border-color:#A7F3D0}
+.dr-top{position:relative;display:flex;align-items:flex-start;gap:8px;padding:14px 16px;height:92px;color:#fff;background:linear-gradient(135deg,#0A1628,#12305A)}
+.dr-top:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 34px);pointer-events:none}
+.dr-t1{background:linear-gradient(135deg,#0A1628,#7C2D12)}.dr-t2{background:linear-gradient(135deg,#0A1628,#1E3A8A)}.dr-t3{background:linear-gradient(135deg,#0A1628,#14532D)}
+.dr-t4{background:linear-gradient(135deg,#0A1628,#92400E)}.dr-t5{background:linear-gradient(135deg,#0A1628,#12305A)}.dr-t6{background:linear-gradient(135deg,#0A1628,#155E75)}
+#drills .dr-top .drill-num{position:relative;color:#fff;font-size:13px;min-width:0;background:rgba(255,255,255,.14);border-radius:8px;padding:4px 8px}
+#drills .dr-top .tag{position:relative;background:rgba(34,211,238,.18);border-color:rgba(34,211,238,.5);color:#A5F3FC;padding:5px 8px}
+#drills .dr-t1 .tag{background:rgba(74,222,128,.16);border-color:rgba(74,222,128,.5);color:#BBF7D0}
+.dr-new{position:relative;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;background:var(--gold);color:#0A1628;border-radius:4px;padding:5px 8px}
+.dr-icon{position:absolute;right:14px;bottom:-14px;font-size:54px;line-height:1;opacity:.9;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.dr-body{display:flex;flex-direction:column;gap:8px;padding:16px;flex:1}
+.dr-name{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding-right:44px}
+.dr-name b{font-size:16px;color:var(--navy)}
+.dr-name .qb-badge{margin-left:4px}
+.dr-skill{align-self:flex-start;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.dr-body p{margin:0;font-size:13px;color:var(--muted);line-height:1.5;flex:1}
+.dr-me{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+.dr-me b{font-size:13px;color:var(--navy)}
+.dr-me .rs-good,.dr-me .rs-ok,.dr-me .rs-low{border-radius:99px;padding:2px 8px;font-size:11.5px}
+.dr-body .btn{padding:11px 14px;text-decoration:none;text-align:center}
+@media(max-width:640px){.dr-hero{flex-direction:column;align-items:stretch}.dr-hero .rs-main{flex:none}.dr-grid{grid-template-columns:1fr}.dr-top{height:80px}.dr-icon{font-size:46px}}
 </style>
 <script src="analytics.js" defer></script>
 
@@ -413,14 +443,15 @@ if(location.hash==='#login'){showLoginTab();}
 </section>
 
 <section id="drills" class="page">
-<div class="card"><h2>Drill Library</h2><p>Choose a training focus. Each drill can be adjusted for youth, high-school, college, or pro level.</p></div>
-<div class="card">
-<div class="drill"><span class="drill-num">01</span><div style="flex:1"><b>Blitz Recognition</b><br><small>Identify the extra rusher before the snap</small></div><a class="btn primary" href="blitz-sim.html" style="padding:10px 14px;text-decoration:none">Start drill</a><span class="tag">Decision-making</span></div>
-<div class="drill"><span class="drill-num">02</span><div style="flex:1"><b>3D Pocket Pressure</b><br><small>Use W/A/S/D or arrow keys to avoid pressure and move in the pocket</small></div><a class="btn primary" href="pocket-pressure-3d.html" style="padding:10px 14px;text-decoration:none">Start drill</a><span class="tag">Pocket movement</span></div>
-<div class="drill"><span class="drill-num">03</span><div style="flex:1"><b>Red-Zone Decisions</b> <span class="tag">2D + 3D</span><br><small>Make fast reads in tight spaces. Pick the 2D diagram or the 3D quarterback view.</small></div><a class="btn primary" href="redzone-sim.html" style="padding:10px 14px;text-decoration:none">Start drill</a><span class="tag">Game IQ</span></div>
-<div class="drill"><span class="drill-num">04</span><div style="flex:1"><b>Two-Minute Drill</b> <span class="tag">2D + 3D</span><br><small>Manage the clock under pressure. Pick the 2D diagram or the 3D quarterback view.</small></div><a class="btn primary" href="twominute-sim.html" style="padding:10px 14px;text-decoration:none">Start drill</a><span class="tag">Composure</span></div>
-<div class="drill"><span class="drill-num">05</span><div style="flex:1"><b>Game Situations</b> <span class="tag">2D + 3D</span><br><small>Practice real football moments and decision-making. Pick the 2D diagram or the 3D quarterback view.</small></div><a class="btn primary" href="game-scenarios.html" style="padding:10px 14px;text-decoration:none">Start drill</a><span class="tag">Game IQ</span></div>
-<div class="drill"><span class="drill-num">06</span><div style="flex:1"><b>Read &amp; Throw (3D)</b><br><small>Read the defense from the quarterback’s view and throw. Best with a keyboard.</small></div><a class="btn primary" href="read-throw.html" style="padding:10px 14px;text-decoration:none">Start drill</a><span class="tag">New</span></div>
+<div class="rs-hero dr-hero" id="drillHero"><div class="rs-main"><div class="rs-kicker">Drill library</div><h2>Pick your rep</h2><p>Six drills, each built around a real quarterback decision. Every drill can be set to youth, high-school, college or pro level.</p><div class="rp-stats" id="drillStats"></div></div><a class="rp-latest" id="drillNext" href="blitz-sim.html"><i aria-hidden="true">▶</i><span>Start with Blitz Recognition<small>Suggested for you</small></span></a></div>
+<div class="dr-legend"><span><i class="dr-dot d3"></i>3D quarterback view</span><span><i class="dr-dot d2"></i>2D field diagram</span><span>Your best score shows on each drill once you have played it.</span></div>
+<div class="dr-grid">
+<div class="drill dr-card" data-key="qbsense_blitz_results"><div class="dr-top dr-t1"><span class="drill-num">01</span><span class="tag">2D</span><span class="dr-icon" aria-hidden="true">⚡</span></div><div class="dr-body"><div class="dr-name"><b>Blitz Recognition</b></div><span class="dr-skill">Decision-making</span><p>Find the extra rusher before the snap and get the ball to the hot route.</p><div class="dr-me">Not played yet</div><a class="btn primary" href="blitz-sim.html">Start drill</a></div></div>
+<div class="drill dr-card" data-key="qbsense_pocket_results"><div class="dr-top dr-t2"><span class="drill-num">02</span><span class="tag">3D</span><span class="dr-icon" aria-hidden="true">🛡️</span></div><div class="dr-body"><div class="dr-name"><b>3D Pocket Pressure</b></div><span class="dr-skill">Pocket movement</span><p>Feel the rush and slide, step up or escape. Use W/A/S/D or the arrow keys.</p><div class="dr-me">Not played yet</div><a class="btn primary" href="pocket-pressure-3d.html">Start drill</a></div></div>
+<div class="drill dr-card" data-key="qbsense_redzone_results"><div class="dr-top dr-t3"><span class="drill-num">03</span><span class="tag">2D + 3D</span><span class="dr-icon" aria-hidden="true">🎯</span></div><div class="dr-body"><div class="dr-name"><b>Red-Zone Decisions</b></div><span class="dr-skill">Game IQ</span><p>Make fast reads in tight spaces. Pick the 2D diagram or the 3D quarterback view.</p><div class="dr-me">Not played yet</div><a class="btn primary" href="redzone-sim.html">Start drill</a></div></div>
+<div class="drill dr-card" data-key="qbsense_twominute_results"><div class="dr-top dr-t4"><span class="drill-num">04</span><span class="tag">2D + 3D</span><span class="dr-icon" aria-hidden="true">⏱️</span></div><div class="dr-body"><div class="dr-name"><b>Two-Minute Drill</b></div><span class="dr-skill">Composure</span><p>Manage the clock under pressure. Pick the 2D diagram or the 3D quarterback view.</p><div class="dr-me">Not played yet</div><a class="btn primary" href="twominute-sim.html">Start drill</a></div></div>
+<div class="drill dr-card" data-key="qbsense_game_results"><div class="dr-top dr-t5"><span class="drill-num">05</span><span class="tag">2D + 3D</span><span class="dr-icon" aria-hidden="true">🏈</span></div><div class="dr-body"><div class="dr-name"><b>Game Situations</b></div><span class="dr-skill">Game IQ</span><p>Practise real football moments: down, distance and the read. Pick the 2D diagram or the 3D view.</p><div class="dr-me">Not played yet</div><a class="btn primary" href="game-scenarios.html">Start drill</a></div></div>
+<div class="drill dr-card" data-key="qbsense_readthrow_results"><div class="dr-top dr-t6"><span class="drill-num">06</span><span class="tag">3D</span><span class="dr-new">New</span><span class="dr-icon" aria-hidden="true">👁️</span></div><div class="dr-body"><div class="dr-name"><b>Read &amp; Throw</b></div><span class="dr-skill">Reading coverage</span><p>Read the defense from the quarterback’s eyes, then throw. Best with a keyboard.</p><div class="dr-me">Not played yet</div><a class="btn primary" href="read-throw.html">Start drill</a></div></div>
 </div>
 </section>
 
@@ -1356,6 +1387,7 @@ if(location.hash==='#replays'){go('replays');}
 <script src="clip-review.js"></script>
 <script src="pricing-checkout.js"></script>
 <script src="training-plan.js"></script>
+<script src="drills-tab.js"></script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
