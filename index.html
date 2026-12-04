@@ -305,6 +305,45 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .pl-actions .btn{padding:9px 14px;white-space:nowrap}
 @media(max-width:900px){.pl-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.rs-hero.pl-hero{flex-direction:column;align-items:stretch}.pl-hero .rs-main{flex:none}.pl-hero .rp-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pl-add{width:100%}#players .pl-player{grid-template-columns:40px minmax(0,1fr)}.pl-avatar{width:40px;height:40px;font-size:14px}.pl-actions{grid-column:1/-1;flex-direction:row}.pl-actions .btn{flex:1}.pl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Coach Mode tab (paintCoachSummary in this file fills the banner's drill card) */
+.cm-hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:22px;align-items:center}
+.cm-hero-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;position:relative;z-index:1}
+.cm-send{background:#fff!important;color:var(--navy)!important;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.cm-send:hover{background:#DCFCE7!important}
+.cm-dice{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.cm-dice:hover{background:rgba(255,255,255,.18)}
+.cm-summary{position:relative;z-index:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:16px 18px}
+.cm-summary>b{display:block;color:#fff;font-size:16px;margin:6px 0 10px;line-height:1.3}
+.cm-summary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.cm-summary dl div{background:rgba(255,255,255,.06);border-radius:10px;padding:8px 10px;min-width:0}
+.cm-summary .cm-wide{grid-column:1/-1}
+.cm-summary dt{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#94A3B8}
+.cm-summary dd{margin:2px 0 0;color:#fff;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cm-grid .rs-card{margin:0}
+.cm-step h3{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:0 0 14px;font-size:16px;color:var(--navy)}
+.cm-num{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--navy);color:#fff;font-size:13px;font-weight:900;flex:none}
+.cm-step .field{margin-bottom:12px}
+.cm-step select,.cm-step input:not([type=range]){max-width:none}
+.cm-callout{background:#F0FDF4;border:1px solid #BBF7D0;border-left:5px solid var(--green);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;color:#334155;margin-bottom:12px}
+.cm-callout b{color:var(--green)}
+.cm-play{background:#F8FAFC;border-color:var(--border);border-left-color:var(--navy)}
+.cm-play b{color:var(--navy)}
+.cm-timeouts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cm-pill{background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:99px;padding:8px 14px;font-size:13px}
+.cm-pill b{color:#92400E}
+.cm-level{display:flex;align-items:center;gap:14px;background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.cm-level-num{flex:none;text-align:center;background:linear-gradient(135deg,#0A1628,#14532D);color:#fff;border-radius:12px;padding:8px 12px;min-width:86px}
+.cm-level-num b{display:block;font-size:18px;font-weight:900}
+.cm-level-num small{font-size:11px;color:#94A3B8;font-weight:700}
+.cm-level p{margin:0;font-size:13px;color:#334155;line-height:1.45}
+#intensitySlider{-webkit-appearance:none;appearance:none;width:100%;max-width:none;height:10px;padding:0;border:0;border-radius:99px;background:linear-gradient(90deg,#16A34A,#F59E0B,#DC2626);position:relative;cursor:pointer}
+#intensitySlider::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--navy);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#intensitySlider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--navy);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.cm-scale{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--muted);margin:8px 0 12px}
+.cm-note{display:block;color:var(--muted);font-size:12px;line-height:1.45}
+@media(max-width:900px){.cm-hero{grid-template-columns:1fr}.cm-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.rs-hero.cm-hero{display:grid;padding:20px}.cm-hero-btns .btn{flex:1}}
 </style>
 <script src="analytics.js" defer></script>
 
@@ -528,9 +567,15 @@ if(location.hash==='#login'){showLoginTab();}
 </section>
 
 <section id="coach" class="page">
-<div class="card"><h2>Coach Mode</h2><p>Create a custom defensive look, choose a game situation, choose a play from your uploaded playbook, and set the training difficulty. Level 1 gives the most help; Level 10 gives the least help.</p></div>
-<div class="card">
-<label>Game situation</label><br>
+<div class="rs-hero cm-hero"><div class="rs-main"><div class="rs-kicker">Coach Mode · VR headset</div><h2>Build the rep</h2><p>Set the game situation, pick a play from your playbook, call the defense and choose how much help the quarterback gets. Then send the drill to the headset.</p><div class="cm-hero-btns"><button class="btn primary cm-send" data-goto="live">▶ Send drill to headset</button><button class="btn cm-dice" type="button" onclick="randomizeDrill()">🎲 Random drill</button></div></div>
+<aside class="cm-summary" aria-live="polite"><div class="rs-kicker">This drill</div><b id="cmSumSituation">Normal Down and Distance</b><dl>
+<div><dt>Front</dt><dd id="cmSumFront">Random</dd></div><div><dt>Coverage</dt><dd id="cmSumCoverage">Random</dd></div>
+<div><dt>Blitz side</dt><dd id="cmSumBlitz">Left</dd></div><div><dt>Level</dt><dd id="cmSumLevel">1/10</dd></div>
+<div class="cm-wide"><dt>Play</dt><dd id="cmSumPlay">None</dd></div></dl></aside></div>
+<div class="cm-grid">
+<div class="rs-card cm-step"><h3><span class="cm-num">1</span>Game situation</h3>
+<div class="field">
+<label for="gameSituation">Game situation</label>
 <select id="gameSituation" onchange="updateScenario()">
 <option value="normal">Normal Down and Distance</option>
 <option value="twoMinute">2-Minute Drill — Score in 2 Minutes or Less</option>
@@ -547,21 +592,25 @@ if(location.hash==='#login'){showLoginTab();}
 <option value="overtime">Overtime Drive — Win or Go Home</option>
 <option value="noHuddle">No-Huddle Offense — Play Fast</option>
 <option value="comeback">Comeback Drive — Trail Late in the Game</option>
-</select><br><br>
-<div id="scenarioText" class="card" style="box-shadow:none;margin-bottom:14px"><b>Normal Down and Distance:</b> Read the defense, take what the coverage gives you, and move the chains.</div>
-<div id="timeoutInfo" class="card" style="box-shadow:none;margin-bottom:14px"><b>Timeouts remaining:</b> <span id="timeoutCount">—</span></div>
-<button class="btn ghost" id="useTimeoutBtn" onclick="useTimeout()" disabled style="color:var(--navy);border-color:var(--border)">Use timeout</button><br><br>
-
-<label>Choose playbook</label><br>
+</select>
+</div>
+<div id="scenarioText" class="cm-callout"><b>Normal Down and Distance:</b> Read the defense, take what the coverage gives you, and move the chains.</div>
+<div class="cm-timeouts"><div id="timeoutInfo" class="cm-pill"><b>Timeouts remaining:</b> <span id="timeoutCount">—</span></div>
+<button class="btn ghost" id="useTimeoutBtn" onclick="useTimeout()" disabled style="color:var(--navy);border-color:var(--border)">Use timeout</button></div>
+</div>
+<div class="rs-card cm-step"><h3><span class="cm-num">2</span>Play</h3>
+<div class="field"><label for="coachPlaybook">Choose playbook</label>
 <select id="coachPlaybook" onchange="updateSelectedPlay()">
 <option value="">No playbook selected</option>
-</select><br><br>
-<label>Play name or page</label><br>
-<input id="coachPlaySelection" placeholder="Example: Trips Right — Flood, or page 12" oninput="updateSelectedPlay()">
-<div id="selectedPlayInfo" class="card" style="box-shadow:none;margin:14px 0"><b>Selected play:</b> <span id="selectedPlayText">None</span></div>
-<button class="btn ghost" onclick="useSelectedPlay()" style="color:var(--navy);border-color:var(--border)">Use selected play</button><br><br>
-
-<label>Defensive front</label><br>
+</select></div>
+<div class="field"><label for="coachPlaySelection">Play name or page</label>
+<input id="coachPlaySelection" placeholder="Example: Trips Right — Flood, or page 12" oninput="updateSelectedPlay()"></div>
+<div id="selectedPlayInfo" class="cm-callout cm-play"><b>Selected play:</b> <span id="selectedPlayText">None</span></div>
+<button class="btn ghost" onclick="useSelectedPlay()" style="color:var(--navy);border-color:var(--border)">Use selected play</button>
+</div>
+<div class="rs-card cm-step"><h3><span class="cm-num">3</span>Defense</h3>
+<div class="field">
+<label for="front">Defensive front</label>
 <select id="front" onchange="handleFrontChange()">
 <option value="random">Random</option>
 <optgroup label="Base Fronts">
@@ -590,8 +639,10 @@ if(location.hash==='#login'){showLoginTab();}
 <option>5-2 Front</option>
 <option>6-1 Front</option>
 </optgroup>
-</select><br><br>
-<label>Coverage</label><br>
+</select>
+</div>
+<div class="field">
+<label for="coverage">Coverage</label>
 <select id="coverage" onchange="handleCoverageChange()">
 <option value="random">Random</option>
 <optgroup label="Man Coverage">
@@ -633,15 +684,17 @@ if(location.hash==='#login'){showLoginTab();}
 <option>Fire Zone Blitz</option>
 <option>All-Out Blitz</option>
 </optgroup>
-</select><br><br>
-<label>Blitz side</label><br>
-<select id="blitzSide"><option>Left</option><option>Right</option><option>Middle</option><option>Random</option><option>None</option></select><br><br>
-<label>Training difficulty</label><br>
-<input type="range" min="1" max="10" value="1" id="intensitySlider" oninput="document.getElementById('intensityVal').textContent=this.value">
-<button class="btn ghost" style="color:var(--navy);border-color:var(--border)" onclick="randomizeDrill()">🎲 Random Drill</button><br>
-<b>Level: <span id="intensityVal">1</span>/10</b><br>
-<small>Level 1 = easiest, most help. Level 10 = hardest, least help. Random Drill changes the front, coverage, blitz side, and game situation but keeps your chosen intensity.</small><br><br>
-<button class="btn primary" data-goto="live">Send drill to headset</button>
+</select>
+</div>
+<div class="field"><label for="blitzSide">Blitz side</label>
+<select id="blitzSide"><option>Left</option><option>Right</option><option>Middle</option><option>Random</option><option>None</option></select></div>
+</div>
+<div class="rs-card cm-step"><h3><span class="cm-num">4</span>Training difficulty</h3>
+<div class="cm-level"><div class="cm-level-num"><b>Level <span id="intensityVal">1</span></b><small>of 10</small></div><p id="cmLevelHint">Most help: a vest pulse, a voice call-out and the pressure side on screen.</p></div>
+<input type="range" min="1" max="10" value="1" id="intensitySlider" aria-label="Training difficulty" oninput="document.getElementById('intensityVal').textContent=this.value">
+<div class="cm-scale"><span>Easiest · most help</span><span>Hardest · least help</span></div>
+<small class="cm-note">Random drill changes the front, coverage, blitz side and game situation but keeps your chosen level.</small>
+</div>
 </div>
 </section>
 
@@ -925,6 +978,22 @@ function randomizeDrill(){
  document.getElementById('blitzSide').value=blitzSides[Math.floor(Math.random()*blitzSides.length)];
  updateScenario();
 }
+// Coach Mode: the "This drill" card in the banner and the help each level gives (see triggerPressure).
+const levelHints={1:'Most help: a vest pulse, a voice call-out and the pressure side on screen.',4:'The pressure side shows on screen, with no voice call-out.',5:'A haptic pulse only.',6:'A late haptic pulse only.',7:'No cues, and the pressure can come from any side.',8:'Only the pressure bar, and the pressure can come from any side.',9:'Least help: no cues, and the pressure can come from any side.'};
+function paintCoachSummary(){
+ const text=id=>{const select=document.getElementById(id);return select&&select.selectedIndex>=0?select.options[select.selectedIndex].text:'—';};
+ const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+ const level=Number(document.getElementById('intensitySlider').value)||1;
+ set('cmSumSituation',text('gameSituation'));
+ set('cmSumFront',text('front'));
+ set('cmSumCoverage',text('coverage'));
+ set('cmSumBlitz',text('blitzSide'));
+ set('cmSumLevel',level+'/10');
+ set('cmSumPlay',selectedPlayText);
+ set('cmLevelHint',levelHints[level<=3?1:level>=9?9:level]);
+}
+document.getElementById('coach').addEventListener('input',paintCoachSummary);
+document.getElementById('coach').addEventListener('change',paintCoachSummary);
 function go(page){
   const target=document.getElementById(page);
   if(!target)return;
@@ -1020,6 +1089,7 @@ function updateCoachView(){
  document.getElementById('coachScenario').textContent=selectedText;
  document.getElementById('coachTimeouts').textContent=timeoutsRemaining;
  document.getElementById('coachSelectedPlay').textContent=selectedPlayText;
+ paintCoachSummary();
 }
 function startRep(){
  document.getElementById('vestStatus').textContent='Simulated';
@@ -1169,6 +1239,7 @@ function updateSelectedPlay(){
  document.getElementById('selectedPlayText').textContent=selectedPlayText;
  document.getElementById('livePlayText').textContent=selectedPlayText;
  document.getElementById('coachSelectedPlay').textContent=selectedPlayText;
+ paintCoachSummary();
  document.getElementById('openSelectedPlaybookBtn').disabled=!selectedPlaybook;
 }
 function useSelectedPlay(){
