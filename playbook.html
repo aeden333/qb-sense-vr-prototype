@@ -93,6 +93,13 @@ details.more h3:first-child{display:none}
 .play-tile .meta small{color:var(--muted)}
 .play-tile .acts{display:flex;justify-content:flex-end;padding:0 10px 10px}
 .play-tile .acts .btn{padding:7px 12px;font-size:12px}
+/* The plays AI found on one page */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--border);background:#F8FAFC;color:var(--navy);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+.chip small{color:var(--muted);font-weight:500;margin-left:4px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip.on small{color:#CBD5E1}
+.c-pick{border-color:var(--cyan)}
 .empty{border:2px dashed #CBD5E1;border-radius:14px;padding:28px;text-align:center;color:var(--muted)}
 .empty .btn{margin-top:12px}
 /* PDF upload */
@@ -104,7 +111,7 @@ details.more h3:first-child{display:none}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 @media (max-width:900px){
  .pb-controls{display:contents}
- .c-name{order:1} .c-lineup{order:2} .pb-field{order:3} .c-save{order:4}
+ .c-pick{order:0} .c-name{order:1} .c-lineup{order:2} .pb-field{order:3} .c-save{order:4}
  .pb-build{grid-template-columns:1fr}
  .pb-field{position:static}
 }
@@ -159,6 +166,10 @@ details.more h3:first-child{display:none}
 </div>
 </div>
 <div class="pb-controls">
+<div class="card c-pick hidden" id="aiPicker">
+<p class="hint" id="aiPickerTitle" style="margin:0 0 10px;color:var(--navy);font-weight:700"></p>
+<div class="chips" id="aiPickerList"></div>
+</div>
 <div class="card c-name">
 <h2>1 · Name the play</h2>
 <div class="two">
@@ -531,6 +542,27 @@ function normalizeRoute(value){
  for(var i=0;i<rules.length;i++)if(rules[i][0].test(value))return rules[i][1];
  return '';
 }
+// Where the receivers the AI read line up. The AI gives each one a side and an alignment (wide, slot,
+// inside, tight, backfield), listed from the sideline in. Each side's receivers get real splits in that
+// order, so receivers on one side never stack on one spot: on the 640-wide field (320 the ball) the widest
+// is outside the numbers on the line, the slot about 6 yards inside him and a third man inside that, a
+// step off the line; four to a side (quads) squeeze in. A tight end sits on the line beside the tackle.
+// Backs go behind the quarterback, a second one beside him. Without alignments the AI's order is used.
+function aiSpots(receivers){
+ var rank={wide:0,slot:1,inside:2,tight:3},spots=[],backs=0;
+ ['left','right'].forEach(function(side){
+  var list=[];
+  receivers.forEach(function(r,i){var a=String(r.alignment||'').toLowerCase();if(normalizeSide(r.side)===side&&a!=='backfield')list.push({i:i,a:a})});
+  list.sort(function(p,q){var a=p.a in rank?rank[p.a]:1.5,b=q.a in rank?rank[q.a]:1.5;return a-b||p.i-q.i});
+  var ladder=list.length>=4?[60,125,185,240]:[70,150,205,240];
+  list.forEach(function(e,j){
+   var x=e.a==='tight'?250:ladder[Math.min(j,ladder.length-1)],onLine=j===0||e.a==='tight';
+   spots[e.i]={x:side==='left'?x:640-x,y:onLine?0:-7};
+  });
+ });
+ receivers.forEach(function(r,i){if(spots[i])return;var side=normalizeSide(r.side);spots[i]=backs++===0?'behind-qb':side==='left'?'qb-left':'qb-right'});
+ return spots;
+}
 function normalizeSide(value){
  value=(value||'').toString().trim().toLowerCase().replace(/\s+/g,'-');
  if(value==='left-hash'||value==='left_hash')return 'left-hash';
@@ -545,6 +577,54 @@ function normalizeSide(value){
  if(value.indexOf('right')>=0)return 'right';
  return 'middle';
 }
+// Every play the AI found on the page, so the user can load any of them (no new AI call).
+var aiPlays=[],aiPage=0;
+// Loads one AI-read play into the builder: a clean start (no hand edits left from the last play),
+// receivers at real splits, the nearest menu route for each, and the route name from the diagram as
+// the player's label. A route no menu route fits comes with the path drawn on the page (in yards), and
+// he runs that path.
+function loadAiPlay(k){
+ var play=aiPlays[k];if(!play)return;
+ var receivers=(play.receivers||[]).slice(0,5),unmatched=[],drawn=[];
+ $('playName').value=play.name||'';
+ $('playConcept').value=play.concept||'';
+ $('formation').value='custom';
+ customPositions=[null,null,null,null,null];
+ $('receiverCount').value=String(receivers.length);
+ $('receiverCount').dispatchEvent(new Event('change'));
+ if(typeof window.pbResetEditor==='function')window.pbResetEditor();
+ var spots=aiSpots(receivers);
+ var hasPath=function(r){return String(r.route||'').toLowerCase()==='custom'&&Array.isArray(r.path)&&r.path.length>0};
+ receivers.forEach(function(r,i){
+  if(typeof spots[i]==='string'){customPositions[i]=null;$('side'+i).value=spots[i]}
+  else{customPositions[i]=spots[i];$('side'+i).value='custom'}
+  var asked=String(r.route||'').toLowerCase()==='custom'?String(r.label||''):r.route;
+  var matched=normalizeRoute(asked);
+  if(!matched&&!hasPath(r))unmatched.push((i===4?'RB 5':'WR '+(i+1))+' (\"'+String(r.label||r.route||'no route')+'\")');
+  $('route'+i).value=matched||'slant';
+ });
+ if(typeof window.pbSetPath==='function')receivers.forEach(function(r,i){
+  var label=String(r.label||'').trim(),same=label.toLowerCase().replace(/[\s_-]+/g,'')===String($('route'+i).value).replace(/-/g,'');
+  // A name that is only a player letter ("Z") keeps the route in it: "Z go".
+  if(/^[A-Za-z]{1,2}$/.test(label)&&!hasPath(r))label+=' '+$('route'+i).value.replace(/-/g,' ');
+  window.pbSetPath(i,hasPath(r)?r.path:null,same?'':label);
+  if(hasPath(r))drawn.push((i===4?'RB 5':'WR '+(i+1))+(label?' ('+label+')':''));
+ });
+ drawPreview();
+ renderAiPicker(k);
+ var message='Loaded '+(play.name||'the play')+' from page '+aiPage+'. Check the spots and routes, then save it.';
+ if(drawn.length)message+=' Drawn from the page: '+drawn.join(', ')+'.';
+ if(unmatched.length)message+=' Check '+unmatched.join(', ')+': that route was not recognized and is set to Slant for now.';
+ setConvert(message,true);
+}
+// The plays the AI found on the page, as buttons above the builder (only when it found more than one).
+function renderAiPicker(current){
+ var box=$('aiPicker');
+ if(aiPlays.length<2){box.classList.add('hidden');return}
+ box.classList.remove('hidden');
+ $('aiPickerTitle').textContent='AI found '+aiPlays.length+' plays on page '+aiPage+'. Pick one to load:';
+ $('aiPickerList').innerHTML=aiPlays.map(function(p,i){return '<button type="button" class="chip'+(i===current?' on':'')+'" data-ai="'+i+'">'+escapeText(p.name||'Play '+(i+1))+(p.concept?' <small>'+escapeText(p.concept)+'</small>':'')+'</button>'}).join('');
+}
 $('aiConvert').addEventListener('click',async function(){
  if(!savedRecord){setConvert('Save your PDF playbook first.',false);return}
  var pageNumber=Number($('aiPage').value);
@@ -556,7 +636,7 @@ $('aiConvert').addEventListener('click',async function(){
   var pdf=await pdfjsLib.getDocument({data:buffer}).promise;
   if(pageNumber>pdf.numPages){setConvert('That page does not exist. This PDF has '+pdf.numPages+' pages.',false);return}
   var page=await pdf.getPage(pageNumber);
-  var scale=1.6;
+  var scale=2;
   var viewport=page.getViewport({scale:scale});
   var canvas=$('aiCanvas');
   canvas.width=viewport.width;
@@ -579,29 +659,12 @@ $('aiConvert').addEventListener('click',async function(){
    return;
   }
   if(!response.ok){setConvert(result.error||('AI conversion failed with status '+response.status+'.'),false);return}
-  var plays=Array.isArray(result.plays)?result.plays:[];
+  var plays=(Array.isArray(result.plays)?result.plays:[]).filter(function(p){return p&&Array.isArray(p.receivers)&&p.receivers.length});
   if(!plays.length){setConvert('Gemini did not identify a playable play. Try another page or enter the routes manually.',false);return}
-  var play=plays[0];
-  $('playName').value=play.name||'';
-  $('playConcept').value=play.concept||'';
-  var receivers=(play.receivers||[]).slice(0,5);
-  if(!receivers.length){setConvert('Gemini could not identify any routes. Enter them manually.',false);return}
-  $('receiverCount').value=String(receivers.length);
-  buildRows();
-  var unmatched=[];
-  for(var i=0;i<receivers.length;i++){
-   $('side'+i).value=normalizeSide(receivers[i].side);
-   var matched=normalizeRoute(receivers[i].route);
-   if(!matched)unmatched.push((i===4?'RB 5':'WR '+(i+1))+' (\"'+String(receivers[i].route||'no route')+'\")');
-   $('route'+i).value=matched||'slant';
-  }
-  drawPreview();
-  var message='AI conversion complete. Review the play, then save it.';
-  if(plays.length>1)message='Found '+plays.length+' plays. Loaded the first play: '+(play.name||'Unnamed play')+'. Review it, then save it.';
-  if(unmatched.length)message+=' Check '+unmatched.join(', ')+': that route was not recognized and is set to Slant for now.';
+  aiPlays=plays;aiPage=pageNumber;
   $('aiStatus').textContent='';
   showTab('build');
-  setConvert(message,true);
+  loadAiPlay(0);
  }catch(error){
   var details=(error&&error.message)?error.message:String(error);
   setConvert('Could not convert this page: '+details,false);
@@ -622,6 +685,7 @@ getRecord().then(function(record){
 document.querySelectorAll('[data-tab]').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.tab)})});
 document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.go);document.querySelector('.pb-tabs').scrollIntoView({behavior:'smooth'})})});
 $('playGrid').addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(b)deletePlay(Number(b.dataset.del))});
+$('aiPickerList').addEventListener('click',function(e){var b=e.target.closest('[data-ai]');if(b)loadAiPlay(Number(b.dataset.ai))});
 $('pdfFile').addEventListener('change',function(){var f=this.files[0];$('pdfPick').textContent=f?'📄 '+f.name:'📄 Choose a PDF playbook'});
 window.addEventListener('hashchange',function(){showTab(location.hash.slice(1))});
 // The route editor and ball placement are added by playbook.js around the field; this puts the editor

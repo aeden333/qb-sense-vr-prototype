@@ -81,7 +81,7 @@ export default async function handler(request, response) {
     return response.status(429).json({ error: 'Too many conversions. Wait a few minutes and try again.' });
   }
 
-  const prompt = `Analyze this American football playbook page. It may contain one play or multiple separate play diagrams.\n\nIdentify each separate play. Do not combine routes, receivers, or concepts from different diagrams.\n\nFor each play, identify every eligible offensive player with a drawn route: wide receivers, slot receivers, tight ends, running backs, and any other skill player. Include short routes, flat routes, checkdowns, and drags.\n\nFor each individual play, return between 2 and 5 receivers, based only on the routes clearly shown in that play. Do not invent routes.\n\nReturn only a JSON object with this exact shape:\n{\n  "plays": [\n    {\n      "name": "play name",\n      "concept": "offensive concept",\n      "receivers": [\n        {\n          "side": "left",\n          "route": "slant"\n        }\n      ]\n    }\n  ]\n}\n\nUse only these route values: slant, out, comeback, curl, flat, flat-left, flat-right, drag, shallow, cross, dig, post, corner, seam, go, fade, hitch, stick, sit, sail, wheel, swing-left, swing-right. Pick the value that matches the drawn route (for example a 5-yard stop is hitch, a deep out at 12 to 18 yards is sail).\nUse only these side values: left, middle, right.\nDo not include markdown, explanations, or any text outside the JSON object.`;
+  const prompt = `Analyze this American football playbook page. It may contain one play or multiple separate play diagrams.\n\nIdentify each separate play. Do not combine routes, receivers, or concepts from different diagrams.\n\nFor each play, identify every eligible offensive player with a drawn route: wide receivers, slot receivers, tight ends, running backs, and any other skill player. Include short routes, flat routes, checkdowns, and drags.\n\nFor each individual play, return between 2 and 5 receivers, based only on the routes clearly shown in that play. Do not invent routes.\n\nReturn only a JSON object with this exact shape:\n{\n  "plays": [\n    {\n      "name": "play name",\n      "concept": "offensive concept",\n      "receivers": [\n        {\n          "side": "left",\n          "alignment": "wide",\n          "route": "slant",\n          "label": "Z slant"\n        }\n      ]\n    }\n  ]\n}\n\nUse only these route values: slant, out, comeback, curl, flat, flat-left, flat-right, drag, shallow, cross, dig, post, corner, seam, go, fade, hitch, stick, sit, sail, wheel, swing-left, swing-right, custom. Use custom only when none of the others fits the drawn route (for example a double move such as an out-and-up, a whip, or an option route), and then also give "path": the route's turning points in order, as [across, depth] pairs in yards, where across is measured from the player's own starting spot (right is positive, left is negative, as seen from behind the offense) and depth is yards downfield past the line of scrimmage. Use realistic football depths, not the size it is drawn at. Give no path for the other route values. Give "label": the route or player name as written on the diagram (for example "Y option" or "Z out and up"), or an empty string if nothing is written.Pick the value that matches the drawn route (for example a 5-yard stop is hitch, a deep out at 12 to 18 yards is sail).\nUse only these side values: left, middle, right (middle only for a player in the backfield behind the quarterback).\nUse only these alignment values, for where each player lines up on his side of the ball: wide (the widest receiver, near the sideline), slot (the next receiver inside him, off the line), inside (a third receiver further inside, as in trips or quads), tight (a tight end attached to the offensive line), backfield (a running back or fullback behind the line). List the receivers on each side from the sideline in.\nDo not include markdown, explanations, or any text outside the JSON object.`;
 
   function isHighDemand(message) {
     const text = String(message || '').toLowerCase();
@@ -147,10 +147,30 @@ export default async function handler(request, response) {
           receivers: play.receivers.slice(0, 5).map(function(receiver) {
             const side = String(receiver.side || 'middle').toLowerCase();
             const route = String(receiver.route || 'slant').toLowerCase();
-            return {
+            const alignment = String(receiver.alignment || '').toLowerCase().trim();
+            const label = String(receiver.label || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+            // A custom route's path: up to 8 points in yards, each [across from his spot, depth past the
+            // line], clamped to the field. Anything malformed drops the path, and the page falls back to
+            // the nearest menu route for the label.
+            let path = null;
+            if (route === 'custom' && Array.isArray(receiver.path)) {
+              const points = receiver.path.slice(0, 8).map(function(point) {
+                return Array.isArray(point) ? [Number(point[0]), Number(point[1])] : [NaN, NaN];
+              });
+              if (points.length && points.every(function(point) { return Number.isFinite(point[0]) && Number.isFinite(point[1]); })) {
+                path = points.map(function(point) {
+                  return [Math.max(-25, Math.min(25, Math.round(point[0] * 10) / 10)), Math.max(0, Math.min(55, Math.round(point[1] * 10) / 10))];
+                });
+              }
+            }
+            const result = {
               side: side.includes('left') ? 'left' : side.includes('right') ? 'right' : 'middle',
-              route: route
+              alignment: ['wide', 'slot', 'inside', 'tight', 'backfield'].includes(alignment) ? alignment : '',
+              route: route,
+              label: label
             };
+            if (path) result.path = path;
+            return result;
           })
         };
       });
