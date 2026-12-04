@@ -1012,7 +1012,7 @@ function pickFormation(conceptName, options = {}) {
   let r = Math.random() * looks.reduce((sum, k) => sum + FORMATION_WEIGHT[k], 0);
   return looks.find((k) => (r -= FORMATION_WEIGHT[k]) < 0) || '2x2';
 }
-const lookName = (play) => (play && play.formation ? `${play.concept} (${FORMATIONS[play.formation].name})` : play ? play.concept : '');
+const lookName = (play) => (play && play.formation && !play.concept.endsWith(')') ? `${play.concept} (${FORMATIONS[play.formation].name})` : play ? play.concept : '');
 // All 12 Game Situations coverages. "back" places the seven players behind the line, in yards;
 // "plan" gives each one a job and is told whether the running back runs a route or blocks.
 const NORMAL_LB = { LB1: [-2.8, 4.5], LB2: [2.8, 4.5] };
@@ -1147,10 +1147,11 @@ function makePlay(conceptName, coverageName, options = {}) {
 // defenses do: a man defender over his man (a step inside him), a matching safety halfway toward the
 // man he reads, the nickel over the Slot, and against a split tight end or back with nobody on him
 // the linebacker on that side walks out to the apex, halfway between him and the tackle.
+// A drawn play is lined up against too, even in 2x2, since its splits are the user's own.
 function alignDefence(play) {
-  if (!play.formation || play.formation === '2x2') return play;
+  if (!play.formation || (play.formation === '2x2' && !play.custom)) return play;
   const back = { ...play.back }, jobs = play.plan(), at = (id) => play.align[id];
-  const split = (id) => id in play.routes && at(id)[1] > -3;
+  const split = (id) => play.order.includes(id) && Boolean(at(id)) && at(id)[1] > -3;
   const covered = new Set();
   for (const [def, job] of Object.entries(jobs)) {
     if (!back[def] || !job || (job.type !== 'man' && job.type !== 'match') || !split(job.target)) continue;
@@ -1170,6 +1171,17 @@ function alignDefence(play) {
   }
   play.back = back;
   return play;
+}
+// The formation of a drawn play, from where its route runners line up: four to one side is quads;
+// three is trips with a back in the backfield, empty without one; two and two is 2x2. Anything else
+// (a 2x1, say) gets no name.
+function formationOf(play) {
+  const out = play.order.filter((id) => play.align[id] && play.align[id][1] > -3);
+  const left = out.filter((id) => play.align[id][0] < 0).length, right = out.length - left;
+  const most = Math.max(left, right), backIn = Boolean(play.align.RB && play.align.RB[1] <= -3);
+  if (most === 4) return 'quads';
+  if (most === 3) return backIn ? 'trips' : 'empty';
+  return left === 2 && right === 2 ? '2x2' : null;
 }
 // Moves a whole play across the field with fx(x), a function of the distance from the ball:
 // receivers, routes, defenders' spots ("front" gives the defensive line's), zones and rush lanes
@@ -1329,6 +1341,8 @@ function customPlay(saved, coverageName, options = {}) {
     back, align, routes, speed: SPEED, delays, routeNames, order, blockers: ['X', 'Slot', 'Z', 'TE'].filter((id) => !order.includes(id)),
     plan: () => cover.plan('RB' in routes && order.includes('RB')), field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
   applyFront(play, cover, options);
+  play.formation = formationOf(play);
+  alignDefence(play);
   fitToHash(play);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
