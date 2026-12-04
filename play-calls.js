@@ -8,7 +8,7 @@
   'use strict';
 
   var CONCEPTS = ['Slant-Flat', 'Slants', 'Flood', 'Levels', 'Four Verticals', 'Mesh', 'Spacing', 'Smash',
-    'Dagger', 'Curl-Flat', 'Stick', 'Y-Cross', 'China', 'Shallow Cross', 'Scissors'];
+    'Dagger', 'Curl-Flat', 'Stick', 'Y-Cross', 'China', 'Shallow Cross', 'Scissors', 'Drive', 'Post-Wheel', 'Post-Dig'];
   var COVERAGES = ['Man', 'Cover 0', 'Cover 1', 'Cover 2', 'Cover 3', 'Cover 4', 'Cover 2 Man', 'Cover 3 Match',
     'Cover 6', 'Cover 4 Palms', 'Fire Zone', 'Simulated Blitz', 'Cover 3 Rotate', 'Cover 1 Robber', 'Corner Blitz'];
 
@@ -18,21 +18,21 @@
     // Inside the 5: quick throws and rubs, no room for deep or developing routes.
     goalLine: { other: 0.15, Slants: 3, 'Slant-Flat': 3, Stick: 3, Mesh: 2.5, Spacing: 2, Smash: 2, China: 2, Flood: 1, 'Shallow Cross': 1 },
     // 6 to 20: the field shrinks, so high-low and pick concepts, fades and corners.
-    redZone: { other: 0.3, Smash: 3, Scissors: 2, Stick: 3, Mesh: 2.5, Slants: 2, 'Slant-Flat': 2, Spacing: 2, China: 2, Flood: 2, 'Y-Cross': 1.5, 'Shallow Cross': 1.5, 'Curl-Flat': 1 },
+    redZone: { other: 0.3, Smash: 3, Scissors: 2, Stick: 3, Mesh: 2.5, Slants: 2, 'Slant-Flat': 2, Spacing: 2, China: 2, Flood: 2, 'Y-Cross': 1.5, 'Shallow Cross': 1.5, 'Curl-Flat': 1, Drive: 1.5, 'Post-Wheel': 1.5, 'Post-Dig': 1 },
     // Own 10 and in: safe, quick throws that keep the ball out of the end zone.
-    backedUp: { other: 0.3, 'Slant-Flat': 3, 'Curl-Flat': 3, Spacing: 2.5, Stick: 2.5, Slants: 2, Smash: 1, Mesh: 1, 'Four Verticals': 0.1, Dagger: 0.3, 'Y-Cross': 0.3 },
+    backedUp: { other: 0.3, 'Slant-Flat': 3, 'Curl-Flat': 3, Spacing: 2.5, Stick: 2.5, Slants: 2, Smash: 1, Mesh: 1, 'Four Verticals': 0.1, Dagger: 0.3, 'Y-Cross': 0.3, 'Post-Wheel': 0.2, 'Post-Dig': 0.3 },
     // 1 to 3 yards to go: win quickly at the sticks.
-    short: { other: 0.4, 'Corner Blitz': 1.5, 'Cover 1 Robber': 1.2, Slants: 3, Stick: 3, Mesh: 2.5, 'Slant-Flat': 2.5, Spacing: 2, China: 2, 'Shallow Cross': 1.5, 'Four Verticals': 0.2 },
+    short: { other: 0.4, 'Corner Blitz': 1.5, 'Cover 1 Robber': 1.2, Slants: 3, Stick: 3, Mesh: 2.5, 'Slant-Flat': 2.5, Spacing: 2, China: 2, 'Shallow Cross': 1.5, 'Four Verticals': 0.2, Drive: 1.5 },
     // 3rd or 4th and 8 or more: routes that get past the sticks.
-    long: { other: 0.3, Dagger: 3, Scissors: 2.5, Levels: 3, 'Y-Cross': 2.5, Flood: 2, 'Four Verticals': 2, 'Shallow Cross': 1.5, Smash: 1.5, 'Curl-Flat': 0.5, 'Slant-Flat': 0.4, Spacing: 0.4 },
+    long: { other: 0.3, Dagger: 3, Scissors: 2.5, Levels: 3, 'Y-Cross': 2.5, Flood: 2, 'Four Verticals': 2, 'Shallow Cross': 1.5, Smash: 1.5, 'Curl-Flat': 0.5, 'Slant-Flat': 0.4, Spacing: 0.4, Drive: 2, 'Post-Wheel': 1.5, 'Post-Dig': 2.5 },
     // Trailing or tied with 2:00 or less: sideline routes that stop the clock, and chunk plays.
-    hurry: { other: 0.6, Smash: 2, Scissors: 1.5, Flood: 2, 'Curl-Flat': 1.5, China: 1.5, Dagger: 1.5, Levels: 1.5, 'Four Verticals': 1.5, 'Slant-Flat': 1.2, Mesh: 0.6, 'Shallow Cross': 0.6, Slants: 0.7 },
+    hurry: { other: 0.6, Smash: 2, Scissors: 1.5, Flood: 2, 'Curl-Flat': 1.5, China: 1.5, Dagger: 1.5, Levels: 1.5, 'Four Verticals': 1.5, 'Slant-Flat': 1.2, Mesh: 0.6, 'Shallow Cross': 0.6, Slants: 0.7, 'Post-Wheel': 1.5, Drive: 0.8, 'Post-Dig': 1.2 },
     // Under 0:30 and outside field-goal range: get out of bounds or get a big gain.
-    lastChance: { other: 0.3, Flood: 2.5, Scissors: 1.5, Smash: 2, 'Four Verticals': 2.5, Dagger: 2, China: 1.5, Levels: 1.2 },
+    lastChance: { other: 0.3, Flood: 2.5, Scissors: 1.5, Smash: 2, 'Four Verticals': 2.5, Dagger: 2, China: 1.5, Levels: 1.2, 'Post-Wheel': 2, 'Post-Dig': 1.2 },
     // Last snap from far out and a touchdown needed: everybody goes deep.
     hailMary: { other: 0.03, 'Four Verticals': 10, Flood: 0.4 },
     // Leading late: keep the clock moving with completions in bounds.
-    protect: { other: 0.6, 'Curl-Flat': 2, Spacing: 2, Stick: 2, Mesh: 1.5, 'Shallow Cross': 1.5, 'Four Verticals': 0.3 },
+    protect: { other: 0.6, 'Curl-Flat': 2, Spacing: 2, Stick: 2, Mesh: 1.5, 'Shallow Cross': 1.5, 'Four Verticals': 0.3, Drive: 1.5, 'Post-Wheel': 0.3, 'Post-Dig': 0.4 },
   };
 
   // Coverage tendencies, the same way.

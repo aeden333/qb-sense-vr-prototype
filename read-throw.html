@@ -878,6 +878,8 @@ const ROUTE_SHAPES = {
   'shallow in': [[0, 4], [2, 4.5], [12, 4.5]],
   cross: [[0, 4], [6, 9], [20, 14], [35, 15]],
   china: [[0, 3], [-4, 5.5], [8, 6.5], [16, 7]],
+  // A receiver's wheel: out toward the sideline like a flat, then turn up it.
+  wheel: [[-3, 1.5], [-8, 3.5], [-11.5, 7], [-12, 40]],
 };
 // The running back lines up right of the quarterback: [right, depth] from his spot.
 const RB_SHAPES = {
@@ -907,6 +909,15 @@ const CONCEPTS = {
   'Shallow Cross': { routes: { X: 'corner', Slot: 'shallow', Z: 'dig', TE: 'seam', RB: 'angle' }, order: ['Slot', 'Z', 'X', 'TE', 'RB'] },
   // Scissors: X's post and the Slot's corner cross; the corner beats a deep defender who follows the post.
   Scissors: { routes: { X: 'post', Slot: 'corner', Z: 'dig', TE: 'drag', RB: 'checkdown' }, order: ['Slot', 'X', 'Z', 'TE', 'RB'] },
+  // Drive: X runs the shallow and the Slot a dig over the top of it, both from the left: a high-low on
+  // the hook defender. Shallow first, then the dig; the backside post holds the safety.
+  Drive: { routes: { X: 'shallow', Slot: 'dig', Z: 'post', TE: 'flat', RB: 'checkdown' }, order: ['X', 'Slot', 'Z', 'TE', 'RB'] },
+  // Post-Wheel: X's post pulls the corner and safety inside, and the Slot wheels up the sideline behind
+  // the flat defender. Wheel first, then the post; the backside dig and drag underneath.
+  'Post-Wheel': { routes: { X: 'post', Slot: 'wheel', Z: 'dig', TE: 'drag', RB: 'checkdown' }, order: ['Slot', 'X', 'Z', 'TE', 'RB'] },
+  // Post-Dig (Mills): X's post and the Slot's dig under it put the deep middle defender in a bind: if he
+  // comes up on the dig, the post is behind him; if he stays deep, the dig is open. Backside curl and drag.
+  'Post-Dig': { routes: { X: 'post', Slot: 'dig', Z: 'curl', TE: 'drag', RB: 'checkdown' }, order: ['X', 'Slot', 'Z', 'TE', 'RB'] },
 };
 // All 12 Game Situations coverages. "back" places the seven players behind the line, in yards;
 // "plan" gives each one a job and is told whether the running back runs a route or blocks.
@@ -1045,7 +1056,7 @@ function playbookX(px) {
 // the one his route name describes (see namedRoute), so a play never loses a receiver to a missing path.
 const isBlocker = (r) => r.assignment === 'block' || /^(B|BLOCK)$/i.test(String(r.c || '')) || /pass pro|block/i.test(String(r.n || ''));
 // Route shapes for route names, including common names the Playbook menus do not list.
-const NAME_TO_SHAPE = [[/\b(go|fly|streak|vertical|clear|fade|9)\b/, 'go'], [/seam/, 'seam'], [/post/, 'post'], [/corner|flag/, 'corner'],
+const NAME_TO_SHAPE = [[/wheel/, 'wheel'], [/\b(go|fly|streak|vertical|clear|fade|9)\b/, 'go'], [/seam/, 'seam'], [/post/, 'post'], [/corner|flag/, 'corner'],
   [/comeback/, 'comeback'], [/sail|deep out/, 'sail'], [/shallow/, 'shallow'], [/drag/, 'drag'], [/cross|over/, 'cross'], [/china/, 'china'],
   [/dig|square in|\bin\b/, 'dig'], [/slant/, 'slant'], [/out/, 'out'], [/curl|hook/, 'curl'], [/hitch|stop/, 'hitch'], [/stick|whip/, 'stick'],
   [/sit/, 'sit'], [/flat|screen|bubble|arrow/, 'flat']];
