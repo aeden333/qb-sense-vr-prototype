@@ -937,19 +937,25 @@ const CONCEPTS = {
 // [across, depth] in yards from the ball: the widest man on each side is on the line, the others a
 // step off it. Splits as teams use them: #1 outside the numbers, #2 about six yards inside him, #3 a
 // flexed tight end about eight yards from the ball; in quads the fourth man is in a tight slot just
-// outside the tackle. Quads and empty send the back out, so only the line blocks.
+// outside the tackle. Quads and empty send the back out, so only the line blocks. Bunch is three
+// receivers in a tight triangle about ten yards from the ball: the point man (#2, the Slot) on the line
+// and the outside (#1, X) and inside (#3, the tight end) men a step behind him, two yards either side.
 const FORMATIONS = {
   '2x2': { name: '2x2', align: { X: [-19, -0.5], Slot: [-11, -1.4], TE: [4.9, -0.6], Z: [19, -1.4], RB: [1.8, -5] } },
   trips: { name: 'Trips', align: { X: [-19, -0.5], Slot: [-13, -1.4], TE: [-8, -1.4], Z: [19, -0.5], RB: [1.8, -5] } },
   quads: { name: 'Quads', align: { X: [-20, -0.5], Slot: [-15.5, -1.4], TE: [-11, -1.4], RB: [-6.5, -1.4], Z: [19, -0.5] } },
   empty: { name: 'Empty', align: { X: [-19, -0.5], Slot: [-13, -1.4], TE: [-8, -1.4], RB: [10, -1.4], Z: [19, -0.5] } },
+  bunch: { name: 'Bunch', align: { X: [-12.5, -1.4], Slot: [-10.5, -0.5], TE: [-8.5, -1.4], Z: [19, -0.5], RB: [1.8, -5] } },
 };
 // How often each formation comes up (among the ones a concept is run from).
-const FORMATION_WEIGHT = { '2x2': 4, trips: 4, empty: 2, quads: 1.5 };
+const FORMATION_WEIGHT = { '2x2': 4, trips: 4, bunch: 2.5, empty: 2, quads: 1.5 };
 // The other formations each concept is run from, with its routes from there (2x2 is the concept as
 // listed above). Only real-life fits: quads for the concepts built to flood or stretch one side
-// (Flood, Four Verticals, Spacing, Stick), empty for the quick and spread concepts, and trips for all.
-// In trips, #1 is X, #2 the Slot, #3 the tight end and Z is alone on the backside.
+// (Flood, Four Verticals, Spacing, Stick), empty for the quick and spread concepts, bunch for the
+// concepts teams run from a tight triangle (Flood, Spacing, Stick, Smash, Y-Cross, Drive), whose
+// releases cross and rub defenders, and trips for all.
+// In trips, #1 is X, #2 the Slot, #3 the tight end and Z is alone on the backside. In bunch the same
+// numbering holds (X outside, the Slot at the point, the tight end inside).
 const LOOKS = {
   'Slant-Flat': {
     trips: { routes: { X: 'slant', Slot: 'flat', TE: 'stick', Z: 'comeback', RB: 'block' }, order: ['X', 'Slot', 'TE', 'Z'] },
@@ -959,7 +965,8 @@ const LOOKS = {
     empty: { routes: { X: 'slant', Slot: 'slant', TE: 'stick', RB: 'slant', Z: 'slant' }, order: ['X', 'Slot', 'TE', 'RB', 'Z'] } },
   Flood: {
     trips: { routes: { X: 'go', Slot: 'sail', TE: 'flat', Z: 'dig', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
-    quads: { routes: { X: 'go', Slot: 'sail', TE: 'flat', RB: 'stick', Z: 'dig' }, order: ['Slot', 'TE', 'RB', 'X', 'Z'] } },
+    quads: { routes: { X: 'go', Slot: 'sail', TE: 'flat', RB: 'stick', Z: 'dig' }, order: ['Slot', 'TE', 'RB', 'X', 'Z'] },
+    bunch: { routes: { X: 'flat', Slot: 'go', TE: 'sail', Z: 'dig', RB: 'checkdown' }, order: ['TE', 'X', 'Z', 'Slot', 'RB'] } },
   Levels: {
     trips: { routes: { X: 'dig', Slot: 'shallow in', TE: 'seam', Z: 'go', RB: 'checkdown' }, order: ['X', 'Slot', 'TE', 'Z', 'RB'] },
     empty: { routes: { X: 'dig', Slot: 'shallow in', TE: 'seam', RB: 'out', Z: 'go' }, order: ['X', 'Slot', 'TE', 'RB', 'Z'] } },
@@ -974,10 +981,12 @@ const LOOKS = {
   Spacing: {
     trips: { routes: { X: 'hitch', Slot: 'stick', TE: 'flat', Z: 'hitch', RB: 'angle' }, order: ['TE', 'Slot', 'X', 'Z', 'RB'] },
     quads: { routes: { X: 'hitch', Slot: 'sit', TE: 'stick', RB: 'flat', Z: 'hitch' }, order: ['RB', 'TE', 'Slot', 'X', 'Z'] },
-    empty: { routes: { X: 'hitch', Slot: 'stick', TE: 'flat', RB: 'stick', Z: 'hitch' }, order: ['TE', 'Slot', 'X', 'RB', 'Z'] } },
+    empty: { routes: { X: 'hitch', Slot: 'stick', TE: 'flat', RB: 'stick', Z: 'hitch' }, order: ['TE', 'Slot', 'X', 'RB', 'Z'] },
+    bunch: { routes: { X: 'hitch', Slot: 'sit', TE: 'flat', Z: 'hitch', RB: 'angle' }, order: ['TE', 'Slot', 'X', 'Z', 'RB'] } },
   Smash: {
     trips: { routes: { X: 'hitch', Slot: 'corner', TE: 'seam', Z: 'slant', RB: 'flat' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] },
-    empty: { routes: { X: 'hitch', Slot: 'corner', TE: 'seam', RB: 'corner', Z: 'hitch' }, order: ['Slot', 'X', 'RB', 'Z', 'TE'] } },
+    empty: { routes: { X: 'hitch', Slot: 'corner', TE: 'seam', RB: 'corner', Z: 'hitch' }, order: ['Slot', 'X', 'RB', 'Z', 'TE'] },
+    bunch: { routes: { X: 'hitch', Slot: 'corner', TE: 'seam', Z: 'slant', RB: 'flat' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] } },
   Dagger: {
     trips: { routes: { Slot: 'seam', X: 'dig', TE: 'shallow', Z: 'out', RB: 'checkdown' }, order: ['X', 'TE', 'Slot', 'Z', 'RB'] },
     empty: { routes: { Slot: 'seam', X: 'dig', TE: 'shallow', RB: 'out', Z: 'go' }, order: ['X', 'TE', 'Slot', 'RB', 'Z'] } },
@@ -987,10 +996,12 @@ const LOOKS = {
   Stick: {
     trips: { routes: { X: 'go', Slot: 'stick', TE: 'flat', Z: 'slant', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
     quads: { routes: { X: 'go', Slot: 'hitch', TE: 'stick', RB: 'flat', Z: 'slant' }, order: ['TE', 'RB', 'X', 'Slot', 'Z'] },
-    empty: { routes: { X: 'go', Slot: 'stick', TE: 'flat', RB: 'hitch', Z: 'slant' }, order: ['Slot', 'TE', 'Z', 'RB', 'X'] } },
+    empty: { routes: { X: 'go', Slot: 'stick', TE: 'flat', RB: 'hitch', Z: 'slant' }, order: ['Slot', 'TE', 'Z', 'RB', 'X'] },
+    bunch: { routes: { X: 'flat', Slot: 'go', TE: 'stick', Z: 'slant', RB: 'checkdown' }, order: ['TE', 'X', 'Z', 'Slot', 'RB'] } },
   // Y-Cross from trips: the tight end (#3) crosses away from the trips side under X's post.
   'Y-Cross': {
-    trips: { routes: { X: 'post', Slot: 'flat', TE: 'cross', Z: 'go', RB: 'checkdown' }, order: ['X', 'TE', 'Slot', 'RB', 'Z'] } },
+    trips: { routes: { X: 'post', Slot: 'flat', TE: 'cross', Z: 'go', RB: 'checkdown' }, order: ['X', 'TE', 'Slot', 'RB', 'Z'] },
+    bunch: { routes: { X: 'flat', Slot: 'post', TE: 'cross', Z: 'go', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'RB', 'Z'] } },
   China: {
     trips: { routes: { X: 'go', Slot: 'china', TE: 'stick', Z: 'out', RB: 'swing' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] } },
   'Shallow Cross': {
@@ -999,7 +1010,8 @@ const LOOKS = {
   // Drive from trips: X clears, the tight end (#3) runs the shallow and the Slot the dig over it.
   Drive: {
     trips: { routes: { X: 'go', Slot: 'dig', TE: 'shallow', Z: 'post', RB: 'checkdown' }, order: ['TE', 'Slot', 'Z', 'X', 'RB'] },
-    empty: { routes: { X: 'go', Slot: 'dig', TE: 'shallow', RB: 'flat', Z: 'post' }, order: ['TE', 'Slot', 'Z', 'RB', 'X'] } },
+    empty: { routes: { X: 'go', Slot: 'dig', TE: 'shallow', RB: 'flat', Z: 'post' }, order: ['TE', 'Slot', 'Z', 'RB', 'X'] },
+    bunch: { routes: { X: 'go', Slot: 'dig', TE: 'shallow', Z: 'post', RB: 'checkdown' }, order: ['TE', 'Slot', 'Z', 'X', 'RB'] } },
   'Post-Wheel': {
     trips: { routes: { X: 'post', Slot: 'wheel', TE: 'sit', Z: 'dig', RB: 'checkdown' }, order: ['Slot', 'X', 'Z', 'TE', 'RB'] } },
   'Post-Dig': {
