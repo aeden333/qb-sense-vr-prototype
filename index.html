@@ -149,6 +149,44 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .hm-drill .btn{padding:10px 14px;text-decoration:none;align-self:flex-start}
 @media(max-width:900px){.hm-hero{grid-template-columns:1fr}#home .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.hm-hero{padding:24px 18px}.hm-week svg{width:84px;height:84px}#home .stat-card{padding:14px}#home .stat{font-size:26px}}
+/* Replays tab (renderReplays in this file) */
+.rp-hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between}
+.rp-hero .rs-main{flex:1 1 320px}
+.rp-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.rp-stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px 14px;min-width:96px}
+.rp-stat b{display:block;font-size:22px;font-weight:900;color:#fff;line-height:1.1}
+.rp-stat span{display:block;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#94A3B8;margin-top:3px}
+.rp-latest{position:relative;z-index:1;display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--navy);text-decoration:none;border-radius:14px;padding:12px 18px;font-weight:900;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.rp-latest i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--green);color:#fff;font-style:normal;font-size:13px}
+.rp-latest small{display:block;font-size:11px;color:var(--muted);font-weight:700;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-latest:hover{background:#F0FDF4}
+.rp-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--muted);font-weight:700;margin:0 0 12px}
+.rp-legend span{display:inline-flex;align-items:center;gap:5px}
+.rp-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.rp-list{display:grid;gap:14px}
+.rp-drill{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.rp-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rp-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#0A1628,#14532D);color:#fff;font-weight:900;font-size:12px;flex:none}
+.rp-head h3{margin:0;font-size:15px;color:var(--navy)}
+.rp-head p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.rp-score{margin-left:auto;text-align:right}
+.rp-score b{display:block;font-size:20px;font-weight:900;color:var(--navy);line-height:1}
+.rp-score span{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rp-strip{display:flex;gap:3px;margin:12px 0;height:8px}
+.rp-strip i{flex:1;border-radius:3px}
+.rp-reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.rp-rep{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;text-decoration:none;color:inherit;background:#F8FAFC;border-left-width:4px;transition:transform .12s,box-shadow .12s,background .12s}
+.rp-rep:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(10,22,40,.08);background:#fff}
+.rp-rep .rp-play{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;flex:none}
+.rp-rep:hover .rp-play{background:var(--green)}
+.rp-rep div{min-width:0}
+.rp-rep b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12.5px;line-height:1.3;color:var(--navy);overflow:hidden}
+.rp-rep small{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-more{margin-top:10px;background:none;border:1px solid var(--border);border-radius:99px;padding:7px 14px;font:inherit;font-size:12px;font-weight:800;color:var(--navy);cursor:pointer}
+.rp-more:hover{border-color:var(--green);color:var(--green)}
+.rp-empty{text-align:center;padding:28px 20px;color:var(--muted)}
+.rp-empty b{display:block;color:var(--navy);font-size:16px;margin-bottom:6px}
+@media(max-width:640px){.rs-hero.rp-hero{flex-direction:column;align-items:stretch}.rp-stat{flex:1;min-width:0;padding:8px 10px}.rp-stat b{font-size:18px}.rp-latest{width:100%}.rp-score{margin-left:0;text-align:left;width:100%;display:flex;align-items:baseline;gap:6px}.rp-reps{grid-template-columns:1fr}}
 /* Results tab (results-feed.js, clip-review.js, progress-metrics.js) */
 .rs-hero{background:linear-gradient(135deg,#0A1628 0%,#12305A 60%,#14532D 100%);color:#fff;border-radius:16px;padding:22px 24px;margin-bottom:14px;display:flex;gap:20px;align-items:center;position:relative;overflow:hidden}
 .rs-hero:after{content:"";position:absolute;right:-70px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.18),transparent 70%);pointer-events:none}
@@ -604,9 +642,8 @@ if(location.hash==='#login'){showLoginTab();}
 </section>
 
 <section id="replays" class="page">
-<div class="card"><h2>Replays</h2><p>Your last 10 drills in 3D (Read &amp; Throw, Two-Minute Drill, Red-Zone Decisions and Game Situations). Pick a rep from a drill's list to watch it again from the snap. Replays are kept in this browser on this device.</p>
+<div class="rs-hero rp-hero" id="replayHero"><div class="rs-main"><div class="rs-kicker">Film room</div><h2>Replays</h2><p>Your last 10 drills in 3D (Read &amp; Throw, Two-Minute Drill, Red-Zone Decisions and Game Situations). Pick any rep to watch it again from the snap. Replays are kept in this browser on this device.</p></div></div>
 <div id="replayList"><p>Loading…</p></div>
-</div>
 </section>
 
 <section id="pricing" class="page">
@@ -836,57 +873,73 @@ function go(page){
   if(page==='replays'){renderReplays();}
 }
 // The Replays tab: the account's last 10 3D drills saved in this browser (replays.js), newest first.
-// Each drill is one card with a dropdown of its reps and a Watch button for the picked rep.
+// Each drill is one card with a strip of how each rep went and a tile per rep that opens it.
 function renderReplays(){
-  const box=document.getElementById('replayList');
+  const box=document.getElementById('replayList'),hero=document.getElementById('replayHero');
   if(!box)return;
-  const empty=(text)=>{box.textContent='';const p=document.createElement('p');p.textContent=text;box.append(p);};
+  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+  const heroExtras=()=>{if(hero)hero.querySelectorAll('.rp-stats,.rp-latest').forEach(e=>e.remove());};
+  const empty=(title,text)=>{heroExtras();box.textContent='';const card=el('div','rs-card rp-empty');card.append(el('b',null,title),el('span',null,text));box.append(card);};
   // Opened straight to #replays, this runs before replays.js has loaded: try again once the page has.
-  if(!window.QBReplays){if(document.readyState!=='complete'){addEventListener('load',renderReplays,{once:true});return;}empty('Replays are not available in this browser.');return;}
+  if(!window.QBReplays){if(document.readyState!=='complete'){addEventListener('load',renderReplays,{once:true});return;}empty('Replays are not available','This browser cannot store replays.');return;}
+  // How each rep went: its colour and the short name in the legend.
+  const GRADES={good:['#16A34A','Good read'],acceptable:['#F59E0B','OK read'],nocatch:['#0EA5E9','Right read, no catch'],bad:['#DC2626','Bad read'],sack:['#7F1D1D','Sack']};
+  const color=r=>(GRADES[r.grade]||['#94A3B8'])[0];
+  const watchUrl=r=>'read-throw.html?replay='+encodeURIComponent(r.id);
+  const SHOW=6;
   QBReplays.drills().then(drills=>{
-    if(!drills.length){empty('No replays yet. Finish a rep in a 3D drill and it shows up here.');return;}
+    if(!drills.length){empty('No replays yet','Finish a rep in a 3D drill and it shows up here, ready to watch again.');return;}
     box.textContent='';
-    const list=document.createElement('div');
-    list.style.cssText='display:grid;gap:10px;margin-top:12px';
+    // Banner: totals and the newest rep.
+    const reps=drills.reduce((n,d)=>n+d.reps.length,0),good=drills.reduce((n,d)=>n+d.reps.filter(r=>r.grade==='good').length,0);
+    heroExtras();
+    if(hero){
+      const stats=el('div','rp-stats');
+      [[drills.length,drills.length===1?'Drill':'Drills'],[reps,reps===1?'Rep':'Reps'],[Math.round(good/reps*100)+'%','Good reads']].forEach(([v,l])=>{const s=el('div','rp-stat');s.append(el('b',null,String(v)),el('span',null,l));stats.append(s);});
+      hero.querySelector('.rs-main').append(stats);
+      const newest=drills[0].reps[drills[0].reps.length-1];
+      const a=el('a','rp-latest');a.href=watchUrl(newest);
+      const txt=el('span');txt.append('Watch your latest rep',el('small',null,newest.name));
+      a.append(el('i',null,'▶'),txt);hero.append(a);
+    }
+    const legend=el('div','rp-legend');
+    Object.values(GRADES).forEach(([c,l])=>{const s=el('span');const i=el('i');i.style.background=c;s.append(i,l);legend.append(s);});
+    box.append(legend);
+    const list=el('div','rp-list');
     for(const d of drills){
-      const row=document.createElement('div');
-      row.className='replay-drill';
-      row.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border:1px solid var(--border,#E2E8F0);border-radius:10px;background:#fff';
-      const info=document.createElement('div');
-      info.style.cssText='flex:1 1 240px;min-width:0';
-      const name=document.createElement('div');
-      name.style.cssText='font-weight:800;color:#0A1628';
-      name.textContent=d.drill;
-      const meta=document.createElement('div');
-      meta.style.cssText='font-size:13px;color:#5B6B7C;margin-top:2px';
-      const when=new Date(d.started).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-      const good=d.reps.filter(r=>r.grade==='good').length;
-      meta.textContent=`${when} · ${d.reps.length} ${d.reps.length===1?'rep':'reps'} · ${good} good ${good===1?'read':'reads'}`;
-      // The reps of the drill in the order they were played.
-      const pick=document.createElement('select');
-      pick.setAttribute('aria-label','Rep to watch');
-      pick.style.cssText='display:block;width:100%;max-width:520px;margin-top:8px;padding:8px 10px;border:1px solid var(--border,#E2E8F0);border-radius:8px;font:inherit;font-size:14px;background:#fff;color:#0A1628';
-      d.reps.forEach((r,i)=>{
+      const card=el('div','rp-drill replay-drill');
+      const head=el('div','rp-head');
+      const initials=d.drill.replace(/\(.*\)/,'').split(/[\s&-]+/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const info=el('div');
+      const when=new Date(d.started).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+      info.append(el('h3',null,d.drill),el('p',null,`${when} · ${d.reps.length} ${d.reps.length===1?'rep':'reps'}`));
+      const g=d.reps.filter(r=>r.grade==='good').length;
+      const score=el('div','rp-score');score.append(el('b',null,`${g}/${d.reps.length}`),el('span',null,' good reads'));
+      head.append(el('div','rp-icon',initials||'3D'),info,score);
+      // One segment per rep, in the order they were played.
+      const strip=el('div','rp-strip');strip.setAttribute('aria-hidden','true');
+      d.reps.forEach(r=>{const i=el('i');i.style.background=color(r);i.title=r.title;strip.append(i);});
+      const grid=el('div','rp-reps');
+      const tile=(r,i)=>{
         // "Sack · Sacked" says it twice: the outcome is only added when the grade does not already say it.
-        const same=r.title.toLowerCase().includes(String(r.outcome).toLowerCase().slice(0,4));
-        const option=document.createElement('option');
-        option.value=r.id;
-        option.textContent=`Rep ${i+1}: ${r.name} — ${same?r.title:`${r.title} · ${r.outcome}`}`;
-        pick.append(option);
-      });
-      info.append(name,meta,pick);
-      const watch=document.createElement('a');
-      watch.className='btn primary';
-      watch.style.cssText='padding:10px 14px;text-decoration:none';
-      const aim=()=>{watch.href='read-throw.html?replay='+encodeURIComponent(pick.value);};
-      pick.addEventListener('change',aim);
-      aim();
-      watch.textContent='Watch';
-      row.append(info,watch);
-      list.append(row);
+        const same=String(r.title||'').toLowerCase().includes(String(r.outcome).toLowerCase().slice(0,4));
+        const a=el('a','rp-rep');a.href=watchUrl(r);a.style.borderLeftColor=color(r);
+        a.title=`Watch rep ${i+1}: ${r.name}`;
+        const t=el('div');t.append(el('b',null,`Rep ${i+1} · ${r.name}`),el('small',null,same?r.title:`${r.title} · ${r.outcome}`));
+        a.append(el('span','rp-play','▶'),t);
+        return a;
+      };
+      d.reps.forEach((r,i)=>{if(i<SHOW)grid.append(tile(r,i));});
+      card.append(head,strip,grid);
+      if(d.reps.length>SHOW){
+        const more=el('button','rp-more',`Show all ${d.reps.length} reps`);more.type='button';
+        more.addEventListener('click',()=>{d.reps.forEach((r,i)=>{if(i>=SHOW)grid.append(tile(r,i));});more.remove();});
+        card.append(more);
+      }
+      list.append(card);
     }
     box.append(list);
-  }).catch(()=>empty('Replays could not be loaded in this browser.'));
+  }).catch(()=>empty('Replays could not be loaded','Try reloading the page.'));
 }
 document.querySelectorAll('#mainNav button').forEach(button=>{
   button.addEventListener('click',()=>go(button.dataset.page));
