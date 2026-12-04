@@ -100,6 +100,8 @@ select=document.createElement('select');select.id='coverageChoice';
 ['Random'].concat(ALLCOV).forEach(function(name){var o=document.createElement('option');o.value=name==='Random'?'rand':name;o.textContent=name;select.appendChild(o)});
 label.appendChild(select);coach.insertBefore(label,coach.firstChild);
 }
+// The 3D view plays the situational call unless the Defense menu names a coverage: then it plays that one.
+if(typeof to3d==='function'){var originalTo3d=to3d;to3d=function(m){if(m&&m.type==='setup'&&select&&looks[select.value])m.coverage=select.value;return originalTo3d(m)}}
 var originalNext=nextPlay,originalOpen=openP;
 openP=function(i){
 if(st._coveragePrepared!==st.play){
