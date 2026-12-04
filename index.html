@@ -270,6 +270,41 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .dr-me .rs-good,.dr-me .rs-ok,.dr-me .rs-low{border-radius:99px;padding:2px 8px;font-size:11.5px}
 .dr-body .btn{padding:11px 14px;text-decoration:none;text-align:center}
 @media(max-width:640px){.dr-hero{flex-direction:column;align-items:stretch}.dr-hero .rs-main{flex:none}.dr-grid{grid-template-columns:1fr}.dr-top{height:80px}.dr-icon{font-size:46px}}
+/* Players tab (renderPlayers in this file; team-stats.js styles the Team stats card) */
+.pl-hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between}
+.pl-hero .rs-main{flex:1 1 320px}
+.pl-add{border:0;cursor:pointer;font-family:inherit;text-align:left}
+.pl-add i{font-size:20px}
+.pl-fold summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer}
+.pl-fold summary::-webkit-details-marker{display:none}
+.pl-fold-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#F0FDF4;font-size:20px;flex:none}
+.pl-fold-title{font-weight:900;font-size:16px;color:var(--navy);flex:1;min-width:0}
+.pl-fold-title small{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:2px}
+.pl-chev{color:var(--muted);font-size:14px;transition:transform .2s}
+.pl-fold[open] .pl-chev{transform:rotate(180deg)}
+.pl-fold[open] summary{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+.pl-panel{margin-bottom:16px}
+.pl-panel h3,.pl-list-title{font-size:14px;color:var(--navy);margin:0 0 10px}
+.pl-session{border:2px solid #A7F3D0;border-radius:14px;padding:14px;background:#F0FDF4}
+.pl-btns{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+.pl-list{display:grid;gap:12px;margin-bottom:16px}
+#players .pl-player{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:start;border-radius:14px;padding:16px;margin:0;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.pl-avatar{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#0A1628,#14532D);color:#fff;font-weight:900;font-size:16px}
+.pl-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pl-name h4{margin:0;font-size:16px;color:var(--navy)}
+.pl-score{font-size:11.5px;font-weight:800;border-radius:99px;padding:3px 9px}
+.pl-info .rs-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.pl-info .rs-note{margin:8px 0 0}
+.pl-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.pl-stat{background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:8px 10px;min-width:0}
+.pl-stat span{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-stat b{display:block;font-size:15px;color:var(--navy);margin-top:2px;white-space:nowrap}
+.pl-bar{height:6px;border-radius:99px;background:#E2E8F0;overflow:hidden;margin-top:12px}
+.pl-bar span{display:block;height:100%;border-radius:99px}
+.pl-actions{display:flex;flex-direction:column;gap:8px}
+.pl-actions .btn{padding:9px 14px;white-space:nowrap}
+@media(max-width:900px){.pl-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.rs-hero.pl-hero{flex-direction:column;align-items:stretch}.pl-hero .rs-main{flex:none}.pl-hero .rp-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pl-add{width:100%}#players .pl-player{grid-template-columns:40px minmax(0,1fr)}.pl-avatar{width:40px;height:40px;font-size:14px}.pl-actions{grid-column:1/-1;flex-direction:row}.pl-actions .btn{flex:1}.pl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script src="analytics.js" defer></script>
 
@@ -611,36 +646,37 @@ if(location.hash==='#login'){showLoginTab();}
 </section>
 
 <section id="players" class="page">
+<div class="rs-hero pl-hero" id="playersHero"><div class="rs-main"><div class="rs-kicker">Team room</div><h2>Your players</h2><p>Coaches: pick a player in Team stats to see their drill results, or add a player by email. You can also track players without an account on this device.</p><div class="rp-stats" id="playerStats"></div></div><button type="button" class="rp-latest pl-add" onclick="openLocalPlayers()"><i aria-hidden="true">+</i><span>Track a player on this device<small>For players without an account</small></span></button></div>
 <!-- Players without an account, kept on this device only (the drills' "player" menu saves to them).
      Team players with accounts are in the Team stats card above (team-stats.js). Folded by default. -->
-<details class="card" id="localPlayers">
-<summary style="cursor:pointer;font-weight:800;font-size:16px">Players without an account (this device only)</summary>
-<p>For players who don't have a QB Sense account: track them on this device. Add them here, pick them in a drill's player menu, and keep coach notes. They're saved in this browser only and don't get the team's package. To give a player their own account and the team's package, use <b>Add a player</b> in Team stats instead.</p>
-<div class="stats" id="playerStats"></div>
-<div class="card">
-<h2>Add a player to this device</h2>
+<details class="rs-card pl-fold" id="localPlayers">
+<summary><span class="pl-fold-icon" aria-hidden="true">📋</span><span class="pl-fold-title">Players without an account<small>Saved on this device only</small></span><span class="rs-count" id="localPlayerCount">0 players</span><span class="pl-chev" aria-hidden="true">▾</span></summary>
+<p class="rs-sub">Track players who don't have a QB Sense account: add them here, pick them in a drill's player menu, and keep coach notes. They're saved in this browser only and don't get the team's package. To give a player their own account and the team's package, use <b>Add a player</b> in Team stats instead.</p>
+<div class="pl-panel">
+<h3>Add a player to this device</h3>
+<div class="rs-form">
 <div class="field"><label for="playerName">Player name</label><input id="playerName" placeholder="Example: Jordan Smith"></div>
 <div class="field"><label for="playerEmail">Player email</label><input id="playerEmail" placeholder="Example: jordan@example.com"></div>
 <div class="field"><label for="playerPosition">Position</label><select id="playerPosition">
 <option>Quarterback</option>
 </select></div>
 <div class="field"><label for="playerNotes">Coach notes</label><input id="playerNotes" placeholder="Example: Working on pocket presence and blitz recognition"></div>
-<button class="btn primary" onclick="addPlayer()">Add to this device</button>
+<button class="btn primary" onclick="addPlayer()">+ Add to this device</button>
 </div>
-<div class="card">
-<h2>Players on this device</h2>
-<div id="playerList"></div>
 </div>
-<div class="card" id="sessionCard" style="display:none">
-<h2 id="sessionPlayerName">Log training session</h2>
-<div class="field"><label for="sessionDrill">Drill</label><input id="sessionDrill" placeholder="Example: Blitz Recognition"></div>
+<h3 class="pl-list-title">Players on this device</h3>
+<div id="playerList" class="pl-list"></div>
+<div class="pl-panel pl-session" id="sessionCard" style="display:none">
+<h3 id="sessionPlayerName">Log training session</h3>
+<div class="rs-form">
+<div class="field wide"><label for="sessionDrill">Drill</label><input id="sessionDrill" placeholder="Example: Blitz Recognition"></div>
 <div class="field"><label for="sessionScore">Overall score (0-100)</label><input type="number" id="sessionScore" min="0" max="100" placeholder="Example: 85"></div>
 <div class="field"><label for="sessionDecisionTime">Decision time (seconds)</label><input type="number" id="sessionDecisionTime" step="0.1" min="0" placeholder="Example: 1.8"></div>
 <div class="field"><label for="sessionAccuracy">Throw accuracy (%)</label><input type="number" id="sessionAccuracy" min="0" max="100" placeholder="Example: 82"></div>
 <div class="field"><label for="sessionPressure">Pressure response (%)</label><input type="number" id="sessionPressure" min="0" max="100" placeholder="Example: 78"></div>
-<div class="field"><label for="sessionNotes">Coach notes</label><input id="sessionNotes" placeholder="Example: Great pocket movement; needs faster second read"></div>
-<button class="btn primary" onclick="logSession()">Save session</button>
-<button class="btn ghost" onclick="closeSessionForm()" style="color:var(--navy);border-color:var(--border)">Close</button>
+<div class="field wide"><label for="sessionNotes">Coach notes</label><input id="sessionNotes" placeholder="Example: Great pocket movement; needs faster second read"></div>
+<div class="pl-btns"><button class="btn primary" onclick="logSession()">Save session</button><button class="btn ghost" onclick="closeSessionForm()" style="color:var(--navy);border-color:var(--border)">Close</button></div>
+</div>
 </div>
 </details>
 </section>
@@ -1273,10 +1309,21 @@ function average(values){
  const valid=values.filter(value=>typeof value==='number' && !isNaN(value));
  return valid.length?valid.reduce((total,value)=>total+value,0)/valid.length:0;
 }
+function plEsc(value){return String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function plInitials(name){return String(name||'?').split(/\s+/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';}
+function plScoreClass(value){return value>=80?'rs-good':value>=60?'rs-ok':'rs-low';}
+function openLocalPlayers(){
+ const fold=document.getElementById('localPlayers');
+ if(!fold)return;
+ fold.open=true;
+ fold.scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>{const box=document.getElementById('playerName');if(box)box.focus({preventScroll:true});},350);
+}
 async function renderPlayers(){
  const list=document.getElementById('playerList');
  const stats=document.getElementById('playerStats');
- list.innerHTML='<div class="player-item"><span>Loading players…</span></div>';
+ const count=document.getElementById('localPlayerCount');
+ list.innerHTML='<div class="rs-empty">Loading players…</div>';
  try{
    playersCache=await getCoachPlayers();
    sessionsCache=await getCoachSessions();
@@ -1285,23 +1332,33 @@ async function renderPlayers(){
    const averageScore=average(sessionsCache.map(session=>session.score));
    const weekAgo=Date.now()-(7*24*60*60*1000);
    const sessionsThisWeek=sessionsCache.filter(session=>new Date(session.date).getTime()>=weekAgo).length;
-   stats.innerHTML='<div class="stat-card"><div class="stat-top"><div><div class="label">Players</div><div class="stat">'+playersCache.length+'</div></div><div class="icon blue">PL</div></div></div><div class="stat-card"><div class="stat-top"><div><div class="label">Training sessions</div><div class="stat">'+totalSessions+'</div></div><div class="icon green">TS</div></div></div><div class="stat-card"><div class="stat-top"><div><div class="label">Average score</div><div class="stat">'+(totalSessions?Math.round(averageScore):'—')+'</div></div><div class="icon purple">AS</div></div><div class="bar"><span style="width:'+(totalSessions?Math.round(averageScore):0)+'%"></span></div></div><div class="stat-card"><div class="stat-top"><div><div class="label">Sessions this week</div><div class="stat">'+sessionsThisWeek+'</div></div><div class="icon orange">SW</div></div></div>';
+   stats.innerHTML='<div class="rp-stat"><b>'+playersCache.length+'</b><span>Device players</span></div><div class="rp-stat"><b>'+totalSessions+'</b><span>Sessions</span></div><div class="rp-stat"><b>'+(totalSessions?Math.round(averageScore):'—')+'</b><span>Avg score</span></div><div class="rp-stat"><b>'+sessionsThisWeek+'</b><span>Last 7 days</span></div>';
+   if(count)count.textContent=playersCache.length+' player'+(playersCache.length===1?'':'s');
    if(!playersCache.length){
-     list.innerHTML='<div class="player-item"><span>No players added yet.</span></div>';
+     list.innerHTML='<div class="rs-empty">No players on this device yet. Add one above to log their sessions and keep coach notes.</div>';
      return;
    }
    list.innerHTML=playersCache.map(player=>{
      const sessions=sessionsCache.filter(session=>session.playerId===player.id);
      const playerAverage=average(sessions.map(session=>session.score));
      const lastSession=sessions.sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
-     const lastTrained=lastSession?new Date(lastSession.date).toLocaleDateString():'No sessions yet';
+     const lastTrained=lastSession?new Date(lastSession.date).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'Not yet';
      const decisionTime=average(sessions.map(session=>session.decisionTime));
      const accuracy=average(sessions.map(session=>session.accuracy));
      const pressure=average(sessions.map(session=>session.pressureResponse));
-     return '<div class="player-item"><div><b>'+player.name+'</b><br><small>'+player.position+(player.email?' • '+player.email:'')+'</small><br><small>Sessions: '+sessions.length+' • Avg score: '+(sessions.length?Math.round(playerAverage):'—')+' • Last trained: '+lastTrained+'</small><br><small>Decision time: '+(sessions.length?decisionTime.toFixed(1)+'s':'—')+' • Accuracy: '+(sessions.length?Math.round(accuracy)+'%':'—')+' • Pressure response: '+(sessions.length?Math.round(pressure)+'%':'—')+'</small>'+(player.notes?'<br><small>Notes: '+player.notes+'</small>':'')+'</div><div class="player-actions"><button class="btn ghost" style="color:var(--navy);border-color:var(--border)" onclick=\'startSessionForm("'+player.id+'")\'>Log session</button><button class="btn ghost" style="color:var(--navy);border-color:var(--border)" onclick=\'deletePlayer("'+player.id+'")\'>Delete</button></div></div><div class="bar" style="margin:-4px 0 14px"><span style="width:'+(sessions.length?Math.round(playerAverage):0)+'%"></span></div>';
+     const has=sessions.length>0,avg=Math.round(playerAverage);
+     const chips=[player.position,player.email].filter(Boolean).map(t=>'<span class="rs-chip">'+plEsc(t)+'</span>').join('');
+     const stat=(label,value)=>'<div class="pl-stat"><span>'+label+'</span><b>'+value+'</b></div>';
+     return '<div class="player-item pl-player"><div class="pl-avatar" aria-hidden="true">'+plEsc(plInitials(player.name))+'</div>'+
+       '<div class="pl-info"><div class="pl-name"><h4>'+plEsc(player.name)+'</h4>'+(has?'<span class="pl-score '+plScoreClass(avg)+'">'+avg+' avg</span>':'')+'</div>'+
+       (chips?'<div class="rs-chips">'+chips+'</div>':'')+
+       (player.notes?'<p class="rs-note">'+plEsc(player.notes)+'</p>':'')+
+       '<div class="pl-stats">'+stat('Sessions',sessions.length)+stat('Decision',has&&decisionTime?decisionTime.toFixed(1)+'s':'—')+stat('Accuracy',has&&accuracy?Math.round(accuracy)+'%':'—')+stat('Pressure',has&&pressure?Math.round(pressure)+'%':'—')+stat('Last trained',lastTrained)+'</div>'+
+       '<div class="pl-bar" role="progressbar" aria-label="Average score" aria-valuenow="'+(has?avg:0)+'"><span style="background:'+(avg>=80?'#16A34A':avg>=60?'#F59E0B':'#DC2626')+';width:'+(has?avg:0)+'%"></span></div></div>'+
+       '<div class="player-actions pl-actions"><button class="btn primary" onclick=\'startSessionForm("'+plEsc(player.id)+'")\'>Log session</button><button class="btn ghost" style="color:var(--navy);border-color:var(--border)" onclick=\'deletePlayer("'+plEsc(player.id)+'")\'>Delete</button></div></div>';
    }).join('');
  }catch(error){
-   list.innerHTML='<div class="player-item"><span>Could not load players.</span></div>';
+   list.innerHTML='<div class="rs-empty">Could not load players.</div>';
  }
 }
 function startSessionForm(playerId){

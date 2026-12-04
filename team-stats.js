@@ -47,15 +47,16 @@ function ago(d) {
 
 function sparkline(values) {
   if (values.length < 2) return el('span');
-  const w = 160, h = 34, min = Math.min(...values, 0), max = Math.max(...values, 100), span = max - min || 1;
-  const points = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - ((v - min) / span) * (h - 4) - 2}`).join(' ');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
-  svg.setAttribute('aria-label', 'Accuracy over the last sessions');
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  line.setAttribute('points', points); line.setAttribute('fill', 'none'); line.setAttribute('stroke', '#14532D'); line.setAttribute('stroke-width', '2');
-  svg.append(line);
-  return svg;
+  const w = 320, h = 64, min = Math.min(...values, 0), max = Math.max(...values, 100), span = max - min || 1;
+  const xy = values.map((v, i) => [4 + (i / (values.length - 1)) * (w - 8), h - 4 - ((v - min) / span) * (h - 8)]);
+  const line = xy.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+  const last = xy[xy.length - 1];
+  const wrap = document.createElement('div');
+  wrap.className = 'ts-spark';
+  wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Accuracy over the last sessions"><defs><linearGradient id="tsSpark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A34A" stop-opacity=".3"/><stop offset="1" stop-color="#16A34A" stop-opacity="0"/></linearGradient></defs>`
+    + `<path d="${line} L${last[0]} ${h} L${xy[0][0]} ${h} Z" fill="url(#tsSpark)"/><path d="${line}" fill="none" stroke="#14532D" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`
+    + `<span class="ts-dot" style="left:${(last[0] / w * 100).toFixed(1)}%;top:${(last[1] / h * 100).toFixed(1)}%"></span>`;
+  return wrap;
 }
 
 function tile(label, value, note) {
@@ -76,7 +77,7 @@ function statsView(results) {
     tile('Accuracy', recent.length ? `${Math.round(mean(recent))}%` : '–', change === null ? 'last 10 sessions' : `${change >= 0 ? '+' : ''}${change} pts vs the 10 before`),
     tile('Decision time', times.length ? `${mean(times.slice(0, 10)).toFixed(2)} s` : '–', 'average, last 10'),
     tile('Last trained', ago(results[0].date), fmtDate(results[0].date)));
-  const trend = el('div', { className: 'ts-trend' }, el('span', {}, 'Accuracy, oldest to newest: '), sparkline(results.slice(0, 15).map((r) => num(r.accuracy)).filter((v) => v !== null).reverse()));
+  const trend = el('div', { className: 'ts-trend' }, el('span', {}, 'Accuracy, oldest to newest'), sparkline(results.slice(0, 15).map((r) => num(r.accuracy)).filter((v) => v !== null).reverse()));
 
   // By drill: one line each.
   const byDrill = {};
@@ -85,14 +86,17 @@ function statsView(results) {
     el('thead', {}, el('tr', {}, ...['Drill', 'Sessions', 'Avg accuracy', 'Best', 'Avg time', 'Last'].map((h) => el('th', {}, h)))),
     el('tbody', {}, ...Object.entries(byDrill).sort((a, b) => b[1].length - a[1].length).map(([name, list]) => {
       const a = list.map((r) => num(r.accuracy)).filter((v) => v !== null), t = list.map((r) => num(r.avgTime)).filter((v) => v !== null && v > 0);
-      return el('tr', {}, el('td', {}, name), el('td', {}, list.length), el('td', {}, a.length ? `${Math.round(mean(a))}%` : '–'),
+      const avg = a.length ? Math.round(mean(a)) : null;
+      const accCell = avg === null ? '–' : el('span', { className: 'ts-acc' },
+        el('i', {}, el('b', { className: avg >= 80 ? 'good' : avg >= 60 ? 'ok' : 'low', style: `width:${Math.max(0, Math.min(100, avg))}%` })), `${avg}%`);
+      return el('tr', {}, el('td', {}, name), el('td', {}, list.length), el('td', {}, accCell),
         el('td', {}, a.length ? `${Math.max(...a)}%` : '–'), el('td', {}, t.length ? `${mean(t).toFixed(2)} s` : '–'), el('td', {}, fmtDate(list[0].date)));
     })));
   const recentList = el('ul', { className: 'ts-recent' }, ...results.slice(0, 8).map((r) => el('li', {},
     `${fmtDate(r.date)} · ${drillName(r)} · ${num(r.accuracy) === null ? '–' : `${num(r.accuracy)}%`} · ${reps(r)} reps`
     + (r.coverage && r.coverage !== 'Random' ? ` · ${r.coverage}` : '') + (num(r.avgTime) ? ` · ${num(r.avgTime).toFixed(2)} s` : ''))));
   return el('div', {}, tiles, trend,
-    el('details', { className: 'ts-more' }, el('summary', {}, 'By drill'), table),
+    el('details', { className: 'ts-more', open: true }, el('summary', {}, 'By drill'), el('div', { className: 'ts-scroll' }, table)),
     el('details', { className: 'ts-more' }, el('summary', {}, 'Recent sessions'), recentList));
 }
 
@@ -159,7 +163,7 @@ function inviteBox(teams, onChange) {
   return box;
 }
 
-const card = el('div', { id: 'teamStatsCard', className: 'card' });
+const card = el('div', { id: 'teamStatsCard', className: 'rs-card' });
 async function render() {
   const user = auth.currentUser;
   card.hidden = true;
@@ -184,8 +188,10 @@ async function render() {
     try { const r = await call({ action: 'playerStats', code, uid }); if (select.value === `${code}|${uid}`) view.replaceChildren(statsView(r.results || [])); }
     catch (error) { view.replaceChildren(el('p', { style: 'color:#B91C1C' }, error.message)); }
   });
-  card.replaceChildren(el('h2', {}, 'Team stats'),
-    el('div', { className: 'field' }, el('label', { htmlFor: 'teamStatsPlayer' }, 'Player'), select), view,
+  const total = teams.reduce((n, t) => n + t.members.length, 0);
+  card.replaceChildren(el('h3', {}, 'Team stats ', el('span', { className: 'rs-count' }, `${total} player${total === 1 ? '' : 's'}`)),
+    el('p', { className: 'rs-sub' }, 'Pick one of your players to see their drill results: sessions, accuracy, decision time and how they are trending.'),
+    el('div', { className: 'field ts-pick' }, el('label', { htmlFor: 'teamStatsPlayer' }, 'Player'), select), view,
     inviteBox(teams, () => render()));
   card.hidden = false;
 }
@@ -194,20 +200,45 @@ function start() {
   const players = document.getElementById('players');
   if (!players) return;
   document.head.append(el('style', { textContent: `
-#teamStatsCard .ts-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
-#teamStatsCard .ts-tile{border:1px solid var(--border,#E5E7EB);border-radius:8px;padding:10px 12px;background:#F8FAFC}
-#teamStatsCard .ts-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#64748B}
-#teamStatsCard .ts-value{font-size:24px;font-weight:900;color:var(--navy,#0A1628);margin-top:2px}
-#teamStatsCard .ts-note{font-size:12px;color:#64748B;margin-top:2px}
-#teamStatsCard .ts-trend{display:flex;align-items:center;gap:10px;font-size:13px;color:#475569;margin-bottom:8px}
-#teamStatsCard .ts-more{margin-top:8px}#teamStatsCard summary{cursor:pointer;font-weight:800}
-#teamStatsCard .ts-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
-#teamStatsCard .ts-table th,#teamStatsCard .ts-table td{text-align:left;padding:6px 8px;border-bottom:1px solid #F1F5F9}
-#teamStatsCard .ts-recent{padding-left:18px;font-size:13px}#teamStatsCard .ts-hint{color:#64748B}
-#teamStatsCard .ts-invite{margin-top:18px;padding-top:14px;border-top:1px solid #E5E7EB}#teamStatsCard .ts-recent li{margin:6px 0}
-#teamStatsCard .ts-recent .btn{padding:4px 10px;font-size:12px}` }));
+#teamStatsCard h3{display:flex;align-items:center;gap:8px;margin:0 0 4px}
+#teamStatsCard .ts-pick{max-width:420px;margin-bottom:6px}
+#teamStatsCard .ts-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+#teamStatsCard .ts-tile{background:#fff;border:1px solid var(--border,#E5E7EB);border-top:4px solid var(--green,#14532D);border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+#teamStatsCard .ts-tile:nth-child(2){border-top-color:#0EA5E9}#teamStatsCard .ts-tile:nth-child(3){border-top-color:#F59E0B}
+#teamStatsCard .ts-tile:nth-child(4){border-top-color:#8B5CF6}#teamStatsCard .ts-tile:nth-child(5){border-top-color:#0A1628}
+#teamStatsCard .ts-label{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#64748B}
+#teamStatsCard .ts-value{font-size:26px;font-weight:900;color:var(--navy,#0A1628);margin-top:4px;line-height:1.1}
+#teamStatsCard .ts-note{font-size:12px;color:#64748B;margin-top:4px;font-weight:600}
+#teamStatsCard .ts-trend{background:#F8FAFC;border:1px solid var(--border,#E5E7EB);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+#teamStatsCard .ts-trend>span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#64748B;margin-bottom:6px}
+#teamStatsCard .ts-spark{position:relative;height:64px}
+#teamStatsCard .ts-spark svg{display:block;width:100%;height:64px}
+#teamStatsCard .ts-dot{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#F59E0B;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#teamStatsCard .ts-more{margin-top:10px;border:1px solid var(--border,#E5E7EB);border-radius:14px;padding:12px 14px;background:#fff}
+#teamStatsCard summary{cursor:pointer;font-weight:800;color:var(--navy,#0A1628)}
+#teamStatsCard .ts-scroll{overflow-x:auto}
+#teamStatsCard .ts-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+#teamStatsCard .ts-table th{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748B;background:#F8FAFC}
+#teamStatsCard .ts-table th,#teamStatsCard .ts-table td{text-align:left;padding:8px 10px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+#teamStatsCard .ts-table td:first-child{font-weight:800;color:var(--navy,#0A1628)}
+#teamStatsCard .ts-table tbody tr:hover{background:#F8FAFC}
+#teamStatsCard .ts-acc{display:inline-flex;align-items:center;gap:8px;font-weight:800}
+#teamStatsCard .ts-acc i{display:inline-block;width:70px;height:6px;border-radius:99px;background:#E2E8F0;overflow:hidden}
+#teamStatsCard .ts-acc b{display:block;height:100%;border-radius:99px}
+#teamStatsCard .ts-acc .good{background:#16A34A}#teamStatsCard .ts-acc .ok{background:#F59E0B}#teamStatsCard .ts-acc .low{background:#DC2626}
+#teamStatsCard .ts-recent{list-style:none;padding:0;margin:10px 0 0;font-size:13px}
+#teamStatsCard .ts-recent li{margin:0;padding:8px 0;border-bottom:1px solid #F1F5F9;color:#334155}
+#teamStatsCard .ts-recent li:last-child{border-bottom:0}
+#teamStatsCard .ts-hint{color:#64748B}
+#teamStatsCard .ts-invite{margin-top:16px;padding:16px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0}
+#teamStatsCard .ts-invite h3{font-size:15px}
+#teamStatsCard .ts-invite .field{max-width:420px}
+#teamStatsCard .ts-invite .ts-more{background:#fff}
+#teamStatsCard .ts-recent .btn{padding:4px 10px;font-size:12px;color:var(--navy,#0A1628);border:1px solid var(--border,#E5E7EB);background:#fff}` }));
   card.hidden = true;
-  players.prepend(card);
+  // Under the Players banner when there is one.
+  const hero = document.getElementById('playersHero');
+  if (hero) hero.after(card); else players.prepend(card);
   onAuthStateChanged(auth, () => render());
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
