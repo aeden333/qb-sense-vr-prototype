@@ -565,7 +565,7 @@ const setSituation = (index) => setPlay(classicPlay(index));
 // Hides the coverage name when it was picked at random, so the player has to read it.
 let hideNumber = true;
 function refresh() {
-  if (sit) $('title').textContent = hideNumber ? `${sit.concept}: read the defense` : `${sit.concept} vs ${sit.coverage}`;
+  if (sit) $('title').textContent = hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`;
   $('view').classList.toggle('on', topView);
   $('labels').classList.toggle('on', showLabels);
   // The play diagram and the play card are only up before the snap.
@@ -931,6 +931,88 @@ const CONCEPTS = {
   // comes up on the dig, the post is behind him; if he stays deep, the dig is open. Backside curl and drag.
   'Post-Dig': { routes: { X: 'post', Slot: 'dig', Z: 'curl', TE: 'drag', RB: 'checkdown' }, order: ['X', 'Slot', 'Z', 'TE', 'RB'] },
 };
+// Formations, drawn with the strong side on the left (a play can be mirrored afterwards). Spots are
+// [across, depth] in yards from the ball: the widest man on each side is on the line, the others a
+// step off it. Splits as teams use them: #1 outside the numbers, #2 about six yards inside him, #3 a
+// flexed tight end about eight yards from the ball; in quads the fourth man is in a tight slot just
+// outside the tackle. Quads and empty send the back out, so only the line blocks.
+const FORMATIONS = {
+  '2x2': { name: '2x2', align: { X: [-19, -0.5], Slot: [-11, -1.4], TE: [4.9, -0.6], Z: [19, -1.4], RB: [1.8, -5] } },
+  trips: { name: 'Trips', align: { X: [-19, -0.5], Slot: [-13, -1.4], TE: [-8, -1.4], Z: [19, -0.5], RB: [1.8, -5] } },
+  quads: { name: 'Quads', align: { X: [-20, -0.5], Slot: [-15.5, -1.4], TE: [-11, -1.4], RB: [-6.5, -1.4], Z: [19, -0.5] } },
+  empty: { name: 'Empty', align: { X: [-19, -0.5], Slot: [-13, -1.4], TE: [-8, -1.4], RB: [10, -1.4], Z: [19, -0.5] } },
+};
+// How often each formation comes up (among the ones a concept is run from).
+const FORMATION_WEIGHT = { '2x2': 4, trips: 4, empty: 2, quads: 1.5 };
+// The other formations each concept is run from, with its routes from there (2x2 is the concept as
+// listed above). Only real-life fits: quads for the concepts built to flood or stretch one side
+// (Flood, Four Verticals, Spacing, Stick), empty for the quick and spread concepts, and trips for all.
+// In trips, #1 is X, #2 the Slot, #3 the tight end and Z is alone on the backside.
+const LOOKS = {
+  'Slant-Flat': {
+    trips: { routes: { X: 'slant', Slot: 'flat', TE: 'stick', Z: 'comeback', RB: 'block' }, order: ['X', 'Slot', 'TE', 'Z'] },
+    empty: { routes: { X: 'slant', Slot: 'flat', TE: 'seam', RB: 'flat', Z: 'slant' }, order: ['X', 'Slot', 'Z', 'RB', 'TE'] } },
+  Slants: {
+    trips: { routes: { X: 'slant', Slot: 'slant', TE: 'stick', Z: 'slant', RB: 'swing' }, order: ['X', 'Slot', 'TE', 'Z', 'RB'] },
+    empty: { routes: { X: 'slant', Slot: 'slant', TE: 'stick', RB: 'slant', Z: 'slant' }, order: ['X', 'Slot', 'TE', 'RB', 'Z'] } },
+  Flood: {
+    trips: { routes: { X: 'go', Slot: 'sail', TE: 'flat', Z: 'dig', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
+    quads: { routes: { X: 'go', Slot: 'sail', TE: 'flat', RB: 'stick', Z: 'dig' }, order: ['Slot', 'TE', 'RB', 'X', 'Z'] } },
+  Levels: {
+    trips: { routes: { X: 'dig', Slot: 'shallow in', TE: 'seam', Z: 'go', RB: 'checkdown' }, order: ['X', 'Slot', 'TE', 'Z', 'RB'] },
+    empty: { routes: { X: 'dig', Slot: 'shallow in', TE: 'seam', RB: 'out', Z: 'go' }, order: ['X', 'Slot', 'TE', 'RB', 'Z'] } },
+  // From trips and quads the inside man bends across the middle (a post) instead of a straight seam.
+  'Four Verticals': {
+    trips: { routes: { X: 'go', Slot: 'seam', TE: 'post', Z: 'go', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
+    quads: { routes: { X: 'go', Slot: 'seam', TE: 'post', RB: 'stick', Z: 'go' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
+    empty: { routes: { X: 'go', Slot: 'seam', TE: 'stick', RB: 'seam', Z: 'go' }, order: ['Slot', 'RB', 'X', 'Z', 'TE'] } },
+  Mesh: {
+    trips: { routes: { X: 'corner', Slot: 'drag', TE: 'sit', Z: 'shallow', RB: 'swing' }, order: ['X', 'TE', 'Slot', 'Z', 'RB'] },
+    empty: { routes: { X: 'corner', Slot: 'drag', TE: 'sit', RB: 'shallow', Z: 'corner' }, order: ['X', 'TE', 'Slot', 'RB', 'Z'] } },
+  Spacing: {
+    trips: { routes: { X: 'hitch', Slot: 'stick', TE: 'flat', Z: 'hitch', RB: 'angle' }, order: ['TE', 'Slot', 'X', 'Z', 'RB'] },
+    quads: { routes: { X: 'hitch', Slot: 'sit', TE: 'stick', RB: 'flat', Z: 'hitch' }, order: ['RB', 'TE', 'Slot', 'X', 'Z'] },
+    empty: { routes: { X: 'hitch', Slot: 'stick', TE: 'flat', RB: 'stick', Z: 'hitch' }, order: ['TE', 'Slot', 'X', 'RB', 'Z'] } },
+  Smash: {
+    trips: { routes: { X: 'hitch', Slot: 'corner', TE: 'seam', Z: 'slant', RB: 'flat' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] },
+    empty: { routes: { X: 'hitch', Slot: 'corner', TE: 'seam', RB: 'corner', Z: 'hitch' }, order: ['Slot', 'X', 'RB', 'Z', 'TE'] } },
+  Dagger: {
+    trips: { routes: { Slot: 'seam', X: 'dig', TE: 'shallow', Z: 'out', RB: 'checkdown' }, order: ['X', 'TE', 'Slot', 'Z', 'RB'] },
+    empty: { routes: { Slot: 'seam', X: 'dig', TE: 'shallow', RB: 'out', Z: 'go' }, order: ['X', 'TE', 'Slot', 'RB', 'Z'] } },
+  'Curl-Flat': {
+    trips: { routes: { X: 'curl', Slot: 'flat', TE: 'sit', Z: 'curl', RB: 'block' }, order: ['X', 'Slot', 'TE', 'Z'] },
+    empty: { routes: { X: 'curl', Slot: 'flat', TE: 'sit', RB: 'flat', Z: 'curl' }, order: ['X', 'Slot', 'Z', 'RB', 'TE'] } },
+  Stick: {
+    trips: { routes: { X: 'go', Slot: 'stick', TE: 'flat', Z: 'slant', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
+    quads: { routes: { X: 'go', Slot: 'hitch', TE: 'stick', RB: 'flat', Z: 'slant' }, order: ['TE', 'RB', 'X', 'Slot', 'Z'] },
+    empty: { routes: { X: 'go', Slot: 'stick', TE: 'flat', RB: 'hitch', Z: 'slant' }, order: ['Slot', 'TE', 'Z', 'RB', 'X'] } },
+  // Y-Cross from trips: the tight end (#3) crosses away from the trips side under X's post.
+  'Y-Cross': {
+    trips: { routes: { X: 'post', Slot: 'flat', TE: 'cross', Z: 'go', RB: 'checkdown' }, order: ['X', 'TE', 'Slot', 'RB', 'Z'] } },
+  China: {
+    trips: { routes: { X: 'go', Slot: 'china', TE: 'stick', Z: 'out', RB: 'swing' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] } },
+  'Shallow Cross': {
+    trips: { routes: { X: 'corner', Slot: 'shallow', TE: 'seam', Z: 'dig', RB: 'angle' }, order: ['Slot', 'Z', 'X', 'TE', 'RB'] },
+    empty: { routes: { X: 'corner', Slot: 'shallow', TE: 'seam', RB: 'sit', Z: 'dig' }, order: ['Slot', 'Z', 'RB', 'X', 'TE'] } },
+  // Drive from trips: X clears, the tight end (#3) runs the shallow and the Slot the dig over it.
+  Drive: {
+    trips: { routes: { X: 'go', Slot: 'dig', TE: 'shallow', Z: 'post', RB: 'checkdown' }, order: ['TE', 'Slot', 'Z', 'X', 'RB'] },
+    empty: { routes: { X: 'go', Slot: 'dig', TE: 'shallow', RB: 'flat', Z: 'post' }, order: ['TE', 'Slot', 'Z', 'RB', 'X'] } },
+  'Post-Wheel': {
+    trips: { routes: { X: 'post', Slot: 'wheel', TE: 'sit', Z: 'dig', RB: 'checkdown' }, order: ['Slot', 'X', 'Z', 'TE', 'RB'] } },
+  'Post-Dig': {
+    trips: { routes: { X: 'post', Slot: 'dig', TE: 'stick', Z: 'curl', RB: 'checkdown' }, order: ['X', 'Slot', 'Z', 'TE', 'RB'] } },
+};
+// The formation for a play: the one a drill page asks for, 2x2 when the page shows the concept in 2D
+// (options.side, drawn from 2x2), or one at random from those the concept is run from.
+function pickFormation(conceptName, options = {}) {
+  const looks = ['2x2', ...Object.keys(LOOKS[conceptName] || {})];
+  if (looks.includes(options.formation)) return options.formation;
+  if (options.side) return '2x2';
+  let r = Math.random() * looks.reduce((sum, k) => sum + FORMATION_WEIGHT[k], 0);
+  return looks.find((k) => (r -= FORMATION_WEIGHT[k]) < 0) || '2x2';
+}
+const lookName = (play) => (play && play.formation ? `${play.concept} (${FORMATIONS[play.formation].name})` : play ? play.concept : '');
 // All 12 Game Situations coverages. "back" places the seven players behind the line, in yards;
 // "plan" gives each one a job and is told whether the running back runs a route or blocks.
 const NORMAL_LB = { LB1: [-2.8, 4.5], LB2: [2.8, 4.5] };
@@ -1015,9 +1097,10 @@ const CLASSIC_COVERAGE = ['Cover 3', 'Cover 1', 'Cover 1', 'Fire Zone'];
 const alignment = (id) => OFFENCE.find(([name]) => name === id).slice(1);
 // A play's own line-up spot for a player: custom plays line receivers up where the user drew them.
 const alignOf = (play, id) => (play && play.align && play.align[id]) || alignment(id);
-function shapeRoute(id, name) {
-  const [x0] = alignment(id);
-  if (id === 'RB') return RB_SHAPES[name].map(([dx, d]) => [x0 + dx, d]);
+// A route from a spot: a back in the backfield runs a back's route; anyone split out a receiver's.
+function shapeRoute(id, name, spot = alignment(id)) {
+  const [x0, d0] = spot;
+  if (id === 'RB' && d0 <= -3) return RB_SHAPES[name].map(([dx, d]) => [x0 + dx, d]);
   const inward = x0 < 0 ? 1 : -1;
   return ROUTE_SHAPES[name].map(([i, d]) => [THREE.MathUtils.clamp(x0 + i * inward, -25.5, 25.5), d]);
 }
@@ -1030,26 +1113,62 @@ function classicPlay(index) {
 // options (drive mode): field = { ball, toGo } places the line of scrimmage; sackBonus adds
 // training time to the pass rush, like the drill levels; nobody runs past the back of the end zone.
 function makePlay(conceptName, coverageName, options = {}) {
-  const concept = CONCEPTS[conceptName], cover = COVERAGES[coverageName];
+  const cover = COVERAGES[coverageName];
+  const formation = pickFormation(conceptName, options);
+  const concept = formation === '2x2' ? CONCEPTS[conceptName] : LOOKS[conceptName][formation];
+  const align = Object.fromEntries(Object.entries(FORMATIONS[formation].align).map(([id, spot]) => [id, spot.slice()]));
   const field = options.field || null, depthLimit = field ? field.ball + 9 : Infinity;
   const routes = {}, routeNames = {};
   for (const [id, name] of Object.entries(concept.routes)) {
     if (name === 'block') continue;
-    routes[id] = shapeRoute(id, name).map(([x, d]) => [x, Math.min(d, depthLimit)]);
+    routes[id] = shapeRoute(id, name, align[id]).map(([x, d]) => [x, Math.min(d, depthLimit)]);
     routeNames[id] = name;
   }
-  // On a checkdown or angle the back first checks for blitzers, then releases.
-  const delays = { RB: { checkdown: 0.8, angle: 0.35 }[routeNames.RB] || 0 };
-  const play = { classic: null, concept: conceptName, coverage: coverageName, name: `${conceptName} vs ${coverageName}`,
+  // On a checkdown or angle the back first checks for blitzers, then releases (not when he is split out).
+  const delays = { RB: align.RB[1] <= -3 ? { checkdown: 0.8, angle: 0.35 }[routeNames.RB] || 0 : 0 };
+  const play = { classic: null, concept: conceptName, coverage: coverageName, name: `${conceptName} vs ${coverageName}`, formation, align,
     back: cover.back, routes, speed: SPEED, delays, routeNames, order: concept.order.filter((id) => routes[id]), plan: () => cover.plan('RB' in routes),
     field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
   applyFront(play, cover, options);
-  // The concepts are drawn with X and the Slot on the left. Half the time (or when a drill page asks
-  // for the concept on the right, options.side) the whole play runs to the other side.
-  if (options.side ? options.side === 'right' : Math.random() < 0.5) mirrorPlay(play);
+  alignDefence(play);
+  // The concepts are drawn with the strong side on the left. Half the time (or when a drill page asks
+  // for the concept on the right, options.side) the whole play runs to the other side. With the ball
+  // on a hash, trips, quads and empty usually go to the wide side of the field, as teams line up.
+  const x0 = field ? Number(field.x) || 0 : 0;
+  const toRight = options.side ? options.side === 'right'
+    : formation !== '2x2' && x0 ? Math.random() < (x0 < 0 ? 0.8 : 0.2) : Math.random() < 0.5;
+  if (toRight) mirrorPlay(play);
   fitToHash(play);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
+  return play;
+}
+// The coverages are drawn against 2x2. Against another formation the defense lines up to it, as
+// defenses do: a man defender over his man (a step inside him), a matching safety halfway toward the
+// man he reads, the nickel over the Slot, and against a split tight end or back with nobody on him
+// the linebacker on that side walks out to the apex, halfway between him and the tackle.
+function alignDefence(play) {
+  if (!play.formation || play.formation === '2x2') return play;
+  const back = { ...play.back }, jobs = play.plan(), at = (id) => play.align[id];
+  const split = (id) => id in play.routes && at(id)[1] > -3;
+  const covered = new Set();
+  for (const [def, job] of Object.entries(jobs)) {
+    if (!back[def] || !job || (job.type !== 'man' && job.type !== 'match') || !split(job.target)) continue;
+    const [x] = at(job.target), over = x - Math.sign(x);
+    back[def] = [job.type === 'man' ? over : (back[def][0] + over) / 2, back[def][1]];
+    covered.add(job.target);
+  }
+  if (back.Nickel && (!jobs.Nickel || jobs.Nickel.type === 'zone') && split('Slot')) {
+    back.Nickel = [at('Slot')[0] - Math.sign(at('Slot')[0]), back.Nickel[1]];
+    covered.add('Slot');
+  }
+  for (const side of [-1, 1]) {
+    const lb = side < 0 ? 'LB1' : 'LB2';
+    const open = ['TE', 'RB'].filter((id) => split(id) && !covered.has(id) && Math.sign(at(id)[0]) === side)
+      .sort((a, b) => Math.abs(at(a)[0]) - Math.abs(at(b)[0]))[0];
+    if (open && back[lb] && (!jobs[lb] || jobs[lb].type === 'zone')) back[lb] = [(at(open)[0] + side * 3.2) / 2, back[lb][1]];
+  }
+  play.back = back;
   return play;
 }
 // Moves a whole play across the field with fx(x), a function of the distance from the ball:
@@ -1329,7 +1448,7 @@ function drawPlayCard(play, pathOf) {
     const anchor = xe < -15 ? 'start' : xe > 15 ? 'end' : 'middle';
     svg += `<text x="${sx(xe)}" y="${ty}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0f172a" stroke-width="2.5">${play.routeNames[id] || id}</text>`;
   }
-  $('pcTitle').textContent = `${play.concept}: your play`;
+  $('pcTitle').textContent = `${lookName(play)}: your play`;
   $('pcSvg').innerHTML = svg;
 }
 
@@ -2596,7 +2715,7 @@ function saveReplay(grade) {
     if (!replaySession) replaySession = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     window.QBReplays.save({
       session: replaySession, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
-      name: `${sit.concept} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage,
+      name: `${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
       field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo, x: sit.field.x || 0 } : null, routeIds: Object.keys(sit.routes || {}),
       grade, title: TITLES[grade], outcome, text: $('resultText').textContent,
       play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown },
@@ -2828,7 +2947,7 @@ function applySetup(s) {
   // The drill page can send the front it showed in 2D ('four' or 'three'), so both views match.
   // side ('left' or 'right'): where the drill page shows the concept, so the 3D play matches it.
   // x: where the ball sits across the field (0 the middle, ±HASH a hash), from the last play's result.
-  const options = { field: { ball: s.ball, toGo: s.toGo, x: Number(s.x) || 0 }, sackBonus: s.sackBonus || 0, front: s.front, side: s.side };
+  const options = { field: { ball: s.ball, toGo: s.toGo, x: Number(s.x) || 0 }, sackBonus: s.sackBonus || 0, front: s.front, side: s.side, formation: s.formation };
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
   const custom = s.customPlay ? customPlay(s.customPlay, coverage, options) : null;
   const scissors = /^Scissors\b/.test(concept);
