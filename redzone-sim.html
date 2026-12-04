@@ -210,9 +210,13 @@ var bx=QB.x,by=QY();g.fillStyle='#F59E0B';g.beginPath();g.arc(bx,by,15,0,7);g.fi
 }
 function tick(){if(threeD){requestAnimationFrame(tick);return}if(st.on){var el=elapsed();updateClock(el);if(el>=st.press)finish(st.rushOn?-1:-2)}draw();requestAnimationFrame(tick)}
 function applyCfg(m){S.mode=m;cfg=CON[m]}
+// The concept to the other side of the field: spots and routes mirrored about the ball (Scissors from trips
+// keeps the side its name says). Each rep picks a side at random.
+function flipCon(c){return Object.assign({},c,{sx:c.sx.map(function(x){return W-x}),routes:c.routes.map(function(r){return r.map(function(p){return [-p[0],p[1]]})}),note:c.note.replace(/to the right/g,"to the left")})}
 function startRep(){
 S.rep++;
 if(S.rand){var cur=S.mode,nx=cur;while(nx===cur)nx=IDS[Math.floor(Math.random()*IDS.length)];applyCfg(nx)}
+cfg=!/^scissorsT/.test(S.mode)&&Math.random()<.5?flipCon(CON[S.mode]):CON[S.mode];
 st.cvg=S.cvSel==='Random'?ALLCOV[Math.floor(Math.random()*ALLCOV.length)]:S.cvSel;st.d=3+Math.floor(Math.random()*18);st.los=GL+st.d*PX;
 var down=1+Math.floor(Math.random()*3),dist=st.d<=10?'Goal':String(5+Math.floor(Math.random()*6));
 // "Random" coverage follows red-zone tendencies for this spot, down and distance (play-calls.js).
@@ -286,10 +290,14 @@ function startRep3d(down,dist){
 st.on=false;st.done=false;st.live3d=false;
 var bonus=(10-S.level)*0.15+(st.rush?0:2);
 // The chosen 2D concept's closest 3D concept, or a red-zone call when the concept is random.
+// Which side the 3D concept runs to, so it matches the 2D picture: each concept has a key receiver
+// ([its index in the 2D list, the side the 3D play puts him on before any flip]).
+var key=S.rand?null:{sff:[0,"left"],mesh:[2,"right"],smash:[0,"left"],stick:[0,"right"],scissors:[0,"left"],drive:[0,"left"],postWheel:[0,"left"],postDig:[0,"left"]}[S.mode];
+var side=key?((cfg.sx[key[0]]<320?"left":"right")===key[1]?"left":"right"):undefined;
 var concept=S.rand?st.call.concept:{sff:'Slant-Flat',mesh:'Mesh',smash:'Smash',stick:'Stick',scissors:'Scissors (2x2)',scissorsTR:'Scissors (Trips Right)',scissorsTL:'Scissors (Trips Left)',drive:'Drive',postWheel:'Post-Wheel',postDig:'Post-Dig'}[S.mode]||st.call.concept;
 // "My playbook" (3D): a random play the user built or uploaded on the Playbook page.
 var mine=savedPlays(),custom=$('plays3d').value==='mine'&&mine.length?mine[Math.floor(Math.random()*mine.length)]:null;
-to3d({type:'setup',fresh:true,concept:concept,coverage:st.cvg,customPlay:custom,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
+to3d({type:'setup',fresh:true,concept:concept,side:side,coverage:st.cvg,customPlay:custom,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
 $('repN').textContent=S.rep;$('sit').textContent=ord(down)+' & '+dist+' at the '+st.d+'-yard line';
 $('go').disabled=true;$('ta').disabled=true;$('sc').disabled=true;
 $('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent=(TOUCH?'Tap Snap to start. ':'Click the 3D view and press Space to snap. ')+'Throw to the first open receiver, or throw it away if nobody is open.';$('snap3d').hidden=false;

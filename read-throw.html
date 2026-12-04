@@ -1032,8 +1032,33 @@ function makePlay(conceptName, coverageName, options = {}) {
     back: cover.back, routes, speed: SPEED, delays, routeNames, order: concept.order.filter((id) => routes[id]), plan: () => cover.plan('RB' in routes),
     field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
   applyFront(play, cover, options);
+  // The concepts are drawn with X and the Slot on the left. Half the time (or when a drill page asks
+  // for the concept on the right, options.side) the whole play runs to the other side.
+  if (options.side ? options.side === 'right' : Math.random() < 0.5) mirrorPlay(play);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
+  return play;
+}
+// The same play to the other side of the field: receivers, routes, defenders' spots, zones and rush
+// lanes all mirrored left to right (man coverage follows its receiver, so it needs no change). The
+// defensive ends trade widths, so the wide end still lines up over the tight end's side.
+function mirrorPlay(play) {
+  const flip = ([x, ...rest]) => [-x, ...rest];
+  const align = {};
+  for (const id of ['X', 'Slot', 'Z', 'TE', 'RB']) align[id] = flip(alignOf(play, id));
+  play.align = align;
+  play.routes = Object.fromEntries(Object.entries(play.routes).map(([id, pts]) => [id, pts.map(flip)]));
+  const partner = { DE1: 'DE2', DE2: 'DE1', DT1: 'DT2', DT2: 'DT1' };
+  const back = {};
+  for (const [id, spot] of Object.entries(play.back)) back[id] = flip(spot);
+  for (const id of Object.keys(FRONT)) if (!(id in play.back)) back[id] = flip(FRONT[partner[id]]);
+  play.back = back;
+  const flipJob = (job) => (!job ? job : job.type === 'zone' ? { ...job, x: -job.x }
+    : job.type === 'rush' && Array.isArray(job.via) ? { ...job, via: flip(job.via) }
+    : job.type === 'match' ? { ...job, zone: flipJob(job.zone) } : job);
+  const plan = play.plan;
+  play.plan = (...args) => Object.fromEntries(Object.entries(plan(...args)).map(([id, job]) => [id, flipJob(job)]));
+  play.mirrored = true;
   return play;
 }
 
@@ -1458,9 +1483,11 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     const previous = frames[frames.length - 1], older = frames[Math.max(0, frames.length - 6)];
     const now = {};
     for (const [id, { route, run }] of Object.entries(runs)) now[id] = along(route, run[frames.length] ?? run[run.length - 1]);
-    Object.entries(BLOCKS).forEach(([id, spot], k) => {
+    Object.entries(BLOCKS).forEach(([id, home], k) => {
       // A running back with a route does not stay in to block.
       if (id in setup.routes) return;
+      // In a play run to the other side the back lines up on the left, so he blocks on that side.
+      const spot = id === 'RB' && setup.mirrored ? [-home[0], home[1]] : home;
       if (id === 'RB' && pickup && t > 0.35) {
         // Step up and meet the blitzer between him and the quarterback.
         const rusher = previous[pickup], toward = [QB_SPOT[0] - rusher[0], QB_SPOT[1] - rusher[1]], len = Math.hypot(...toward) || 1;
@@ -2765,7 +2792,8 @@ function applySetup(s) {
   yaw = 0;
   pitch = -0.08;
   // The drill page can send the front it showed in 2D ('four' or 'three'), so both views match.
-  const options = { field: { ball: s.ball, toGo: s.toGo }, sackBonus: s.sackBonus || 0, front: s.front };
+  // side ('left' or 'right'): where the drill page shows the concept, so the 3D play matches it.
+  const options = { field: { ball: s.ball, toGo: s.toGo }, sackBonus: s.sackBonus || 0, front: s.front, side: s.side };
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
   const custom = s.customPlay ? customPlay(s.customPlay, coverage, options) : null;
   const scissors = /^Scissors\b/.test(concept);

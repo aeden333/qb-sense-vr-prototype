@@ -217,9 +217,13 @@ draw();requestAnimationFrame(tick)
 function pick(o){var k=Object.keys(o);return k[Math.floor(Math.random()*k.length)]}
 function seq(n){var a=[];for(var i=1;i<=n;i++)a.push(i);return a.join(' \u2192 ')}
 function applyCfg(m){S.mode=m;cfg=CFG[m]}
+// The concept to the other side of the field: spots and routes mirrored about the ball (Scissors from trips
+// keeps the side its name says). Each rep picks a side at random.
+function flipCfg(c){return Object.assign({},c,{sx:c.sx.map(function(x){return W-x}),fixed:c.fixed.map(function(r){return r.map(function(p){return [-p[0],p[1]]})}),note:c.note.replace(/to the right/g,"to the left")})}
 function startRep(){
 S.rep++;
 if(S.rand){var cur=S.mode,nx=cur;while(nx===cur){nx=RANDIDS[Math.floor(Math.random()*RANDIDS.length)]}applyCfg(nx)}
+cfg=CFG[S.mode].fixed&&!/^scissorsT/.test(S.mode)&&Math.random()<.5?flipCfg(CFG[S.mode]):CFG[S.mode];
 var n=cfg.n;
 st.cvg=S.cvSel==='Random'?ALLCOV[Math.floor(Math.random()*ALLCOV.length)]:S.cvSel;
 st.routes=[];st.rn=[];
