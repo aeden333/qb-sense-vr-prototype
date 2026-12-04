@@ -104,6 +104,51 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .pricing-table tr:last-child td{border-bottom:0}
 .pricing-table td:first-child{font-weight:900;color:var(--navy)}
 @media(max-width:640px){header{flex-direction:column;align-items:flex-start;gap:8px}.vest{text-align:left}.hero{padding:32px 20px}.hero-actions .btn{width:100%}.price-card.featured{border-width:2px}}
+/* Home (index.html #home, training-plan.js, progress-feed.js) */
+.hm-hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:24px;align-items:center;background:linear-gradient(135deg,#0A1628 0%,#12305A 58%,#14532D 100%);border-radius:18px;padding:34px 30px}
+.hm-hero:before{background:radial-gradient(circle at 85% 10%,rgba(34,211,238,.22),transparent 40%),repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 2px,transparent 2px 90px)}
+.hm-hero:after{background:linear-gradient(90deg,var(--green),#22D3EE)}
+.hm-hero #welcomeBanner{margin:0 0 14px!important;background:none!important;border:0!important;padding:0!important}
+.hm-hero #welcomeBanner span:first-child{font-size:14px!important;color:#94A3B8!important}
+.hm-hero #welcomeName{font-size:14px!important;color:#fff}
+.hm-hero h2{margin:12px 0 10px}
+.hm-line{margin:0 0 22px!important;color:#E2E8F0!important;font-weight:600}
+.hm-panel{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:18px;backdrop-filter:blur(4px)}
+.hm-panel .rs-kicker{margin-bottom:10px}
+.hm-week{display:flex;align-items:center;gap:16px}
+.hm-week svg{width:104px;height:104px;flex:none}
+.hm-week b{display:block;font-size:22px;font-weight:900;color:#fff;line-height:1.1}
+.hm-week small{display:block;color:#94A3B8;font-size:12px;margin-top:4px;font-weight:600}
+.hm-streak{display:inline-flex;align-items:center;gap:6px;margin-top:10px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.4);color:#FDE68A;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:800}
+.hm-last{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)}
+.hm-last div{min-width:0}
+.hm-last span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#94A3B8}
+.hm-last b{display:block;color:#fff;font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-last a{flex:none;background:#fff;color:var(--navy);text-decoration:none;border-radius:99px;padding:8px 14px;font-size:12px;font-weight:900;letter-spacing:.04em}
+.hm-last a:hover{background:#DCFCE7}
+#home .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+#home .stat-card{border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.05);transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden}
+#home .stat-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(10,22,40,.08)}
+#home .stat-card .icon{border-radius:12px}
+#home .stat-card .bar{border-radius:99px;height:7px}
+#home .stat-card .bar span{border-radius:99px}
+#home .stat-card:nth-child(1) .bar span{background:linear-gradient(90deg,#60A5FA,#1D4ED8)}
+#home .stat-card:nth-child(2) .bar span{background:linear-gradient(90deg,#4ADE80,#14532D)}
+#home .stat-card:nth-child(3) .bar span{background:linear-gradient(90deg,#A78BFA,#6D28D9)}
+#home .stat-card:nth-child(4) .bar span{background:linear-gradient(90deg,#FDBA74,#C2410C)}
+.hm-plan h3{font-size:17px}
+.hm-focus{display:flex;gap:10px;align-items:center;background:#FFFBEB;border:1px solid #FDE68A;border-left:5px solid var(--gold);border-radius:12px;padding:10px 14px;margin:4px 0 14px;color:#78350F;font-weight:600;font-size:13.5px}
+.hm-focus b{color:#92400E;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.hm-drills{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.hm-drill{display:flex;flex-direction:column;gap:8px;border:1px solid var(--border);border-radius:14px;padding:16px;background:linear-gradient(180deg,#fff,#F8FAFC);transition:transform .15s,box-shadow .15s,border-color .15s}
+.hm-drill:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(10,22,40,.08);border-color:#A7F3D0}
+.hm-num{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--navy);color:#fff;font-weight:900;font-size:14px}
+.hm-drill:first-child .hm-num{background:var(--green)}
+.hm-drill h4{margin:4px 0 0;font-size:15px;color:var(--navy)}
+.hm-drill p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45;flex:1}
+.hm-drill .btn{padding:10px 14px;text-decoration:none;align-self:flex-start}
+@media(max-width:900px){.hm-hero{grid-template-columns:1fr}#home .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.hm-hero{padding:24px 18px}.hm-week svg{width:84px;height:84px}#home .stat-card{padding:14px}#home .stat{font-size:26px}}
 /* Results tab (results-feed.js, clip-review.js, progress-metrics.js) */
 .rs-hero{background:linear-gradient(135deg,#0A1628 0%,#12305A 60%,#14532D 100%);color:#fff;border-radius:16px;padding:22px 24px;margin-bottom:14px;display:flex;gap:20px;align-items:center;position:relative;overflow:hidden}
 .rs-hero:after{content:"";position:absolute;right:-70px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.18),transparent 70%);pointer-events:none}
@@ -306,17 +351,20 @@ if(location.hash==='#login'){showLoginTab();}
 </div>
 
 <section id="home" class="page active">
-<div class="hero">
+<div class="hero hm-hero">
+<div class="hm-copy">
 <div id="welcomeBanner" hidden style="margin-bottom:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:14px 18px;color:#fff;overflow-wrap:anywhere">
 <span style="font-size:13px;font-weight:800;letter-spacing:.05em;color:#CBD5E1">Welcome back, </span><span id="welcomeName" style="font-size:22px;font-weight:900"></span>
 </div>
 <span class="badge">QB Training System</span>
 <h2>Train like it’s game day.</h2>
-<p>QB Sense VR helps quarterbacks read defenses, recognize pressure, move in the pocket, and make faster decisions—without taking real hits.</p>
+<p id="homeLine">QB Sense VR helps quarterbacks read defenses, recognize pressure, move in the pocket, and make faster decisions—without taking real hits.</p>
 <div class="hero-actions">
 <button class="btn primary" data-goto="drills">Start today’s workout →</button>
 <button class="btn ghost" data-goto="live">Enter live training</button>
 </div>
+</div>
+<aside class="hm-panel" id="homePanel" aria-label="This week"></aside>
 </div>
 <div class="stats">
 <div class="stat-card"><div class="stat-top"><div><div class="label">QB Rating</div><div class="stat">--</div></div><div class="icon blue">QB</div></div><div class="bar"><span style="width:0%"></span></div></div>

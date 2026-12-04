@@ -26,25 +26,82 @@ function plan(){
   if(drills.length<3){drills.push({n:'Red-Zone Decisions',u:'redzone-sim.html',why:'Make fast reads in tight spaces.'});if(drills.length<3)drills.push({n:'Game Situations',u:'game-scenarios.html',why:'Practice real football moments and decision-making.'})}
   return {focus:w,drills:drills.slice(0,5)};
 }
+// Every session of this player, newest first, with the drill's name (as on the Results tab).
+function sessions(){
+  var me=localStorage.getItem('qbsense_user')||'guest',all=[];
+  (window.QB_RESULT_KEYS||[]).forEach(function(k){
+    load(k[0]).forEach(function(r){if((r.email||'guest')===me)all.push({drill:k[1],label:window.drillLabel?drillLabel(k[1],r):k[1],date:r.date,acc:Number(r.accuracy)||0})});
+  });
+  all.sort(function(a,b){return new Date(b.date)-new Date(a.date)});
+  return all;
+}
+var PAGES={'Read & Throw':'read-throw.html','Progression Reads':'progression-sim.html','Blitz Recognition':'blitz-sim.html','Red-Zone Decisions':'redzone-sim.html','Two-Minute Drill':'twominute-sim.html','Game Situations':'game-scenarios.html','3D Pocket Pressure':'pocket-pressure-3d.html'};
+var DAY_GOAL=5;
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function ringSvg(n,goal){
+  var r=42,c=2*Math.PI*r,f=Math.min(1,n/goal),NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 104 104');svg.setAttribute('role','img');svg.setAttribute('aria-label',n+' of '+goal+' training days this week');
+  svg.innerHTML='<defs><linearGradient id="hmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#4ADE80"/></linearGradient></defs>'+
+    '<circle cx="52" cy="52" r="'+r+'" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="11"/>'+
+    (f?'<circle cx="52" cy="52" r="'+r+'" fill="none" stroke="url(#hmRing)" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+(c*f).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 52 52)"/>':'')+
+    '<text x="52" y="58" text-anchor="middle" font-size="22" font-weight="900" fill="#fff">'+n+'/'+goal+'</text>';
+  return svg;
+}
+// The hero's side panel: training days this week (Monday on), the day streak and the last drill.
+function renderPanel(all,p){
+  var panel=document.getElementById('homePanel');if(!panel)return;
+  panel.textContent='';
+  panel.appendChild(el('div','rs-kicker','This week'));
+  var start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-((start.getDay()+6)%7));
+  var days={},trained={};all.forEach(function(s){var d=new Date(s.date);trained[d.toDateString()]=true;if(d>=start)days[d.toDateString()]=true});
+  var n=Object.keys(days).length;
+  var d=new Date();if(!trained[d.toDateString()])d.setDate(d.getDate()-1);
+  var streak=0;while(trained[d.toDateString()]){streak++;d.setDate(d.getDate()-1)}
+  var week=el('div','hm-week');week.appendChild(ringSvg(n,DAY_GOAL));
+  var txt=el('div');
+  txt.appendChild(el('b',null,n>=DAY_GOAL?'Goal reached':n?(DAY_GOAL-n)+' more day'+(DAY_GOAL-n===1?'':'s'):'Start your week'));
+  txt.appendChild(el('small',null,n>=DAY_GOAL?'You trained '+n+' days this week. Keep it rolling.':'Goal: train '+DAY_GOAL+' days a week.'));
+  if(streak)txt.appendChild(el('span','hm-streak','🔥 '+streak+'-day streak'));
+  week.appendChild(txt);panel.appendChild(week);
+  var last=all[0],box=el('div','hm-last'),info=el('div'),a=el('a');
+  if(last){
+    info.appendChild(el('span',null,'Jump back in'));info.appendChild(el('b',null,last.label+' · '+last.acc+'%'));
+    a.href=PAGES[last.drill]||'#';a.textContent='Play again →';
+  }else{
+    var first=p.drills[0];
+    info.appendChild(el('span',null,'Your first rep'));info.appendChild(el('b',null,first.n));
+    a.href=first.u;a.textContent='Start →';
+  }
+  box.appendChild(info);box.appendChild(a);panel.appendChild(box);
+  var line=document.getElementById('homeLine');
+  if(line&&last){
+    var dayN=Math.round((new Date().setHours(0,0,0,0)-new Date(new Date(last.date).setHours(0,0,0,0)))/864e5);
+    var when=dayN<=0?'today':dayN===1?'yesterday':dayN+' days ago';
+    line.className='hm-line';
+    line.textContent=all.length+' session'+(all.length===1?'':'s')+' logged. Your last one was '+last.label+' '+when+'. Your plan for today is below.';
+  }
+}
 function render(){
   var home=document.getElementById('home');
   if(!home)return;
   var old=document.getElementById('dailyPlan');
   if(old)old.remove();
-  var p=plan();
-  var card=document.createElement('div');
-  card.className='card';card.id='dailyPlan';
-  var h=document.createElement('h2');h.textContent='Today’s Training Plan';card.appendChild(h);
-  var tip=document.createElement('p');tip.textContent='Focus: '+p.focus.tip;card.appendChild(tip);
-  p.drills.forEach(function(d){
-    var row=document.createElement('div');row.className='drill';
-    var info=document.createElement('div');info.style.flex='1';
-    var b=document.createElement('b');b.textContent=d.n;info.appendChild(b);
-    var sm=document.createElement('small');sm.textContent=d.why;info.appendChild(sm);
-    row.appendChild(info);
-    var a=document.createElement('a');a.className='btn primary';a.href=d.u;a.style.padding='10px 14px';a.style.textDecoration='none';a.textContent='Start drill';row.appendChild(a);
-    card.appendChild(row);
+  var p=plan(),all=sessions();
+  renderPanel(all,p);
+  var card=el('div','rs-card hm-plan');card.id='dailyPlan';
+  card.appendChild(el('h3',null,'Today’s training plan'));
+  card.appendChild(el('p','rs-sub','Picked from your latest results. Start at the top and work down.'));
+  var focus=el('div','hm-focus');focus.appendChild(el('b',null,'Focus'));focus.appendChild(el('span',null,p.focus.tip));card.appendChild(focus);
+  var grid=el('div','hm-drills');
+  p.drills.forEach(function(d,i){
+    var box=el('div','hm-drill');
+    box.appendChild(el('div','hm-num',String(i+1)));
+    box.appendChild(el('h4',null,d.n));
+    box.appendChild(el('p',null,d.why));
+    var a=el('a','btn primary',i?'Start drill':'Start here →');a.href=d.u;box.appendChild(a);
+    grid.appendChild(box);
   });
+  card.appendChild(grid);
   var stats=home.querySelector('.stats');
   if(stats)stats.after(card);else home.appendChild(card);
 }
