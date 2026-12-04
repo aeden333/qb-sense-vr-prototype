@@ -104,6 +104,59 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .pricing-table tr:last-child td{border-bottom:0}
 .pricing-table td:first-child{font-weight:900;color:var(--navy)}
 @media(max-width:640px){header{flex-direction:column;align-items:flex-start;gap:8px}.vest{text-align:left}.hero{padding:32px 20px}.hero-actions .btn{width:100%}.price-card.featured{border-width:2px}}
+/* Results tab (results-feed.js, clip-review.js, progress-metrics.js) */
+.rs-hero{background:linear-gradient(135deg,#0A1628 0%,#12305A 60%,#14532D 100%);color:#fff;border-radius:16px;padding:22px 24px;margin-bottom:14px;display:flex;gap:20px;align-items:center;position:relative;overflow:hidden}
+.rs-hero:after{content:"";position:absolute;right:-70px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.18),transparent 70%);pointer-events:none}
+.rs-hero .rs-main{flex:1;min-width:0;position:relative;z-index:1}
+.rs-kicker{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#94A3B8}
+.rs-hero h2{margin:4px 0 8px;font-size:24px;letter-spacing:.01em;color:#fff}
+.rs-hero p{margin:0;color:#CBD5E1;line-height:1.5;max-width:620px}
+.rs-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.rs-tag{font-size:11px;font-weight:700;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:4px 10px;color:#E2E8F0}
+.rs-focus{display:flex;gap:8px;align-items:flex-start;margin-top:12px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.4);border-radius:10px;padding:8px 12px;color:#FDE68A;font-size:13px;font-weight:600;max-width:620px}
+.rs-focus b{color:#FBBF24;white-space:nowrap}
+.rs-score{flex:none;width:128px;position:relative;z-index:1;text-align:center}
+.rs-score svg{width:128px;height:128px;display:block}
+.rs-score span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#94A3B8;margin-top:4px}
+.rs-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.rs-kpi{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.05);border-top:4px solid var(--green)}
+.rs-kpi.k2{border-top-color:#0EA5E9}.rs-kpi.k3{border-top-color:#16A34A}.rs-kpi.k4{border-top-color:var(--gold)}
+.rs-kpi .label{display:block}
+.rs-kpi b{display:block;font-size:28px;font-weight:900;color:var(--navy);letter-spacing:-.01em;margin-top:6px;line-height:1.1}
+.rs-kpi small{display:block;font-size:11.5px;color:var(--muted);margin-top:6px;font-weight:600}
+.rs-up{color:#15803D!important}.rs-down{color:#B91C1C!important}
+.rs-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.05);margin-bottom:14px}
+.rs-card h3{margin:0 0 4px;font-size:15px;color:var(--navy);letter-spacing:.02em;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rs-sub{margin:0 0 14px;font-size:12px;color:var(--muted);line-height:1.45}
+.rs-count{font-size:10.5px;font-weight:800;background:#F0FDF4;color:var(--green);border-radius:99px;padding:4px 9px}
+.rs-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:14px}
+.rs-form .field{margin:0}.rs-form .wide{grid-column:1/-1}
+.rs-form input,.rs-form select{max-width:none}
+.rs-form .btn{justify-self:start}
+.rs-clips{display:grid;gap:10px;margin-top:14px}
+.rs-clip{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff}
+.rs-play{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#0A1628,#14532D);color:#fff;font-size:16px}
+.rs-clip h4{margin:0 0 5px;font-size:14px;color:var(--navy)}
+.rs-clip .rs-chips{display:flex;flex-wrap:wrap;gap:4px}
+.rs-chip{font-size:10.5px;font-weight:700;color:#334155;background:#F1F5F9;border-radius:99px;padding:3px 8px}
+.rs-note{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.rs-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.rs-actions .btn{padding:8px 12px;font-size:11px}
+.rs-good{background:#DCFCE7!important;color:#14532D!important}.rs-ok{background:#FEF3C7!important;color:#92400E!important}.rs-low{background:#FEE2E2!important;color:#991B1B!important}
+.rs-empty{text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:12px;padding:18px;margin-top:14px}
+.rs-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rs-badge{border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center;background:#F8FAFC}
+.rs-badge.on{background:linear-gradient(180deg,#FFFBEB,#fff);border-color:#FDE68A}
+.rs-medal{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 6px;border-radius:50%;font-size:11px;font-weight:900;background:#E2E8F0;color:#64748B}
+.rs-badge.on .rs-medal{font-size:19px;background:radial-gradient(circle at 35% 30%,#FDE68A,#F59E0B);color:#78350F;box-shadow:0 2px 6px rgba(245,158,11,.4)}
+.rs-badge b{display:block;font-size:11.5px;color:var(--navy);line-height:1.2}
+.rs-badge small{display:block;font-size:10px;color:var(--muted);margin-top:4px}
+.rs-badge .rs-bar{height:4px;background:#E2E8F0;border-radius:99px;overflow:hidden;margin-top:6px}
+.rs-badge .rs-bar span{display:block;height:100%;background:var(--green);border-radius:99px}
+.rs-trend b{font-size:30px;font-weight:900;color:var(--navy);line-height:1}
+.rs-trend svg{width:100%;height:auto;display:block;margin-top:10px}
+@media(max-width:900px){.rs-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.rs-hero{flex-direction:column-reverse;align-items:flex-start;padding:20px}.rs-hero h2{font-size:21px}.rs-score{width:auto;display:flex;align-items:center;gap:12px}.rs-score svg{width:84px;height:84px}.rs-form{grid-template-columns:1fr}.rs-clip{grid-template-columns:40px minmax(0,1fr)}.rs-play{width:40px;height:40px}.rs-actions{grid-column:1/-1;justify-content:flex-start}}
 </style>
 <script src="analytics.js" defer></script>
 
@@ -495,13 +548,7 @@ if(location.hash==='#login'){showLoginTab();}
 </section>
 
 <section id="results" class="page">
-<div class="card"><h2>Latest Rep</h2><p>No results yet. Complete a drill to see your latest rep.</p></div>
-<div class="stats">
-<div class="stat-card"><div class="label">Correct Read</div><div class="stat">--</div></div>
-<div class="stat-card"><div class="label">Decision Time</div><div class="stat">--</div></div>
-<div class="stat-card"><div class="label">Throw Accuracy</div><div class="stat">--</div></div>
-<div class="stat-card"><div class="label">Pocket Movement</div><div class="stat">--</div></div>
-</div>
+<div id="resultsTop"><div class="card"><h2>Latest Rep</h2><p>No results yet. Complete a drill to see your latest rep.</p></div></div>
 </section>
 
 <section id="progress" class="page">

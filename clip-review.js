@@ -13,38 +13,49 @@ var GHOST='color:var(--navy);border-color:var(--border);text-decoration:none';
 function options(id,list){return '<datalist id="'+id+'">'+list.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'}
 // Read & Throw set to this clip's concept and coverage (each rep runs that look until the menus change).
 function repLink(c){var q=[];if(c.concept)q.push('concept='+encodeURIComponent(c.concept));if(c.coverage)q.push('coverage='+encodeURIComponent(c.coverage));q.push('from=clip');return 'read-throw.html?'+q.join('&')}
+// A new clip needs a full link (https://...); plain text would otherwise become a link to this site.
+function fullUrl(u){try{var x=new URL(u);return x.protocol==='https:'||x.protocol==='http:'?x.href:''}catch(e){return ''}}
 function safeUrl(u){try{var x=new URL(u,location.href);return x.protocol==='https:'||x.protocol==='http:'?x.href:''}catch(e){return ''}}
 function sameClip(a,b){return (a.email||'guest')===(b.email||'guest')&&a.date===b.date&&a.url===b.url}
 function target(){
 var sec=document.getElementById('results');if(!sec)return null;
+var top=document.getElementById('resultsTop');
+if(top)return{parent:top.parentNode,before:top.nextSibling};
 var main=document.getElementById('resultsMain')||sec;
-var stats=main.querySelector('.stats');
-if(stats&&stats.nextSibling)return{parent:main,before:stats.nextSibling};
-var trend=document.getElementById('qbRatingTrend');
-if(trend)return{parent:main,before:trend};
 return{parent:main,before:null};
 }
+// Result tags get the score colours: green for good, amber for work to do, red for a forced throw.
+function tagClass(t){return /great|good/i.test(t)?'rs-good':/forced/i.test(t)?'rs-low':'rs-ok'}
 function render(){
 var place=target();if(!place)return;
 var card=document.getElementById('clipCard');
-if(!card){card=document.createElement('div');card.id='clipCard';card.className='card';place.parent.insertBefore(card,place.before)}
+if(!card){card=document.createElement('div');card.id='clipCard';card.className='rs-card';place.parent.insertBefore(card,place.before)}
 var clips=load().filter(function(c){return (c.email||'guest')===me()});
-var html='<h2>Clip Review</h2>';
-html+='<div class="field"><label>Video link (YouTube, Hudl, Google Drive)</label><input id="clipUrl" placeholder="https://..."></div>';
-html+='<div class="field"><label>Drill</label><input id="clipDrill" placeholder="Example: Game Situations"></div>';
-html+='<div class="field"><label>Coverage</label><input id="clipCoverage" list="clipCoverageList" placeholder="Example: Cover 2 Man">'+options('clipCoverageList',COVERAGES)+'</div>';
-html+='<div class="field"><label>Concept</label><input id="clipConcept" list="clipConceptList" placeholder="Example: Mesh">'+options('clipConceptList',CONCEPTS)+'</div>';
-html+='<div class="field"><label>Result tag</label><select id="clipResult"><option>Good rep</option><option>Needs work</option><option>Great read</option><option>Forced throw</option></select></div>';
-html+='<div class="field"><label>Note</label><input id="clipNote" placeholder="What did you learn?"></div>';
-html+='<button class="btn primary" id="addClip">Add clip</button>';
-html+='<div style="margin-top:14px">';
-if(!clips.length){html+='<small>No clips yet. Add your first video link above.</small>'}
-clips.forEach(function(c,i){var link=safeUrl(c.url);html+='<div class="playbook-item"><div><b>'+esc(c.drill||'Clip')+'</b>'+(c.coverage?' — '+esc(c.coverage):'')+(c.concept?' — '+esc(c.concept):'')+'<br><small>'+esc(c.result||'')+(c.note?' — '+esc(c.note):'')+'</small></div><div>'+(link?'<a class="btn ghost" style="'+GHOST+'" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open</a> ':'')+(c.concept||c.coverage?'<a class="btn primary" style="text-decoration:none" href="'+esc(repLink(c))+'" title="Practice this concept and coverage in Read &amp; Throw">▶ Rep it in 3D</a> ':'')+'<button class="btn ghost" style="'+GHOST+'" data-del="'+i+'">Delete</button></div></div>'});
+var html='<h3>Clip Review'+(clips.length?'<span class="rs-count">'+clips.length+' clip'+(clips.length===1?'':'s')+'</span>':'')+'</h3>';
+html+='<p class="rs-sub">Save game or practice film with what you saw. Tag the coverage and concept, then ▶ Rep it in 3D to practise the same look in Read &amp; Throw.</p>';
+html+='<div class="rs-form">';
+html+='<div class="field wide"><label for="clipUrl">Video link (YouTube, Hudl, Google Drive)</label><input id="clipUrl" placeholder="https://..."></div>';
+html+='<div class="field"><label for="clipDrill">Drill or game</label><input id="clipDrill" placeholder="Example: Week 3 vs Central"></div>';
+html+='<div class="field"><label for="clipResult">Result tag</label><select id="clipResult"><option>Good rep</option><option>Needs work</option><option>Great read</option><option>Forced throw</option></select></div>';
+html+='<div class="field"><label for="clipCoverage">Coverage</label><input id="clipCoverage" list="clipCoverageList" placeholder="Example: Cover 2 Man">'+options('clipCoverageList',COVERAGES)+'</div>';
+html+='<div class="field"><label for="clipConcept">Concept</label><input id="clipConcept" list="clipConceptList" placeholder="Example: Mesh">'+options('clipConceptList',CONCEPTS)+'</div>';
+html+='<div class="field wide"><label for="clipNote">Note</label><input id="clipNote" placeholder="What did you learn?"></div>';
+html+='<button class="btn primary" id="addClip" type="button">+ Add clip</button>';
 html+='</div>';
+if(!clips.length)html+='<div class="rs-empty">No clips yet. Paste a video link above to add your first.</div>';
+else{
+html+='<div class="rs-clips">';
+clips.forEach(function(c,i){var link=safeUrl(c.url),when=c.date?new Date(c.date).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+var chips=[c.coverage,c.concept,when].filter(Boolean).map(function(t){return '<span class="rs-chip">'+esc(t)+'</span>'}).join('');
+if(c.result)chips='<span class="rs-chip '+tagClass(c.result)+'">'+esc(c.result)+'</span>'+chips;
+html+='<div class="rs-clip"><div class="rs-play" aria-hidden="true">▶</div><div style="min-width:0"><h4>'+esc(c.drill||'Clip')+'</h4><div class="rs-chips">'+chips+'</div>'+(c.note?'<p class="rs-note">'+esc(c.note)+'</p>':'')+'</div>';
+html+='<div class="rs-actions">'+(link?'<a class="btn ghost" style="'+GHOST+'" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open</a>':'')+(c.concept||c.coverage?'<a class="btn primary" style="text-decoration:none" href="'+esc(repLink(c))+'" title="Practice this concept and coverage in Read &amp; Throw">▶ Rep it in 3D</a>':'')+'<button class="btn ghost" style="'+GHOST+'" data-del="'+i+'" type="button">Delete</button></div></div>'});
+html+='</div>';
+}
 card.innerHTML=html;
 var add=document.getElementById('addClip');
 if(add)add.onclick=function(){
-var url=safeUrl(document.getElementById('clipUrl').value.trim());if(!url)return;
+var url=fullUrl(document.getElementById('clipUrl').value.trim());if(!url){var box=document.getElementById('clipUrl');box.style.borderColor='#DC2626';box.placeholder='Paste a link that starts with https://';box.focus();return}
 var rec={email:me(),date:new Date().toISOString(),url:url,drill:document.getElementById('clipDrill').value,coverage:document.getElementById('clipCoverage').value,concept:document.getElementById('clipConcept').value,result:document.getElementById('clipResult').value,note:document.getElementById('clipNote').value};
 var all=load();all.unshift(rec);save(all);render();
 };

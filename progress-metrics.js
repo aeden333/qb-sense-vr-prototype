@@ -20,7 +20,7 @@ while(days[dayKey(d)]){streak++;d.setDate(d.getDate()-1)}
 var totalReps=rs.reduce(function(a,r){return a+Number(r.plays||r.att||r.total||0)},0);
 return{weekReps:weekReps,streak:streak,ratings:ratings.slice(0,10).reverse(),totalReps:totalReps,sessions:rs.length,latestAccuracy:ratings.length?ratings[0].acc:0,hasResults:rs.length>0};
 }
-function spark(vals){if(!vals.length)return '';var w=120,h=30,min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),rng=(max-min)||1;var pts=vals.map(function(v,i){var x=i/(vals.length-1||1)*w,y=h-((v-min)/rng)*(h-4)-2;return x+','+y}).join(' ');return '<svg width="'+w+'" height="'+h+'"><polyline points="'+pts+'" fill="none" stroke="#14532D" stroke-width="2"/></svg>'}
+function spark(vals){if(!vals.length)return '';var w=240,h=64,min=Math.min.apply(null,vals.concat([0])),max=Math.max.apply(null,vals.concat([100])),rng=(max-min)||1;var xy=vals.map(function(v,i){return[i/(vals.length-1||1)*(w-8)+4,h-4-((v-min)/rng)*(h-8)]});var line=xy.map(function(p,i){return(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ');var last=xy[xy.length-1];return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Session rating trend"><defs><linearGradient id="rsSpark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A34A" stop-opacity=".3"/><stop offset="1" stop-color="#16A34A" stop-opacity="0"/></linearGradient></defs>'+(xy.length>1?'<path d="'+line+' L'+last[0]+' '+h+' L'+xy[0][0]+' '+h+' Z" fill="url(#rsSpark)"/>':'')+'<path d="'+line+'" fill="none" stroke="#14532D" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+last[0]+'" cy="'+last[1]+'" r="4.5" fill="#F59E0B" stroke="#fff" stroke-width="2"/></svg>'}
 function badgeList(c){return[
 {name:'100 Reps',icon:'100',goal:100,value:c.totalReps,unit:'reps',rule:'Complete 100 recorded reps.'},
 {name:'500 Reps',icon:'500',goal:500,value:c.totalReps,unit:'reps',rule:'Complete 500 recorded reps.'},
@@ -34,7 +34,7 @@ var sec=document.getElementById('results');if(!sec)return;var c=compute();
 var layout=document.getElementById('resultsLayout');
 if(!layout){
 layout=document.createElement('div');layout.id='resultsLayout';
-layout.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px;align-items:start';
+layout.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start';
 var main=document.createElement('div');main.id='resultsMain';main.style.minWidth='0';
 var side=document.createElement('aside');side.id='resultsSidebar';side.style.minWidth='0';
 var children=Array.prototype.slice.call(sec.children);
@@ -43,37 +43,32 @@ layout.appendChild(main);layout.appendChild(side);sec.appendChild(layout);
 if(window.matchMedia&&window.matchMedia('(max-width:900px)').matches){layout.style.gridTemplateColumns='1fr'}
 }
 var main=document.getElementById('resultsMain'),side=document.getElementById('resultsSidebar');
+// Session rating trend (accuracy, pressure throws and forced throws), above the badges.
+var trendCard=document.getElementById('qbRatingTrend');
+if(!trendCard){trendCard=document.createElement('div');trendCard.id='qbRatingTrend';trendCard.className='rs-card rs-trend';side.insertBefore(trendCard,side.firstChild)}
+var vals=c.ratings.map(function(r){return r.rating}),lastR=vals.length?vals[vals.length-1]:null,firstR=vals.length?vals[0]:null;
+var change=vals.length>1?lastR-firstR:null;
+trendCard.innerHTML='<h3>Session rating</h3><p class="rs-sub">Your last '+(vals.length||10)+' sessions: accuracy, pressure throws and forced throws, out of 100.</p>'+
+(vals.length?'<b>'+lastR+'</b>'+(change!==null&&change!==0?' <small class="'+(change>0?'rs-up':'rs-down')+'" style="font-weight:800;font-size:12px">'+(change>0?'▲ ':'▼ ')+Math.abs(change)+' over these sessions</small>':'')+spark(vals):'<small>Complete a few drills to see your trend.</small>');
 var card=document.getElementById('metricsCard');
-if(!card){card=document.createElement('div');card.id='metricsCard';card.className='card';side.appendChild(card)}
-var goal=50,pct=Math.min(100,Math.round(c.weekReps/goal*100)),trend=spark(c.ratings.map(function(r){return r.rating}));
+if(!card){card=document.createElement('div');card.id='metricsCard';card.className='rs-card';side.appendChild(card)}
 var badges=badgeList(c),unlocked=badges.filter(function(b){return b.value>=b.goal}).length;
-card.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px"><h2 style="font-size:15px;margin:0">Badges</h2><span style="padding:4px 8px;border-radius:999px;background:#F0FDF4;color:#14532D;font-size:10.5px;font-weight:800">'+unlocked+'/'+badges.length+'</span></div><div id="qbBadgeGrid" style="display:grid;gap:10px"></div><p style="font-size:10px;color:#64748B;line-height:1.4;margin:12px 0 0">Streak badges use your current streak. Accuracy uses your latest session.</p>';
-var grid=card.querySelector('#qbBadgeGrid');
+card.innerHTML='<h3>Badges <span class="rs-count">'+unlocked+'/'+badges.length+' earned</span></h3><p class="rs-sub">Streak badges use your current streak. Accuracy uses your latest session.</p><div class="rs-badges"></div>';
+var grid=card.querySelector('.rs-badges');
 badges.forEach(function(b){
-var earned=b.value>=b.goal,remaining=Math.max(0,b.goal-b.value);
-var row=document.createElement('div');
-row.style.cssText='padding:9px 0;border-bottom:1px solid #F1F5F9';
-var top=document.createElement('div');top.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';
-var left=document.createElement('div');left.style.cssText='display:flex;align-items:center;gap:8px;min-width:0';
-var icon=document.createElement('div');icon.textContent=b.icon;icon.setAttribute('aria-hidden','true');
-icon.style.cssText='display:grid;place-items:center;min-width:28px;height:28px;border-radius:8px;font-size:9px;font-weight:900;background:'+(earned?'#FDE68A':'#F1F5F9')+';color:'+(earned?'#78350F':'#64748B');left.appendChild(icon);
-var name=document.createElement('div');name.textContent=b.name;name.style.cssText='font-size:12px;font-weight:800;color:'+(earned?'#14532D':'#334155')+';line-height:1.2';left.appendChild(name);
-top.appendChild(left);
-var status=document.createElement('span');status.textContent=earned?'Earned':'Locked';status.style.cssText='flex:none;font-size:9.5px;font-weight:800;color:'+(earned?'#14532D':'#64748B');top.appendChild(status);
-row.appendChild(top);
-var progress=document.createElement('progress');progress.max=b.goal;progress.value=Math.min(b.goal,Math.max(0,b.value));progress.setAttribute('aria-label',b.name+' progress');progress.style.cssText='display:block;width:100%;height:4px;margin:7px 0 4px;accent-color:#14532D';row.appendChild(progress);
-var text=document.createElement('p');text.style.cssText='margin:0;font-size:10px;color:#64748B';
-text.textContent=b.unit==='%'?(c.hasResults?b.value+'% latest accuracy · 80% goal':'No session yet · 80% goal'):b.value+' / '+b.goal+' '+b.unit+(earned?'':' · '+remaining+' to go');row.appendChild(text);
-grid.appendChild(row);
+var earned=b.value>=b.goal,remaining=Math.max(0,b.goal-b.value),pct=Math.round(Math.min(1,Math.max(0,b.value/b.goal))*100);
+var tile=document.createElement('div');tile.className='rs-badge'+(earned?' on':'');tile.title=b.rule;
+var medal=document.createElement('div');medal.className='rs-medal';medal.textContent=earned?'★':b.icon;medal.setAttribute('aria-hidden','true');tile.appendChild(medal);
+var name=document.createElement('b');name.textContent=b.name;tile.appendChild(name);
+var note=document.createElement('small');
+note.textContent=earned?'Earned':b.unit==='%'?(c.hasResults?b.value+'% latest · goal 80%':'No session yet'):remaining+' '+b.unit+' to go';
+tile.appendChild(note);
+if(!earned){var bar=document.createElement('div');bar.className='rs-bar';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',b.name+' progress');bar.setAttribute('aria-valuenow',pct);var fill=document.createElement('span');fill.style.width=pct+'%';bar.appendChild(fill);tile.appendChild(bar)}
+grid.appendChild(tile);
 });
-if(!document.getElementById('qbRatingTrend')){
-var trendCard=document.createElement('div');trendCard.id='qbRatingTrend';trendCard.className='card';
-trendCard.innerHTML='<div class="stats"><span>QB Rating trend</span></div>'+(trend||'<small>Complete a few drills to see your trend.</small>');
-main.appendChild(trendCard);
-}
 }
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-page="results"],[data-goto="results"]'))setTimeout(render,0)});
-window.addEventListener('resize',function(){var l=document.getElementById('resultsLayout');if(l)l.style.gridTemplateColumns=window.matchMedia('(max-width:900px)').matches?'1fr':'minmax(0,1fr) 280px'});
+window.addEventListener('resize',function(){var l=document.getElementById('resultsLayout');if(l)l.style.gridTemplateColumns=window.matchMedia('(max-width:900px)').matches?'1fr':'minmax(0,1fr) 300px'});
 window.addEventListener('storage',render);
 window.addEventListener('pageshow',render);
 render();
