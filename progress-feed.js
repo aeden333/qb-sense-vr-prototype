@@ -27,7 +27,7 @@ function mk(tag,txt,attrs){
   return e;
 }
 function coachFocus(list){
-  var gs=list.filter(function(a){return a.drill==='Game Situations'}).slice(-10);
+  var gs=list.filter(function(a){return a.drill.indexOf('Game Situations')===0}).slice(-10);
   if(!gs.length)return '';
   var acc=avg(gs.map(function(a){return a.acc}));
   var ts=gs.filter(function(a){return a.time!=null}).map(function(a){return a.time});
@@ -75,94 +75,202 @@ function homeRender(){
     if(b)b.style.width=w+'%';
   });
 }
+// ---- Progress tab ----------------------------------------------------------------------------
+// The tab is drawn here from the saved results: a summary banner, this week's rings, the accuracy
+// chart, a coaching tip, a tile per drill and the latest sessions.
+var NS='http://www.w3.org/2000/svg';
+function svgEl(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e}
+function addStyles(){
+  if(document.getElementById('pgStyles'))return;
+  var css=''+
+  '.pg-hero{background:linear-gradient(135deg,#0A1628 0%,#12305A 60%,#14532D 100%);color:#fff;border-radius:16px;padding:24px;margin-bottom:16px;position:relative;overflow:hidden}'+
+  '.pg-hero:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.18),transparent 70%)}'+
+  '.pg-hero h2{margin:0 0 6px;font-size:26px;letter-spacing:.02em}'+
+  '.pg-hero p{margin:0;color:#CBD5E1;max-width:640px;line-height:1.5}'+
+  '.pg-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px;position:relative;z-index:1}'+
+  '.pg-kpi{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 14px}'+
+  '.pg-kpi b{display:block;font-size:26px;font-weight:900;line-height:1.1;letter-spacing:-.01em}'+
+  '.pg-kpi span{display:block;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#94A3B8;margin-top:4px}'+
+  '.pg-up{color:#4ADE80}.pg-down{color:#F87171}'+
+  '.pg-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}'+
+  '.pg-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.05);margin-bottom:14px}'+
+  '.pg-card h3{margin:0 0 4px;font-size:15px;color:var(--navy);letter-spacing:.02em}'+
+  '.pg-sub{margin:0 0 12px;font-size:12px;color:var(--muted)}'+
+  '.pg-rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}'+
+  '.pg-ring svg{width:100%;max-width:110px;height:auto;display:block;margin:0 auto}'+
+  '.pg-ring div{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:6px}'+
+  '.pg-tip{display:flex;gap:12px;align-items:flex-start;background:#FFFBEB;border:1px solid #FDE68A;border-left:5px solid var(--gold);border-radius:12px;padding:14px 16px;margin-bottom:14px}'+
+  '.pg-tip .i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#fff;font-weight:900}'+
+  '.pg-tip b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#92400E;margin-bottom:2px}'+
+  '.pg-tip p{margin:0;color:#78350F;font-weight:600}'+
+  '.pg-drills{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}'+
+  '.pg-drill{border:1px solid var(--border);border-radius:12px;padding:14px;background:linear-gradient(180deg,#fff,#F8FAFC)}'+
+  '.pg-drill h4{margin:0 0 8px;font-size:13px;color:var(--navy)}'+
+  '.pg-drill .row{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}'+
+  '.pg-drill .big{font-size:24px;font-weight:900;color:var(--navy);line-height:1}'+
+  '.pg-drill .meta{font-size:11px;color:var(--muted);margin-top:6px}'+
+  '.pg-meter{height:6px;background:#E5E7EB;border-radius:99px;overflow:hidden;margin-top:10px}'+
+  '.pg-meter span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#16A34A,#14532D)}'+
+  '.pg-list{display:grid;gap:8px}'+
+  '.pg-item{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#fff}'+
+  '.pg-date{text-align:center;background:#F1F5F9;border-radius:10px;padding:6px 0;line-height:1.1}'+
+  '.pg-date b{display:block;font-size:18px;color:var(--navy)}'+
+  '.pg-date span{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}'+
+  '.pg-item h4{margin:0 0 4px;font-size:14px;color:var(--navy)}'+
+  '.pg-chips{display:flex;flex-wrap:wrap;gap:4px}'+
+  '.pg-chip{font-size:10.5px;font-weight:700;color:#334155;background:#F1F5F9;border-radius:99px;padding:3px 8px}'+
+  '.pg-score{text-align:right}'+
+  '.pg-pill{display:inline-block;min-width:52px;text-align:center;font-weight:900;font-size:14px;border-radius:99px;padding:5px 10px}'+
+  '.pg-good{background:#DCFCE7;color:#14532D}.pg-ok{background:#FEF3C7;color:#92400E}.pg-low{background:#FEE2E2;color:#991B1B}'+
+  '.pg-score small{display:block;font-size:11px;color:var(--muted);margin-top:4px}'+
+  '.pg-empty{text-align:center;padding:30px 20px}'+
+  '.pg-empty .btn{margin-top:14px}'+
+  '@media(max-width:900px){.pg-grid{grid-template-columns:1fr}}'+
+  '@media(max-width:640px){.pg-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-hero{padding:20px}.pg-hero h2{font-size:22px}.pg-item{grid-template-columns:48px minmax(0,1fr)}.pg-score{grid-column:2;text-align:left}.pg-score small{display:inline;margin-left:8px}}';
+  var s=document.createElement('style');s.id='pgStyles';s.textContent=css;document.head.appendChild(s);
+}
+function grade(v){return v>=80?'pg-good':v>=60?'pg-ok':'pg-low'}
+// Days in a row with at least one session, ending today (or yesterday, if today has none yet).
+function streakOf(list){
+  var days={};list.forEach(function(a){var d=new Date(a.date);days[d.toDateString()]=true});
+  var d=new Date();if(!days[d.toDateString()])d.setDate(d.getDate()-1);
+  var n=0;while(days[d.toDateString()]){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function ring(value,max,label,text,color){
+  var box=mk('div',null,{'class':'pg-ring'}),r=40,c=2*Math.PI*r,f=Math.max(0,Math.min(1,max?value/max:0));
+  var svg=svgEl('svg',{viewBox:'0 0 100 100',role:'img','aria-label':label+': '+text});
+  svg.appendChild(svgEl('circle',{cx:50,cy:50,r:r,fill:'none',stroke:'#E5E7EB','stroke-width':10}));
+  svg.appendChild(svgEl('circle',{cx:50,cy:50,r:r,fill:'none',stroke:color,'stroke-width':10,'stroke-linecap':'round','stroke-dasharray':(c*f)+' '+c,transform:'rotate(-90 50 50)'}));
+  var t=svgEl('text',{x:50,y:56,'text-anchor':'middle','font-size':20,'font-weight':900,fill:'#0A1628'});t.textContent=text;svg.appendChild(t);
+  box.appendChild(svg);box.appendChild(mk('div',label));
+  return box;
+}
 function chart(list){
-  var NS='http://www.w3.org/2000/svg',W=600,H=170,pad=26;
-  var svg=document.createElementNS(NS,'svg');
-  svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  svg.setAttribute('style','width:100%;height:auto;display:block');
-  var pts=[];
-  list.forEach(function(a,i){
-    var x=pad+i*(W-2*pad)/Math.max(1,list.length-1);
-    var y=H-pad-(a.acc/100)*(H-2*pad);
-    pts.push([x,y]);
+  var W=600,H=200,L=34,R=12,T=14,B=26,iw=W-L-R,ih=H-T-B;
+  var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Accuracy by session',style:'width:100%;height:auto;display:block'});
+  var defs=svgEl('defs',{}),g=svgEl('linearGradient',{id:'pgFill',x1:0,y1:0,x2:0,y2:1});
+  g.appendChild(svgEl('stop',{offset:'0%','stop-color':'#16A34A','stop-opacity':.35}));
+  g.appendChild(svgEl('stop',{offset:'100%','stop-color':'#16A34A','stop-opacity':0}));
+  defs.appendChild(g);svg.appendChild(defs);
+  var y=function(v){return T+ih-(v/100)*ih},x=function(i){return L+(list.length<2?iw/2:i*iw/(list.length-1))};
+  [0,25,50,75,100].forEach(function(v){
+    svg.appendChild(svgEl('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:v%50?'#F1F5F9':'#E2E8F0'}));
+    var tx=svgEl('text',{x:L-6,y:y(v)+4,'text-anchor':'end','font-size':10,fill:'#5B6B7C'});tx.textContent=v+'%';svg.appendChild(tx);
   });
-  [0,50,100].forEach(function(v){
-    var y=H-pad-(v/100)*(H-2*pad);
-    var ln=document.createElementNS(NS,'line');
-    ln.setAttribute('x1',pad);ln.setAttribute('x2',W-pad);ln.setAttribute('y1',y);ln.setAttribute('y2',y);ln.setAttribute('stroke','#E2E8F0');
-    svg.appendChild(ln);
-    var tx=document.createElementNS(NS,'text');
-    tx.setAttribute('x',2);tx.setAttribute('y',y+4);tx.setAttribute('font-size','10');tx.setAttribute('fill','#5B6B7C');tx.textContent=v+'%';
-    svg.appendChild(tx);
-  });
-  var pl=document.createElementNS(NS,'polyline');
-  pl.setAttribute('points',pts.map(function(p){return p[0]+','+p[1]}).join(' '));
-  pl.setAttribute('fill','none');
-  pl.setAttribute('stroke','#14532D');pl.setAttribute('stroke-width','3');
-  svg.appendChild(pl);
-  pts.forEach(function(p){
-    var c=document.createElementNS(NS,'circle');
-    c.setAttribute('cx',p[0]);c.setAttribute('cy',p[1]);c.setAttribute('r',4);c.setAttribute('fill','#14532D');
+  var pts=list.map(function(a,i){return[x(i),y(a.acc)]});
+  var line=pts.map(function(p,i){return(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ');
+  if(pts.length>1)svg.appendChild(svgEl('path',{d:line+' L'+pts[pts.length-1][0]+' '+(T+ih)+' L'+pts[0][0]+' '+(T+ih)+' Z',fill:'url(#pgFill)'}));
+  var mean=avg(list.map(function(a){return a.acc}));
+  svg.appendChild(svgEl('line',{x1:L,x2:W-R,y1:y(mean),y2:y(mean),stroke:'#F59E0B','stroke-width':1.5,'stroke-dasharray':'5 5'}));
+  var mt=svgEl('text',{x:L+6,y:mean>85?y(mean)+14:y(mean)-6,'font-size':10,'font-weight':800,fill:'#B45309',stroke:'#fff','stroke-width':3,'paint-order':'stroke'});mt.textContent='Average '+Math.round(mean)+'%';svg.appendChild(mt);
+  svg.appendChild(svgEl('path',{d:line,fill:'none',stroke:'#14532D','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  pts.forEach(function(p,i){
+    var a=list[i],last=i===pts.length-1;
+    var c=svgEl('circle',{cx:p[0],cy:p[1],r:last?6:4,fill:last?'#F59E0B':'#14532D',stroke:'#fff','stroke-width':2});
+    var tt=svgEl('title',{});tt.textContent=new Date(a.date).toLocaleDateString()+' · '+a.drill+' · '+a.acc+'%';c.appendChild(tt);
     svg.appendChild(c);
   });
+  if(list.length){
+    var d0=svgEl('text',{x:L,y:H-6,'font-size':10,fill:'#5B6B7C'});d0.textContent=new Date(list[0].date).toLocaleDateString();svg.appendChild(d0);
+    var d1=svgEl('text',{x:W-R,y:H-6,'text-anchor':'end','font-size':10,fill:'#5B6B7C'});d1.textContent=new Date(list[list.length-1].date).toLocaleDateString();svg.appendChild(d1);
+  }
   return svg;
+}
+function emptyState(sec){
+  var card=mk('div',null,{'class':'pg-card pg-empty'});
+  card.appendChild(mk('h3','Your progress shows up here'));
+  card.appendChild(mk('p','Complete a drill and your accuracy, decision time and pressure response are tracked here, session by session.',{'class':'pg-sub'}));
+  var b=mk('button','Start a drill →',{'class':'btn primary',type:'button'});
+  b.addEventListener('click',function(){var n=document.querySelector('nav button[data-page="drills"]');if(n)n.click()});
+  card.appendChild(b);sec.appendChild(card);
 }
 function render(){
   homeRender();
   var sec=document.getElementById('progress');
   if(!sec)return;
-  var old=document.getElementById('progressFeed');
-  if(old)old.remove();
+  addStyles();
   var all=load();
-  if(!all.length)return;
+  sec.textContent='';
+  var hero=mk('div',null,{'class':'pg-hero'});
+  hero.appendChild(mk('h2','Your progress'));
+  sec.appendChild(hero);
+  if(!all.length){hero.appendChild(mk('p','No training data yet. Complete a drill to start tracking your progress.'));emptyState(sec);return}
   var n=all.length,first=all.slice(0,Math.min(5,n)),last=all.slice(-Math.min(5,n));
   var overall=Math.round(avg(all.map(function(a){return a.acc})));
   var diff=Math.round(avg(last.map(function(a){return a.acc}))-avg(first.map(function(a){return a.acc})));
-  var cards=sec.querySelectorAll('.card');
-  var p=cards[0]&&cards[0].querySelector('p');
-  if(p){
-    var t=n+' session'+(n===1?'':'s')+' saved. Average accuracy '+overall+'%.';
-    if(n>=2)t+=' Your latest '+last.length+' sessions are '+(diff>=0?'up ':'down ')+Math.abs(diff)+' points compared with your first '+first.length+'.';
-    p.textContent=t;
-  }
+  var t=n+' session'+(n===1?'':'s')+' saved.';
+  if(n>=2)t+=' Your latest '+last.length+' sessions are '+(diff>=0?'up ':'down ')+Math.abs(diff)+' point'+(Math.abs(diff)===1?'':'s')+' on your first '+first.length+'.';
+  hero.appendChild(mk('p',t));
+  var streak=streakOf(all),kpis=mk('div',null,{'class':'pg-kpis'});
+  [[String(n),'Sessions'],[overall+'%','Avg accuracy'],[n>=2?(diff>=0?'▲ ':'▼ ')+Math.abs(diff):'–','Trend (points)',n>=2?(diff>=0?'pg-up':'pg-down'):''],[String(streak),'Day streak']].forEach(function(k){
+    var d=mk('div',null,{'class':'pg-kpi'}),b=mk('b',k[0]);if(k[2])b.className=k[2];d.appendChild(b);d.appendChild(mk('span',k[1]));kpis.appendChild(d);
+  });
+  hero.appendChild(kpis);
+  var grid=mk('div',null,{'class':'pg-grid'}),left=mk('div'),right=mk('div');
+  grid.appendChild(left);grid.appendChild(right);sec.appendChild(grid);
+  // Accuracy chart
+  var ch=mk('div',null,{'class':'pg-card'});
+  ch.appendChild(mk('h3','Accuracy by session'));
+  ch.appendChild(mk('p','Your last '+Math.min(30,n)+' session'+(n===1?'':'s')+'. The gold dot is your latest session.',{'class':'pg-sub'}));
+  ch.appendChild(chart(all.slice(-30)));
+  left.appendChild(ch);
+  // This week
   var weekAgo=Date.now()-7*864e5;
-  var wk=all.filter(function(a){return new Date(a.date).getTime()>=weekAgo}).length;
-  var prs=all.filter(function(a){return a.pr!=null}).map(function(a){return a.pr});
-  var prAvg=Math.round(avg(prs));
-  if(cards[1]){
-    var labs=cards[1].querySelectorAll('.label'),bars=cards[1].querySelectorAll('.bar span');
-    var vals=[['Sessions this week: '+wk,Math.min(100,wk*10)],['Pressure response: '+(prs.length?prAvg+'%':'no data yet'),prAvg],['Average accuracy: '+overall+'%',overall]];
-    for(var i=0;i<3;i++){
-      if(labs[i])labs[i].textContent=vals[i][0];
-      if(bars[i])bars[i].style.width=vals[i][1]+'%';
-    }
-  }
-  var card=mk('div',null,{'class':'card',id:'progressFeed'});
-  card.appendChild(mk('h2','Drill history'));
-  var perDrill={};
-  all.forEach(function(a){(perDrill[a.drill]=perDrill[a.drill]||[]).push(a)});
-  var parts=Object.keys(perDrill).map(function(d){
-    var l=perDrill[d];
-    return d+': '+l.length+' session'+(l.length===1?'':'s')+', average '+Math.round(avg(l.map(function(a){return a.acc})))+'%, best '+Math.max.apply(null,l.map(function(a){return a.acc}))+'%';
-  });
-  card.appendChild(mk('p',parts.join('. ')+'.'));
+  var wk=all.filter(function(a){return new Date(a.date).getTime()>=weekAgo});
+  var prs=wk.filter(function(a){return a.pr!=null}).map(function(a){return a.pr}),prAvg=Math.round(avg(prs));
+  var wkAcc=wk.length?Math.round(avg(wk.map(function(a){return a.acc}))):0;
+  var rc=mk('div',null,{'class':'pg-card'});
+  rc.appendChild(mk('h3','This week'));
+  rc.appendChild(mk('p','Goal: 10 sessions a week.',{'class':'pg-sub'}));
+  var rings=mk('div',null,{'class':'pg-rings'});
+  rings.appendChild(ring(wk.length,10,'Sessions',String(wk.length),'#14532D'));
+  rings.appendChild(ring(wkAcc,100,'Accuracy',wk.length?wkAcc+'%':'–','#16A34A'));
+  rings.appendChild(ring(prAvg,100,'Pressure',prs.length?prAvg+'%':'–','#F59E0B'));
+  rc.appendChild(rings);
+  right.appendChild(rc);
+  // Coaching tip
   var cf=coachFocus(all);
-  if(cf){card.appendChild(mk('div','Coaching focus',{'class':'label','style':'margin-top:10px'}));card.appendChild(mk('p',cf));}
-  card.appendChild(mk('div','Accuracy over your last '+Math.min(30,n)+' sessions',{'class':'label'}));
-  card.appendChild(chart(all.slice(-30)));
-  card.appendChild(mk('div','Recent sessions',{'class':'label','style':'margin-top:14px'}));
-  var tbl=mk('table',null,{'style':'width:100%;border-collapse:collapse;font-size:13px;margin-top:6px'});
-  var hr=mk('tr');
-  ['Date','Drill','Details','Accuracy','Avg time'].forEach(function(h){hr.appendChild(mk('th',h,{'style':'text-align:left;padding:6px;border-bottom:1px solid #E2E8F0;color:#5B6B7C'}))});
-  tbl.appendChild(hr);
-  all.slice(-10).reverse().forEach(function(a){
-    var tr=mk('tr');
-    var det='Level '+a.level+(a.concept?' | '+a.concept:'')+(a.cov?' | '+a.cov:'')+(a.result?' | '+a.result:'')+(a.forced?' | '+a.forced+' forced':'')+(a.pAtt?' | '+a.pComp+'/'+a.pAtt+' under pressure':'');
-    [new Date(a.date).toLocaleDateString(),a.drill,det,a.acc+'%',a.time!=null?a.time.toFixed(1)+'s':'-'].forEach(function(v){tr.appendChild(mk('td',v,{'style':'padding:6px;border-bottom:1px solid #F1F5F9'}))});
-    tbl.appendChild(tr);
+  if(cf){
+    var tip=mk('div',null,{'class':'pg-tip'});tip.appendChild(mk('div','!',{'class':'i','aria-hidden':'true'}));
+    var tx=mk('div');tx.appendChild(mk('b','Coaching focus'));tx.appendChild(mk('p',cf));tip.appendChild(tx);right.appendChild(tip);
+  }
+  // A tile per drill
+  var perDrill={};all.forEach(function(a){(perDrill[a.drill]=perDrill[a.drill]||[]).push(a)});
+  var dc=mk('div',null,{'class':'pg-card'});
+  dc.appendChild(mk('h3','By drill'));
+  dc.appendChild(mk('p','Average accuracy in each drill you have trained.',{'class':'pg-sub'}));
+  var tiles=mk('div',null,{'class':'pg-drills'});
+  Object.keys(perDrill).sort(function(a,b){return perDrill[b].length-perDrill[a].length}).forEach(function(d){
+    var l=perDrill[d],ac=Math.round(avg(l.map(function(a){return a.acc}))),best=Math.max.apply(null,l.map(function(a){return a.acc}));
+    var tile=mk('div',null,{'class':'pg-drill'});tile.appendChild(mk('h4',d));
+    var row=mk('div',null,{'class':'row'});row.appendChild(mk('div',ac+'%',{'class':'big'}));
+    row.appendChild(mk('span',ac>=80?'Sharp':ac>=60?'Building':'Keep at it',{'class':'pg-pill '+grade(ac),style:'font-size:11px;min-width:0'}));
+    tile.appendChild(row);
+    var m=mk('div',null,{'class':'pg-meter'}),s=mk('span');s.style.width=ac+'%';m.appendChild(s);tile.appendChild(m);
+    tile.appendChild(mk('div',l.length+' session'+(l.length===1?'':'s')+' · best '+best+'%',{'class':'meta'}));
+    tiles.appendChild(tile);
   });
-  card.appendChild(tbl);
-  sec.appendChild(card);
+  dc.appendChild(tiles);
+  sec.appendChild(dc);
+  // Latest sessions
+  var lc=mk('div',null,{'class':'pg-card'});
+  lc.appendChild(mk('h3','Recent sessions'));
+  lc.appendChild(mk('p','Your last '+Math.min(8,n)+', newest first.',{'class':'pg-sub'}));
+  var list=mk('div',null,{'class':'pg-list'});
+  all.slice(-8).reverse().forEach(function(a){
+    var it=mk('div',null,{'class':'pg-item'}),dt=new Date(a.date);
+    var date=mk('div',null,{'class':'pg-date'});date.appendChild(mk('b',String(dt.getDate())));date.appendChild(mk('span',dt.toLocaleDateString(undefined,{month:'short'})));it.appendChild(date);
+    var mid=mk('div',null,{style:'min-width:0'});mid.appendChild(mk('h4',a.drill));
+    var chips=mk('div',null,{'class':'pg-chips'});
+    ['Level '+a.level,a.concept,a.cov,a.result,a.forced?a.forced+' forced':'',a.pAtt?a.pComp+'/'+a.pAtt+' under pressure':''].forEach(function(c){if(c)chips.appendChild(mk('span',c,{'class':'pg-chip'}))});
+    mid.appendChild(chips);it.appendChild(mid);
+    var sc=mk('div',null,{'class':'pg-score'});sc.appendChild(mk('span',a.acc+'%',{'class':'pg-pill '+grade(a.acc)}));
+    if(a.time!=null)sc.appendChild(mk('small','avg '+a.time.toFixed(1)+'s'));
+    it.appendChild(sc);list.appendChild(it);
+  });
+  lc.appendChild(list);
+  sec.appendChild(lc);
 }
 document.addEventListener('click',function(e){
   if(e.target.closest&&e.target.closest('[data-page],[data-goto]'))setTimeout(render,0);
