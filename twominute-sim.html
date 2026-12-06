@@ -20,6 +20,17 @@ h2{text-transform:uppercase;margin:0 0 8px}
 .btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--border)}
 .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:10px}
 .stats b{color:var(--navy);font-size:18px}
+#rep{margin:4px 0 14px}
+#rep h2{margin-top:14px}
+#rep .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+#rep .row:last-child{border-bottom:0}
+#rep .grade{flex:none;font-weight:900;font-size:16px;padding:2px 10px;border-radius:4px;color:#fff}
+#rep .tip{font-size:12px;color:var(--muted);margin-top:2px}
+#rep .overall{display:flex;align-items:center;gap:14px;padding:12px 14px;margin:8px 0 6px;border:1px solid var(--border);border-radius:10px;background:#F8FAFC}
+#rep .overall .big{flex:none;width:60px;height:60px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:34px;line-height:1}
+#rep .overall b{display:block;font-size:16px;color:var(--navy)}
+#rep .overall span{font-size:13px;color:var(--muted)}
+#rep .key{font-size:12px;color:var(--muted);margin:10px 0 0}
 .coach{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px;font-weight:700}
 .coach select{padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px}
 canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e;touch-action:manipulation}
@@ -162,6 +173,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p id="dRes" style="font-weight:800;font-size:18px"></p>
 <div class="stats"><span>Accuracy <b id="dAcc">0%</b></span><span>Correct <b id="dOk">0/0</b></span><span>Avg decision time <b id="dTime">0s</b></span><span>Pressure response <b id="dPr">0%</b></span><span>Timeouts left <b id="dTo">0</b></span><span>Clock left <b id="dClk">0:00</b></span></div>
 <div class="stats"><span>Passing <b id="dPass">0/0</b></span><span>Yards <b id="dYds">0</b></span><span>TD <b id="dTd">0</b></span><span>INT <b id="dInt">0</b></span><span>Passer rating <b id="dRat">--</b></span></div>
+<div id="rep"></div>
 <p id="dTip"></p>
 <p id="dSave" style="font-weight:800"></p>
 <button class="btn" id="again">Run another drive</button> <button class="btn ghost hidden" id="reel3d">Watch every play in 3D</button> <a class="btn ghost" id="dLink" href="index.html#progress">Open Progress tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
@@ -202,7 +214,7 @@ return buildPlay(concept,formationFor(concept.name));
 var PROB={'Man':{Q:0.3,M:0.3,D:0.25},'Cover 0':{Q:0.45,M:0.4,D:0.45},'Cover 1':{Q:0.3,M:0.3,D:0.2},'Cover 2':{Q:0.55,M:0.35,D:0.35},'Cover 3':{Q:0.55,M:0.4,D:0.2},'Cover 4':{Q:0.5,M:0.35,D:0.15}};
 var ALLCOV=['Man','Cover 0','Cover 1','Cover 2','Cover 3','Cover 4'];
 var COVNOTE={'Man':'Man: crossing routes and quick throws beat it.','Cover 0':'Cover 0: no deep help. Get rid of it fast or hit the deep shot.','Cover 1':'Cover 1: man with a deep safety. Work the quick routes.','Cover 2':'Cover 2: the flats and sideline holes are soft.','Cover 3':'Cover 3: the short and medium routes are soft.','Cover 4':'Cover 4: quarters. Take what is underneath.'};
-var G={ball:75,down:1,toGo:10,clock:120,timeouts:3,running:false,plays:0,correct:0,times:[],sacks:0,ints:0,result:'',level:1,deficit:2,used:0,startClock:120,startTimeouts:3,att:0,comp:0,yds:0,td:0};
+var G={ball:75,down:1,toGo:10,clock:120,timeouts:3,running:false,plays:0,correct:0,times:[],sacks:0,ints:0,result:'',level:1,deficit:2,used:0,startClock:120,startTimeouts:3,att:0,comp:0,yds:0,td:0,forced:0,pressureAtt:0,pressureComp:0,spikes:0};
 var st={play:pickPlay(),cvg:'Man',extra:0,cov:[],ans:0,dur:3000,t0:0,dec:0,y:null,bx:[230,320,410],pv:false};
 var phase='setup',players=[],player=null;
 function $(i){return document.getElementById(i)}
@@ -407,17 +419,18 @@ setPhase('read')
 function throwTo(i){
 if(phase!=='read'||threeD)return;
 var el=Date.now()-st.t0,dec=el/1000,ok=(i===st.ans),p=cl(el/(st.dur*0.75)),R=st.play.r[i],m=$('msg');
-G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;
+G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;if(st.extra>0)G.pressureAtt++;
 st.dec=dec;$('rt').textContent=dec.toFixed(1)+'s';
 if(!st.cov[i]){
+if(st.extra>0)G.pressureComp++;
 m.style.color=ok?'#14532D':'#B45309';
 m.textContent=(ok?'Right read. ':'Open, but '+nameOf(st.ans)+' was first. ')+'Caught on the '+R.n+'. He runs until a defender touches him.';
 startYac(i,p)
 }else if(Math.random()<0.35){
-G.ints++;m.style.color='#DC2626';m.textContent='Forced into coverage and intercepted.';
+G.ints++;G.forced++;m.style.color='#DC2626';m.textContent='Forced into coverage and intercepted.';
 after({t:'int'})
 }else{
-m.style.color='#DC2626';m.textContent='Covered. Pass broken up. Best play: '+nameOf(st.ans)+'.';
+G.forced++;m.style.color='#DC2626';m.textContent='Covered. Pass broken up. Best play: '+nameOf(st.ans)+'.';
 after({t:'inc',dec:dec})
 }
 }
@@ -425,14 +438,14 @@ function throwAway(){
 if(phase!=='read')return;
 if(threeD){to3d({type:'throwaway'});focus3d();return}
 var dec=(Date.now()-st.t0)/1000,ok=(st.ans===st.play.r.length),m=$('msg');
-G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;st.dec=dec;$('rt').textContent=dec.toFixed(1)+'s';
+G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;if(st.extra>0){G.pressureAtt++;if(ok)G.pressureComp++}st.dec=dec;$('rt').textContent=dec.toFixed(1)+'s';
 m.style.color=ok?'#14532D':'#B45309';
 m.textContent=ok?'Smart. Nobody was open, so you threw it away. The clock stops.':'You threw it away, but '+nameOf(st.ans)+' was open.';
 after({t:'inc',dec:dec})
 }
 function sack(){
 if(phase!=='read')return;
-G.plays++;G.sacks++;G.times.push(st.press/1000);st.dec=st.press/1000;
+G.plays++;G.sacks++;if(st.extra>0)G.pressureAtt++;G.times.push(st.press/1000);st.dec=st.press/1000;
 $('msg').style.color='#DC2626';$('msg').textContent='Sacked for a 7-yard loss. The rush got home. Best play: '+nameOf(st.ans)+'.';
 after({t:'sack',dec:st.dec})
 }
@@ -493,7 +506,7 @@ G.timeouts--;G.used++;G.running=false;$('msg').style.color='#111827';$('msg').te
 }
 function spike(){
 if(phase!=='pre'||!G.running)return;
-G.att++;G.clock-=2;G.down++;G.running=false;
+G.att++;G.spikes++;G.clock-=2;G.down++;G.running=false;
 if(G.clock<=0){G.clock=0;upd();endDrive('Time expired',false);return}
 if(G.down>4){upd();endDrive('Turnover on downs after the spike',false);return}
 $('msg').style.color='#111827';$('msg').textContent='Spiked the ball. Clock stopped, down used.';sbFlag('Spike','info');setPhase('pre')
@@ -562,8 +575,10 @@ var msg=$('msg');
 G.times.push(m.time);G.plays++;st.dec=m.time;$('rt').textContent=m.time.toFixed(1)+'s';
 st.cvg=m.coverage;st.note3d=m.note;
 if(m.correct)G.correct++;
+if(st.extra>0){G.pressureAtt++;if(m.outcome==='complete'||(m.away&&m.correct))G.pressureComp++}
 if(m.outcome==='sack'){G.sacks++;msg.style.color='#DC2626';msg.textContent='Sacked for a 7-yard loss. The rush got home.';after({t:'sack',dec:m.time});return}
 G.att++;
+if(m.outcome==='intercepted'||(m.outcome==='deflected'&&!m.away))G.forced++;
 if(m.outcome==='intercepted'){G.ints++;msg.style.color='#DC2626';msg.textContent='Intercepted by the '+m.by+'.';after({t:'int'});return}
 if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#14532D':'#B45309';msg.textContent=m.title+'. Caught.';after({t:'catch',gain:m.gain,oob:m.oob,dec:m.time,yt:0,kind:m.td?'td':m.oob?'oob':'tackle'});return}
 msg.style.color=m.away?'#111827':'#B45309';
@@ -710,6 +725,34 @@ t.onerror=function(){rej(t.error)};
 });
 });
 }
+// The coaching report, graded A to F like Game Situations: reads, decision time, forced throws,
+// clock management and pressure (throws and sacks against a blitz).
+function grade(pct){if(pct>=.9)return['A','#14532D'];if(pct>=.75)return['B','#16A34A'];if(pct>=.6)return['C','#F59E0B'];if(pct>=.4)return['D','#EA580C'];return['F','#DC2626']}
+function buildReport(){
+var n=G.plays,acc=n?G.correct/n:0,avg=G.times.length?G.times.reduce(function(a,b){return a+b},0)/G.times.length:0;
+var target=G.level<=3?2.5:G.level<=6?2.0:1.6;
+var foG=grade(acc),foT=acc>=.75?'Good job finding the first open receiver.':acc>=.5?'Work on scanning faster to find the first open man.':'Slow down and read the full progression before throwing.';
+var dtR=n?avg/target:0,dtG=!n?grade(0):dtR<=1.1?['A','#14532D']:dtR<=1.4?['B','#16A34A']:dtR<=1.8?['C','#F59E0B']:dtR<=2.3?['D','#EA580C']:['F','#DC2626'];
+var dtT=!n?'No plays this drive.':avg<=target?'Great decision speed under the target time.':'Try to get the ball out closer to '+target.toFixed(1)+'s on average.';
+var thrown=G.att-G.spikes,fRate=thrown>0?G.forced/thrown:0,fG=grade(1-fRate),fT=fRate<=.15?'You protected the ball well. Few forced throws.':fRate<=.3?'Cut down on throws into coverage. Take the checkdown or throw it away.':'Too many forced throws. Live for the next down when nothing is open.';
+// In a two-minute drive the clock is the opponent: do not run out of time, and do not finish with timeouts left on the table.
+var timedOut=/time expired/i.test(G.result||''),cm=0;
+if(!timedOut)cm+=.5;
+if(!(timedOut&&G.timeouts>0))cm+=.3;
+if(G.spikes<=2)cm+=.2;
+var cmG=grade(cm),cmT=!timedOut?(cm>=.9?'Strong clock management. You never let the clock beat you.':'You beat the clock, but spike less: each spike costs a down.'):G.timeouts>0?'Time ran out with '+G.timeouts+' timeout'+(G.timeouts===1?'':'s')+' left. Use them, and get out of bounds.':'Time ran out. Throw to the sideline, throw it away or spike earlier to stop the clock.';
+var prRate=G.pressureAtt?G.pressureComp/G.pressureAtt:1,prG=grade(prRate),prT=!G.pressureAtt?'No blitzes this drive.':prRate>=.7?'You handled the blitz well and got the ball out.':prRate>=.4?'Against the blitz, look for the hot read sooner.':'The blitz is beating you. Get to your hot read or throw it away faster.';
+var to=G.startTimeouts-G.timeouts;
+var rows=[['First-open receiver',Math.round(acc*100)+'%',foG,foT],['Decision time',avg.toFixed(1)+'s (target '+target.toFixed(1)+'s)',dtG,dtT],['Forced throws',G.forced+' of '+thrown,fG,fT],['Clock management',to+' TO used, '+G.spikes+' spike'+(G.spikes===1?'':'s'),cmG,cmT],['Pressure response',G.pressureAtt?G.pressureComp+'/'+G.pressureAtt+' against the blitz':'No blitzes',prG,prT]];
+// The drive grade: the five letters averaged like a GPA (A 4, B 3, C 2, D 1, F 0).
+var PTS={A:4,B:3,C:2,D:1,F:0},gpa=rows.reduce(function(s,r){return s+PTS[r[2][0]]},0)/rows.length;
+var dg=gpa>=3.5?['A','#14532D']:gpa>=2.5?['B','#16A34A']:gpa>=1.5?['C','#F59E0B']:gpa>=0.5?['D','#EA580C']:['F','#DC2626'];
+var dgT={A:'Excellent drive. Move up a level.',B:'Good drive. Clean up the lowest grade below.',C:'Average drive. Work on the D and F grades first.',D:'Rough drive. Focus on one area at a time.',F:'Tough drive. Slow down and read in order.'}[dg[0]];
+var html='<h2>Coaching report</h2><div class="overall"><span class="big" style="background:'+dg[1]+'">'+dg[0]+'</span><div><b>Drive grade: '+dg[0]+' ('+gpa.toFixed(1)+' of 4.0)</b><span>'+dgT+'</span></div></div>';
+rows.forEach(function(r){html+='<div class="row"><span>'+r[0]+': <b>'+r[1]+'</b><br><span class="tip">'+r[3]+'</span></span><span class="grade" style="background:'+r[2][1]+'">'+r[2][0]+'</span></div>'});
+html+='<p class="key">Letter grades: A 90% and up, B 75%, C 60%, D 40%, F below 40% (decision time is graded against the target time). The drive grade averages the five (A 4, B 3, C 2, D 1, F 0).</p>';
+$('rep').innerHTML=html;
+}
 function showDone(){
 leaveFull();
 $('game').classList.add('hidden');$('done').classList.remove('hidden');$('reel3d').classList.toggle('hidden',!threeD);
@@ -717,6 +760,7 @@ var n=G.plays,acc=n?Math.round(G.correct/n*100):0;
 var avg=G.times.length?G.times.reduce(function(a,b){return a+b},0)/G.times.length:0;
 var pr=n?Math.round((n-G.sacks)/n*100):100;
 var rat=G.att?passerRating(G.att,G.comp,G.yds,G.td,G.ints):null;
+buildReport();
 $('dRes').textContent='Result: '+G.result;
 $('dAcc').textContent=acc+'%';$('dOk').textContent=G.correct+'/'+n;$('dTime').textContent=avg.toFixed(1)+'s';$('dPr').textContent=pr+'%';$('dTo').textContent=G.timeouts+' of '+G.startTimeouts;$('dClk').textContent=fmt(G.clock)+' of '+fmt(G.startClock);
 $('dPass').textContent=G.comp+'/'+G.att;$('dYds').textContent=G.yds;$('dTd').textContent=G.td;$('dInt').textContent=G.ints;$('dRat').textContent=rat===null?'--':rat.toFixed(1);
@@ -751,7 +795,7 @@ $('start').addEventListener('click',function(){
   }
   var tc=10+5*Math.floor(Math.random()*23);
   var tn=1+Math.floor(Math.random()*3);
-  G={ball:75,down:1,toGo:10,clock:tc,timeouts:tn,running:false,plays:0,correct:0,times:[],sacks:0,ints:0,result:'',level:Number($('lvl').value),deficit:Number(dv),used:0,win:false,startClock:tc,startTimeouts:tn,att:0,comp:0,yds:0,td:0};
+  G={ball:75,down:1,toGo:10,clock:tc,timeouts:tn,running:false,plays:0,correct:0,times:[],sacks:0,ints:0,result:'',level:Number($('lvl').value),deficit:Number(dv),used:0,win:false,startClock:tc,startTimeouts:tn,att:0,comp:0,yds:0,td:0,forced:0,pressureAtt:0,pressureComp:0,spikes:0};
   // A realistic fourth-quarter score: the opponent leads by the drive's deficit.
   G.them=[17,20,21,24,27,28,31][Math.floor(Math.random()*7)];G.us=G.them-G.deficit;
   clearTimeout(flagTimer);$('sbFlag').className='sb-flag';
