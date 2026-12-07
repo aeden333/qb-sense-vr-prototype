@@ -2318,13 +2318,15 @@ function placeBall() {
   }
   const s = time - thrown.release;
   if (s >= thrown.at && thrown.by && thrown.outcome !== 'deflected') {
-    // Caught or intercepted: the player carries it.
-    const holder = thrown.actions[thrown.by];
-    const dived = holder && holder.kind === 'dive' && !(holder.getUp && time - holder.arrive > GET_UP) ? ease(Math.min(1, Math.max(0, (time - holder.arrive) / 0.3))) : 0;
-    // A tackled ball carrier takes the ball to the ground with him.
-    const tackled = thrown.tackle ? ease(Math.min(1, Math.max(0, (time - thrown.tackle.at) / 0.4))) : 0;
-    const onGround = Math.max(dived, tackled);
-    football.position.copy(world(...frameAt(time)[thrown.by])).setY(1.2 - 0.9 * onGround);
+    // Caught or intercepted: from the hands into the crook of the right arm. The spot is measured
+    // on the body, so the ball spins, leans and goes to the ground with its carrier.
+    const body = runners[thrown.by].body;
+    const tuck = ease(THREE.MathUtils.clamp((s - thrown.at - 0.12) / 0.2, 0, 1));
+    const at = new THREE.Vector3(0, 1.5, -0.42).lerp(new THREE.Vector3(0.25, 1.17, -0.2), tuck);
+    body.updateWorldMatrix(true, false);
+    football.position.copy(body.localToWorld(at));
+    football.position.y = Math.max(0.12, football.position.y);
+    football.rotation.set(0, body.rotation.y, 0);
     return;
   }
   const now = thrown.path.at(Math.min(s, thrown.at));
@@ -2351,7 +2353,7 @@ function reactionPose(r, action, id, spot) {
   if (action.kind === 'reach') {
     // Hands come back down once the ball is secured, so a runner after the catch looks like one.
     if (since > 0.6) return;
-    reachUp(1.7, 0.05, 0.6);
+    reachUp(1.75, -0.16, 0.6);
     return;
   }
   if (action.kind === 'stretch') {
@@ -2360,7 +2362,7 @@ function reactionPose(r, action, id, spot) {
     const lean = ease(Math.max(0, 1 - Math.abs(since) / 0.4));
     if (Math.hypot(action.toward[0] - spot[0], action.toward[1] - spot[1]) > 0.3 && since < 0.1) r.body.rotation.y = aim;
     r.body.rotation.x = -0.45 * lean;
-    reachUp(1.9, 0.08, 0.25);
+    reachUp(1.9, -0.14, 0.25);
     return;
   }
   if (action.kind === 'tackled') {
@@ -2382,9 +2384,18 @@ function reactionPose(r, action, id, spot) {
     if (u > 0 && u < 1) {
       const height = Math.sin(Math.PI * u);
       r.body.position.y = 0.75 * height;
-      for (const { knee } of r.legs) knee.rotation.x = -0.4 - 0.7 * height;
+      r.body.rotation.x = 0.16 * height;
+      for (const { leg, knee, side } of r.legs) {
+        leg.rotation.x = (side > 0 ? 0.55 : -0.15) * height;
+        knee.rotation.x = -0.4 - (side > 0 ? 1.1 : 0.5) * height;
+      }
+    } else if (u >= 1 && u < 1.5) {
+      // Absorb the landing.
+      const dip = Math.sin(Math.PI * (u - 1) * 2);
+      r.body.position.y = -0.16 * dip;
+      for (const { knee } of r.legs) knee.rotation.x -= 0.6 * dip;
     }
-    reachUp(2.9, 0.12, 0.2);
+    reachUp(2.9, -0.12, 0.2);
     return;
   }
   // A ball carrier who dived for the catch is back on his feet and running.
@@ -2404,6 +2415,48 @@ function reactionPose(r, action, id, spot) {
     knee.rotation.x = -(side > 0 ? 0.9 : 0.25) * down;
   }
   reachUp(action.kind === 'dive' ? 3 : 2.4, action.kind === 'dive' ? 0.1 : 0.7, 0.15);
+}
+
+// The ball carrier tucks the ball under his right arm and uses the left one for balance, then
+// jukes, spins or stutters around a tackler.
+function carrierPose(r, thrown) {
+  const held = ease(THREE.MathUtils.clamp((time - thrown.release - thrown.at - 0.12) / 0.2, 0, 1));
+  if (held === 0) return;
+  const down = thrown.tackle && time >= thrown.tackle.at;
+  for (const { arm, elbow, side } of r.arms) {
+    const to = side > 0 ? [0.25, -0.04, 2.1] : down ? null : [arm.rotation.x, -0.4, 1.0];
+    if (!to) continue;
+    arm.rotation.x += (to[0] - arm.rotation.x) * held;
+    arm.rotation.z += (to[1] - arm.rotation.z) * held;
+    elbow.rotation.x += (to[2] - elbow.rotation.x) * held;
+  }
+  const m = !down && (thrown.moves || []).find((x) => time >= x.at && time < x.at + x.dur);
+  if (!m) return;
+  const u = (time - m.at) / m.dur, bump = Math.sin(Math.PI * u);
+  if (m.kind === 'juke') {
+    // Plant the outside foot wide, drop the hips and lean into the new direction, eyes downfield.
+    r.body.rotation.y = m.face;
+    r.body.rotation.z = -m.side * 0.38 * bump;
+    r.body.position.y = -0.14 * bump;
+    for (const { leg, knee, side } of r.legs) {
+      leg.rotation.z = side * (side === -m.side ? 0.55 : 0.15) * bump;
+      knee.rotation.x -= 0.5 * bump;
+    }
+  } else if (m.kind === 'spin') {
+    r.body.rotation.y = m.face - m.side * Math.PI * 2 * ease(u);
+    r.body.position.y = -0.1 * bump;
+    for (const { knee } of r.legs) knee.rotation.x -= 0.45 * bump;
+    for (const { arm, side } of r.arms) if (side < 0) arm.rotation.z = -0.4 - 0.7 * bump;
+  } else {
+    // Dead leg: sit down hard on the brakes, one foot out in front, then go.
+    r.body.rotation.y = m.face;
+    r.body.rotation.x = 0.16 * bump;
+    r.body.position.y = -0.2 * bump;
+    for (const { leg, knee, side } of r.legs) {
+      leg.rotation.x += (side > 0 ? 0.65 : -0.3) * bump;
+      knee.rotation.x -= (side > 0 ? 0.25 : 0.7) * bump;
+    }
+  }
 }
 
 // Places every player and the ball for time t.
@@ -2471,6 +2524,11 @@ function show(t) {
     }
     const action = play.throw && play.throw.actions[id];
     if (action) reactionPose(r, action, id, spot);
+    const thrown = play.throw;
+    if (thrown && thrown.by === id && thrown.outcome !== 'deflected' && time >= thrown.release + thrown.at) carrierPose(r, thrown);
+    // A defender who bites on a fake lunges at where the carrier was and ends up on the ground.
+    const bit = thrown && (thrown.moves || []).find((m) => m.fooled && m.on === id && time >= m.at);
+    if (bit) reactionPose(r, { kind: 'fall', arrive: bit.at + 0.3, toward: bit.spot, getUp: true }, id, spot);
     // The tackle: the ball carrier goes down and the tackler dives into him.
     const tackle = play.throw && play.throw.tackle;
     if (tackle && (id === tackle.carrier || id === tackle.by)) {
@@ -2535,6 +2593,9 @@ function throwAway() {
 // linemen more slowly. The first defender to reach him makes the tackle. The run is written into
 // the play's frames, so it shows in 3D, in slow motion and in replays.
 const CARRIER_SPEED = 7.4, TACKLE_REACH = 1.0, PURSUIT_DELAY = 0.25, MAX_PLAY = 30, GET_UP = 0.85;
+// Fakes after the catch: how long each lasts, how close the tackler must be, and how often it works.
+const MOVE_TIME = { juke: 0.4, spin: 0.55, deadleg: 0.45 };
+const MAX_MOVES = 2, MOVE_RANGE = 3.2, MOVE_SUCCESS = 0.3, BEATEN_FOR = 1.4;
 const pursuitSpeed = (id) => (FRONT_FOUR.includes(id) ? 5.6 : /^LB/.test(id) ? 6.9 : 7.5);
 function runToTackle(thrown) {
   const goal = sit.field ? sit.field.ball : 100 - (LOS_FROM_BACK - 10);
@@ -2552,6 +2613,11 @@ function runToTackle(thrown) {
   const before = frames[Math.max(0, first - 6)][carrier];
   let vel = [(spot[0] - before[0]) / (6 * STEP), (spot[1] - before[1]) / (6 * STEP)];
   const chaseVel = Object.fromEntries(chasers.map((id) => [id, [0, 0]]));
+  // Fakes: the carrier tries to shake the tackler in front of him. The choice comes from where and
+  // when the ball was caught, so the same play always runs the same way.
+  const moves = [], beaten = {};
+  const roll = (n) => { const v = Math.sin(n * 127.1 + spot[0] * 311.7 + spot[1] * 74.7 + catchAt * 19.19) * 43758.5453; return v - Math.floor(v); };
+  let move = null, rest = 0;
   let k = first;
   while (!end && (k - first) * STEP < MAX_PLAY) {
     k++;
@@ -2571,9 +2637,35 @@ function runToTackle(thrown) {
     if (Math.abs(across) > 21) want[0] -= Math.sign(across) * (Math.abs(across) - 21) * 0.4;
     if (t < getUp) now[carrier] = at;
     else {
+      if (!move && moves.length < MAX_MOVES && t > 0.3 && t >= rest) {
+        let threat = null;
+        for (const id of chasers) {
+          const d = gap(prev[id], at);
+          if (!beaten[id] && d > 1.2 && d < MOVE_RANGE && prev[id][1] > at[1] - 0.3 && (!threat || d < threat.d)) threat = { id, d };
+        }
+        if (threat) {
+          const kind = Object.keys(MOVE_TIME)[Math.floor(roll(k) * 3)];
+          // Cut away from the defender, unless that means running out of bounds.
+          let side = at[0] >= prev[threat.id][0] ? 1 : -1;
+          if (Math.abs(at[0] + ballX(sit) + side * 3) > WIDTH / 2 - 2) side = -side;
+          move = { kind, at: k * STEP, dur: MOVE_TIME[kind], side, on: threat.id, fooled: roll(k + 7) < MOVE_SUCCESS,
+            face: Math.atan2(-vel[0], vel[1]), spot: at.slice() };
+          moves.push(move);
+          if (move.fooled) beaten[threat.id] = k + Math.round(BEATEN_FOR / STEP);
+        }
+      }
+      let pace = CARRIER_SPEED, grip = 5;
+      if (move) {
+        const u = (k * STEP - move.at) / move.dur;
+        if (u >= 1) { rest = t + 0.5; move = null; }
+        // Juke: a hard step sideways. Spin: turning around the contact. Dead leg: brake, then burst.
+        else if (move.kind === 'juke') { want = [move.side, 0.45]; grip = 11; }
+        else if (move.kind === 'spin') { want = [move.side * 0.5, 1]; pace *= 0.75; }
+        else { pace *= u < 0.55 ? 0.2 : 1.15; grip = 10; }
+      }
       const len = Math.hypot(...want) || 1;
-      want = [want[0] / len * CARRIER_SPEED, want[1] / len * CARRIER_SPEED];
-      const turn = Math.min(1, STEP * 5);
+      want = [want[0] / len * pace, want[1] / len * pace];
+      const turn = Math.min(1, STEP * grip);
       vel = [vel[0] + (want[0] - vel[0]) * turn, vel[1] + (want[1] - vel[1]) * turn];
       now[carrier] = [at[0] + vel[0] * STEP, at[1] + vel[1] * STEP];
     }
@@ -2581,6 +2673,13 @@ function runToTackle(thrown) {
     for (const id of chasers) {
       const from = prev[id];
       if (t < PURSUIT_DELAY) { now[id] = from; continue; }
+      // A beaten defender lunges past and needs a moment to get back up.
+      if (beaten[id] > k) {
+        const cv = chaseVel[id], slow = Math.max(0, 1 - STEP * 7);
+        cv[0] *= slow; cv[1] *= slow;
+        now[id] = [from[0] + cv[0] * STEP, from[1] + cv[1] * STEP];
+        continue;
+      }
       const speed = pursuitSpeed(id), dist = gap(from, now[carrier]);
       const lead = Math.min(1.2, dist / speed);
       const aim = [now[carrier][0] + vel[0] * lead, now[carrier][1] + vel[1] * lead];
@@ -2594,7 +2693,7 @@ function runToTackle(thrown) {
     else if (Math.abs(now[carrier][0] + ballX(sit)) >= WIDTH / 2 - 0.5) end = { kind: 'out', k };
     else {
       let best = null;
-      for (const id of chasers) { const d = gap(now[id], now[carrier]); if (d <= TACKLE_REACH && (!best || d < best.d)) best = { id, d }; }
+      for (const id of chasers) { const d = gap(now[id], now[carrier]); if (!(beaten[id] > k) && d <= TACKLE_REACH && (!best || d < best.d)) best = { id, d }; }
       if (best) end = { kind: 'tackle', k, by: best.id };
     }
   }
@@ -2615,6 +2714,7 @@ function runToTackle(thrown) {
   }
   frames.length = Math.min(frames.length, end.k + settle + 1);
   if (end.kind === 'tackle') thrown.tackle = { by: end.by, carrier, at: whistle, spot: fallTo };
+  thrown.moves = moves.filter((m) => m.at < whistle);
   // Where the ball is dead across the field (from the ball), for the next snap's spot.
   thrown.endX = fallTo[0];
   thrown.td = end.kind === 'td';
@@ -2750,7 +2850,7 @@ function saveReplay(grade) {
     for (const frame of play.frames) for (const id of ids) { const p = frame[id] || [0, 0]; data[k++] = Math.round(p[0] * 100); data[k++] = Math.round(p[1] * 100); }
     const t = play.throw;
     // Plain copies only: the saved record cannot hold functions.
-    const thrown = t ? JSON.parse(JSON.stringify({ shot: t.shot, release: t.release, at: t.at, by: t.by, outcome: t.outcome, away: t.away, actions: t.actions, tackle: t.tackle })) : null;
+    const thrown = t ? JSON.parse(JSON.stringify({ shot: t.shot, release: t.release, at: t.at, by: t.by, outcome: t.outcome, away: t.away, actions: t.actions, tackle: t.tackle, moves: t.moves })) : null;
     const outcome = !t ? 'Sacked' : t.away ? 'Thrown away' : t.outcome === 'complete' ? (t.td ? 'Touchdown' : `Complete, ${t.gain} yd`) : t.outcome === 'intercepted' ? 'Intercepted' : 'Incomplete';
     if (!replaySession) replaySession = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     window.QBReplays.save({
