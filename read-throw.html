@@ -1911,6 +1911,9 @@ const STRETCH = 2.2, LUNGE = 3.8;
 // or change direction (about 10 yd/s per second, so stopping from full speed and coming back takes
 // close to a second, as on a real field).
 const BALL_GRIP = 10, RECEIVER_TOP = 8, DEFENDER_TOP = 7.6;
+// A receiver who sees the ball behind him plants to stop and come back for it, a little harder
+// than he can adjust otherwise.
+const BRAKE_GRIP = 11;
 
 // How long before a player sees the ball and starts to go after it.
 // - A receiver facing the quarterback (hitch, curl, slant, crosser) sees it almost at once. One
@@ -1935,7 +1938,7 @@ function reactionTime(id, path, release, far) {
 // take him, and shifts off it only by as much as the ball is off that spot. A defender leaves his
 // coverage and goes straight for the ball. "shift" moves his path before he finds the ball: a man
 // defender mirrors his receiver when the receiver changes course for the ball.
-function chase(id, release, goal, due, reaction, top, follow = false, shift = null) {
+function chase(id, release, goal, due, reaction, top, follow = false, shift = null, brake = false) {
   const first = Math.round(release / STEP), last = play.frames.length - 1;
   const route = (k) => {
     const p = play.frames[Math.max(0, Math.min(last, k))][id];
@@ -1966,12 +1969,16 @@ function chase(id, release, goal, due, reaction, top, follow = false, shift = nu
       if (follow) {
         const here = track(k), ahead = track(k + 1);
         want = [(ahead[0] - here[0]) / STEP + (here[0] - at[0]) * 5, (ahead[1] - here[1]) / STEP + (here[1] - at[1]) * 5];
+      } else if (brake) {
+        // Straight to the ball, slow enough to be able to stop on it.
+        const d = gap(at, goal), quick = Math.min(top, Math.sqrt(1.6 * BRAKE_GRIP * d));
+        want = d > 0.05 ? [(goal[0] - at[0]) / d * quick, (goal[1] - at[1]) / d * quick] : [0, 0];
       } else want = [(goal[0] - at[0]) / left, (goal[1] - at[1]) / left];
       const wanted = Math.hypot(...want);
       if (wanted > top) want = [want[0] * top / wanted, want[1] * top / wanted];
       const change = [want[0] - speed[0], want[1] - speed[1]], amount = Math.hypot(...change);
       // On his route he can still make its cuts; only the extra adjustment for the ball is limited.
-      let grip = BALL_GRIP;
+      let grip = brake ? BRAKE_GRIP : BALL_GRIP;
       if (follow) {
         const a = route(k - 1), b = route(k), c = route(k + 1);
         grip += Math.hypot(c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1]) / (STEP * STEP);
@@ -2009,10 +2016,10 @@ function catchPlan(path, release, id) {
       if (ball.y < 0.6 || ball.y > 2.4 || gap(point, path.target) > 5) continue;
       const due = Math.round((release + s) / STEP);
       // The earliest point on the flight he can really get to in time.
-      if (gap(chase(id, release, point, due, reaction, RECEIVER_TOP, true).at, point) <= 0.6) return { at: point, due, attack: true, reaction };
+      if (gap(chase(id, release, point, due, reaction, RECEIVER_TOP, !short, null, short).at, point) <= 0.6) return { at: point, due, attack: true, reaction, behind: short };
     }
   }
-  return { at: path.target.slice(), due: arrive, attack: false, reaction };
+  return { at: path.target.slice(), due: arrive, attack: false, reaction, behind: short };
 }
 
 // Once the ball is in the air, nearby players leave their path to go and get it. This rewrites
@@ -2070,7 +2077,10 @@ function react(path, release) {
       ? { at: path.target, due: arrive, reaction: reactionTime(id, path, release, far) }
       : defendPlan(id, path, release, intended, plan, original, far);
     const goal = mine.at, due = mine.due;
-    const { at, speed, steps } = chase(id, release, goal, due, mine.reaction, isReceiver ? RECEIVER_TOP : DEFENDER_TOP, isReceiver, mine.shift);
+    const first = Math.round(release / STEP);
+    const was = play.frames[Math.max(0, first - 6)][id], then = play.frames[Math.min(play.frames.length - 1, first)][id];
+    const running = [then[0] - was[0], then[1] - was[1]];
+    const { at, speed, steps } = chase(id, release, goal, due, mine.reaction, isReceiver ? RECEIVER_TOP : DEFENDER_TOP, isReceiver && !mine.behind, mine.shift, Boolean(mine.behind));
     for (const [k, spot] of steps) play.frames[k][id] = spot;
     const miss = gap(at, goal);
     const action = { arrive: due * STEP, toward: goal.slice() };
@@ -2079,11 +2089,21 @@ function react(path, release) {
     else if (miss <= LUNGE) action.kind = 'fall';
     else continue;
     actions[id] = action;
-    // After the ball arrives: a diving player slides to a stop, the others slow down.
-    const slide = action.kind === 'reach' ? null : towards(at, goal, 1.2);
+    // The plant: from the moment he reacts until he no longer runs the way he was going.
+    if (mine.behind && Math.hypot(...running) > 0.2) {
+      let before = then, to = due * STEP;
+      for (const [k, spot] of steps) {
+        if (k * STEP > release + mine.reaction && (spot[0] - before[0]) * running[0] + (spot[1] - before[1]) * running[1] <= 0) { to = k * STEP; break; }
+        before = spot;
+      }
+      action.brake = { from: release + mine.reaction, to: to + 0.15, face: Math.atan2(-running[0], running[1]) };
+    }
+    // After the ball arrives: a diving player travels only while he is still in the air, then
+    // stays where he lands. The others slow down.
+    const slide = action.kind === 'reach' ? null : towards(at, goal, 0.7);
     for (let k = due + 1; k < play.frames.length; k++) {
       const t = (k - due) * STEP;
-      if (slide) play.frames[k][id] = lerp2(at, slide, ease(Math.min(1, t / 0.35)));
+      if (slide) play.frames[k][id] = lerp2(at, slide, Math.min(1, t / AIRBORNE));
       else {
         const glide = 0.35 * (1 - Math.exp(-t / 0.35));
         play.frames[k][id] = [at[0] + speed[0] * glide, at[1] + speed[1] * glide];
@@ -2093,10 +2113,66 @@ function react(path, release) {
   return actions;
 }
 
+// ---------------------------------------------------------------- Can he hold on to it?
+// Getting a hand to the ball is not catching it. The chance depends on the numbers below, which are
+// meant to be adjusted (by level, for instance). They are estimates, not measured statistics.
+// How far off the ball is, in yards, and the chance of holding it: [yards, chance].
+const CATCH_BY_ERROR = [[1, 0.97], [2, 0.7], [3, 0.5], [4.5, 0.15], [6, 0.05]];
+// Behind him costs the full distance; out in front or to the side he can run or turn to it.
+const ERROR_BEHIND = 1, ERROR_AHEAD = 0.45, ERROR_SIDE = 0.6;
+// A defender this close (yards) multiplies the chance.
+const CATCH_PRESSURE = [[1, 0.55], [1.5, 0.7], [2, 0.9]];
+const CATCH_DIVING = 0.75, CATCH_LEAPING = 0.8;
+
+// How badly the ball is placed for this receiver, as yards of error.
+function placementError(path, planned, earlier, id) {
+  const run = [planned[id][0] - earlier[id][0], planned[id][1] - earlier[id][1]];
+  const off = [path.target[0] - planned[id][0], path.target[1] - planned[id][1]];
+  const speed = Math.hypot(...run);
+  // Standing still, there is no front or back.
+  if (speed < 0.2) return Math.hypot(...off) * ERROR_SIDE;
+  const along = (off[0] * run[0] + off[1] * run[1]) / speed;
+  const side = Math.abs(off[0] * run[1] - off[1] * run[0]) / speed;
+  return Math.hypot(along < 0 ? -along * ERROR_BEHIND : along * ERROR_AHEAD, side * ERROR_SIDE);
+}
+function chanceForError(error) {
+  let [x0, y0] = CATCH_BY_ERROR[0];
+  if (error <= x0) return y0;
+  for (const [x1, y1] of CATCH_BY_ERROR.slice(1)) {
+    if (error <= x1) return y0 + (y1 - y0) * (error - x0) / (x1 - x0);
+    [x0, y0] = [x1, y1];
+  }
+  return y0;
+}
+// Decides a catch attempt. The draw comes from the throw itself, so the same throw always ends the
+// same way. Returns the result to use instead of a completion, or null if he holds on.
+function dropped(path, release, planned, earlier, id, s, action) {
+  const frame = frameAt(release + s);
+  let nearest = null;
+  for (const other of Object.keys(defence)) {
+    if (rushing(other)) continue;
+    const away = gap(frame[other], frame[id]);
+    if (!nearest || away < nearest.away) nearest = { id: other, away };
+  }
+  const error = placementError(path, planned, earlier, id);
+  let chance = chanceForError(error);
+  const pressure = nearest && CATCH_PRESSURE.find(([yards]) => nearest.away < yards);
+  if (pressure) chance *= pressure[1];
+  if (path.at(s).y > 2.3) chance *= CATCH_LEAPING;
+  else if (action && (action.kind === 'dive' || action.kind === 'fall')) chance *= CATCH_DIVING;
+  const v = Math.sin(release * 91.7 + path.target[0] * 311.7 + path.target[1] * 74.7 + path.flight * 53.3) * 43758.5453;
+  if (v - Math.floor(v) < chance) return null;
+  // With a defender on him, the ball is knocked away; on his own, it is the throw or his hands.
+  if (nearest && nearest.away < 1.5) return { outcome: 'deflected', by: nearest.id, at: s };
+  // A well placed ball he lets slip is not the quarterback's fault ("drop").
+  return { outcome: 'incomplete', droppedBy: id, drop: error <= CATCH_BY_ERROR[0][0], at: s };
+}
+
 // Follows the ball until somebody touches it or it hits the ground.
 function resolve(path, release) {
   // Accuracy and the read are judged on where everybody was heading when the ball left.
   const planned = { ...frameAt(release + path.flight) };
+  const earlier = { ...frameAt(release + path.flight - 0.2) };
   const intended = intendedFor(path, release);
   const actions = react(path, release);
   let result = null;
@@ -2126,16 +2202,19 @@ function resolve(path, release) {
         if (action && action.kind === 'fall' && release + s > action.arrive - 0.15) continue;
         if (ratio <= 1 && ball.y > (receiver ? 0.45 : 0.3) && (!receiver || ball.traveled > 3) && (!best || ratio < best.ratio)) best = { id, ratio, defender };
       }
-      if (best) result = { outcome: !best.defender ? 'complete' : square(path, release, s, best.id) ? 'intercepted' : 'deflected', by: best.id, at: s };
+      if (best) {
+        const lost = best.defender ? null : dropped(path, release, planned, earlier, best.id, s, actions[best.id]);
+        result = lost || { outcome: !best.defender ? 'complete' : square(path, release, s, best.id) ? 'intercepted' : 'deflected', by: best.id, at: s };
+      }
     }
   }
   // Which receiver was it meant for, and how accurate was the throw? Both are judged where the
   // ball was aimed to arrive, even if it was touched earlier.
   const arrival = planned;
-  let target = result.by && ELIGIBLE.includes(result.by) ? result.by : null;
+  let target = result.by && ELIGIBLE.includes(result.by) ? result.by : result.droppedBy || null;
   if (!target) target = ELIGIBLE.reduce((a, b) => (gap(arrival[b], path.target) < gap(arrival[a], path.target) ? b : a));
   const miss = gap(arrival[target], path.target);
-  if (miss > 7 && target !== result.by) target = null;
+  if (miss > 7 && target !== result.by && target !== result.droppedBy) target = null;
   const openness = target ? Math.min(...Object.keys(defence).map((k) => gap(arrival[k], arrival[target]))) : 0;
   // Whoever touched the ball above his head had to jump for it.
   if (result.by && path.at(result.at).y > 2.3) actions[result.by] = { kind: 'jump', arrive: release + result.at, toward: path.target.slice() };
@@ -2405,7 +2484,7 @@ function reactionPose(r, action, id, spot) {
   const u = Math.max(0, Math.min(1, (since + 0.2) / 0.45));
   // Tacklers keep their arms in front and wide, ready to wrap up the ball carrier.
   if (u === 0) return action.wrap ? reachUp(0.9, 0.5, 0.7) : reachUp(2.2, 0.15, 0.4);
-  const down = ease(u);
+  const down = ease(u) * (action.getUp ? 1 - ease(THREE.MathUtils.clamp((since - GET_UP + 0.3) / 0.3, 0, 1)) : 1);
   if (Math.hypot(action.toward[0] - spot[0], action.toward[1] - spot[1]) > 0.3 && since < 0.1) r.body.rotation.y = aim;
   r.body.rotation.x = -1.45 * down;
   r.body.position.y = 0.45 * Math.sin(Math.PI * u) + 0.22 * down;
@@ -2502,6 +2581,21 @@ function tacklePose(r, tackle, carrier) {
   }
 }
 
+// Stopping hard for a ball behind: hips down, weight back, front foot dug in.
+function brakePose(r, brake, armsFree) {
+  if (time < brake.from || time > brake.to) return;
+  const bump = Math.sin(Math.PI * (time - brake.from) / (brake.to - brake.from));
+  r.body.rotation.y = turnTo(r.body.rotation.y, brake.face, bump);
+  r.body.rotation.x += (0.42 - r.body.rotation.x) * bump;
+  r.body.position.y = -0.26 * bump;
+  for (const { leg, knee, side } of r.legs) {
+    leg.rotation.x += ((side > 0 ? 1.0 : -0.1) - leg.rotation.x) * bump;
+    leg.rotation.z = side * 0.14 * bump;
+    knee.rotation.x += ((side > 0 ? -0.25 : -1.4) - knee.rotation.x) * bump;
+  }
+  if (armsFree) for (const { arm, side } of r.arms) arm.rotation.z = side * (0.08 + 0.8 * bump);
+}
+
 // Places every player and the ball for time t.
 function show(t) {
   // A run after the catch can make the play longer than the usual eight seconds.
@@ -2567,6 +2661,7 @@ function show(t) {
     }
     const action = play.throw && play.throw.actions[id];
     if (action) reactionPose(r, action, id, spot);
+    if (action && action.brake) brakePose(r, action.brake, time < action.arrive - 0.5);
     const thrown = play.throw;
     if (thrown && thrown.by === id && thrown.outcome !== 'deflected' && time >= thrown.release + thrown.at) carrierPose(r, thrown);
     // A defender who bites on a fake lunges at where the carrier was and ends up on the ground.
@@ -2637,13 +2732,15 @@ function throwAway() {
 // sideline; every defender chases him on an angle (aiming where he is going, not where he is),
 // linemen more slowly. The first defender to reach him makes the tackle. The run is written into
 // the play's frames, so it shows in 3D, in slow motion and in replays.
-const CARRIER_SPEED = 7.4, TACKLE_REACH = 1.0, PURSUIT_DELAY = 0.25, MAX_PLAY = 30, GET_UP = 0.85;
+const CARRIER_SPEED = 7.2, TACKLE_REACH = 1.05, PURSUIT_DELAY = 0.2, MAX_PLAY = 30, GET_UP = 0.85;
 // Fakes after the catch: how long each lasts, how close the tackler must be, and how often it works.
 const MOVE_TIME = { juke: 0.4, spin: 0.55, deadleg: 0.45 };
 // Where the tackler's feet are, in yards short of the carrier: at contact, and once both are down.
 const TACKLE_FEET = 1.1, TACKLE_HOLD = 0.8, LUNGE_SPEED = 8.8;
+// How long a diving player is still travelling after the ball arrives, before he lands.
+const AIRBORNE = 0.25;
 const MAX_MOVES = 2, MOVE_RANGE = 3.2, MOVE_SUCCESS = 0.3, BEATEN_FOR = 1.4;
-const pursuitSpeed = (id) => (FRONT_FOUR.includes(id) ? 5.6 : /^LB/.test(id) ? 6.9 : 7.5);
+const pursuitSpeed = (id) => (FRONT_FOUR.includes(id) ? 5.6 : /^LB/.test(id) ? 7.1 : 7.7);
 function runToTackle(thrown) {
   const goal = sit.field ? sit.field.ball : 100 - (LOS_FROM_BACK - 10);
   const frames = play.frames, catchAt = thrown.release + thrown.at;
@@ -2655,7 +2752,7 @@ function runToTackle(thrown) {
   // A catch in the end zone is a touchdown. A receiver who has to stretch for the ball makes the
   // catch at full extension and stays on his feet: nobody goes down until a defender gets to him.
   if (spot[1] >= goal) end = { kind: 'td', k: first };
-  if (thrown.actions[carrier] && thrown.actions[carrier].kind === 'dive') thrown.actions[carrier].kind = 'stretch';
+  if (thrown.actions[carrier] && ['dive', 'fall'].includes(thrown.actions[carrier].kind)) thrown.actions[carrier].kind = 'stretch';
   const getUp = 0;
   const before = frames[Math.max(0, first - 6)][carrier];
   let vel = [(spot[0] - before[0]) / (6 * STEP), (spot[1] - before[1]) / (6 * STEP)];
@@ -2663,6 +2760,14 @@ function runToTackle(thrown) {
   // Fakes: the carrier tries to shake the tackler in front of him. The choice comes from where and
   // when the ball was caught, so the same play always runs the same way.
   const moves = [], beaten = {};
+  // When each defender who has gone to the ground is lying there. He does not move until he is up.
+  const lying = {};
+  // Once the ball is caught, defenders who lunged for it stay on their feet and give chase; left
+  // on the ground they would be dragged along by the pursuit.
+  for (const id of chasers) {
+    const a = thrown.actions[id];
+    if (a && (a.kind === 'dive' || a.kind === 'fall')) a.kind = 'stretch';
+  }
   const roll = (n) => { const v = Math.sin(n * 127.1 + spot[0] * 311.7 + spot[1] * 74.7 + catchAt * 19.19) * 43758.5453; return v - Math.floor(v); };
   let move = null, rest = 0;
   let k = first;
@@ -2698,7 +2803,10 @@ function runToTackle(thrown) {
           move = { kind, at: k * STEP, dur: MOVE_TIME[kind], side, on: threat.id, fooled: roll(k + 7) < MOVE_SUCCESS,
             face: Math.atan2(-vel[0], vel[1]), spot: at.slice() };
           moves.push(move);
-          if (move.fooled) beaten[threat.id] = k + Math.round(BEATEN_FOR / STEP);
+          if (move.fooled) {
+            beaten[threat.id] = k + Math.round(BEATEN_FOR / STEP);
+            lying[threat.id] = { air: move.at + 0.45, up: move.at + BEATEN_FOR };
+          }
         }
       }
       let pace = CARRIER_SPEED, grip = 5;
@@ -2719,6 +2827,12 @@ function runToTackle(thrown) {
     // The defenders: after a moment to react, run to cut him off.
     for (const id of chasers) {
       const from = prev[id];
+      const down = lying[id];
+      if (down && k * STEP < down.up) {
+        // Still in the air he keeps going (a thrown ball's dive is already in the frames).
+        if (k * STEP >= down.air) { now[id] = from; chaseVel[id] = [0, 0]; continue; }
+        if (!beaten[id]) continue;
+      }
       if (t < PURSUIT_DELAY) { now[id] = from; continue; }
       // A beaten defender lunges past and needs a moment to get back up.
       if (beaten[id] > k) {
@@ -2740,7 +2854,7 @@ function runToTackle(thrown) {
     else if (Math.abs(now[carrier][0] + ballX(sit)) >= WIDTH / 2 - 0.5) end = { kind: 'out', k };
     else {
       let best = null;
-      for (const id of chasers) { const d = gap(now[id], now[carrier]); if (!(beaten[id] > k) && d <= TACKLE_REACH && (!best || d < best.d)) best = { id, d }; }
+      for (const id of chasers) { const d = gap(now[id], now[carrier]); if (!(beaten[id] > k) && !(lying[id] && k * STEP < lying[id].up) && d <= TACKLE_REACH && (!best || d < best.d)) best = { id, d }; }
       if (best) end = { kind: 'tackle', k, by: best.id };
     }
   }
@@ -2780,6 +2894,8 @@ function runToTackle(thrown) {
     frames[kk][carrier] = lerp2(stop, fallTo, u);
     for (const id of chasers) {
       const from = frames[kk - 1][id], cv = chaseVel[id], slow = Math.max(0, 1 - j * STEP / 0.6);
+      // On the ground already, or the tackler once he has landed: stay there.
+      if ((lying[id] && kk * STEP >= lying[id].air && kk * STEP < lying[id].up) || (id === end.by && j * STEP > 0.4)) { frames[kk][id] = from; continue; }
       frames[kk][id] = id === end.by ? towards(from, lerp2(frames[end.k][id], [fallTo[0] - hit.into[0] * TACKLE_HOLD, fallTo[1] - hit.into[1] * TACKLE_HOLD], u), LUNGE_SPEED * STEP) : [from[0] + cv[0] * STEP * slow, from[1] + cv[1] * STEP * slow];
     }
   }
@@ -2811,7 +2927,8 @@ const number = (v) => v.toFixed(1);
 // decision that ends incomplete, deflected or dropped is "Right idea, but no catch".
 function grading(thrown) {
   const grade = decision(thrown);
-  return (grade === 'good' || grade === 'acceptable') && thrown.outcome !== 'complete' ? 'nocatch' : grade;
+  // A dropped, well placed ball still counts as the read it was.
+  return (grade === 'good' || grade === 'acceptable') && thrown.outcome !== 'complete' && !thrown.drop ? 'nocatch' : grade;
 }
 
 const bestId = () => (sit.classic !== null ? READS[sit.classic].best : sit.best.id);
@@ -2850,7 +2967,8 @@ function coaching(thrown, grade) {
   if (thrown.outcome === 'intercepted') tips.push(`The ${by} was sitting in the throwing lane. If nobody is open, throw it away rather than into coverage.`);
   else if (thrown.outcome === 'deflected' && ['DE', 'DT'].includes(by)) tips.push('A lineman batted it at the line. Throw through a gap in the rush, or put air under it with a lob.');
   else if (thrown.outcome === 'deflected') tips.push(`The ${by} got a hand on it. Lead the receiver away from the defender.`);
-  if (grade === 'good') tips.push('Right read, on time, and caught. Keep doing that.');
+  if (thrown.drop) tips.push('Catchable ball, and he dropped it. That one is on the receiver.');
+  else if (grade === 'good') tips.push('Right read, on time, and caught. Keep doing that.');
   else if (grade === 'acceptable' && thrown.target !== best && sit.best && sit.best.top >= OPEN_YARDS) {
     tips.push(`Caught, but ${receiverName(sit, best)} was the first open receiver in your progression, open at about ${number(sit.best.when)} s. Throw to the first open man.`);
   }
@@ -2870,7 +2988,7 @@ function finish() {
   if (thrown) {
     if (thrown.away) lines.push(`Thrown away after ${number(thrown.release)} s.`);
     else {
-      lines.push(`Pass ${thrown.outcome}${thrown.by && thrown.outcome !== 'complete' ? ' by ' + thrown.by.replace(/\d$/, '') : ''}.`);
+      lines.push(thrown.drop ? 'Pass dropped by the receiver.' : `Pass ${thrown.outcome}${thrown.by && thrown.outcome !== 'complete' ? ' by ' + thrown.by.replace(/\d$/, '') : ''}.`);
       lines.push(`Target: ${thrown.target ? receiverName(sit, thrown.target) : 'nobody'}. Thrown after ${number(thrown.release)} s.`);
       if (thrown.target) lines.push(`Accuracy: ${number(thrown.miss)} yd from the receiver. Closest defender: ${number(thrown.openness)} yd.`);
     }
