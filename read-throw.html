@@ -2339,9 +2339,10 @@ function placeBall() {
 // Overrides the running pose around the moment the ball arrives.
 function reactionPose(r, action, id, spot) {
   const since = time - action.arrive;
-  // Hands come up as the ball gets close.
-  if (since < -0.5) return;
-  const rise = ease(Math.min(1, (since + 0.5) / 0.35));
+  // Hands come up as the ball gets close. A tackler ("wrap") gets ready later than a catcher.
+  const lead = action.wrap ? 0.3 : 0.5;
+  if (since < -lead) return;
+  const rise = ease(Math.min(1, (since + lead) / 0.35));
   const reachUp = (angle, spread, bend) => {
     for (const { arm, elbow, side } of r.arms) {
       arm.rotation.x += (angle - arm.rotation.x) * rise;
@@ -2402,7 +2403,8 @@ function reactionPose(r, action, id, spot) {
   if (action.getUp && since > GET_UP) return;
   // Dive (a catch attempt at full stretch) and fall (a lunge that comes up short).
   const u = Math.max(0, Math.min(1, (since + 0.2) / 0.45));
-  if (u === 0) return reachUp(2.2, 0.15, 0.4);
+  // Tacklers keep their arms in front and wide, ready to wrap up the ball carrier.
+  if (u === 0) return action.wrap ? reachUp(0.9, 0.5, 0.7) : reachUp(2.2, 0.15, 0.4);
   const down = ease(u);
   if (Math.hypot(action.toward[0] - spot[0], action.toward[1] - spot[1]) > 0.3 && since < 0.1) r.body.rotation.y = aim;
   r.body.rotation.x = -1.45 * down;
@@ -2414,7 +2416,8 @@ function reactionPose(r, action, id, spot) {
     leg.rotation.z = side * 0.12;
     knee.rotation.x = -(side > 0 ? 0.9 : 0.25) * down;
   }
-  reachUp(action.kind === 'dive' ? 3 : 2.4, action.kind === 'dive' ? 0.1 : 0.7, 0.15);
+  if (action.wrap) reachUp(2.1, 0.45, 0.6);
+  else reachUp(action.kind === 'dive' ? 3 : 2.4, action.kind === 'dive' ? 0.1 : 0.7, 0.15);
 }
 
 // The ball carrier tucks the ball under his right arm and uses the left one for balance, then
@@ -2528,11 +2531,11 @@ function show(t) {
     if (thrown && thrown.by === id && thrown.outcome !== 'deflected' && time >= thrown.release + thrown.at) carrierPose(r, thrown);
     // A defender who bites on a fake lunges at where the carrier was and ends up on the ground.
     const bit = thrown && (thrown.moves || []).find((m) => m.fooled && m.on === id && time >= m.at);
-    if (bit) reactionPose(r, { kind: 'fall', arrive: bit.at + 0.3, toward: bit.spot, getUp: true }, id, spot);
+    if (bit) reactionPose(r, { kind: 'fall', arrive: bit.at + 0.3, toward: bit.spot, getUp: true, wrap: true }, id, spot);
     // The tackle: the ball carrier goes down and the tackler dives into him.
     const tackle = play.throw && play.throw.tackle;
     if (tackle && (id === tackle.carrier || id === tackle.by)) {
-      reactionPose(r, { kind: id === tackle.carrier ? 'tackled' : 'dive', arrive: tackle.at, toward: tackle.spot }, id, spot);
+      reactionPose(r, { kind: id === tackle.carrier ? 'tackled' : 'dive', arrive: tackle.at, toward: tackle.spot, wrap: id === tackle.by }, id, spot);
     }
   }
   placeBall();
