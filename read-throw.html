@@ -601,6 +601,7 @@ function refresh() {
 }
 
 function look(dYaw, dPitch) {
+  if (followingLook()) return;
   yaw = THREE.MathUtils.clamp(yaw + dYaw, -1.7, 1.7);
   pitch = THREE.MathUtils.clamp(pitch + dPitch, -0.6, 0.35);
   refresh();
@@ -675,6 +676,7 @@ $('reveal').onclick = () => { $('answer').hidden = !$('answer').hidden; $('revea
 // (far right), and up or down to look deeper or shorter. Touch and pen still drag to look.
 const AIM_YAW = 1.35, AIM_UP = 0.3, AIM_DOWN = 0.5;
 function aimAt(clientX, clientY) {
+  if (followingLook()) return;
   const rect = renderer.domElement.getBoundingClientRect();
   const u = THREE.MathUtils.clamp((clientX - rect.left) / rect.width, 0, 1);
   const v = THREE.MathUtils.clamp((clientY - rect.top) / rect.height, 0, 1);
@@ -2353,7 +2355,7 @@ function playClip(i) {
   phase = 'over';
   show(0);
   $('resultTitle').textContent = `Play ${i + 1} of ${reel.list.length}`;
-  $('resultText').textContent = `${sit.name}\n\nPress Start to watch it from the snap.`;
+  $('resultText').textContent = `${sit.name}\n\nPress Start to watch it from the snap.${hasLook() ? ' The view follows where you looked.' : ''}`;
   $('replay').textContent = hint('Start (Space)');
   $('replay').hidden = false;
   $('next').hidden = true;
@@ -2681,8 +2683,40 @@ function show(t) {
   $('clock').classList.toggle('late', sacked);
   const shown = play.throw ? Math.min(time, play.throw.release) : Math.min(time, play.sack);
   $('clock').textContent = (sacked ? 'Sack! ' : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`;
+  followLook();
   updateAim();
   refresh();
+}
+
+// The quarterback's eyes. During a new rep, where the player looks (mouse, drag or arrow keys) is
+// recorded against the play's clock, about 30 times a second, as [time, yaw, pitch, time, yaw, ...].
+// Every replay of the rep (Watch last rep, Watch every play, the Replays tab) turns the view the same
+// way at the same moment, so the player sees what they saw without touching the mouse. Reps saved
+// before this have no record and can still be looked around by hand.
+const LOOK_STEP = 1 / 30;
+const hasLook = () => Boolean(play && play.look && play.look.length >= 3);
+// True while a replay is steering the view (the mouse and arrows are ignored meanwhile).
+function followingLook() { return recorded && hasLook() && !topView && (phase === 'watch' || phase === 'live'); }
+function followLook() {
+  if (!play) return;
+  if (!recorded) {
+    const look = play.look || (play.look = []);
+    const at = look.length ? look[look.length - 3] : -1;
+    if (time >= at + LOOK_STEP - 1e-6) look.push(Number(time.toFixed(3)), Number(yaw.toFixed(3)), Number(pitch.toFixed(3)));
+    return;
+  }
+  if (!hasLook() || topView) return;
+  [yaw, pitch] = lookAtTime(play.look, time);
+}
+// The recorded look at time t, between the two nearest samples.
+function lookAtTime(look, t) {
+  const n = look.length / 3;
+  if (t <= look[0]) return [look[1], look[2]];
+  if (t >= look[(n - 1) * 3]) return [look[(n - 1) * 3 + 1], look[(n - 1) * 3 + 2]];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (look[mid * 3] <= t) lo = mid; else hi = mid; }
+  const a = lo * 3, b = hi * 3, k = (t - look[a]) / Math.max(1e-6, look[b] - look[a]);
+  return [look[a + 1] + (look[b + 1] - look[a + 1]) * k, look[a + 2] + (look[b + 2] - look[a + 2]) * k];
 }
 
 // The landing spot while the throw is being charged.
@@ -3054,7 +3088,8 @@ function saveReplay(grade) {
       name: `${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
       field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo, x: sit.field.x || 0 } : null, routeIds: Object.keys(sit.routes || {}),
       grade, title: TITLES[grade], outcome, text: $('resultText').textContent,
-      play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown },
+      play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown,
+        look: hasLook() ? Int16Array.from(play.look, (v, i) => Math.round(v * (i % 3 ? 1000 : 100))) : null },
     }).catch(() => {});
   } catch (error) { /* a replay that cannot be saved never stops the drill */ }
 }
@@ -3064,7 +3099,8 @@ function replayCard(after) {
   const r = replayRec;
   const when = new Date(r.date).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   $('resultTitle').textContent = after ? `Replay: ${r.title}` : `${r.name}`;
-  $('resultText').textContent = after ? r.text : `${r.drill} · ${when}\n${r.outcome}\n\nPress Start to watch it from the snap.`;
+  const eyes = hasLook() ? ' The view follows where you looked during the rep.' : '';
+  $('resultText').textContent = after ? r.text : `${r.drill} · ${when}\n${r.outcome}\n\nPress Start to watch it from the snap.${eyes}`;
   $('replay').textContent = hint(after ? 'Replay (Space)' : 'Start (Space)');
   $('next').textContent = hint('Back to Replays (Enter)');
   $('replay').hidden = false;
@@ -3099,6 +3135,7 @@ async function loadReplay(id) {
     routes: Object.fromEntries(rec.routeIds.map((pid) => [pid, []])) };
   if (sit.field) setField(sit.field.ball, sit.field.toGo, sit.field.x || 0);
   play = { frames, sack: rec.play.sack, end: rec.play.end, duration: rec.play.duration || undefined, throw: thrown || undefined };
+  if (rec.play.look && rec.play.look.length >= 3) play.look = Array.from(rec.play.look, (v, i) => v / (i % 3 ? 1000 : 100));
   hideNumber = false;
   recorded = true;
   phase = 'over';
