@@ -2641,7 +2641,7 @@ const CARRIER_SPEED = 7.4, TACKLE_REACH = 1.0, PURSUIT_DELAY = 0.25, MAX_PLAY = 
 // Fakes after the catch: how long each lasts, how close the tackler must be, and how often it works.
 const MOVE_TIME = { juke: 0.4, spin: 0.55, deadleg: 0.45 };
 // Where the tackler's feet are, in yards short of the carrier: at contact, and once both are down.
-const TACKLE_FEET = 1.1, TACKLE_HOLD = 0.8;
+const TACKLE_FEET = 1.1, TACKLE_HOLD = 0.8, LUNGE_SPEED = 8.8;
 const MAX_MOVES = 2, MOVE_RANGE = 3.2, MOVE_SUCCESS = 0.3, BEATEN_FOR = 1.4;
 const pursuitSpeed = (id) => (FRONT_FOUR.includes(id) ? 5.6 : /^LB/.test(id) ? 6.9 : 7.5);
 function runToTackle(thrown) {
@@ -2764,10 +2764,12 @@ function runToTackle(thrown) {
     hit = { into, dir, run };
     // In the last quarter second the tackler closes onto the body. A diving player reaches well
     // ahead of his feet, so his feet stay a step short and his arms and shoulders arrive.
+    // Never faster than a sprint: after a quick tackle he is still short, and his dive covers it.
     const from = Math.max(first, end.k - 15);
-    for (let j = from; j <= end.k; j++) {
-      const w = ease((j - from) / Math.max(1, end.k - from)) * Math.min(1, (end.k - from) / 12), c = frames[j][carrier];
-      frames[j][end.by] = lerp2(frames[j][end.by], [c[0] - into[0] * TACKLE_FEET, c[1] - into[1] * TACKLE_FEET], w);
+    for (let j = from + 1; j <= end.k; j++) {
+      const w = ease((j - from) / (end.k - from)), c = frames[j][carrier];
+      const wanted = lerp2(frames[j][end.by], [c[0] - into[0] * TACKLE_FEET, c[1] - into[1] * TACKLE_FEET], w);
+      frames[j][end.by] = towards(frames[j - 1][end.by], wanted, LUNGE_SPEED * STEP);
     }
   }
   const settle = Math.round(1.2 / STEP);
@@ -2778,7 +2780,7 @@ function runToTackle(thrown) {
     frames[kk][carrier] = lerp2(stop, fallTo, u);
     for (const id of chasers) {
       const from = frames[kk - 1][id], cv = chaseVel[id], slow = Math.max(0, 1 - j * STEP / 0.6);
-      frames[kk][id] = id === end.by ? lerp2(frames[end.k][id], [fallTo[0] - hit.into[0] * TACKLE_HOLD, fallTo[1] - hit.into[1] * TACKLE_HOLD], u) : [from[0] + cv[0] * STEP * slow, from[1] + cv[1] * STEP * slow];
+      frames[kk][id] = id === end.by ? towards(from, lerp2(frames[end.k][id], [fallTo[0] - hit.into[0] * TACKLE_HOLD, fallTo[1] - hit.into[1] * TACKLE_HOLD], u), LUNGE_SPEED * STEP) : [from[0] + cv[0] * STEP * slow, from[1] + cv[1] * STEP * slow];
     }
   }
   frames.length = Math.min(frames.length, end.k + settle + 1);
