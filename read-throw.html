@@ -721,6 +721,8 @@ const setSituation = (index) => setPlay(classicPlay(index));
 
 // Hides the coverage name when it was picked at random, so the player has to read it.
 let hideNumber = true;
+// The top view's frame, in yards: half its width, half its depth, and its middle (past the line).
+const TOP_HALF_WIDTH = 29, TOP_HALF_DEPTH = 25, TOP_CENTER = 5;
 function refresh() {
   if (sit) $('title').textContent = hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`;
   $('view').classList.toggle('on', topView);
@@ -732,16 +734,22 @@ function refresh() {
   for (const p of [...offence, ...Object.values(defence), quarterback]) {
     // Line names would hide the secondary, so they only show in the top view.
     p.userData.tag.visible = showLabels && (topView || !(p.userData.blocker || p.userData.name === 'RB'));
-    p.userData.tag.scale.set(...(topView ? [1.7, 0.64, 1] : [1.1, 0.41, 1]));
+  }
+  // The top view shows the whole width of the field (both sidelines) and from 20 yards behind the line
+  // to 30 yards past it, so deep routes and deep safeties stay in view, whatever the window shape.
+  // Names grow with the camera height, so they look the same size as in the earlier, closer view.
+  const half = Math.tan(THREE.MathUtils.degToRad(25));
+  const height = Math.max(TOP_HALF_WIDTH * YD / (half * camera.aspect), TOP_HALF_DEPTH * YD / half);
+  const before = Math.max(23 * YD / (half * camera.aspect), 17 * YD / half); // the earlier, closer frame
+  const grow = topView ? height / before : 1;
+  for (const p of [...offence, ...Object.values(defence), quarterback]) {
+    p.userData.tag.scale.set(...(topView ? [1.7 * grow, 0.64 * grow, 1] : [1.1, 0.41, 1]));
   }
   if (topView) {
-    // Pull back far enough to fit both wide receivers, whatever the window shape.
-    const half = Math.tan(THREE.MathUtils.degToRad(25));
-    const height = Math.max(23 * YD / (half * camera.aspect), 17 * YD / half);
     camera.fov = 50;
     camera.up.set(0, 0, -1);
-    camera.position.copy(world(0, 4)).setY(height);
-    camera.lookAt(world(0, 4));
+    camera.position.copy(world(0, TOP_CENTER)).setY(height);
+    camera.lookAt(world(0, TOP_CENTER));
     scene.fog.near = height + 40;
     scene.fog.far = height + 200;
   } else {
