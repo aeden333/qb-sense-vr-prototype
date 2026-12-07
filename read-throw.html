@@ -50,6 +50,13 @@
   #result{left:50%;transform:translateX(-50%);top:70px;width:min(460px,86vw);text-align:center;z-index:2;max-height:calc(100vh - 190px);overflow:auto}
   #resultTitle{font-size:20px}
   #resultText{white-space:pre-line;margin:8px 0 10px;line-height:1.45;text-align:left}
+  /* The coach review, under the result card's buttons. */
+  #coachBox{text-align:left;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);line-height:1.45}
+  #coachBox b{display:block;margin-top:8px}
+  #coachBox p{margin:4px 0}
+  #coachBox ul{margin:4px 0;padding-left:20px}
+  #coachBox small{display:block;margin-top:8px;opacity:.7}
+  #coach{background:#7c3aed;border-color:#7c3aed;color:#fff}
   #answer{margin-top:6px;color:#fde68a}
   #error{left:12px;right:12px;top:40%;display:none;text-align:center}
   /* Phones and tablets (html.touch, set below for touch screens and small windows): short touch
@@ -150,6 +157,8 @@
   <b id="resultTitle"></b>
   <div id="resultText"></div>
   <button id="replay">Replay (Space)</button> <button id="next"></button> <button id="reel" hidden></button>
+  <button id="coach" hidden>Coach review</button>
+  <div id="coachBox" hidden></div>
 </div>
 <div id="error" class="panel">The 3D view could not load. Check your internet connection, then reload the page.</div>
 <script>
@@ -2530,6 +2539,7 @@ function playClip(i) {
   $('replay').hidden = false;
   $('next').hidden = true;
   $('result').hidden = false;
+  showCoach(null);
   document.activeElement.blur();
   controls();
 }
@@ -2557,6 +2567,7 @@ function stopReel() {
   $('next').hidden = false;
   $('replay').hidden = !endCard.replay;
   $('result').hidden = false;
+  showCoach(null);
   controls();
 }
 
@@ -2915,6 +2926,7 @@ function releaseThrow(type, distance, heading = yaw) {
     distance = aimedDistance();
   }
   charge = null;
+  play.before = copyFrames(play.frames);
   play.throw = resolve(trajectory(type, heading, distance), time);
   // How the ball was thrown, so a saved replay can rebuild its flight.
   play.throw.shot = { type, heading, distance };
@@ -3180,6 +3192,165 @@ function coaching(thrown, grade) {
   return tips;
 }
 
+// ---------------------------------------------------------------- Coach review
+// A fuller review of the rep, worked out on this device from the simulation (no AI service, so it
+// costs nothing): what went wrong, what to do next time, and what the other options would really
+// have done. A "what if" throw is the same snap (same routes, coverage and rush) with a well-placed
+// ball to another receiver, run through the same simulation on a copy of the play.
+const copyFrames = (frames) => frames.map((f) => ({ ...f }));
+function whatIf(id, release, before) {
+  const keep = { frames: play.frames, end: play.end, duration: play.duration };
+  play.frames = copyFrames(before);
+  try {
+    let land = frameAt(release + 0.5)[id], path = null;
+    // Aim where he will be when the ball gets there (a few passes, as the flight time depends on the aim).
+    for (let i = 0; i < 4 && land; i++) {
+      const dx = land[0] - RELEASE.x, dd = land[1] - RELEASE.d;
+      const distance = Math.max(MIN_YARDS, Math.min(MAX_YARDS, Math.hypot(dx, dd)));
+      path = trajectory(distance > 30 ? 'lob' : 'bullet', Math.atan2(-dx, dd), distance);
+      land = frameAt(release + path.flight)[id];
+    }
+    if (!path) return null;
+    const r = resolve(path, release);
+    if (r.outcome === 'complete' && r.by === id) runToTackle(r);
+    return r;
+  } finally {
+    Object.assign(play, keep);
+  }
+}
+const caughtBy = (r, id) => r && r.outcome === 'complete' && r.by === id;
+function whatIfScore(r, id) {
+  if (!r) return -99;
+  if (caughtBy(r, id)) return r.td ? 100 : 10 + (r.gain || 0);
+  return r.outcome === 'intercepted' ? -20 : r.outcome === 'deflected' ? -2 : 0;
+}
+function whatIfText(r, id) {
+  const by = r.by ? r.by.replace(/\d$/, '') : '';
+  if (caughtBy(r, id)) return r.td ? 'touchdown' : `complete for a ${r.gain} yd gain`;
+  if (r.outcome === 'intercepted') return `intercepted by the ${by}`;
+  if (r.outcome === 'deflected') return `broken up by the ${by}`;
+  if (r.drop) return 'a catchable ball, but dropped';
+  return 'incomplete';
+}
+// Each receiver's best moment: thrown every 0.3 s from the snap until just before the rush gets home.
+function otherOptions() {
+  const before = play.before || play.frames;
+  const last = Math.min(3.6, (play.sack || DURATION) - 0.25);
+  const out = [];
+  for (const id of Object.keys(sit.routes || {})) {
+    let best = null;
+    for (let t = 0.6; t <= last + 1e-6; t += 0.3) {
+      const r = whatIf(id, t, before), score = whatIfScore(r, id);
+      if (!best || score > best.score + 0.5) best = { id, t, r, score };
+    }
+    if (best && best.r) out.push(best);
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+// Where the quarterback was looking every half second: at a receiver (within about 11 degrees of
+// him), or else at a side of the field.
+function eyesOf(look, frames, until) {
+  if (!look || look.length < 3) return [];
+  const eyes = [];
+  for (let t = 0; t <= until + 1e-6; t += 0.5) {
+    const [y] = lookAtTime(look, t);
+    const frame = frames[Math.max(0, Math.min(frames.length - 1, Math.round(t / STEP)))];
+    const q = frame.QB || [0, -5];
+    let near = null;
+    for (const id of Object.keys(sit.routes || {})) {
+      const p = frame[id];
+      if (!p) continue;
+      const off = Math.abs(Math.atan2(-(p[0] - q[0]), p[1] - q[1]) - y);
+      if (!near || off < near.off) near = { id, off };
+    }
+    eyes.push({ t, id: near && near.off < 0.2 ? near.id : null });
+  }
+  return eyes;
+}
+const SUMMARY = { good: 'Good rep: the right read, on time, and caught.', acceptable: 'Caught, but there was a better read.',
+  nocatch: 'Right idea, but the ball was not caught.', bad: 'The wrong read this time.', sack: 'Sacked: the ball stayed in your hands too long.',
+  away: 'Thrown away.' };
+function coachReview(thrown, grade) {
+  const best = bestId(), bestName = receiverName(sit, best), name = (id) => receiverName(sit, id);
+  const openAt = sit.best ? sit.best.when : null, bestOpen = !sit.best || sit.best.top >= OPEN_YARDS;
+  const end = thrown ? thrown.release : play.sack || 0;
+  const eyes = eyesOf(play.look, play.before || play.frames, end);
+  const target = thrown && !thrown.away ? thrown.target : null;
+  const onTarget = target ? eyes.filter((e) => e.id === target).length : 0;
+  const lockedOn = target && eyes.length >= 3 && onTarget >= eyes.length * 0.7;
+  const order = (sit.order || Object.keys(sit.routes || {})).map(name);
+  const wrong = [], better = [], outcomes = [];
+  // The simulation's answer: the receiver and moment that would really have worked best, if any.
+  const options = otherOptions();
+  const shot = options.length && options[0].score >= 10 ? options[0] : null;
+  const shotText = shot ? `${name(shot.id)} at about ${number(shot.t)} s` : '';
+  const sawShot = shot && eyes.some((e) => e.id === shot.id && e.t <= end);
+
+  if (!thrown) {
+    wrong.push(`You held the ball for ${number(play.sack)} s and the rush got home.`);
+    if (shot && !sawShot) wrong.push(`Your eyes never got to ${name(shot.id)}. A throw to him at about ${number(shot.t)} s would have been caught.`);
+    else if (shot) wrong.push(`You looked at ${name(shot.id)} but did not let it go. A throw to him at about ${number(shot.t)} s would have been caught.`);
+  } else if (thrown.away) {
+    if (shot) wrong.push(`You threw it away, but ${shotText} would have been caught.`);
+  } else if (!target) {
+    wrong.push('The ball did not go near any receiver.');
+  } else {
+    const space = thrown.openness;
+    if (target !== best && (grade === 'bad' || grade === 'acceptable') && bestOpen) wrong.push(`You threw to ${name(target)}${space < OPEN_YARDS ? ` with only ${number(space)} yd of space` : ''}; ${bestName} was the better read.`);
+    else if (space < 2) wrong.push(`Too tight a window: ${name(target)} had ${number(space)} yd between him and the nearest defender.`);
+    if (target === best && openAt && thrown.release > openAt + 0.6) wrong.push(`Late: he was open at about ${number(openAt)} s and the ball came out at ${number(thrown.release)} s.`);
+    if (thrown.miss > 1.5) wrong.push(`The throw was ${number(thrown.miss)} yd ${missedBy(thrown)}.`);
+    if (lockedOn && grade !== 'good') wrong.push(`You stared at ${name(target)} from the snap, so you never saw the rest of the field.`);
+    const by = thrown.by ? thrown.by.replace(/\d$/, '') : '';
+    if (thrown.outcome === 'intercepted') wrong.push(`The ${by} was sitting in the throwing lane.`);
+    if (thrown.drop) wrong.push('He dropped a catchable ball. That one is on the receiver.');
+  }
+  if (!wrong.length) wrong.push(grade === 'away' ? 'Nothing: nobody got open, so throwing it away was right.' : 'Nothing major: keep doing what you did.');
+
+  if (grade !== 'good') {
+    if (order.length > 1) better.push(`Read it in order: ${order.join(', then ')}.`);
+    if (shot && !(target === shot.id && caughtBy(thrown, target))) better.push(`Your best shot on this snap: ${shotText}. Get your eyes there early and let it go on time.`);
+    else if (!shot && bestOpen && openAt) better.push(`Get your eyes to ${bestName} early and let it go at about ${number(openAt)} s.`);
+  }
+  if (target && thrown.miss > 1.5) better.push('Throw to where he is going: aim a yard or two in front of him, not at him.');
+  if (thrown && thrown.outcome === 'intercepted' && thrown.shot && thrown.shot.type === 'bullet' && thrown.arrival && thrown.arrival[target] && thrown.arrival[target][1] > 12) {
+    better.push('Over an underneath defender, use a lob (hold L) to get the ball over him.');
+  }
+  if (!thrown && !shot) better.push(`Nobody got open. Throw it away (T) before about ${number(Math.max(1, play.sack - 0.5))} s rather than take the sack.`);
+  if (!better.length) better.push('Same read, same timing next time.');
+
+  if (thrown && !thrown.away) outcomes.push(`What you did: ${target ? name(target) : 'nobody'} at ${number(thrown.release)} s, ${whatIfText(thrown, thrown.target)}.`);
+  for (const o of options.slice(0, 3)) {
+    if (thrown && !thrown.away && o.id === thrown.target && Math.abs(o.t - thrown.release) < 0.31) continue;
+    outcomes.push(`${name(o.id)} at ${number(o.t)} s: ${whatIfText(o.r, o.id)}.`);
+  }
+  if (!options.length || options[0].score <= 0) outcomes.push('Throw it away: no loss, and the clock stops.');
+  return { summary: SUMMARY[grade], wrong: wrong.slice(0, 3), better: better.slice(0, 3), outcomes };
+}
+// The review the button shows, or null (no button).
+let review = null;
+function coachItem(tag, text) { const e = document.createElement(tag); e.textContent = text; return e; }
+function showCoach(r, open = false) {
+  review = r;
+  const box = $('coachBox');
+  $('coach').hidden = !r || open;
+  box.hidden = !r || !open;
+  box.replaceChildren();
+  if (!r || !open) return;
+  box.append(coachItem('b', '🎓 Coach review'), coachItem('p', r.summary));
+  const list = (title, items) => {
+    if (!items.length) return;
+    const ul = document.createElement('ul');
+    for (const item of items) ul.append(coachItem('li', item));
+    box.append(coachItem('b', title), ul);
+  };
+  list('What went wrong', r.wrong);
+  list('Do this next time', r.better);
+  list('Your options on this snap', r.outcomes);
+  box.append(coachItem('small', 'The other options are this same snap run again with a well-placed ball.'));
+}
+$('coach').addEventListener('click', () => showCoach(review, true));
+
 function finish() {
   playing = false;
   phase = 'over';
@@ -3219,6 +3390,9 @@ function finish() {
   $('result').hidden = false;
   $('next').hidden = false;
   $('replay').hidden = false;
+  // The review is worked out once, right after the rep, and kept with it (and with its saved replay).
+  try { if (play.review === undefined) play.review = coachReview(thrown, grade); } catch (error) { play.review = null; }
+  showCoach(play.review);
   if (reel) {
     const lastClip = reel.i === reel.list.length - 1;
     $('resultTitle').textContent = `Play ${reel.i + 1} of ${reel.list.length}: ${TITLES[grade]}`;
@@ -3257,7 +3431,7 @@ function saveReplay(grade) {
       session: replaySession, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
       name: `${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
       field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo, x: sit.field.x || 0 } : null, routeIds: Object.keys(sit.routes || {}),
-      grade, title: TITLES[grade], outcome, text: $('resultText').textContent,
+      grade, title: TITLES[grade], outcome, text: $('resultText').textContent, review: play.review || null,
       play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown,
         look: hasLook() ? Int16Array.from(play.look, (v, i) => Math.round(v * (i % 3 ? 1000 : 100))) : null },
     }).catch(() => {});
@@ -3276,6 +3450,8 @@ function replayCard(after) {
   $('replay').hidden = false;
   $('next').hidden = false;
   $('result').hidden = false;
+  // After the replay, its coach review (replays saved before the review existed have none).
+  showCoach(after ? r.review || null : null);
   updateAim();
   controls();
 }
@@ -3289,6 +3465,7 @@ async function loadReplay(id) {
     $('next').textContent = hint('Back to Replays (Enter)');
     $('next').hidden = false;
     $('result').hidden = false;
+    showCoach(null);
     phase = 'over';
     return false;
   }
@@ -3354,6 +3531,7 @@ function summary() {
   $('next').textContent = hint('Finish (Enter)');
   $('replay').hidden = true;
   $('result').hidden = false;
+  showCoach(null);
   controls();
 }
 
