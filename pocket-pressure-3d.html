@@ -24,13 +24,19 @@ h2{text-transform:uppercase;margin:0 0 8px}
 .key{background:#fff;border:1px solid var(--border);border-radius:6px;padding:10px 14px;font-weight:800}
 #countdown{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,22,40,.82);color:#fff;font-size:72px;font-weight:900;z-index:5;pointer-events:none}
 #countdown small{display:block;font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1;margin-top:10px}
+/* The throw button sits over the bottom-left of the field (the joystick takes the bottom-right). */
+#throwBtn{position:absolute;left:14px;bottom:14px;z-index:6;width:110px;height:110px;border-radius:50%;border:3px solid #fff;background:#B45309;color:#fff;font:900 18px system-ui,Arial,sans-serif;letter-spacing:.06em;box-shadow:0 3px 12px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+#throwBtn:disabled{opacity:.35;cursor:default}
+#throwBtn.open{background:#16A34A;animation:pulse .6s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.07)}}
+#openTag{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;background:rgba(10,22,40,.78);color:#fff;font-weight:900;padding:6px 14px;border-radius:999px;font-size:15px;pointer-events:none}
 .touch-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;touch-action:none;user-select:none;-webkit-user-select:none}
 .move-button{min-height:56px;border:2px solid var(--green);border-radius:10px;background:#fff;color:var(--navy);font-size:16px;font-weight:800;touch-action:none;-webkit-touch-callout:none}
 .move-button[aria-pressed="true"]{background:var(--green);color:#fff}
 .move-button:disabled{opacity:.45}
 .move-button:focus-visible{outline:3px solid #F59E0B;outline-offset:2px}
 #qualityLabel{display:block;margin:12px 0}
-@media(max-width:600px),(pointer:coarse){main{padding:10px 10px max(24px,env(safe-area-inset-bottom))}.card{padding:12px}#scene{height:40vh;height:clamp(220px,40svh,440px)}.keys{display:none}#hud{gap:12px;font-size:14px}#msg{font-size:14px}}
+@media(max-width:600px),(pointer:coarse){main{padding:10px 10px max(24px,env(safe-area-inset-bottom))}.card{padding:12px}#scene{height:40vh;height:clamp(220px,40svh,440px)}.keys{display:none}#hud{gap:12px;font-size:14px}#msg{font-size:14px}#throwBtn{width:96px;height:96px;left:10px;bottom:10px}}
 @media(max-height:500px) and (orientation:landscape){#scene{height:52vh;height:52svh}.touch-controls{grid-template-columns:repeat(4,minmax(0,1fr))}.move-button{font-size:14px}}
 /* Phones and tablets: while a rep runs the 3D field fills the screen (the instructions, logo bar and
    Back button step aside until the rep ends). Held sideways, the status line is dropped for height. */
@@ -60,7 +66,7 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 <main>
 <div class="card">
 <h2>3D Pocket Pressure</h2>
-<p>Hold the on-screen movement buttons, or use <b>W/A/S/D</b> or the <b>arrow keys</b>, to move in the pocket. Hold two directions to move diagonally. Your offensive line blocks most defenders, but pressure can break through. Step up, slide, or drop back behind the line of scrimmage before a defender reaches you. You cannot cross the line of scrimmage.</p>
+<p id="intro">You are in the shotgun. Catch the snap, take your drop, then move in the pocket with the on-screen buttons, <b>W/A/S/D</b> or the <b>arrow keys</b> while your line pass-protects. Edge rushers bend around the tackles: <b>step up</b>. Pressure up the middle: <b>slide</b> away from it. When a receiver comes open (green ring), set your feet and <b>throw</b> (Space or the Throw button). An extra rusher nobody blocks means throw hot, right away. You cannot cross the line of scrimmage.</p>
 <div>
 <label for="level">Difficulty</label><br>
 <input type="range" id="level" min="1" max="10" value="3">
@@ -71,9 +77,11 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 <button class="btn ghost hidden" id="again">Run another rep</button>
 </div>
 <div class="card hidden" id="game">
-<div id="hud"><span>Time <b id="time">0.0s</b></span><span>Pressure <b id="pressure">0%</b></span><span>Best <b id="best">0.0s</b></span></div>
+<div id="hud"><span>Time <b id="time">0.0s</b></span><span>Pressure <b id="pressure">0%</b></span><span>Best <b id="best">0%</b></span></div>
 <div style="position:relative">
 <canvas id="scene" aria-label="3D pocket pressure field"></canvas>
+<div id="openTag" class="hidden"></div>
+<button type="button" id="throwBtn" disabled>THROW</button>
 <div id="countdown"><span id="countdownNumber">3</span><small>Get ready</small></div>
 </div>
 <div id="msg" role="status">Get ready. Hold a movement button or use W/A/S/D.</div>
@@ -83,7 +91,7 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 <button type="button" class="move-button" data-move="a" aria-pressed="false" disabled>Slide left</button>
 <button type="button" class="move-button" data-move="d" aria-pressed="false" disabled>Slide right</button>
 </div>
-<div class="keys"><span class="key">W / ↑ Step up</span><span class="key">S / ↓ Drop back</span><span class="key">A / ← Slide left</span><span class="key">D / → Slide right</span></div>
+<div class="keys"><span class="key">W / ↑ Step up</span><span class="key">S / ↓ Drop back</span><span class="key">A / ← Slide left</span><span class="key">D / → Slide right</span><span class="key">Space Throw</span></div>
 </div>
 <div class="card hidden" id="done">
 <h2>Rep complete</h2>
@@ -95,6 +103,7 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="stadium.js"></script>
+<script src="players3d.js"></script>
 <script>
 const canvas=document.getElementById('scene');
 const mobileInput=window.matchMedia('(any-pointer:coarse)').matches;
@@ -109,103 +118,356 @@ scene.add(park.sky,park.stadium);
 scene.background=new THREE.Color(park.haze);
 scene.fog=new THREE.Fog(park.haze,130,340);
 const camera=new THREE.PerspectiveCamera(62,1,.1,900);
-camera.position.set(0,3.3,5.6);camera.lookAt(0,1.15,-5.5);
-// Where the camera sits behind the quarterback. An upright phone gets a wider view from a little higher,
-// looking further down, so the pocket fills the middle of the tall screen instead of the stands.
-let rig={y:3.3,back:5.6,lookY:1.15};
-function placeCamera(){camera.position.set(qb.position.x,rig.y,qb.position.z+rig.back);camera.lookAt(qb.position.x,rig.lookY,qb.position.z-5.5);}
-function resizeScene(){const width=canvas.clientWidth,height=canvas.clientHeight;if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;const upright=width<height;camera.fov=upright?72:62;rig=upright?{y:5.2,back:6.6,lookY:-.4}:{y:3.3,back:5.6,lookY:1.15};camera.updateProjectionMatrix();}
-// Phones and tablets run each rep full screen (see body.rep-focus).
+
+// ---------------------------------------------------------------- Field
+// Positions are in yards: x across the field (right is +), d downfield from the line of scrimmage
+// (the quarterback stands at negative d). The scene is in metres with downfield along -z.
+const YD=0.9144,WIDTH=160/3,LOS_FROM_BACK=35;
+const at=(x,d,y=0)=>new THREE.Vector3(x*YD,y,-d*YD);
+const players=window.qbPlayers3D(THREE,renderer);
+const fieldTexture=players.canvasTexture(1024,2304,(c,w,h)=>{
+const px=w/WIDTH,py=h/120;
+for(let i=0;i<24;i++){c.fillStyle=i%2?'#2f7d3a':'#2a7234';c.fillRect(0,i*5*py,w,5*py+1);}
+c.fillStyle='#14532d';c.fillRect(0,0,w,10*py);c.fillRect(0,110*py,w,10*py);
+c.fillStyle='#fff';for(let y=10;y<=110;y+=5)c.fillRect(0,y*py-2,w,4);
+for(let y=11;y<110;y++)for(const x of [.5,20,WIDTH-20,WIDTH-.5])c.fillRect(x*px-8,y*py-1,16,3);
+c.font='bold 44px Arial';c.textAlign='center';c.textBaseline='middle';
+for(let y=20;y<=100;y+=10){const n=String(50-Math.abs(60-y));for(const [x,turn] of [[8,Math.PI/2],[WIDTH-8,-Math.PI/2]]){c.save();c.translate(x*px,y*py);c.rotate(turn);c.fillText(n,0,0);c.restore();}}
+});
+function flat(width,length,mat,x,d,y){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width*YD,length*YD),mat);mesh.rotation.x=-Math.PI/2;mesh.position.copy(at(x,d,y));scene.add(mesh);return mesh;}
+flat(300,300,new THREE.MeshLambertMaterial({color:0x24502c}),0,20,-.05);
+flat(WIDTH,120,new THREE.MeshLambertMaterial({map:fieldTexture}),0,60-LOS_FROM_BACK,0).receiveShadow=true;
+flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb}),0,0,.015);
+flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15}),0,10,.015);
+park.stadium.position.copy(at(0,60-LOS_FROM_BACK));
+scene.add(new THREE.HemisphereLight(0xbfd8ff,0x1a5c2e,.85));
+const sun=new THREE.DirectionalLight(0xfff3d6,1.05);sun.position.set(12,20,10);sun.castShadow=true;sun.shadow.mapSize.width=mobileInput?512:1024;sun.shadow.mapSize.height=mobileInput?512:1024;
+Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,far:80});scene.add(sun,sun.target);
+
+// ---------------------------------------------------------------- Players
+// Linemen are bigger and built in their stance. Receivers and defensive backs line up wide.
+const ROSTER=[
+['LT',1,74,1.18,1,-3.3,-.7],['LG',1,66,1.18,1,-1.65,-.6],['C',1,55,1.18,1,0,-.5],['RG',1,63,1.18,1,1.65,-.6],['RT',1,78,1.18,1,3.3,-.7],
+['QB',1,12,1,0,0,-5],['X',1,11,.95,0,-19,-.5],['Slot',1,3,.95,0,-11,-1.2],['Z',1,80,.95,0,19,-.5],
+['DE1',0,91,1.18,1,-4.6,.9],['DT1',0,95,1.18,1,-1,.8],['DT2',0,99,1.18,1,1,.8],['DE2',0,94,1.18,1,4.6,.9],
+['LB1',0,52,1.07,0,-2.2,4.5],['LB2',0,54,1.07,0,2.4,4.5],['CB1',0,21,.95,0,-19,6],['Nickel',0,29,.95,0,-11,5],['CB2',0,24,.95,0,19,6],['FS',0,32,.95,0,0,13]];
+const cast={};
+for(const [id,offence,number,bulk,low,x,d] of ROSTER){const p=players.build({offence:!!offence,number,bulk,low:!!low});Object.assign(p,{id,offence:!!offence,x,d,vx:0,vd:0,home:[x,d],line:!!low,yaw:offence?0:Math.PI,speed:0,engaged:false});scene.add(p.group);cast[id]=p;}
+const OL=['LT','LG','C','RG','RT'],DL=['DE1','DT1','DT2','DE2'],WR=['X','Slot','Z'];
+const qb=cast.QB;
+const football=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),new THREE.MeshPhongMaterial({color:0x7c3f1d,shininess:20}));football.scale.set(1,1,1.65);scene.add(football);
+// Green rings mark an open receiver.
+const ringMat=new THREE.MeshBasicMaterial({color:0x22c55e,transparent:true,opacity:.85});
+const rings=Object.fromEntries(WR.map(id=>{const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1.15,32),ringMat);ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);return[id,ring];}));
+
+// ---------------------------------------------------------------- Camera
+// Behind the quarterback at about head height, looking downfield. An upright phone gets a wider view
+// from a little higher, so the pocket fills the middle of the tall screen.
+let rig={y:2.9,back:4.6,lookY:1.1,look:9};
+function placeCamera(){const p=at(qb.x,qb.d);camera.position.set(p.x,rig.y,p.z+rig.back);camera.lookAt(p.x,rig.lookY,p.z-rig.look);}
+function resizeScene(){const width=canvas.clientWidth,height=canvas.clientHeight;if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;const upright=width<height;camera.fov=upright?74:62;rig=upright?{y:4.6,back:6.2,lookY:-.2,look:7}:{y:2.9,back:4.6,lookY:1.1,look:9};camera.updateProjectionMatrix();}
 const focusMode=mobileInput||Math.min(window.innerWidth,window.innerHeight)<560;
 window.addEventListener('resize',resizeScene);
 window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeScene));
 if(typeof ResizeObserver!=='undefined'){const sceneObserver=new ResizeObserver(resizeScene);sceneObserver.observe(canvas);}
 const shadowSetting=document.getElementById('shadows');shadowSetting.checked=!mobileInput;
 shadowSetting.addEventListener('change',()=>{renderer.shadowMap.enabled=shadowSetting.checked;scene.traverse(object=>{if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>material.needsUpdate=true);}});});
-const field=new THREE.Mesh(new THREE.PlaneGeometry(48,90),new THREE.MeshStandardMaterial({color:0x1f6b39,roughness:.9}));
-field.rotation.x=-Math.PI/2;field.receiveShadow=true;scene.add(field);
-for(let i=-9;i<=9;i++){const line=new THREE.Mesh(new THREE.PlaneGeometry(.2,90),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.14}));line.rotation.x=-Math.PI/2;line.position.set(i*2.5,.012,0);scene.add(line);}
-for(let i=-20;i<=20;i++){if(i%5===0){const hash=new THREE.Mesh(new THREE.PlaneGeometry(48,.2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.2}));hash.rotation.x=-Math.PI/2;hash.position.set(0,.014,i*2.5);scene.add(hash);}}
-const lineOfScrimmage=new THREE.Mesh(new THREE.PlaneGeometry(48,.3),new THREE.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.75}));
-lineOfScrimmage.rotation.x=-Math.PI/2;lineOfScrimmage.position.set(0,.02,-1.2);scene.add(lineOfScrimmage);
-scene.add(new THREE.HemisphereLight(0xbfd8ff,0x1a5c2e,.85));
-const sun=new THREE.DirectionalLight(0xfff3d6,1.05);sun.position.set(12,20,10);sun.castShadow=true;sun.shadow.mapSize.width=mobileInput?512:1024;sun.shadow.mapSize.height=mobileInput?512:1024;scene.add(sun);
-function makePlayer(jersey,pants,x,z,scale){const group=new THREE.Group();const torso=new THREE.Mesh(new THREE.CylinderGeometry(.33*scale,.38*scale,.95*scale,16),new THREE.MeshStandardMaterial({color:jersey,roughness:.65}));torso.position.y=.82*scale;torso.castShadow=true;group.add(torso);const hips=new THREE.Mesh(new THREE.CylinderGeometry(.36*scale,.30*scale,.45*scale,14),new THREE.MeshStandardMaterial({color:pants,roughness:.75}));hips.position.y=.28*scale;hips.castShadow=true;group.add(hips);const head=new THREE.Mesh(new THREE.SphereGeometry(.21*scale,18,18),new THREE.MeshStandardMaterial({color:0xf3d6b3,roughness:.55}));head.position.y=1.47*scale;group.add(head);const helmet=new THREE.Mesh(new THREE.SphereGeometry(.245*scale,18,18),new THREE.MeshStandardMaterial({color:0x111827,roughness:.35,metalness:.15}));helmet.position.y=1.55*scale;group.add(helmet);const face=new THREE.Mesh(new THREE.BoxGeometry(.30*scale,.10*scale,.05*scale),new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:.5,roughness:.25}));face.position.set(0,1.48*scale,.20*scale);group.add(face);const leftArm=new THREE.Mesh(new THREE.CylinderGeometry(.09*scale,.07*scale,.72*scale,10),new THREE.MeshStandardMaterial({color:jersey}));leftArm.position.set(-.42*scale,1.02*scale,0);leftArm.rotation.z=.16;group.add(leftArm);const rightArm=new THREE.Mesh(new THREE.CylinderGeometry(.09*scale,.07*scale,.72*scale,10),new THREE.MeshStandardMaterial({color:jersey}));rightArm.position.set(.42*scale,1.02*scale,0);rightArm.rotation.z=-.16;group.add(rightArm);group.position.set(x,0,z);scene.add(group);return group;}
-const qb=makePlayer(0xf59e0b,0x1f2937,0,0,1);
-const offensiveLine=[];
-for(let i=0;i<5;i++){const lineman=makePlayer(0x2563eb,0x111827,(i-2)*1.95,-1.6,1.08);offensiveLine.push(lineman);}
-const defenders=[];
-for(let i=0;i<4;i++){const defender=makePlayer(0xdc2626,0x111827,(i-1.5)*2.6,-5,1);defenders.push(defender);}
-const pocket=new THREE.Mesh(new THREE.BoxGeometry(10.5,.05,12),new THREE.MeshBasicMaterial({color:0x60a5fa,transparent:true,opacity:.10}));
-pocket.position.set(0,.035,-3);scene.add(pocket);
-let playing=false,elapsed=0,pressure=0,level=3,best=Number(localStorage.getItem('qbsense_pocket_best')||0);
-let rushers=[],rushPlans=[],pocketCollapse=0,countdownTimer=null;
+
+// ---------------------------------------------------------------- Input
+let playing=false,level=3,rep=null,countdownTimer=null;
+let best=Number(localStorage.getItem('qbsense_pocket_best_score')||0);
 const LINE_OF_SCRIMMAGE=-1.2;
 const keys={},heldInputs=new Map();
 const moveButtons=Array.from(document.querySelectorAll('.move-button'));
+const throwBtn=document.getElementById('throwBtn');
 function held(key){return keys[key]||Array.from(heldInputs.values()).includes(key);}
 function updateButtons(){moveButtons.forEach(button=>button.setAttribute('aria-pressed',String(Array.from(heldInputs.values()).includes(button.dataset.move))));}
 function clearInputs(){Object.keys(keys).forEach(key=>delete keys[key]);heldInputs.clear();updateButtons();}
-function enableMovement(enabled){clearInputs();moveButtons.forEach(button=>button.disabled=!enabled);}
-document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();});
+function enableMovement(enabled){clearInputs();moveButtons.forEach(button=>button.disabled=!enabled);throwBtn.disabled=!enabled;}
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(k===' '||k==='spacebar'){if(playing){e.preventDefault();throwBall();}return;}keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();});
 document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
 moveButtons.forEach(button=>{
 button.addEventListener('pointerdown',e=>{if(!playing)return;e.preventDefault();button.setPointerCapture(e.pointerId);heldInputs.set(e.pointerId,button.dataset.move);updateButtons();});
 function release(e){heldInputs.delete(e.pointerId);updateButtons();}
 button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
 button.addEventListener('contextmenu',e=>e.preventDefault());
-button.addEventListener('keydown',e=>{if(!playing||![' ','Enter'].includes(e.key))return;e.preventDefault();heldInputs.set('keyboard-'+button.dataset.move,button.dataset.move);updateButtons();});
+button.addEventListener('keydown',e=>{if(!playing||![' ','Enter'].includes(e.key))return;e.preventDefault();e.stopPropagation();heldInputs.set('keyboard-'+button.dataset.move,button.dataset.move);updateButtons();});
 button.addEventListener('keyup',e=>{if(![' ','Enter'].includes(e.key))return;e.preventDefault();heldInputs.delete('keyboard-'+button.dataset.move);updateButtons();});
 button.addEventListener('blur',()=>{heldInputs.delete('keyboard-'+button.dataset.move);updateButtons();});
 });
+throwBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(playing)throwBall();});
+throwBtn.addEventListener('keydown',e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();e.stopPropagation();if(playing)throwBall();}});
+throwBtn.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('blur',clearInputs);
 window.addEventListener('pagehide',clearInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs();});
-function reset(){enableMovement(false);qb.position.set(0,0,0);placeCamera();offensiveLine.forEach((o,i)=>o.position.set((i-2)*1.95,0,-1.6));defenders.forEach((d,i)=>d.position.set((i-1.5)*2.6,0,-5));pressure=0;elapsed=0;pocketCollapse=0;pocket.scale.z=1;
-document.getElementById('time').textContent='0.0s';document.getElementById('pressure').textContent='0%';document.getElementById('best').textContent=best.toFixed(1)+'s';
-const breakCount=level>=8?2:level>=5?1:0;const indexes=[0,1,2,3].sort(()=>Math.random()-.5).slice(0,breakCount);rushers=indexes;
-rushPlans=indexes.map(i=>({index:i,blocker:i,beatTime:1.1+Math.random()*1.5+(level>=7?0:.4),delay:.15+Math.random()*.45,curve:(Math.random()<.5?-1:1)*(.4+Math.random()*.6),speed:3+level*.12+Math.random()*.5}));}
-function beginRep(){clock.getDelta();playing=true;enableMovement(true);document.getElementById('msg').textContent=rushers.length?'Pressure is breaking through. Hold a movement button to step up, slide, or drop back. Do not cross the line of scrimmage.':'Offensive line is holding. Use the movement buttons or keyboard. Do not cross the line of scrimmage.';}
+
+// ---------------------------------------------------------------- The rep
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=(list)=>list[Math.floor(Math.random()*list.length)];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.d-b.d);
+// Receivers' routes, in yards from the snap: a go route outside, a dig from the slot, a curl on the
+// other side. Against an extra rusher nobody blocks, the slot runs a quick slant: the hot route.
+const ROUTES={X:[[-19,-.5],[-18.6,45]],Slot:[[-11,-1.2],[-11,12],[8,12.5]],Z:[[19,-.5],[19,13],[17.6,11.6]],hot:[[-11,-1.2],[-11,1.6],[-2,10],[6,18]]};
+const SPEED={X:8.2,Slot:7.6,Z:7.8};
+function along(points,s){let left=s;for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(left<=len){const u=len?left/len:0;return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,i];}left-=len;}const e=points[points.length-1];return[e[0],e[1],points.length];}
+const lengthTo=(points,k)=>{let s=0;for(let i=1;i<=k;i++)s+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);return s;};
+
+function newRep(){
+// Protection: the tackles block the ends, and each defensive tackle is taken by the guard or center
+// nearest him; the linemen left over help (double) or pick up a blitzer.
+const threeTech=Math.random()<.5?1:-1;
+cast.DT1.home=[threeTech<0?-2.4:-.8,.8];cast.DT2.home=[threeTech>0?2.4:.8,.8];
+cast.DE1.home=[-4.7,.9];cast.DE2.home=[4.7,.9];
+// How many rushers beat their man, and when. Every pocket breaks down by about 4.5 seconds.
+const winners=level<=3?1:level<=7?(Math.random()<.5?1:2):2;
+const order=[...DL].sort(()=>Math.random()-.5);
+const plans={};
+for(const id of DL){
+const edge=id.startsWith('DE');
+const move=edge?pick(['speed','speed','speed','bull','inside']):pick(['bull','bull','swim','swim']);
+const win=order.indexOf(id)<winners;
+plans[id]={move,winAt:win?Math.max(1.5,4.7-.3*level+rand(-.4,.5)):Infinity,edge,side:Math.sign(cast[id].home[0])};
+}
+// A twist (stunt) on one side: the tackle crashes into the offensive tackle and the end loops inside.
+let stunt=null;
+if(level>=3&&Math.random()<.3){const s=threeTech;stunt={side:s,dt:s<0?'DT1':'DT2',de:s<0?'DE1':'DE2',passed:Math.random()<1.05-level*.06};
+plans[stunt.dt]={move:'crash',winAt:Infinity,edge:false,side:s};plans[stunt.de]={move:'loop',winAt:stunt.passed?Infinity:1.2,edge:false,side:s,loop:true};}
+// Blitz: a linebacker through the A gap (picked up by the spare lineman); at higher levels a second
+// one, whom nobody can block: throw hot.
+const blitz=[];
+if(level>=4&&Math.random()<.2+level*.05)blitz.push(pick(['LB1','LB2']));
+if(level>=7&&blitz.length&&Math.random()<.4)blitz.push(blitz[0]==='LB1'?'LB2':'Nickel');
+const assign={LT:'DE1',RT:'DE2'};
+const inside=['DT1','DT2'].map(id=>({id,x:cast[id].home[0]}));
+const near=(x)=>['LG','C','RG'].reduce((a,b)=>Math.abs(cast[a].home[0]-x)<Math.abs(cast[b].home[0]-x)?a:b);
+for(const t of inside){let o=near(t.x);if(Object.keys(assign).includes(o))o=['LG','C','RG'].filter(k=>!assign[k]).reduce((a,b)=>Math.abs(cast[a].home[0]-t.x)<Math.abs(cast[b].home[0]-t.x)?a:b);assign[o]=t.id;}
+if(stunt&&stunt.passed){const g=stunt.side<0?'LG':'RG',tk=stunt.side<0?'LT':'RT';if(assign[g]===stunt.dt){assign[g]=stunt.de;assign[tk]=stunt.dt;}else{assign[tk]=stunt.dt;}}
+if(stunt&&!stunt.passed){const tk=stunt.side<0?'LT':'RT';assign[tk]=stunt.dt;}
+const spare=['LG','C','RG'].find(o=>!assign[o]);
+const free=[];
+for(const b of blitz){if(spare&&!Object.values(assign).includes(b)&&!assign[spare])assign[spare]=b;else free.push(b);}
+for(const b of blitz)plans[b]={move:'bull',winAt:free.includes(b)?0:Infinity,edge:false,side:Math.sign(cast[b].home[0]),blitz:true};
+const helps={};if(spare&&!assign[spare]){const target=['DT1','DT2'].sort((a,b)=>Math.abs(cast[a].home[0]-cast[spare].home[0])-Math.abs(cast[b].home[0]-cast[spare].home[0]))[0];helps[spare]=target;if(plans[target].winAt<Infinity)plans[target].winAt+=.9;}
+// Receivers: one comes open at the top of his route (sometimes two); against a free rusher the slot
+// is open right away on his hot slant.
+const hot=free.length>0;
+const routes={X:ROUTES.X,Slot:hot?ROUTES.hot:ROUTES.Slot,Z:ROUTES.Z};
+const breakAt=(id)=>{const pts=routes[id],k=id==='X'?1:1;return .15+lengthTo(pts,k)/SPEED[id];};
+const windows={};
+if(hot)windows.Slot=[.7,1.6];
+const options=hot?['X','Z']:['X','Slot','Z'];
+const first=pick(options);
+const openAt=(id)=>id==='X'?2.6+rand(-.2,.4):breakAt(id)+rand(0,.25);
+windows[first]=[openAt(first),openAt(first)+rand(.8,1.1)];
+if(Math.random()<.5){const second=pick(options.filter(o=>o!==first));const a=Math.max(windows[first][1]-.2,openAt(second));windows[second]=[a,a+.8];}
+return{t:0,plans,assign,helps,stunt,blitz,free,hot,routes,windows,setD:-7,phase:'drop',pressure:null,events:[],thrown:null,sack:null,ended:false,qbPath:[],minD:0,maxD:-99,startX:0};
+}
+
+function placeEveryone(){
+for(const id of Object.keys(cast)){const p=cast[id];const [x,d]=p.home;Object.assign(p,{x,d,vx:0,vd:0,speed:0,engaged:false,state:'stance',fall:0,yaw:p.offence?0:Math.PI,partner:null,sep:1});p.run=0;}
+cast.QB.x=0;cast.QB.d=-5;
+WR.forEach(id=>rings[id].visible=false);
+}
+
+// Moves a player toward a point with limited speed and acceleration (momentum: a fast rusher cannot
+// turn on a dime, so stepping up makes an edge rusher run past behind you).
+function steer(p,tx,td,top,accel,dt){const dx=tx-p.x,dd=td-p.d,far=Math.hypot(dx,dd);const want=Math.min(top,Math.sqrt(2*accel*.7*far));let gx=far>1e-6?dx/far*want:0,gd=far>1e-6?dd/far*want:0;const cx=gx-p.vx,cd=gd-p.vd,ch=Math.hypot(cx,cd),room=accel*dt;const k=ch>room?room/ch:1;p.vx+=cx*k;p.vd+=cd*k;p.x+=p.vx*dt;p.d+=p.vd*dt;}
+// Bodies cannot pass through each other (blocked pairs lean on each other and are left alone).
+function separate(ids){for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=cast[ids[i]],b=cast[ids[j]];if(a.partner===b.id||b.partner===a.id)continue;const room=(a.line?.55:.42)+(b.line?.55:.42),dx=b.x-a.x,dd=b.d-a.d,gap=Math.hypot(dx,dd);if(gap>=room||gap<1e-6)continue;const push=(room-gap)/2,ux=dx/gap,ud=dd/gap;const wa=a.id==='QB'?.25:1,wb=b.id==='QB'?.25:1;a.x-=ux*push*wa;a.d-=ud*push*wa;b.x+=ux*push*wb;b.d+=ud*push*wb;}}
+
+function step(dt){
+const R=rep;R.t+=dt;const t=R.t;
+// ---- Quarterback: catch the snap at five yards, drop to seven, then your feet.
+if(R.phase==='drop'){const u=Math.min(1,t/.65);qb.d=-5-2*(u*u*(3-2*u));qb.vd=-2.5*(1-u);qb.vx=0;if(u>=1){R.phase='set';qb.vd=0;}}
+else if(!R.sack){let ix=0,iz=0;if(held('w')||held('arrowup'))iz+=1;if(held('s')||held('arrowdown'))iz-=1;if(held('a')||held('arrowleft'))ix-=1;if(held('d')||held('arrowright'))ix+=1;
+const len=Math.hypot(ix,iz)||1,top=iz<0&&!ix?2.9:4.1;const tx=ix/len*top,td=iz/len*top;const accel=(ix||iz)?15:20;
+const cx=tx-qb.vx,cd=td-qb.vd,ch=Math.hypot(cx,cd),room=accel*dt,k=ch>room?room/ch:1;qb.vx+=cx*k;qb.vd+=cd*k;
+if(R.thrown)qb.vx=qb.vd=0;
+qb.x=Math.max(-12,Math.min(12,qb.x+qb.vx*dt));qb.d=Math.min(LINE_OF_SCRIMMAGE,Math.max(-13,qb.d+qb.vd*dt));}
+R.minD=Math.min(R.minD,qb.d);if(R.phase==='set')R.maxD=Math.max(R.maxD,qb.d);
+// ---- Rushers and blockers.
+const QB={x:qb.x,d:qb.d};
+const towardQB=(p)=>{const dx=QB.x-p.x,dd=QB.d-p.d,g=Math.hypot(dx,dd)||1;return[dx/g,dd/g];};
+const rushers=[...DL,...R.blitz];
+for(const id of rushers){const p=cast[id],plan=R.plans[id];if(p.state==='sack')continue;
+const blocker=Object.keys(R.assign).find(o=>R.assign[o]===id);
+if(p.state==='free'){const lead=.25;steer(p,QB.x+qb.vx*lead,QB.d+qb.vd*lead,plan.blitz?6.4:plan.edge?6.8:6.0,plan.edge?6.5:8.5,dt);continue;}
+if(t<.08){continue;}
+// Free from the snap: an extra blitzer nobody can block.
+if(plan.winAt===0){p.state='free';p.partner=null;R.pressure=R.pressure||{id,kind:'unblocked',at:t,x:qb.x,d:qb.d};continue;}
+if(p.state==='engaged'){const b=cast[blocker];
+// Win: he sheds the block (a rip, swim or spin) and goes for the quarterback.
+const bullHome=plan.move==='bull'&&dist(b,QB)<1.25;
+// A speed rusher only wins once he has turned the corner, level with or behind the quarterback.
+if((t>=plan.winAt&&(plan.move!=='speed'||p.d<=R.setD+1))||bullHome){p.state='free';p.partner=null;b.partner=null;b.state='beaten';
+// An edge rusher who wins on the arc is running deep, past the quarterback's depth: he has to
+// gather and turn back up (step up and he runs past you). An inside rusher sheds to one side of his
+// man (a swim or rip): slide the other way and the beaten blocker is still between you.
+if(plan.edge&&plan.move==='speed'){p.vx=-plan.side*3;p.vd=-4.2;}
+else{const side=pick([-1,1]);p.x+=side*.65;p.d-=.2;const [ux,ud]=towardQB(p);p.vx=ux*2.6;p.vd=ud*2.6;}
+R.pressure=R.pressure||{id,kind:plan.loop||R.stunt&&id===R.stunt.de?'stunt':plan.edge&&plan.move==='speed'?'edge':plan.blitz?'blitz':'interior',at:t,x:qb.x,d:qb.d};continue;}
+// Engaged: the pair moves together. A speed rusher runs the arc around the tackle; a bull rusher
+// drives his man back into the pocket; the others work their hands and gain a little.
+let ax=QB.x,ad=QB.d,push=.35+.02*level;
+// The arc: wide around the tackle, then bending in toward the spot where the quarterback set his
+// feet (it follows him if he drifts deeper, but not if he climbs).
+if(plan.move==='speed'){const deep=Math.min(R.setD,QB.d)-.5;const wide=p.d>deep+2.5;ax=wide?plan.side*Math.max(Math.abs(p.x),5):QB.x*.3+plan.side*1.6;ad=deep;push=1.35+.05*level;}
+else if(plan.move==='bull'){push=.55+.07*level;}
+const dx=ax-p.x,dd=ad-p.d,g=Math.hypot(dx,dd)||1;p.x+=dx/g*push*dt;p.d+=dd/g*push*dt;p.vx=dx/g*push;p.vd=dd/g*push;
+const [ux,ud]=towardQB(p);b.x+=(p.x+ux*.95-b.x)*Math.min(1,dt*10);b.d+=(p.d+ud*.95-b.d)*Math.min(1,dt*10);b.vx=p.vx;b.vd=p.vd;continue;}
+// Before contact: get off the ball toward the rush lane.
+let lx,ld,top=5.2;
+if(plan.blitz){lx=Math.sign(p.home[0])*.9;ld=QB.d;top=6;}
+else if(plan.move==='crash'){lx=plan.side*4.2;ld=-1.6;}
+else if(plan.loop){if(t<.45){lx=p.home[0];ld=.2;}else{lx=plan.side*1.4;ld=QB.d;}top=4.8;}
+else if(plan.move==='speed'){lx=plan.side*(Math.abs(cast[plan.side<0?'LT':'RT'].x)+1.3);ld=-2.4;top=6;}
+else{lx=p.x+(QB.x-p.x)*.2;ld=QB.d;}
+steer(p,lx,ld,top,12,dt);
+if(blocker&&dist(p,cast[blocker])<1.1&&cast[blocker].state!=='beaten'){p.state='engaged';p.partner=blocker;cast[blocker].partner=id;cast[blocker].state='engaged';}
+else if(!blocker&&plan.loop&&t>1.2){p.state='free';R.pressure=R.pressure||{id,kind:'stunt',at:t,x:qb.x,d:qb.d};}}
+// Blockers: kick-slide to their set, then stay between their man and the quarterback.
+const SET={LT:[-4.3,-2.4],LG:[-1.9,-1.6],C:[0,-1.4],RG:[1.9,-1.6],RT:[4.3,-2.4]};
+for(const id of OL){const b=cast[id];if(b.state==='engaged')continue;
+// A beaten blocker recovers: he tries to get back between his man and the quarterback.
+if(b.state==='beaten'){const man=cast[R.assign[id]];const [ux,ud]=towardQB(man);steer(b,man.x+ux*.9,man.d+ud*.9,3.2,8,dt);continue;}
+const man=R.assign[id]&&cast[R.assign[id]];
+if(t<.6||!man){let [sx,sd]=SET[id];const helped=R.helps[id]&&cast[R.helps[id]];if(helped&&t>=.6){const [ux,ud]=towardQB(helped);sx=helped.x+ux*1.0+Math.sign(b.home[0]-helped.x||1)*.7;sd=helped.d+ud*1.0;}steer(b,sx,sd,4.4,14,dt);continue;}
+const [ux,ud]=towardQB(man);let tx=man.x+ux*1.0,td=Math.min(-.7,man.d+ud*1.0);td=Math.max(td,QB.d+1.2);steer(b,tx,td,4.6,13,dt);}
+// ---- Coverage: linebackers drop to their hook zones (unless they blitz), the free safety stays deep,
+// receivers run their routes and their defenders stay on them except in the window.
+for(const id of ['LB1','LB2','Nickel']){if(R.blitz.includes(id))continue;const p=cast[id];if(id==='Nickel')continue;steer(p,Math.sign(p.home[0])*4.5,9,4.5,8,dt);}
+steer(cast.FS,0,17,4,6,dt);
+for(const id of WR){const p=cast[id],pts=R.routes[id];const s=Math.max(0,t-.15)*SPEED[id]*Math.min(1,(t+.1)/.8);const [x,d]=along(pts,s);p.vx=(x-p.x)/Math.max(dt,1e-3);p.vd=(d-p.d)/Math.max(dt,1e-3);p.x=x;p.d=d;
+const w=R.windows[id],open=w&&t>=w[0]&&t<=w[1];
+const def=cast[id==='X'?'CB1':id==='Z'?'CB2':'Nickel'];if(id==='Slot'&&R.blitz.includes('Nickel'))continue;
+const sep=open?Math.min(3.6,1+(t-w[0])*7):Math.max(.9,(def.sep||1)-dt*2);def.sep=sep;const inside=p.x<0?1:-1;
+steer(def,p.x+inside*sep*.55,p.d+sep*.8,9,30,dt);}
+separate([...OL,...DL,...R.blitz.filter(b=>!DL.includes(b)),'QB']);
+qb.d=Math.min(LINE_OF_SCRIMMAGE,qb.d);
+// ---- Sack: a free rusher gets his hands on the quarterback.
+if(!R.sack&&!R.thrown){for(const id of rushers){const p=cast[id];if(p.state==='free'&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';R.events.push('sack');break;}}}
+}
+
+// ---------------------------------------------------------------- Throwing
+function openReceiver(t){return WR.find(id=>{const w=rep.windows[id];return w&&t>=w[0]&&t<=w[1];})||null;}
+function throwBall(){
+const R=rep;if(!R||!playing||R.thrown||R.sack||R.phase==='drop')return;
+const t=R.t,open=openReceiver(t);
+const target=open||WR.map(id=>({id,a:(R.windows[id]||[99])[0]})).sort((a,b)=>a.a-b.a)[0].id;
+const moving=Math.hypot(qb.vx,qb.vd)>1.3,back=qb.vd<-1.2;
+const hit=[...DL,...R.blitz].some(id=>cast[id].state!=='engaged'&&dist(cast[id],qb)<1.6);
+const r=cast[target],far=Math.hypot(r.x-qb.x,r.d-qb.d),flight=.15+far/21;
+let outcome,score;
+if(!open){outcome=Math.random()<.35?'intercepted':'incomplete';score=outcome==='intercepted'?10:25;}
+else{const chance=hit?.45:back?.6:moving?.74:.95;outcome=Math.random()<chance?'complete':'incomplete';score=outcome==='complete'?(moving||hit?80:100):60;}
+// Where he will be when the ball gets there.
+const future=along(R.routes[target],Math.max(0,t+flight-.15)*SPEED[target]);
+R.thrown={at:t,target,outcome,score,open:!!open,moving,hit,back,flight,from:{x:qb.x+.3,d:qb.d},to:{x:future[0],d:future[1]}};
+enableMovement(false);
+document.getElementById('msg').textContent=open?'Ball is out to '+target+'.':'Ball is out to '+target+', but he is not open yet.';
+}
+
+// ---------------------------------------------------------------- Drawing the frame
+function pose(dt){
+const R=rep,t=R?R.t:0;
+for(const id of Object.keys(cast)){const p=cast[id];p.group.position.copy(at(p.x,p.d));
+const speed=Math.hypot(p.vx,p.vd)*YD;let yaw=p.offence?0:Math.PI;
+if(p.partner&&cast[p.partner]){const o=cast[p.partner];yaw=Math.atan2(-(o.x-p.x),o.d-p.d);}
+else if(speed>1.2&&!(p.offence&&p.line)&&id!=='QB'){yaw=Math.atan2(-p.vx,p.vd);}
+else if(!p.offence&&R){yaw=Math.atan2(-(qb.x-p.x),qb.d-p.d);}
+const opts={speed:id==='QB'||p.state==='stance'&&!R?0:speed,yaw,engaged:!!p.partner,t,dt};
+if(id==='QB'){
+// The ball at the chest in both hands; the throw: right arm back and over the top.
+const th=R&&R.thrown?Math.min(1,(t-R.thrown.at)/.35):0;
+opts.arms=th>0?{left:[.9-th*.4,1.2],right:[th<.4?-2.6*th/.4:-2.6+(th-.4)/.6*3.6,th<.4?1.6:1.6-(th-.4)*2.2]}:{left:[1.05,1.75,.25],right:[1.05,1.75,-.25]};
+opts.speed=Math.hypot(qb.vx,qb.vd)*YD;
+if(R&&R.sack){opts.fall=Math.min(1,(t-R.sack.at)/.45);}
+}
+if(R&&R.sack&&id===R.sack.by){opts.lean=-.6;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
+players.animate(p,opts);}
+// The football: in the quarterback's hands, then in the air to the receiver.
+if(R&&R.thrown){const T=R.thrown,u=Math.min(1,(t-T.at-.18)/T.flight);if(u<0){football.position.copy(at(qb.x+.25,qb.d+.1,2.1));}else{const x=T.from.x+(T.to.x-T.from.x)*u,d=T.from.d+(T.to.d-T.from.d)*u;football.position.copy(at(x,d,2.0+Math.sin(Math.PI*u)*(2+T.flight*2.2)-u*.7));football.rotation.y=Math.atan2(-(T.to.x-T.from.x),T.to.d-T.from.d);}}
+else football.position.copy(at(qb.x+.05,qb.d-.25,1.25));
+// Rings under open receivers.
+for(const id of WR){const w=R&&R.windows[id];const open=!!(w&&t>=w[0]&&t<=w[1])&&!(R&&R.thrown);rings[id].visible=open;if(open)rings[id].position.copy(at(cast[id].x,cast[id].d,.03));}
+placeCamera();
+}
+
+// ---------------------------------------------------------------- Rep flow
+function reset(){enableMovement(false);rep=null;placeEveryone();pose(0);
+document.getElementById('time').textContent='0.0s';document.getElementById('pressure').textContent='0%';document.getElementById('best').textContent=Math.round(best)+'%';
+document.getElementById('openTag').classList.add('hidden');throwBtn.classList.remove('open');}
+function beginRep(){clock.getDelta();rep=newRep();placeEveryone();playing=true;enableMovement(true);
+document.getElementById('msg').textContent=rep.hot?'Extra rusher! Get the ball out fast.':'Catch the snap, drop, and feel the rush. Hold a movement button to step up, slide, or drop back. Do not cross the line of scrimmage.';}
 function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}if(focusMode&&window.qbFullscreen)window.qbFullscreen.enter();level=Number(document.getElementById('level').value);playing=false;reset();document.getElementById('game').classList.remove('hidden');if(focusMode){document.body.classList.add('rep-focus');window.scrollTo(0,0);}
 resizeScene();document.getElementById('done').classList.add('hidden');document.getElementById('start').classList.add('hidden');document.getElementById('again').classList.add('hidden');document.getElementById('msg').textContent='Get ready. Movement starts after the countdown.';
 const countdown=document.getElementById('countdown');const number=document.getElementById('countdownNumber');let remaining=3;number.textContent=remaining;countdown.style.display='grid';
 countdownTimer=setInterval(()=>{remaining--;if(remaining>0){number.textContent=remaining;}else{clearInterval(countdownTimer);countdownTimer=null;countdown.style.display='none';beginRep();}},1000);}
 // Each rep is saved for the Results and Progress tabs (and synced to the player's account from there).
-// Score: 100% when the pocket held until the pressure meter filled, otherwise the share of that full
-// time survived before a rusher got home (with no rusher close, the meter fills in 100 / (1.5 + 0.6 x level) s).
-function saveRep(survived,sacked){
-const full=100/(1.5+level*.6),score=sacked?Math.round(Math.min(100,survived/full*100)):100;
-const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:sacked?0:1,total:1,
-survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,concept:'Survived '+survived.toFixed(1)+' s',result:sacked?'Sacked':'Pocket held'};
+// Score: 100 for an on-time throw from set feet that is caught, 80 caught on the move or under a hit,
+// 60 on time but dropped, 25 into coverage (10 intercepted); a sack scores up to 50 by how long you lasted.
+function saveRep(survived,sacked,score,result){
+const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:result==='Completed'?1:0,total:1,
+survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,concept:(sacked?'Sacked at ':'Ball out at ')+survived.toFixed(1)+' s',result:result};
 try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));}catch(e){}
 }
-function end(sacked){playing=false;enableMovement(false);if(focusMode){document.body.classList.remove('rep-focus');requestAnimationFrame(()=>document.getElementById('done').scrollIntoView({block:'start'}));}const survived=elapsed;saveRep(survived,!!sacked);const isBest=survived>best;if(isBest){best=survived;localStorage.setItem('qbsense_pocket_best',best.toFixed(1));}
+const NAMES={X:'the X receiver on the go route',Slot:'the slot',Z:'Z on the curl'};
+function coaching(R){
+const P=R.pressure,stepUp=R.maxD-R.setD,drift=R.setD-R.minD;
+const moved=P?Math.hypot(qb.x-P.x,qb.d-P.d):0,slid=P?Math.abs(qb.x-P.x):0,climbed=P?qb.d-P.d:0;
+const firstOpen=Object.entries(R.windows).sort((a,b)=>a[1][0]-b[1][0])[0];
+const windowText=firstOpen?firstOpen[0]+' was open from '+firstOpen[1][0].toFixed(1)+' to '+firstOpen[1][1].toFixed(1)+' s.':'';
+if(R.sack){
+if(P&&P.kind==='unblocked')return 'An extra rusher came free: nobody could block him. That is the hot read: the slot was open on his quick slant right away. Get the ball out before the blitz gets home.';
+if(P&&P.kind==='edge'&&climbed<1)return 'The edge rusher beat the tackle around the outside. Step up into the pocket: his path bends behind you and he runs past. '+windowText;
+if(P&&(P.kind==='interior'||P.kind==='stunt'||P.kind==='blitz')&&slid<1.2)return 'Pressure came up the middle'+(P.kind==='stunt'?' on a twist':'')+'. Slide away from it, left or right, and keep your eyes downfield. Stepping up runs into it. '+windowText;
+if(drift>2)return 'You drifted back '+drift.toFixed(1)+' yards. Bailing deep runs you into the edge rushers: climb or slide instead. '+windowText;
+return 'You moved, but held the ball too long. '+windowText+' Throw on time.';}
+const T=R.thrown;
+if(!T.open)return 'Nobody was open yet. '+windowText+' Hang in the pocket a beat longer, or move to buy time.';
+if(T.hit)return 'You got hit as you threw. Move away from the rusher first, then reset and throw.';
+if(T.back)return 'You threw while backing up. Throwing off your back foot costs accuracy: stop, set, throw.';
+if(T.moving)return 'You threw on the move. Reset your feet first when you can: stop, set, throw.';
+if(P&&moved>1)return 'Good pocket presence: you moved away from the pressure and threw on time.';
+return 'Good rep: on time from a clean pocket.';}
+function end(){const R=rep;playing=false;enableMovement(false);if(focusMode){document.body.classList.remove('rep-focus');requestAnimationFrame(()=>document.getElementById('done').scrollIntoView({block:'start'}));}
+const sacked=!!R.sack,survived=sacked?R.sack.at:R.thrown.at;
+const score=sacked?Math.round(Math.min(50,survived/3.2*50)):R.thrown.score;
+const result=sacked?'Sacked':{complete:'Completed',incomplete:'Incomplete',intercepted:'Intercepted'}[R.thrown.outcome];
+saveRep(survived,sacked,score,result);
+const isBest=score>best;if(isBest){best=score;localStorage.setItem('qbsense_pocket_best_score',String(best));}
 document.getElementById('game').classList.add('hidden');document.getElementById('done').classList.remove('hidden');document.getElementById('start').classList.remove('hidden');document.getElementById('again').classList.remove('hidden');
-document.getElementById('result').textContent='You survived '+survived.toFixed(1)+' seconds at Level '+level+'.'+(isBest?' New personal best!':'');
-document.getElementById('tip').textContent=rushers.length?'A defender beat the protection. Step into the opening, slide away, or drop back without crossing the line of scrimmage.':'Good pocket presence. Keep your eyes downfield and reset your feet.';}
+const what=sacked?'Sacked after '+survived.toFixed(1)+' s.':result+': ball out at '+survived.toFixed(1)+' s to '+NAMES[R.thrown.target]+(R.thrown.open?'':' (not open yet)')+'.';
+document.getElementById('result').textContent=what+' Score '+score+'% at Level '+level+'.'+(isBest?' New personal best!':'');
+document.getElementById('tip').textContent=coaching(R);}
 document.getElementById('level').addEventListener('input',e=>document.getElementById('levelVal').textContent=e.target.value);
 document.getElementById('start').addEventListener('click',start);
 document.getElementById('again').addEventListener('click',start);
 document.getElementById('again2').addEventListener('click',start);
-function animate(){requestAnimationFrame(animate);const dt=Math.min(.05,clock.getDelta());if(!playing){renderer.render(scene,camera);return;}elapsed+=dt;
-let dx=0,dz=0;
-if(held('w')||held('arrowup'))dz-=1;if(held('s')||held('arrowdown'))dz+=1;if(held('a')||held('arrowleft'))dx-=1;if(held('d')||held('arrowright'))dx+=1;
-const speed=6*dt;qb.position.x=Math.max(-4.8,Math.min(4.8,qb.position.x+dx*speed));qb.position.z=Math.min(2,Math.max(LINE_OF_SCRIMMAGE,qb.position.z+dz*speed));
-pocketCollapse=Math.min(1,pocketCollapse+dt*.22);pocket.scale.z=1-pocketCollapse*.35;
-defenders.forEach((d,i)=>{const plan=rushPlans.find(p=>p.index===i);
-if(!plan){const dir=new THREE.Vector3(qb.position.x-d.position.x,0,(qb.position.z-1)-d.position.z);if(dir.length()>.01){dir.normalize();d.position.addScaledVector(dir,1*dt);}return;}
-const blocker=offensiveLine[plan.blocker];const engaged=elapsed<plan.beatTime;let target;
-if(engaged){target=new THREE.Vector3(blocker.position.x+plan.curve,0,blocker.position.z-.4);}else{const t=Math.min(1,(elapsed-plan.beatTime)/.6);target=new THREE.Vector3(qb.position.x+plan.curve*(1-t),0,qb.position.z);}
-const dir=new THREE.Vector3(target.x-d.position.x,0,target.z-d.position.z);const dist=dir.length();
-if(dist>.01){dir.normalize();const rushSpeed=engaged?.8+level*.05:plan.speed;d.position.addScaledVector(dir,rushSpeed*dt);d.rotation.y=Math.atan2(dir.x,dir.z);}});
-let closest=99;defenders.forEach((d,i)=>{if(rushPlans.some(p=>p.index===i)){closest=Math.min(closest,d.position.distanceTo(qb.position));}});
-const proximityPressure=closest<6?(6-closest)*4:0;
-pressure=Math.min(100,pressure+dt*(1.5+level*.6+proximityPressure));
-const caught=defenders.some(d=>d.position.distanceTo(qb.position)<1.05);
-if(caught||pressure>=100){end(caught);}
-document.getElementById('time').textContent=elapsed.toFixed(1)+'s';document.getElementById('pressure').textContent=Math.round(pressure)+'%';document.getElementById('best').textContent=best.toFixed(1)+'s';
-placeCamera();renderer.render(scene,camera);}
-const clock=new THREE.Clock();animate();
+
+function animate(){requestAnimationFrame(animate);const dt=Math.min(.05,clock.getDelta());
+if(playing&&rep){
+// Small fixed steps keep the blocking and the pursuit stable on slow phones too.
+const n=Math.ceil(dt/(1/120));for(let i=0;i<n;i++)step(dt/n);
+const R=rep,t=R.t;
+// Pressure: how close the nearest rusher who has beaten his man is (a rusher still blocked counts less).
+let near=99;for(const id of [...DL,...R.blitz]){const p=cast[id];const g=dist(p,qb)*(p.state==='free'||p.state==='sack'?1:1.6);near=Math.min(near,g);}
+const pressure=Math.max(0,Math.min(100,(6-near)/5*100));
+const open=!R.thrown&&!R.sack?openReceiver(t):null,tag=document.getElementById('openTag');
+if(open){tag.textContent=open+' is open: throw!';tag.classList.remove('hidden');throwBtn.classList.add('open');}else{tag.classList.add('hidden');throwBtn.classList.remove('open');}
+if(R.pressure&&!R.saidPressure&&!R.thrown&&!R.sack){R.saidPressure=true;document.getElementById('msg').textContent={edge:'Edge pressure! Step up.',interior:'Pressure up the middle! Slide.',stunt:'Twist! Interior pressure: slide.',blitz:'Blitzer through! Slide or throw.',unblocked:'Unblocked rusher! Throw hot.'}[R.pressure.kind];}
+// Nobody throws forever: after six seconds the coverage wins too.
+if(!R.thrown&&!R.sack&&t>6){R.sack={by:DL.find(id=>cast[id].state==='free')||'DE1',at:t,late:true};}
+document.getElementById('time').textContent=(R.thrown?R.thrown.at:R.sack?R.sack.at:t).toFixed(1)+'s';document.getElementById('pressure').textContent=Math.round(pressure)+'%';
+pose(dt);
+if(!R.ended&&((R.sack&&t>R.sack.at+.9)||(R.thrown&&t>R.thrown.at+.18+R.thrown.flight+.5))){R.ended=true;end();}
+}else pose(0);
+renderer.render(scene,camera);}
+const clock=new THREE.Clock();
+reset();resizeScene();animate();
+// For the automated checks.
+window.qbPocket={newRep,step,cast,get rep(){return rep;},set rep(r){rep=r;},setLevel:(l)=>{level=l;},placeEveryone,throwBall,openReceiver};
 </script>
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>
