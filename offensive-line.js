@@ -175,21 +175,27 @@ else if(longSituation)d=Math.min(20,d+3);
 else if(role==='CB'&&longSituation&&d>=6)d+=2;
 return Math.max(.75,Math.min(d,distance+7));
 }
+// Each defender takes the free spot nearest the one he wants (dots must not overlap): a step or two
+// deeper counts for less than a slide sideways, so a man defender stays over his man.
 function add(group,id,x,d,role,assignment){
-var originalX=x,originalD=depth(d,role),p;
-for(var t=0;t<100;t++){
-var step=t?Math.ceil(t/2)*24*(t%2?1:-1):0;
-p={id:id,x:Math.max(SL+14,Math.min(SR-14,originalX+step)),y:LOSY-originalD*PX,role:role,assignment:assignment};
-if(!all.some(function(q){return Math.hypot(p.x-q.x,p.y-q.y)<23}))break;
-if(t>0&&t%20===0)originalD=Math.min(distance+7,originalD+1);
+var originalD=depth(d,role),maxD=Math.max(originalD,distance+7),best=null;
+for(var dx=-10;dx<=10;dx++)for(var dd=0;dd<=8;dd++){
+var px=Math.max(SL+14,Math.min(SR-14,x+dx*12)),yd=Math.min(maxD,originalD+dd);
+var cost=Math.abs(px-x)/scaleX+(yd-originalD)*.5;
+if(best&&cost>=best.cost)continue;
+var p={id:id,x:px,y:LOSY-yd*PX,role:role,assignment:assignment};
+if(!all.some(function(q){return Math.hypot(p.x-q.x,p.y-q.y)<23}))best={p:p,cost:cost};
 }
+var p=best?best.p:{id:id,x:x,y:LOSY-originalD*PX,role:role,assignment:assignment};
 group.push(p);all.push(p);return p;
 }
 function side(n){return n<0?left:right}
 function outside(n){return side(n)[0]}
 function slot(n){return side(n)[1]}
-function bunch(n){var a=side(n);return a.length>1&&Math.abs(a[0].x-a[a.length-1].x)<7*scaleX}
-function apex(n){var r=slot(n)||outside(n);return r?(center+n*box+r.x)/2:center+n*box}
+function bunch(n){var a=side(n);return a.length>1&&Math.abs(a[0].x-a[a.length-1].x)<8.5*scaleX}
+// The apex between the box and the #2 receiver; with one receiver (or none) on that side there is no
+// apex to play, so that linebacker stays in the box as the weak hook player.
+function apex(n){var r=slot(n);return r?(center+n*box+r.x)/2:center+n*3*scaleX}
 function safetyX(n){var r=slot(n)||outside(n);return Math.max(SL+8*scaleX,Math.min(SR-8*scaleX,r?r.x:center+n*10*scaleX))}
 // Consistent four-down front; technique widths follow the existing offensive line.
 var ppf=(SR-SL)/160,lt=QBX-9*ppf,lg=QBX-4*ppf,rg=QBX+4*ppf,rt=QBX+9*ppf;
@@ -199,6 +205,8 @@ else [lt-2.5*ppf,(lg+QBX)/2,(QBX+rg)/2,rt+2.5*ppf].forEach(function(x,i){add(lb,
 if(look.man){
 var outerIds=[outside(-1),outside(1)].filter(Boolean).map(function(r){return r.i});
 routes.forEach(function(r){
+// A back (or anyone) who stays in to block has nobody on him: that defender plays the middle instead.
+if(st.play.r[r.i].c==='BLOCK')return;
 var outer=outerIds.indexOf(r.i)>=0,n=r.x<center?-1:1;
 var d=r.back?5:outer?look.cb:look.slot;
 if(!r.back&&bunch(n))d=outer?5:7+(side(n).findIndex(function(q){return q.i===r.i})%2);
