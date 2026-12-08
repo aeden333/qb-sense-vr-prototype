@@ -39,11 +39,12 @@ const PAGES = {
   'playbook.html': 'starter',
   'read-throw.html': 'pro',
   'pocket-pressure-3d.html': 'pro',
+  'blitz-3d.html': 'pro',
 };
 // The free sample: this many sessions of any drill, 2D or 3D, before a package is needed. During a
 // sample session everything in the drill is open, including the 3D quarterback view.
 const SAMPLE_PAGES = new Set(['blitz-sim.html', 'redzone-sim.html', 'progression-sim.html', 'game-scenarios.html', 'twominute-sim.html',
-  'read-throw.html', 'pocket-pressure-3d.html']);
+  'read-throw.html', 'pocket-pressure-3d.html', 'blitz-3d.html']);
 const FREE_SESSIONS = 3;
 // What each part of the home page needs, and what to call it on the lock.
 const SECTIONS = {
@@ -52,7 +53,7 @@ const SECTIONS = {
   players: ['team', 'Players'],
   playbook: ['starter', 'Playbook uploads'],
 };
-const DRILL_NEEDS = { 'read-throw.html': 'pro', 'pocket-pressure-3d.html': 'pro' };
+const DRILL_NEEDS = { 'read-throw.html': 'pro', 'pocket-pressure-3d.html': 'pro', 'blitz-3d.html': 'pro' };
 
 const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
 const isHome = page === 'index.html' || page === '';
@@ -164,7 +165,7 @@ function drillPageGate(plan, uid) {
   if (!need) return;
   // Watching one of your own saved reps (Replays tab) needs no package and uses no free session: the
   // page can only play the rep back. If that rep is not saved here, the drill's normal lock applies.
-  if (['read-throw.html', 'pocket-pressure-3d.html'].includes(page) && new URLSearchParams(location.search).has('replay') && window.qbReplayReady) {
+  if (['read-throw.html', 'pocket-pressure-3d.html', 'blitz-3d.html'].includes(page) && new URLSearchParams(location.search).has('replay') && window.qbReplayReady) {
     window.qbReplayReady.then((loaded) => { if (!loaded) drillLock(plan, uid, need); }, () => drillLock(plan, uid, need));
     return;
   }
