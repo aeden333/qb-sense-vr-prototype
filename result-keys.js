@@ -8,7 +8,7 @@ window.QB_RESULT_KEYS = [
   ['qbsense_twominute_results', 'Two-Minute Drill'],
   ['qbsense_game_results', 'Game Situations'],
   ['qbsense_pocket_results', '3D Pocket Pressure'],
-  ['qbsense_blitz3d_results', '3D Blitz Recognition'],
+  ['qbsense_blitz3d_results', 'Blitz Recognition (3D)'],
 ];
 
 // Drills with both a 2D diagram and a 3D view are labelled with the view the session used.

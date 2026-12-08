@@ -228,18 +228,19 @@ function homeGate(plan, uid) {
     note.textContent = 'Coming soon with your All-Pro package: follow other players, and let coaches track their players’ training and results.';
     players.prepend(note);
   }
-  // Drill list: mark what is locked and show the free sample.
+  // Drill list: mark what is locked and show the free sample. A card with a button for each view (2D
+  // and 3D pages) marks the locked button itself, so the open one still reads as open.
+  document.querySelectorAll('#drills .qb-badge').forEach((badge) => badge.remove());
   document.querySelectorAll('#drills .drill a[href]').forEach((link) => {
     const file = link.getAttribute('href').split('#')[0].toLowerCase();
     const need = DRILL_NEEDS[file] || PAGES[file];
     const row = link.closest('.drill');
-    const badge = row && row.querySelector('.qb-badge');
-    if (badge) badge.remove();
     if (!need || LEVEL[plan] >= LEVEL[need]) return;
     if (plan === 'none' && SAMPLE_PAGES.has(file) && sampleUsed(uid) < FREE_SESSIONS) return;
     const label = document.createElement('span');
     label.className = 'qb-badge';
     label.textContent = `🔒 ${NAMES[need]}`;
+    if (link.closest('.dr-views')) { link.append(label); return; }
     const name = row && row.querySelector('b');
     if (name) name.after(label);
   });

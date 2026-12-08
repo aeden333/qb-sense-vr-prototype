@@ -13,7 +13,9 @@ function render(){
   var weekStart=new Date();weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));weekStart.setHours(0,0,0,0);
   var tried=0,total=0,week=0,info=[];
   cards.forEach(function(card){
-    var rs=mine(card.getAttribute('data-key')),me=card.querySelector('.dr-me');
+    // A card with a 2D and a 3D page counts both pages' results (data-keys).
+    var keys=(card.getAttribute('data-keys')||card.getAttribute('data-key')).split(',');
+    var rs=[].concat.apply([],keys.map(mine)),me=card.querySelector('.dr-me');
     total+=rs.length;
     rs.forEach(function(r){if(new Date(r.date)>=weekStart)week++});
     if(!rs.length){if(me)me.innerHTML='Not played yet';info.push({card:card,n:0});return}
