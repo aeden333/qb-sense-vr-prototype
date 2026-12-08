@@ -167,6 +167,8 @@
 </script>
 <script src="stadium.js"></script>
 <script src="replays.js"></script>
+<!-- The model loader asks for "three" by name: point it at the same copy the page uses. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
@@ -677,7 +679,7 @@ function player(name, offence, id = name) {
   const tag = label(name, offence ? '#1e3a8a' : '#7f1d1d');
   tag.position.y = head[1] + 0.55;
   group.add(tag);
-  group.userData = { name, tag, blocker: ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name) };
+  group.userData = { name, tag, blocker: ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name), pose, bulk };
   scene.add(group);
   return group;
 }
@@ -696,6 +698,8 @@ quarterback.position.copy(world(0, -5));
 // Eyes are about 12 cm below the top of the head; a shotgun stance loses about 5 cm more.
 const eyeHeight = () => ($('height').value - 17) / 100;
 let sit = null, topView = false, showLabels = true, yaw = 0, pitch = -0.08;
+// Detailed offence players, once their model has downloaded (see "Full-detail players").
+let dressed = [];
 const $ = (id) => document.getElementById(id);
 
 // A play is one concept against one coverage. The four original situations keep their
@@ -773,6 +777,7 @@ function refresh() {
     scene.fog.far = 340;
   }
   camera.updateProjectionMatrix();
+  for (const d of dressed) d.sync();
   renderer.render(scene, camera);
 }
 
@@ -2074,9 +2079,131 @@ function runner(id, group) {
   body.rotation.order = 'YXZ';
   group.add(body);
   const stance = group.children[0];
-  return { body, stance, legs, arms, low, home: stance.rotation.y };
+  return { body, stance, legs, arms, low, home: stance.rotation.y, hip, chest, head };
 }
 const runners = Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, runner(id, p)]));
+
+// ---------------------------------------------------------------- Full-detail players (test)
+// The offence wears the detailed player made in Blender (models/joueur-complet.glb). The simple
+// bodies keep doing all the work and are no longer drawn. Each frame, every bone of the detailed
+// body is turned to point where the simple body's joints are: hips, knees, ankles, shoulders,
+// elbows, hands, chest and head. So it takes the same stance, crouch, lean, stride, block, catch,
+// dive and tackle. The simple bodies stay on screen until the model has downloaded, and for good if
+// it cannot be loaded.
+const FOOT_BONES = ['ball_l', 'ball_r', 'foot_l', 'foot_r'];
+function dress(source, id, group, r) {
+  const holder = new THREE.Group(), lift = new THREE.Group(), turn = new THREE.Group();
+  holder.rotation.order = 'YXZ';
+  // The model faces +z; the simple bodies face -z.
+  turn.rotation.y = Math.PI;
+  turn.scale.setScalar(['LT', 'LG', 'C', 'RG', 'RT'].includes(id) ? 1.0 : 0.95);
+  const model = source.clone();
+  turn.add(model); lift.add(turn); holder.add(lift);
+  model.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  const bone = (name) => model.getObjectByName(name);
+  const rest = [];
+  model.traverse((o) => { if (o.isBone) rest.push([o, o.quaternion.clone()]); });
+  holder.updateMatrixWorld(true);
+  // How high the ball of the foot sits above the sole (the holder is not placed yet: world = holder space).
+  const sole = new THREE.Box3().setFromObject(model).min.y;
+  const footHeight = Math.min(...FOOT_BONES.map((n) => bone(n).getWorldPosition(new THREE.Vector3()).y)) - sole;
+  // [bone to turn, the joint it points at]: spine first, then each leg and arm from the body out.
+  const SIDES = ['l', 'r'];
+  const chains = {
+    spine: [bone('spine_01'), bone('neck_01')],
+    thighs: SIDES.map((s) => [bone('thigh_' + s), bone('calf_' + s)]),
+    calves: SIDES.map((s) => [bone('calf_' + s), bone('foot_' + s)]),
+    uppers: SIDES.map((s) => [bone('upperarm_' + s), bone('lowerarm_' + s)]),
+    fores: SIDES.map((s) => [bone('lowerarm_' + s), bone('hand_' + s)]),
+  };
+  const p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), cur = new THREE.Vector3(), want = new THREE.Vector3();
+  const dq = new THREE.Quaternion(), wq = new THREE.Quaternion(), pq = new THREE.Quaternion();
+  const aim = ([b, tip], from, to) => {
+    want.subVectors(to, from);
+    if (want.lengthSq() < 1e-8) return;
+    want.normalize();
+    cur.subVectors(tip.getWorldPosition(p2), b.getWorldPosition(p1)).normalize();
+    dq.setFromUnitVectors(cur, want);
+    b.getWorldQuaternion(wq);
+    b.parent.getWorldQuaternion(pq);
+    b.quaternion.copy(pq.invert().multiply(dq.multiply(wq)));
+    b.updateMatrixWorld(true);
+  };
+  const point = (o, x, y, z) => o.localToWorld(new THREE.Vector3(x, y, z));
+  // Where the simple body's joints are now, in world space; index 0 is the left side.
+  const joints = () => {
+    if (r && r.body.visible) {
+      const b = r.body;
+      return {
+        hip: point(b, ...r.hip), neck: point(b, ...mix(r.chest, r.head, 0.15)),
+        hips: r.legs.map((s) => s.leg.getWorldPosition(new THREE.Vector3())),
+        knees: r.legs.map((s) => s.knee.getWorldPosition(new THREE.Vector3())),
+        ankles: r.legs.map((s) => point(s.knee, 0, -0.44, 0)),
+        shoulders: r.arms.map((s) => s.arm.getWorldPosition(new THREE.Vector3())),
+        elbows: r.arms.map((s) => s.elbow.getWorldPosition(new THREE.Vector3())),
+        hands: r.arms.map((s) => point(s.elbow, 0, -0.34, 0)),
+      };
+    }
+    // Lined up before the snap: the stance drawn for this position.
+    const s = r ? r.stance : group.children[0], { pose, bulk } = group.userData;
+    const { hip, chest, head } = pose;
+    return {
+      hip: point(s, ...hip), neck: point(s, ...mix(chest, head, 0.15)),
+      hips: [-1, 1].map((side) => point(s, side * 0.12 * bulk, hip[1], hip[2])),
+      knees: pose.knees.map((k) => point(s, ...k)),
+      ankles: pose.feet.map((f) => point(s, f[0], f[1] + 0.04, f[2])),
+      shoulders: [-1, 1].map((side) => point(s, side * 0.255 * bulk, chest[1] - 0.01, chest[2])),
+      elbows: pose.elbows.map((e) => point(s, ...e)),
+      hands: pose.hands.map((h) => point(s, ...h)),
+    };
+  };
+  const v = new THREE.Vector3(), inverse = new THREE.Matrix4();
+  const sync = () => {
+    const moving = r && r.body.visible;
+    holder.visible = r ? r.body.visible || r.stance.visible : true;
+    if (!holder.visible) return;
+    const from = moving ? r.body : r ? r.stance : group.children[0];
+    holder.position.copy(from.position);
+    holder.rotation.copy(from.rotation);
+    lift.position.y = 0;
+    for (const [b, q] of rest) b.quaternion.copy(q);
+    group.updateMatrixWorld(true);
+    const j = joints();
+    aim(chains.spine, j.hip, j.neck);
+    for (let i = 0; i < 2; i++) {
+      aim(chains.thighs[i], j.hips[i], j.knees[i]);
+      aim(chains.calves[i], j.knees[i], j.ankles[i]);
+      aim(chains.uppers[i], j.shoulders[i], j.elbows[i]);
+      aim(chains.fores[i], j.elbows[i], j.hands[i]);
+    }
+    // Keep the feet on the ground however the legs bend (a jump or a fall moves the holder itself).
+    inverse.copy(lift.matrixWorld).invert();
+    let lowest = Infinity;
+    for (const n of FOOT_BONES) lowest = Math.min(lowest, bone(n).getWorldPosition(v).applyMatrix4(inverse).y);
+    lift.position.y = footHeight - lowest;
+  };
+  // The simple body stays in the scene to drive the pose, but is no longer drawn.
+  for (const part of r ? [r.stance, r.body] : [group.children[0]]) part.traverse((o) => { if (o.isMesh) o.visible = false; });
+  group.add(holder);
+  return { sync };
+}
+(async () => {
+  try {
+    const [{ GLTFLoader }, { clone }] = await Promise.all([
+      import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js'),
+      import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js'),
+    ]);
+    const gltf = await new GLTFLoader().loadAsync('models/joueur-complet.glb');
+    const source = { clone: () => clone(gltf.scene) };
+    dressed = [
+      ...Object.keys(offenceByName).map((id) => dress(source, id, everyone[id], runners[id])),
+      dress(source, 'QB', quarterback, null),
+    ];
+    refresh();
+  } catch (error) {
+    console.warn('Detailed players could not load; keeping the simple ones.', error);
+  }
+})();
 
 const football = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), material(0x7c3f1d, 20));
 football.scale.set(1, 1, 1.65);
