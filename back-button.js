@@ -32,7 +32,9 @@ var looks={
 'Man':{cb:1,s:2,man:true},'Cover 0':{cb:1,s:0,man:true},'Cover 1':{cb:2,s:1,man:true},
 'Cover 2':{cb:2,s:2},'Tampa 2':{cb:2,s:2,tampa:true},'Cover 3':{cb:8,s:1},'Cover 3 Cloud':{cb:7,s:2,cloud:true},'Cover 4':{cb:7,s:2},
 'Cover 2 Man':{cb:1,s:2,man:true},'Cover 3 Match':{cb:7,s:1},'Cover 6':{cb:7,s:2},
-'Cover 4 Palms':{cb:6,s:2},'Fire Zone':{cb:8,s:1},'Simulated Blitz':{cb:7,s:2}
+'Cover 4 Palms':{cb:6,s:2},'Fire Zone':{cb:8,s:1},'Simulated Blitz':{cb:7,s:2},
+// Cover 1 Robber shows two deep before the snap (one rotates to the middle, the other robs the hole).
+'Cover 1 Robber':{cb:2,s:2,man:true}
 };
 ALLCOV=Object.keys(looks);
 var extraProbs={'Tampa 2':{Q:.5,X:.3,V:.3},'Cover 3 Cloud':{Q:.45,X:.4,V:.25},'Cover 2 Man':{Q:.35,X:.25,V:.3},'Cover 3 Match':{Q:.5,X:.3,V:.25},'Cover 6':{Q:.5,X:.3,V:.2},'Cover 4 Palms':{Q:.5,X:.3,V:.2},'Fire Zone':{Q:.4,X:.35,V:.3},'Simulated Blitz':{Q:.35,X:.3,V:.35}};

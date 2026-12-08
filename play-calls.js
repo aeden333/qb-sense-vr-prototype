@@ -8,7 +8,9 @@
   'use strict';
 
   var CONCEPTS = ['Slant-Flat', 'Slants', 'Flood', 'Levels', 'Four Verticals', 'Mesh', 'Spacing', 'Smash',
-    'Dagger', 'Curl-Flat', 'Stick', 'Y-Cross', 'China', 'Shallow Cross', 'Scissors', 'Drive', 'Post-Wheel', 'Post-Dig'];
+    'Dagger', 'Curl-Flat', 'Stick', 'Y-Cross', 'China', 'Shallow Cross', 'Scissors', 'Drive', 'Post-Wheel', 'Post-Dig',
+    // Red-zone concepts (only called inside the 20 and at the goal line).
+    'Snag', 'Bunch Rub', 'Y-Option', 'Fade-Out'];
   var COVERAGES = ['Man', 'Cover 0', 'Cover 1', 'Cover 2', 'Tampa 2', 'Cover 3', 'Cover 3 Cloud', 'Cover 4', 'Cover 2 Man', 'Cover 3 Match',
     'Cover 6', 'Cover 4 Palms', 'Fire Zone', 'Simulated Blitz', 'Cover 3 Rotate', 'Cover 1 Robber', 'Corner Blitz'];
 
@@ -16,9 +18,9 @@
   // out get its "other" weight.
   var PLAYS = {
     // Inside the 5: quick throws and rubs, no room for deep or developing routes.
-    goalLine: { other: 0.15, Slants: 3, 'Slant-Flat': 3, Stick: 3, Mesh: 2.5, Spacing: 2, Smash: 2, China: 2, Flood: 1, 'Shallow Cross': 1 },
+    goalLine: { other: 0.15, Slants: 3, 'Slant-Flat': 3, Stick: 3, Mesh: 2.5, Spacing: 2, Smash: 2, China: 2, Flood: 1, 'Shallow Cross': 1, 'Bunch Rub': 3, 'Y-Option': 2.5, Snag: 2.5, 'Fade-Out': 2 },
     // 6 to 20: the field shrinks, so high-low and pick concepts, fades and corners.
-    redZone: { other: 0.3, Smash: 3, Scissors: 2, Stick: 3, Mesh: 2.5, Slants: 2, 'Slant-Flat': 2, Spacing: 2, China: 2, Flood: 2, 'Y-Cross': 1.5, 'Shallow Cross': 1.5, 'Curl-Flat': 1, Drive: 1.5, 'Post-Wheel': 1.5, 'Post-Dig': 1 },
+    redZone: { other: 0.3, Smash: 3, Scissors: 2, Stick: 3, Mesh: 2.5, Slants: 2, 'Slant-Flat': 2, Spacing: 2, China: 2, Flood: 2, 'Y-Cross': 1.5, 'Shallow Cross': 1.5, 'Curl-Flat': 1, Drive: 1.5, 'Post-Wheel': 1.5, 'Post-Dig': 1, Snag: 3, 'Bunch Rub': 2.5, 'Y-Option': 2, 'Fade-Out': 2 },
     // Own 10 and in: safe, quick throws that keep the ball out of the end zone.
     backedUp: { other: 0.3, 'Slant-Flat': 3, 'Curl-Flat': 3, Spacing: 2.5, Stick: 2.5, Slants: 2, Smash: 1, Mesh: 1, 'Four Verticals': 0.1, Dagger: 0.3, 'Y-Cross': 0.3, 'Post-Wheel': 0.2, 'Post-Dig': 0.3 },
     // 1 to 3 yards to go: win quickly at the sticks.
@@ -102,8 +104,10 @@
   var last = { concept: null, coverage: null };
 
   // concepts / coverages: optional lists to choose from (defaults: every concept / coverage).
+  var RED_ZONE_ONLY = { Snag: 1, 'Bunch Rub': 1, 'Y-Option': 1, 'Fade-Out': 1 };
   function pick(s, concepts, coverages) {
-    concepts = concepts || CONCEPTS;
+    var inside = situations(s).some(function (k) { return k === 'goalLine' || k === 'redZone'; });
+    concepts = concepts || CONCEPTS.filter(function (c) { return inside || !RED_ZONE_ONLY[c]; });
     coverages = coverages || COVERAGES;
     var concept = draw(concepts, weigh(concepts, PLAYS, situations(s).filter(function (k) { return PLAYS[k]; })), last.concept);
     var coverage = draw(coverages, weigh(coverages, DEFENSES, defenses(s)), last.coverage);

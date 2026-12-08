@@ -969,7 +969,7 @@ function routeRun(route, top, delay = 0, tail = null) {
   }
   return run;
 }
-const SETTLE_NAME = /hitch|curl|hook|\bsit\b|stick|whip|comeback|check|dump|\bstop\b/i;
+const SETTLE_NAME = /hitch|curl|hook|\bsit\b|stick|whip|snag|option|comeback|check|dump|\bstop\b/i;
 // The deepest a route goes, in yards past the line (in drive mode, never past the back of the end zone).
 const MAX_DEPTH = 55;
 // Where a receiver goes after the last point of his route (see routeRun). depthCap keeps him in
@@ -1072,6 +1072,13 @@ const ROUTE_SHAPES = {
   china: [[0, 3], [-4, 5.5], [8, 6.5], [16, 7]],
   // A receiver's wheel: out toward the sideline like a flat, then turn up it.
   wheel: [[-3, 1.5], [-8, 3.5], [-11.5, 7], [-12, 40]],
+  // Red-zone routes. Snag: a few steps up, in, and settle in the window at about 5 yards. Option (the
+  // tight end's): to 6 yards and settle in the hole, as against zone. Fade: an outside release, then up
+  // the sideline. Whip: two steps in, then pivot back out toward the sideline.
+  snag: [[0, 4], [1.8, 5.8], [1.8, 5.4]],
+  option: [[0, 5.5], [1.5, 6.3], [1.6, 6]],
+  fade: [[-1.2, 5], [-2.5, 28]],
+  whip: [[1.5, 3], [2.5, 4], [-2.5, 4.3]],
 };
 // The running back lines up right of the quarterback: [right, depth] from his spot.
 const RB_SHAPES = {
@@ -1110,6 +1117,13 @@ const CONCEPTS = {
   // Post-Dig (Mills): X's post and the Slot's dig under it put the deep middle defender in a bind: if he
   // comes up on the dig, the post is behind him; if he stays deep, the dig is open. Backside curl and drag.
   'Post-Dig': { routes: { X: 'post', Slot: 'dig', Z: 'curl', TE: 'drag', RB: 'checkdown' }, order: ['X', 'Slot', 'Z', 'TE', 'RB'] },
+  // Red-zone concepts. Y-Option: the tight end's option route in the middle, fades outside, the slot in
+  // the flat. Fade-Out: a high-low on the corner (the slot's out under X's fade). Snag (from trips) and
+  // Bunch Rub (from bunch) are only run from their formation ("only"); their routes are in LOOKS.
+  'Y-Option': { routes: { X: 'fade', Slot: 'flat', TE: 'option', Z: 'fade', RB: 'checkdown' }, order: ['TE', 'Slot', 'X', 'Z', 'RB'] },
+  'Fade-Out': { routes: { X: 'fade', Slot: 'out', TE: 'stick', Z: 'fade', RB: 'flat' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] },
+  Snag: { routes: { X: 'snag', Slot: 'corner', TE: 'flat', Z: 'slant', RB: 'checkdown' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'], only: ['trips'] },
+  'Bunch Rub': { routes: { X: 'whip', Slot: 'corner', TE: 'flat', Z: 'slant', RB: 'checkdown' }, order: ['TE', 'Slot', 'X', 'Z', 'RB'], only: ['bunch'] },
 };
 // Formations, drawn with the strong side on the left (a play can be mirrored afterwards). Spots are
 // [across, depth] in yards from the ball: the widest man on each side is on the line, the others a
@@ -1192,15 +1206,24 @@ const LOOKS = {
     bunch: { routes: { X: 'go', Slot: 'dig', TE: 'shallow', Z: 'post', RB: 'checkdown' }, order: ['TE', 'Slot', 'Z', 'X', 'RB'] } },
   'Post-Wheel': {
     trips: { routes: { X: 'post', Slot: 'wheel', TE: 'sit', Z: 'dig', RB: 'checkdown' }, order: ['Slot', 'X', 'Z', 'TE', 'RB'] } },
+  // Snag from trips: the triangle on the flat defender: #2's corner, #1's snag in the window, #3 in the flat.
+  Snag: {
+    trips: { routes: { X: 'snag', Slot: 'corner', TE: 'flat', Z: 'slant', RB: 'checkdown' }, order: ['Slot', 'X', 'TE', 'Z', 'RB'] } },
+  // Bunch Rub: the inside man's flat runs under the point man's corner (a legal rub on man
+  // defenders), and the outside man whips back out.
+  'Bunch Rub': {
+    bunch: { routes: { X: 'whip', Slot: 'corner', TE: 'flat', Z: 'slant', RB: 'checkdown' }, order: ['TE', 'Slot', 'X', 'Z', 'RB'] } },
   'Post-Dig': {
     trips: { routes: { X: 'post', Slot: 'dig', TE: 'stick', Z: 'curl', RB: 'checkdown' }, order: ['X', 'Slot', 'Z', 'TE', 'RB'] } },
 };
 // The formation for a play: the one a drill page asks for, 2x2 when the page shows the concept in 2D
 // (options.side, drawn from 2x2), or one at random from those the concept is run from.
 function pickFormation(conceptName, options = {}) {
-  const looks = ['2x2', ...Object.keys(LOOKS[conceptName] || {})];
+  // A concept that is only run from some formations (Snag, Bunch Rub) never comes out of 2x2.
+  const only = (CONCEPTS[conceptName] || {}).only;
+  const looks = only || ['2x2', ...Object.keys(LOOKS[conceptName] || {})];
   if (looks.includes(options.formation)) return options.formation;
-  if (options.side) return '2x2';
+  if (options.side && !only) return '2x2';
   let r = Math.random() * looks.reduce((sum, k) => sum + FORMATION_WEIGHT[k], 0);
   return looks.find((k) => (r -= FORMATION_WEIGHT[k]) < 0) || '2x2';
 }

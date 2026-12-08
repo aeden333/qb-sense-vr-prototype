@@ -85,9 +85,9 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
-<label>Concept <select id="mode"><option value="sff">Slant / Fade / Flat</option><option value="mesh">Mesh + Corner</option><option value="smash">Smash</option><option value="stick">Stick + Fade</option><option value="scissors">Scissors (2x2)</option><option value="scissorsTR">Scissors (Trips Right)</option><option value="scissorsTL">Scissors (Trips Left)</option><option value="drive">Drive</option><option value="postWheel">Post-Wheel</option><option value="postDig">Post-Dig</option><option value="rand">Random concept each rep</option></select></label>
+<label>Concept <select id="mode"><option value="sff">Slant / Fade / Flat</option><option value="mesh">Mesh + Corner</option><option value="smash">Smash</option><option value="stick">Stick + Fade</option><option value="scissors">Scissors (2x2)</option><option value="scissorsTR">Scissors (Trips Right)</option><option value="scissorsTL">Scissors (Trips Left)</option><option value="drive">Drive</option><option value="postWheel">Post-Wheel</option><option value="postDig">Post-Dig</option><option value="snag">Snag (Trips)</option><option value="bunchRub">Bunch Rub</option><option value="yOption">Y-Option</option><option value="fadeOut">Fade-Out</option><option value="slants">Double Slants</option><option value="rand">Random concept each rep</option></select></label>
 <label id="playerWrap" class="hidden">Player <select id="player"><option value="">Results tab (just me)</option></select></label>
-<label>Coverage <select id="cov"><option>Random</option><option>Man</option><option>Cover 0</option><option>Cover 1</option><option>Cover 2</option><option>Cover 3</option><option>Cover 4</option></select></label>
+<label>Coverage <select id="cov"><option>Random</option><option>Man</option><option>Cover 0</option><option>Cover 1</option><option>Cover 2</option><option>Cover 3</option><option>Cover 4</option><option>Cover 2 Man</option><option>Cover 1 Robber</option><option>Cover 3 Match</option><option>Fire Zone</option><option>Cover 4 Palms</option></select></label>
 <label><input type="checkbox" id="rush" checked> Pass rush</label>
 <label>View <select id="view3d"><option value="2d">2D diagram</option><option value="3d">3D (quarterback's view)</option></select></label>
 <label id="plays3dWrap" class="hidden">Plays <select id="plays3d"><option value="builtin">Red-zone concepts</option><option value="mine">My playbook</option></select></label>
@@ -139,19 +139,35 @@ drive:{name:'Drive',sx:[580,495,130],sy:[0,0,0],lab:['Shallow','Dig','Post'],rou
 // Post-Wheel: the outside man's post pulls the defense inside while the slot wheels up the sideline.
 postWheel:{name:'Post-Wheel',sx:[495,580,130],sy:[0,0,0],lab:['Wheel','Post','Dig'],routes:[[[25,-15],[60,-30],[85,-55],[90,-100]],[[0,-60],[-50,-100]],[[0,-50],[110,-50]]],note:'Read the wheel (#1): if the flat defender sinks with the post, it is open up the sideline. Then the post (#2), then the backside dig (#3).'},
 // Post-Dig (Mills): the outside man's post over the slot's dig; the backside curl is the third read.
-postDig:{name:'Post-Dig',sx:[580,495,130],sy:[0,0,0],lab:['Post','Dig','Curl'],routes:[[[0,-60],[-50,-100]],[[0,-50],[-200,-52]],[[0,-60],[5,-50]]],note:'Key the deep middle defender: if he comes up on the dig, throw the post (#1); if he stays deep, the dig (#2). Then the backside curl (#3).'}
+postDig:{name:'Post-Dig',sx:[580,495,130],sy:[0,0,0],lab:['Post','Dig','Curl'],routes:[[[0,-60],[-50,-100]],[[0,-50],[-200,-52]],[[0,-60],[5,-50]]],note:'Key the deep middle defender: if he comes up on the dig, throw the post (#1); if he stays deep, the dig (#2). Then the backside curl (#3).'},
+// Red-zone staples. Snag (trips): a triangle on the flat defender. Bunch Rub: the inside man's flat runs
+// under the point man's corner, a rub on man coverage. Y-Option: the tight end wins on his option route in
+// the middle. Fade-Out: a high-low on the corner. Double Slants: the inside slant clears room for the outside one.
+snag:{name:'Snag (Trips)',sx:[525,590,470],sy:[0,0,0],lab:['Corner','Snag','Flat'],routes:[[[0,-60],[40,-100]],[[0,-40],[-18,-55],[-18,-52]],[[40,-5],[110,-15]]],note:'Read the flat defender: if he sits low, the corner (#1) is open behind him; if he gains depth, the snag (#2) settles in the window. Then the flat (#3).'},
+bunchRub:{name:'Bunch Rub',sx:[465,505,545],sy:[15,0,15],lab:['Flat','Corner','Whip'],routes:[[[30,-10],[150,-15]],[[0,-55],[45,-95]],[[-10,-30],[-25,-40],[15,-42]]],note:'Against man the bunch rubs defenders off: the inside man\'s flat (#1) runs under the point man\'s corner (#2). Then the outside man whips back out (#3).'},
+yOption:{name:'Y-Option',sx:[475,575,370],sy:[0,0,75],lab:['Option','Fade','Flat'],routes:[[[0,-50],[-15,-58],[-15,-55]],[[15,-90]],[[70,-5]]],note:'The tight end (#1) breaks away from man leverage or sits in the hole against zone. Then the fade (#2), then the back in the flat (#3).'},
+fadeOut:{name:'Fade-Out',sx:[495,580,370],sy:[0,0,75],lab:['Out','Fade','Checkdown'],routes:[[[0,-45],[80,-43]],[[10,-90]],[[25,-50],[45,-85]]],note:'High-low on the corner: if he sinks with the fade, the out (#1) is open under him; if he jumps the out, the fade (#2) goes over him. Then the checkdown (#3).'},
+slants:{name:'Double Slants',sx:[130,55,370],sy:[0,0,75],lab:['Slant','Slant','Flat'],routes:[[[0,-20],[60,-45]],[[0,-20],[60,-45]],[[-110,-8]]],note:'Two slants from the same side: the inside slant (#1) clears room, then the outside slant (#2) works under him. Then the back in the flat (#3).'}
 };
-var IDS=['sff','mesh','smash','stick','scissors','scissorsTR','scissorsTL','drive','postWheel','postDig'];
-var CLS={Shallow:'Q',Curl:'Q',Wheel:'V',Slant:'Q',Flat:'Q',Hitch:'Q',Stick:'Q',Checkdown:'Q',Drag:'X',Dig:'X',Fade:'V',Corner:'V',Post:'V'};
-var PROB={'Man':{Q:0.3,X:0.5,V:0.3},'Cover 0':{Q:0.45,X:0.55,V:0.4},'Cover 1':{Q:0.3,X:0.45,V:0.25},'Cover 2':{Q:0.5,X:0.3,V:0.4},'Cover 3':{Q:0.55,X:0.4,V:0.25},'Cover 4':{Q:0.5,X:0.35,V:0.2}};
-var ALLCOV=['Man','Cover 0','Cover 1','Cover 2','Cover 3','Cover 4'];
+var IDS=['sff','mesh','smash','stick','scissors','scissorsTR','scissorsTL','drive','postWheel','postDig','snag','bunchRub','yOption','fadeOut','slants'];
+var CLS={Shallow:'Q',Curl:'Q',Wheel:'V',Slant:'Q',Flat:'Q',Hitch:'Q',Stick:'Q',Checkdown:'Q',Drag:'X',Dig:'X',Fade:'V',Corner:'V',Post:'V',Snag:'Q',Whip:'Q',Out:'Q',Option:'X'};
+var PROB={'Man':{Q:0.3,X:0.5,V:0.3},'Cover 0':{Q:0.45,X:0.55,V:0.4},'Cover 1':{Q:0.3,X:0.45,V:0.25},'Cover 2':{Q:0.5,X:0.3,V:0.4},'Cover 3':{Q:0.55,X:0.4,V:0.25},'Cover 4':{Q:0.5,X:0.35,V:0.2},
+// Red-zone coverages: man under two deep, man with a robber in the hole, pattern-matching Cover 3, a
+// fire-zone pressure, and quarters with the safeties on #2 (palms).
+'Cover 2 Man':{Q:0.3,X:0.45,V:0.2},'Cover 1 Robber':{Q:0.3,X:0.25,V:0.3},'Cover 3 Match':{Q:0.45,X:0.3,V:0.25},'Fire Zone':{Q:0.55,X:0.4,V:0.3},'Cover 4 Palms':{Q:0.45,X:0.35,V:0.2}};
+var ALLCOV=['Man','Cover 0','Cover 1','Cover 2','Cover 3','Cover 4','Cover 2 Man','Cover 1 Robber','Cover 3 Match','Fire Zone','Cover 4 Palms'];
 var COVNOTE={
 'Man':'Man: crossing routes can rub defenders off. Win quickly.',
 'Cover 0':'Cover 0: man with no safety. Get the ball out fast. Rush is controlled separately by the pass-rush setting.',
 'Cover 1':'Cover 1: man with a deep safety. The safety is little help near the goal line, so work the quick routes.',
 'Cover 2':'Cover 2: two safeties. The flats and the corner windows are the soft spots.',
 'Cover 3':'Cover 3: three deep, so the short routes are soft. Do not force the fade.',
-'Cover 4':'Cover 4: quarters. Verticals are hard to complete. Take what is underneath.'
+'Cover 4':'Cover 4: quarters. Verticals are hard to complete. Take what is underneath.',
+'Cover 2 Man':'Cover 2 Man: man underneath with two safeties over the top. Rubs and crossers beat the trailing defenders; the fade has help.',
+'Cover 1 Robber':'Cover 1 Robber: man with a safety deep and a second one lurking in the hole to rob crossers and digs. Throw away from him: outside, quick.',
+'Cover 3 Match':'Cover 3 Match: zone that turns into man once the routes declare. Quick throws and the high-low on the flat defender work.',
+'Fire Zone':'Fire Zone: five rush, three deep and three under. The pressure comes fast: get the ball out hot to where the blitz came from.',
+'Cover 4 Palms':'Cover 4 Palms: the safeties take #2 vertical and the corners sit. The flat and the snag underneath are open; the corner route is not.'
 };
 var cfg=CON.sff;
 var st={on:false,done:false,t0:0,fz:0,routeMs:1650,press:3150,cov:[],ans:0,cvg:'',rush:true,rushOn:true,rx:320,lane:true,side:1,los:200,d:10};
@@ -294,7 +310,7 @@ var bonus=(10-S.level)*0.15+(st.rush?0:2);
 // ([its index in the 2D list, the side the 3D play puts him on before any flip]).
 var key=S.rand?null:{sff:[0,"left"],mesh:[2,"right"],smash:[0,"left"],stick:[0,"right"],scissors:[0,"left"],drive:[0,"left"],postWheel:[0,"left"],postDig:[0,"left"]}[S.mode];
 var side=key?((cfg.sx[key[0]]<320?"left":"right")===key[1]?"left":"right"):undefined;
-var concept=S.rand?st.call.concept:{sff:'Slant-Flat',mesh:'Mesh',smash:'Smash',stick:'Stick',scissors:'Scissors (2x2)',scissorsTR:'Scissors (Trips Right)',scissorsTL:'Scissors (Trips Left)',drive:'Drive',postWheel:'Post-Wheel',postDig:'Post-Dig'}[S.mode]||st.call.concept;
+var concept=S.rand?st.call.concept:{sff:'Slant-Flat',mesh:'Mesh',smash:'Smash',stick:'Stick',scissors:'Scissors (2x2)',scissorsTR:'Scissors (Trips Right)',scissorsTL:'Scissors (Trips Left)',drive:'Drive',postWheel:'Post-Wheel',postDig:'Post-Dig',snag:'Snag',bunchRub:'Bunch Rub',yOption:'Y-Option',fadeOut:'Fade-Out',slants:'Slants'}[S.mode]||st.call.concept;
 // "My playbook" (3D): a random play the user built or uploaded on the Playbook page.
 var mine=savedPlays(),custom=$('plays3d').value==='mine'&&mine.length?mine[Math.floor(Math.random()*mine.length)]:null;
 to3d({type:'setup',fresh:true,concept:concept,side:side,coverage:st.cvg,customPlay:custom,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});

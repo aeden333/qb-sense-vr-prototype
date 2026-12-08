@@ -35,7 +35,7 @@ function sessions(){
   all.sort(function(a,b){return new Date(b.date)-new Date(a.date)});
   return all;
 }
-var PAGES={'Read & Throw':'read-throw.html','Progression Reads':'progression-sim.html','Blitz Recognition':'blitz-sim.html','Red-Zone Decisions':'redzone-sim.html','Two-Minute Drill':'twominute-sim.html','Game Situations':'game-scenarios.html','3D Pocket Pressure':'pocket-pressure-3d.html'};
+var PAGES={'Read & Throw':'read-throw.html','Progression Reads':'progression-sim.html','Blitz Recognition':'blitz-sim.html','Blitz Recognition (3D)':'blitz-3d.html','Red-Zone Decisions':'redzone-sim.html','Two-Minute Drill':'twominute-sim.html','Game Situations':'game-scenarios.html','3D Pocket Pressure':'pocket-pressure-3d.html'};
 var DAY_GOAL=5;
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function ringSvg(n,goal){
