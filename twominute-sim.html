@@ -608,6 +608,9 @@ if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'}
 updPlaybookStatus();
 }
 $('view3d').addEventListener('change',showView);
+// Opened with ?view=3d (from the home page's training plan): start in the 3D quarterback view. Without
+// the Varsity package plan-gate.js switches it back to the 2D diagram.
+if(new URLSearchParams(location.search).get('view')==='3d'){$('view3d').value='3d';$('view3d').dispatchEvent(new Event('change'))}
 // Full screen: a 3D drive opens filling the screen (and the browser's full screen where allowed).
 // "Back to drill" returns to the normal page; the drive carries on there, and "Full screen" goes back.
 // ---------------------------------------------------------------- Scoreboard

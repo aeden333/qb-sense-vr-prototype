@@ -282,6 +282,9 @@ document.querySelector('main').style.maxWidth=threeD?'1100px':'';
 if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'}
 }
 $('view3d').addEventListener('change',function(){if(phase==='setup')showView();else{$('view3d').value=threeD?'3d':'2d'}});
+// Opened with ?view=3d (from the home page's training plan): start in the 3D quarterback view. Without
+// the Varsity package plan-gate.js switches it back to the 2D diagram.
+if(new URLSearchParams(location.search).get('view')==='3d'){$('view3d').value='3d';$('view3d').dispatchEvent(new Event('change'))}
 ['to','sp','fg','ta','go'].forEach(function(id){$(id).addEventListener('click',focus3d)});
 // ---------------------------------------------------------------- Full screen (3D view)
 // Choosing the 3D view opens the drive full screen, as in the Two-Minute Drill: the 3D view fills the
