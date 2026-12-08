@@ -3529,6 +3529,8 @@ async function loadReplay(id) {
     phase = 'over';
     return false;
   }
+  // A rep from another 3D drill (Pocket Pressure) plays back in that drill.
+  if (rec.page && rec.page !== 'read-throw.html') { location.replace(`${rec.page}?replay=${encodeURIComponent(id)}`); return true; }
   replayRec = rec;
   const { ids, count, data, thrown } = rec.play;
   const frames = new Array(count);

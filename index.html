@@ -1130,7 +1130,8 @@ function renderReplays(){
   // How each rep went: its colour and the short name in the legend.
   const GRADES={good:['#16A34A','Good read'],acceptable:['#F59E0B','OK read'],nocatch:['#0EA5E9','Right read, no catch'],bad:['#DC2626','Bad read'],sack:['#7F1D1D','Sack']};
   const color=r=>(GRADES[r.grade]||['#94A3B8'])[0];
-  const watchUrl=r=>'read-throw.html?replay='+encodeURIComponent(r.id);
+  // Each rep opens in the drill that recorded it (reps saved before this have no page: Read & Throw).
+  const watchUrl=r=>(r.page||'read-throw.html')+'?replay='+encodeURIComponent(r.id);
   const SHOW=6;
   QBReplays.drills().then(drills=>{
     if(!drills.length){empty('No replays yet','Finish a rep in a 3D drill and it shows up here, ready to watch again.');return;}

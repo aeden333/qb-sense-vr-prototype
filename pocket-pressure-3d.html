@@ -37,6 +37,23 @@ h2{text-transform:uppercase;margin:0 0 8px}
 .move-button:focus-visible{outline:3px solid #F59E0B;outline-offset:2px}
 #qualityLabel{display:block;margin:12px 0}
 @media(max-width:600px),(pointer:coarse){main{padding:10px 10px max(24px,env(safe-area-inset-bottom))}.card{padding:12px}#scene{height:40vh;height:clamp(220px,40svh,440px)}.keys{display:none}#hud{gap:12px;font-size:14px}#msg{font-size:14px}#throwBtn{width:96px;height:96px;left:10px;bottom:10px}}
+/* The quarterback's aiming mark, and the result card over the field (as in Read & Throw). */
+#cross{position:absolute;left:50%;top:50%;width:2px;height:30px;margin:-15px 0 0 -1px;background:#facc15;pointer-events:none;z-index:4;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+#resultPanel{position:absolute;left:50%;transform:translateX(-50%);top:12px;width:min(460px,92%);max-height:calc(100% - 24px);overflow:auto;z-index:8;background:rgba(10,22,40,.92);color:#fff;border-radius:10px;padding:14px 16px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+#resultTitle{font-size:20px}
+#resultText{white-space:pre-line;margin:8px 0 10px;line-height:1.45;text-align:left;font-size:14px}
+#resultPanel button,#resultPanel a{display:inline-block;margin:3px;padding:9px 14px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:#1e293b;color:#fff;font-weight:800;font-size:14px;cursor:pointer;text-decoration:none}
+#resultPanel [hidden]{display:none !important}
+#nextBtn{background:#14532D !important;border-color:#16A34A !important}
+#coach{background:#7c3aed !important;border-color:#7c3aed !important}
+#coachBox{text-align:left;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);line-height:1.45;font-size:14px}
+#coachBox b{display:block;margin-top:8px}
+#coachBox p{margin:4px 0}
+#coachBox ul{margin:4px 0;padding-left:20px}
+#coachBox small{display:block;margin-top:8px;opacity:.7}
+#viewBtn{border:1px solid var(--border);background:#fff;border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer}
+/* While the result card is up, the joystick and the Throw button step aside. */
+body.result-on #throwBtn,body.result-on .pocket-joystick,body.result-on #cross{display:none}
 @media(max-height:500px) and (orientation:landscape){#scene{height:52vh;height:52svh}.touch-controls{grid-template-columns:repeat(4,minmax(0,1fr))}.move-button{font-size:14px}}
 /* Phones and tablets: while a rep runs the 3D field fills the screen (the instructions, logo bar and
    Back button step aside until the rep ends). Held sideways, the status line is dropped for height. */
@@ -66,7 +83,7 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 <main>
 <div class="card">
 <h2>3D Pocket Pressure</h2>
-<p id="intro">You are in the shotgun. Catch the snap, take your drop, then move in the pocket with the on-screen buttons, <b>W/A/S/D</b> or the <b>arrow keys</b> while your line pass-protects. Edge rushers bend around the tackles: <b>step up</b>. Pressure up the middle: <b>slide</b> away from it. When a receiver comes open (green ring), set your feet and <b>throw</b> (Space or the Throw button). An extra rusher nobody blocks means throw hot, right away. You cannot cross the line of scrimmage.</p>
+<p id="intro">You see the field through the quarterback's eyes, in the shotgun. Catch the snap, take your drop, then move in the pocket with the on-screen buttons, <b>W/A/S/D</b> or the <b>arrow keys</b> while your line pass-protects. Look around by moving the mouse over the field (on a phone, drag the field): the ball goes to the receiver you are looking at. <b>V</b> switches to a view from behind. Edge rushers bend around the tackles: <b>step up</b>. Pressure up the middle: <b>slide</b> away from it. When a receiver comes open (green ring), set your feet and <b>throw</b> (Space or the Throw button). An extra rusher nobody blocks means throw hot, right away. You cannot cross the line of scrimmage.</p>
 <div>
 <label for="level">Difficulty</label><br>
 <input type="range" id="level" min="1" max="10" value="3">
@@ -77,10 +94,18 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 <button class="btn ghost hidden" id="again">Run another rep</button>
 </div>
 <div class="card hidden" id="game">
-<div id="hud"><span>Time <b id="time">0.0s</b></span><span>Pressure <b id="pressure">0%</b></span><span>Best <b id="best">0%</b></span></div>
+<div id="hud"><span>Time <b id="time">0.0s</b></span><span>Pressure <b id="pressure">0%</b></span><span>Best <b id="best">0%</b></span><button type="button" id="viewBtn">Behind view (V)</button></div>
 <div style="position:relative">
 <canvas id="scene" aria-label="3D pocket pressure field"></canvas>
 <div id="openTag" class="hidden"></div>
+<div id="cross" hidden></div>
+<div id="resultPanel" class="hidden" role="dialog" aria-live="polite">
+<b id="resultTitle"></b>
+<div id="resultText"></div>
+<button type="button" id="replayBtn">Replay (Space)</button> <button type="button" id="nextBtn">Try again (Enter)</button> <a href="index.html#drills" id="drillsLink">Drills</a>
+<button type="button" id="coach" hidden>Coach review</button>
+<div id="coachBox" hidden></div>
+</div>
 <button type="button" id="throwBtn" disabled>THROW</button>
 <div id="countdown"><span id="countdownNumber">3</span><small>Get ready</small></div>
 </div>
@@ -91,19 +116,13 @@ body.rep-focus .pocket-stick-help,body.rep-focus .keys{display:none}
 <button type="button" class="move-button" data-move="a" aria-pressed="false" disabled>Slide left</button>
 <button type="button" class="move-button" data-move="d" aria-pressed="false" disabled>Slide right</button>
 </div>
-<div class="keys"><span class="key">W / ↑ Step up</span><span class="key">S / ↓ Drop back</span><span class="key">A / ← Slide left</span><span class="key">D / → Slide right</span><span class="key">Space Throw</span></div>
-</div>
-<div class="card hidden" id="done">
-<h2>Rep complete</h2>
-<p id="result"></p>
-<p id="tip"></p>
-<button class="btn" id="again2">Run another rep</button>
-<a class="btn ghost" href="index.html#drills">Back to drills</a>
+<div class="keys"><span class="key">W / ↑ Step up</span><span class="key">S / ↓ Drop back</span><span class="key">A / ← Slide left</span><span class="key">D / → Slide right</span><span class="key">Space Throw where you look</span><span class="key">V Change view</span></div>
 </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="stadium.js"></script>
 <script src="players3d.js"></script>
+<script src="replays.js"></script>
 <script>
 const canvas=document.getElementById('scene');
 const mobileInput=window.matchMedia('(any-pointer:coarse)').matches;
@@ -161,20 +180,41 @@ const ringMat=new THREE.MeshBasicMaterial({color:0x22c55e,transparent:true,opaci
 const rings=Object.fromEntries(WR.map(id=>{const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1.15,32),ringMat);ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);return[id,ring];}));
 
 // ---------------------------------------------------------------- Camera
-// Behind the quarterback at about head height, looking downfield. An upright phone gets a wider view
-// from a little higher, so the pocket fills the middle of the tall screen.
+// The quarterback's eyes, as in Read & Throw: about 1.72 m up, looking where you look. With a mouse
+// the view follows the cursor over the field (from the left sideline at the far left to the right
+// sideline at the far right); on a touch screen, drag the field to look. V switches to a view from
+// behind him; an upright phone gets that view a little higher, so the pocket fills the tall screen.
+let view='qb',yaw=0,pitch=-.08;
+const EYE=1.72,AIM_YAW=1.35,AIM_UP=.3,AIM_DOWN=.5;
 let rig={y:2.9,back:4.6,lookY:1.1,look:9};
-function placeCamera(){const p=at(qb.x,qb.d);camera.position.set(p.x,rig.y,p.z+rig.back);camera.lookAt(p.x,rig.lookY,p.z-rig.look);}
-function resizeScene(){const width=canvas.clientWidth,height=canvas.clientHeight;if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;const upright=width<height;camera.fov=upright?74:62;rig=upright?{y:4.6,back:6.2,lookY:-.2,look:7}:{y:2.9,back:4.6,lookY:1.1,look:9};camera.updateProjectionMatrix();}
+function placeCamera(){
+qb.group.visible=view!=='qb';
+if(view==='qb'){
+// Sacked: the view drops and tips over as he goes down.
+const R=rep,fall=R&&R.sack?Math.min(1,Math.max(0,(R.t-R.sack.at)/.45)):0;
+camera.position.copy(at(qb.x,qb.d,EYE*(1-.7*fall)));camera.rotation.order='YXZ';camera.rotation.set(pitch-fall*.35,yaw,fall*.5);return;}
+const p=at(qb.x,qb.d);camera.position.set(p.x,rig.y,p.z+rig.back);camera.lookAt(p.x,rig.lookY,p.z-rig.look);}
+function resizeScene(){const width=canvas.clientWidth,height=canvas.clientHeight;if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;const upright=width<height;camera.fov=view==='qb'?(upright?78:60):(upright?74:62);rig=upright?{y:4.6,back:6.2,lookY:-.2,look:7}:{y:2.9,back:4.6,lookY:1.1,look:9};camera.updateProjectionMatrix();}
+function toggleView(){view=view==='qb'?'behind':'qb';document.getElementById('viewBtn').textContent=view==='qb'?'Behind view (V)':'QB view (V)';resizeScene();}
+document.getElementById('viewBtn').addEventListener('click',e=>{e.currentTarget.blur();toggleView();});
 const focusMode=mobileInput||Math.min(window.innerWidth,window.innerHeight)<560;
 window.addEventListener('resize',resizeScene);
 window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeScene));
 if(typeof ResizeObserver!=='undefined'){const sceneObserver=new ResizeObserver(resizeScene);sceneObserver.observe(canvas);}
 const shadowSetting=document.getElementById('shadows');shadowSetting.checked=!mobileInput;
 shadowSetting.addEventListener('change',()=>{renderer.shadowMap.enabled=shadowSetting.checked;scene.traverse(object=>{if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>material.needsUpdate=true);}});});
+// Looking. Only the field itself turns the view: the Throw button and the joystick sit on top of it,
+// so reaching for them never swings your eyes away. A replay follows where you looked in the rep.
+const lookable=()=>view==='qb'&&!replay;
+function aimAt(cx,cy){if(!lookable())return;const r=canvas.getBoundingClientRect();const u=Math.min(1,Math.max(0,(cx-r.left)/r.width)),v=Math.min(1,Math.max(0,(cy-r.top)/r.height));yaw=(.5-u)*2*AIM_YAW;pitch=Math.max(-.6,Math.min(.35,-.08+(.5-v)*(v<.5?AIM_UP:AIM_DOWN)*2));}
+let drag=null;
+canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){aimAt(e.clientX,e.clientY);return;}
+if(drag&&drag.id===e.pointerId&&lookable()){yaw=Math.max(-1.7,Math.min(1.7,yaw+(e.clientX-drag.x)*.006));pitch=Math.max(-.6,Math.min(.35,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;}});
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch(err){}});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>canvas.addEventListener(n,()=>{drag=null;}));
 
 // ---------------------------------------------------------------- Input
-let playing=false,level=3,rep=null,countdownTimer=null;
+let playing=false,level=3,rep=null,countdownTimer=null,replay=null,card=null,lastReplay=null;
 let best=Number(localStorage.getItem('qbsense_pocket_best_score')||0);
 const LINE_OF_SCRIMMAGE=-1.2;
 const keys={},heldInputs=new Map();
@@ -184,7 +224,13 @@ function held(key){return keys[key]||Array.from(heldInputs.values()).includes(ke
 function updateButtons(){moveButtons.forEach(button=>button.setAttribute('aria-pressed',String(Array.from(heldInputs.values()).includes(button.dataset.move))));}
 function clearInputs(){Object.keys(keys).forEach(key=>delete keys[key]);heldInputs.clear();updateButtons();}
 function enableMovement(enabled){clearInputs();moveButtons.forEach(button=>button.disabled=!enabled);throwBtn.disabled=!enabled;}
-document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(k===' '||k==='spacebar'){if(playing){e.preventDefault();throwBall();}return;}keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();});
+// Space throws during a rep and replays it on the result card; Enter is the card's main button; V
+// changes the view.
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+if(k===' '||k==='spacebar'){e.preventDefault();if(e.repeat)return;if(playing)throwBall();else if(card&&!replay)document.getElementById('replayBtn').click();return;}
+if(k==='enter'&&card&&!replay&&!e.target.matches('button,a')){e.preventDefault();document.getElementById('nextBtn').click();return;}
+if(k==='v'&&!e.repeat){toggleView();return;}
+keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();});
 document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
 moveButtons.forEach(button=>{
 button.addEventListener('pointerdown',e=>{if(!playing)return;e.preventDefault();button.setPointerCapture(e.pointerId);heldInputs.set(e.pointerId,button.dataset.move);updateButtons();});
@@ -306,7 +352,7 @@ if((t>=plan.winAt&&(plan.move!=='speed'||p.d<=R.setD+1))||bullHome){p.state='fre
 // man (a swim or rip): slide the other way and the beaten blocker is still between you.
 if(plan.edge&&plan.move==='speed'){p.vx=-plan.side*3;p.vd=-4.2;}
 else{const side=pick([-1,1]);p.x+=side*.65;p.d-=.2;const [ux,ud]=towardQB(p);p.vx=ux*2.6;p.vd=ud*2.6;}
-R.pressure=R.pressure||{id,kind:plan.loop||R.stunt&&id===R.stunt.de?'stunt':plan.edge&&plan.move==='speed'?'edge':plan.blitz?'blitz':'interior',at:t,x:qb.x,d:qb.d};continue;}
+R.pressure=R.pressure||{id,kind:plan.loop||R.stunt&&id===R.stunt.de?'stunt':plan.edge&&plan.move==='speed'?'edge':plan.blitz?'blitz':'interior',end:!!plan.edge,at:t,x:qb.x,d:qb.d};continue;}
 // Engaged: the pair moves together. A speed rusher runs the arc around the tackle; a bull rusher
 // drives his man back into the pocket; the others work their hands and gain a little.
 let ax=QB.x,ad=QB.d,push=.35+.02*level;
@@ -351,21 +397,35 @@ if(!R.sack&&!R.thrown){for(const id of rushers){const p=cast[id];if(p.state==='f
 
 // ---------------------------------------------------------------- Throwing
 function openReceiver(t){return WR.find(id=>{const w=rep.windows[id];return w&&t>=w[0]&&t<=w[1];})||null;}
+const isOpen=(R,id,t)=>{const w=R.windows[id];return !!(w&&t>=w[0]&&t<=w[1]);};
+// Which way a receiver is from the quarterback (the view's yaw: 0 straight downfield, + to the left).
+function bearing(id){const r=cast[id];return Math.atan2(-(r.x-qb.x),r.d-qb.d);}
+const turn=(a)=>Math.atan2(Math.sin(a),Math.cos(a));
+// The receiver you are looking at: the one nearest the middle of the view, if he is close enough to
+// it. On a touch screen, where both thumbs are busy moving and throwing, the window is wider, and with
+// nobody in it the ball goes to the open receiver.
+function aimed(){const cone=mobileInput?.6:.32;let best=null;for(const id of WR){const diff=Math.abs(turn(bearing(id)-yaw));if(diff<cone&&(!best||diff<best.diff))best={id,diff};}return best?best.id:null;}
 function throwBall(){
 const R=rep;if(!R||!playing||R.thrown||R.sack||R.phase==='drop')return;
 const t=R.t,open=openReceiver(t);
-const target=open||WR.map(id=>({id,a:(R.windows[id]||[99])[0]})).sort((a,b)=>a.a-b.a)[0].id;
+const target=view==='qb'?aimed()||(mobileInput?open:null):open||WR.map(id=>({id,a:(R.windows[id]||[99])[0]})).sort((a,b)=>a.a-b.a)[0].id;
 const moving=Math.hypot(qb.vx,qb.vd)>1.3,back=qb.vd<-1.2;
 const hit=[...DL,...R.blitz].some(id=>cast[id].state!=='engaged'&&dist(cast[id],qb)<1.6);
+const from={x:qb.x+.3,d:qb.d};
+if(!target){
+// Nobody where you are looking: the ball sails out of bounds, thrown away.
+const far=30;R.thrown={at:t,target:null,away:true,outcome:'away',open:false,openOther:open,moving,hit,back,flight:1.1,from,to:{x:Math.max(-28,Math.min(28,qb.x-Math.sin(yaw)*far)),d:qb.d+Math.cos(yaw)*far}};
+enableMovement(false);document.getElementById('msg').textContent='Thrown away.';return;}
+const targetOpen=isOpen(R,target,t);
 const r=cast[target],far=Math.hypot(r.x-qb.x,r.d-qb.d),flight=.15+far/21;
-let outcome,score;
-if(!open){outcome=Math.random()<.35?'intercepted':'incomplete';score=outcome==='intercepted'?10:25;}
-else{const chance=hit?.45:back?.6:moving?.74:.95;outcome=Math.random()<chance?'complete':'incomplete';score=outcome==='complete'?(moving||hit?80:100):60;}
+let outcome;
+if(!targetOpen)outcome=Math.random()<.35?'intercepted':'incomplete';
+else{const chance=hit?.45:back?.6:moving?.74:.95;outcome=Math.random()<chance?'complete':'incomplete';}
 // Where he will be when the ball gets there.
 const future=along(R.routes[target],Math.max(0,t+flight-.15)*SPEED[target]);
-R.thrown={at:t,target,outcome,score,open:!!open,moving,hit,back,flight,from:{x:qb.x+.3,d:qb.d},to:{x:future[0],d:future[1]}};
+R.thrown={at:t,target,outcome,open:targetOpen,openOther:open&&open!==target?open:null,moving,hit,back,flight,from,to:{x:future[0],d:future[1]}};
 enableMovement(false);
-document.getElementById('msg').textContent=open?'Ball is out to '+target+'.':'Ball is out to '+target+', but he is not open yet.';
+document.getElementById('msg').textContent=targetOpen?'Ball is out to '+target+'.':'Ball is out to '+target+', but he is covered.';
 }
 
 // ---------------------------------------------------------------- Drawing the frame
@@ -386,88 +446,203 @@ if(R&&R.sack){opts.fall=Math.min(1,(t-R.sack.at)/.45);}
 }
 if(R&&R.sack&&id===R.sack.by){opts.lean=-.6;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
 players.animate(p,opts);}
-// The football: in the quarterback's hands, then in the air to the receiver.
+// The football: in the quarterback's hands, then in the air.
 if(R&&R.thrown){const T=R.thrown,u=Math.min(1,(t-T.at-.18)/T.flight);if(u<0){football.position.copy(at(qb.x+.25,qb.d+.1,2.1));}else{const x=T.from.x+(T.to.x-T.from.x)*u,d=T.from.d+(T.to.d-T.from.d)*u;football.position.copy(at(x,d,2.0+Math.sin(Math.PI*u)*(2+T.flight*2.2)-u*.7));football.rotation.y=Math.atan2(-(T.to.x-T.from.x),T.to.d-T.from.d);}}
 else football.position.copy(at(qb.x+.05,qb.d-.25,1.25));
 // Rings under open receivers.
-for(const id of WR){const w=R&&R.windows[id];const open=!!(w&&t>=w[0]&&t<=w[1])&&!(R&&R.thrown);rings[id].visible=open;if(open)rings[id].position.copy(at(cast[id].x,cast[id].d,.03));}
+for(const id of WR){const open=!!R&&isOpen(R,id,t)&&!R.thrown;rings[id].visible=open;if(open)rings[id].position.copy(at(cast[id].x,cast[id].d,.03));}
+document.getElementById('cross').hidden=!(view==='qb'&&(playing||replay)&&!(R&&(R.thrown||R.sack)));
 placeCamera();
 }
 
+// ---------------------------------------------------------------- Grading and coaching
+// The same grades, titles and card as Read & Throw (the Replays tab colours reps by grade).
+const TITLES={good:'✅ Good rep',acceptable:'🟡 Caught, but off balance',nocatch:'🟡 Right idea, but no catch',bad:'❌ Bad decision',sack:'❌ Sack',away:'↗ Thrown away'};
+const SUMMARY={good:'Good rep: you handled the rush and threw on time, from set feet, to an open receiver.',acceptable:'Caught, but you threw off balance: on the move, backing up or under a hit.',
+nocatch:'Right receiver at the right time, but the pass was not caught.',bad:'The ball went to a covered receiver.',sack:'Sacked: the ball stayed in your hands too long, or you moved the wrong way against the rush.',away:'Thrown away: no loss, and the clock stops.'};
+const NAMES={X:'X on the go route',Slot:'the slot',Z:'Z on the curl'};
+const routeName=(R,id)=>id==='Slot'&&R.hot?'the slot on his hot slant':NAMES[id];
+const WHO={DE1:'the left end',DE2:'the right end',DT1:'the left defensive tackle',DT2:'the right defensive tackle',LB1:'the left linebacker',LB2:'the right linebacker',Nickel:'the nickel back'};
+const num=(v)=>v.toFixed(1);
+function pressureText(P){if(!P)return null;const who=WHO[P.id]||'a rusher';
+return {edge:`edge speed rush: ${who} bent around the tackle at ${num(P.at)} s`,interior:P.end?`power rush: ${who} drove his tackle back into the pocket at ${num(P.at)} s`:`inside rush: ${who} beat his blocker at ${num(P.at)} s`,stunt:`a twist: ${who} looped inside, free at ${num(P.at)} s`,blitz:`a blitz: ${who} came through at ${num(P.at)} s`,unblocked:`an extra blitzer nobody could block (${who}), from the snap`}[P.kind];}
+const ANSWER={edge:'step up into the pocket',interior:'slide away from it',stunt:'slide away from it',blitz:'slide away from it, or throw',unblocked:'throw hot, right away'};
+function windowsText(R){const list=Object.entries(R.windows).sort((a,b)=>a[1][0]-b[1][0]);return list.length?list.map(([id,w])=>`${routeName(R,id)} ${num(w[0])}–${num(w[1])} s`).join(', '):'nobody';}
+function gradeOf(R){if(R.sack)return'sack';const T=R.thrown;if(T.away)return'away';if(!T.open)return'bad';if(T.outcome!=='complete')return'nocatch';return T.moving||T.hit||T.back?'acceptable':'good';}
+// How you moved against the pressure: from where you were when it came to where you ended up.
+function movement(R){const P=R.pressure,end=R.qbEnd||{x:qb.x,d:qb.d};return{climbed:P?end.d-P.d:0,slid:P?Math.abs(end.x-P.x):0,drift:R.setD-R.minD};}
+function rightMove(R){const P=R.pressure;if(!P)return null;const m=movement(R);if(P.kind==='edge')return m.climbed>=1;if(P.kind==='unblocked')return !!R.thrown&&R.thrown.at<=1.7;return m.slid>=1.2;}
+function coachingTips(R,grade){
+const tips=[],P=R.pressure,m=movement(R),T=R.thrown,first=Object.entries(R.windows).sort((a,b)=>a[1][0]-b[1][0])[0];
+if(grade==='sack'){
+if(P&&P.kind==='unblocked')tips.push('An extra rusher came free and nobody could block him: that is the hot read. The slot was open on his quick slant right away; get the ball out before the blitz gets home.');
+else if(P&&P.kind==='edge'&&m.climbed<1)tips.push('The edge rusher beat the tackle around the outside. Step up into the pocket: his path bends behind you and he runs past.');
+else if(P&&P.kind!=='edge'&&m.slid<1.2)tips.push(P.end?'The end drove his tackle straight back into the pocket. Slide away from that side and keep your eyes downfield.':`Pressure came up the middle${P.kind==='stunt'?' on a twist':''}. Slide away from it, left or right, and keep your eyes downfield. Stepping up runs into it.`);
+else if(m.drift>2)tips.push(`You drifted back ${num(m.drift)} yards. Bailing deep runs you into the edge rushers: climb or slide instead.`);
+else tips.push('You moved well, but held the ball too long.');
+if(first&&first[1][0]<R.sack.at)tips.push(`${routeName(R,first[0])} was open from ${num(first[1][0])} to ${num(first[1][1])} s. Throw on time.`);
+return tips;}
+if(T.away){tips.push(T.openOther?`Thrown away, but ${routeName(R,T.openOther)} was open. Look to the open man before you give up on the play.`:'Smart: nobody was open where you looked, so you threw it away. No loss, and the clock stops.');return tips;}
+if(!T.open)tips.push(T.openOther?`${routeName(R,T.target)} was covered, and ${routeName(R,T.openOther)} was the open man. Throw to the green ring.`:`${routeName(R,T.target)} was covered at ${num(T.at)} s. Open on this snap: ${windowsText(R)}. Hang in the pocket a beat longer, or move to buy time.`);
+else tips.push(`${routeName(R,T.target)} was open when you threw at ${num(T.at)} s.`);
+if(T.hit)tips.push('You got hit as you threw. Move away from the rusher first, then reset and throw.');
+else if(T.back)tips.push('You threw while backing up. Throwing off your back foot costs accuracy: stop, set, throw.');
+else if(T.moving)tips.push('You threw on the move. Reset your feet first when you can: stop, set, throw.');
+if(T.outcome==='intercepted')tips.push('Into coverage is how interceptions happen. If nobody is open, throw it away.');
+if(P&&rightMove(R))tips.push(`Good pocket presence: against ${pressureText(P)}, you ${P.kind==='edge'?'stepped up':P.kind==='unblocked'?'threw hot':'slid away'}.`);
+else if(P&&rightMove(R)===false&&P.at<T.at)tips.push(`Against ${pressureText(P)}, ${ANSWER[P.kind]}.`);
+if(grade==='good'&&!P)tips.push('On time from a clean pocket. Keep doing that.');
+return tips.slice(0,4).map(cap);}
+// Sentences start with a capital (a receiver's name can begin one).
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+// The coach review: what went wrong, what to do next time, and the options this snap really had (from
+// its routes, its rush and when each receiver was open).
+function coachReview(R,grade){
+const wrong=[],better=[],outcomes=[],P=R.pressure,m=movement(R),T=R.thrown,end=T?T.at:R.sack.at;
+if(P&&rightMove(R)===false&&P.at<end){
+if(P.kind==='edge'){wrong.push(`You did not step up when the edge rush came (you climbed ${num(Math.max(0,m.climbed))} yd).`);better.push('Against an edge rush, step up into the pocket: his arc takes him behind you.');}
+else if(P.kind==='unblocked'){wrong.push('An extra rusher came free and you did not throw hot.');better.push('When nobody can block a blitzer, throw hot right away: the slot on his quick slant.');}
+else{wrong.push(`You did not slide away from the ${P.end?'power rush':'pressure up the middle'} (you moved ${num(m.slid)} yd sideways).`);better.push('Against inside pressure, slide left or right, away from it, and keep your eyes downfield.');}}
+if(m.drift>2){wrong.push(`You drifted ${num(m.drift)} yd back toward the edge rushers.`);better.push('Climb or slide; do not bail deep.');}
+const missed=Object.entries(R.windows).filter(([id,w])=>w[0]<end&&!(T&&T.target===id&&T.open));
+if(grade==='sack'&&missed.length){const [id,w]=missed[0];wrong.push(`${routeName(R,id)} was open from ${num(w[0])} to ${num(w[1])} s and you still had the ball.`);better.push('When the ring comes up, set your feet and throw.');}
+if(T&&!T.away&&!T.open){wrong.push(T.openOther?`You threw to ${routeName(R,T.target)}, who was covered, while ${routeName(R,T.openOther)} was open.`:`You threw at ${num(T.at)} s, before anyone was open.`);better.push(T.openOther?'Look to the open receiver (the green ring) before you throw.':'Wait for a window, and move to buy the time.');}
+if(T&&T.away&&T.openOther){wrong.push(`You threw it away while ${routeName(R,T.openOther)} was open.`);better.push('Find the green ring before you throw it away.');}
+if(T&&T.open&&(T.moving||T.back||T.hit)){wrong.push(T.hit?'You threw under a hit.':T.back?'You threw backing up.':'You threw on the move.');better.push('Stop, set your feet, then throw.');}
+if(!better.length)better.push('Same feet, same timing next time.');
+if(T&&!T.away)outcomes.push(`What you did: ${routeName(R,T.target)} at ${num(T.at)} s, ${T.open?'open':'covered'}${T.moving||T.back||T.hit?', off balance':''}: ${T.outcome}.`);
+else if(T)outcomes.push(`What you did: threw it away at ${num(T.at)} s.`);
+else outcomes.push(`What you did: held it until the sack at ${num(R.sack.at)} s.`);
+for(const [id,w] of Object.entries(R.windows).sort((a,b)=>a[1][0]-b[1][0]))outcomes.push(`${routeName(R,id)}: open from ${num(w[0])} to ${num(w[1])} s. From set feet there, very likely caught.`);
+if(P)outcomes.push(`The pressure: ${pressureText(P)}. The answer: ${ANSWER[P.kind]}.`);
+else outcomes.push('The pocket held: nobody beat his block before the ball was out.');
+outcomes.push('Throw it away: no loss, and the clock stops, when nobody is open.');
+return{summary:SUMMARY[grade],wrong:wrong.slice(0,3).map(cap),better:[...new Set(better)].slice(0,3).map(cap),outcomes:outcomes.map(cap)};}
+// The coach review box: the same as Read & Throw's.
+let review=null;
+function coachItem(tag,text){const e=document.createElement(tag);e.textContent=text;return e;}
+function showCoach(r,open=false){review=r;const box=document.getElementById('coachBox');document.getElementById('coach').hidden=!r||open;box.hidden=!r||!open;box.replaceChildren();if(!r||!open)return;
+box.append(coachItem('b','🎓 Coach review'),coachItem('p',r.summary));
+const list=(title,items)=>{if(!items.length)return;const ul=document.createElement('ul');for(const item of items)ul.append(coachItem('li',item));box.append(coachItem('b',title),ul);};
+list('What went wrong',r.wrong);list('Do this next time',r.better);list('Your options on this snap',r.outcomes);
+box.append(coachItem('small','The options come from this snap: its routes, its rush and when each receiver was open.'));}
+document.getElementById('coach').addEventListener('click',()=>showCoach(review,true));
+
+// ---------------------------------------------------------------- The result card
+function showCard(c){card=c;document.getElementById('resultTitle').textContent=c.title;document.getElementById('resultText').textContent=c.text;
+document.getElementById('replayBtn').textContent=c.replayLabel||'Replay (Space)';document.getElementById('replayBtn').hidden=!lastReplay;document.getElementById('nextBtn').textContent=c.next||'Try again (Enter)';
+document.getElementById('resultPanel').classList.remove('hidden');document.body.classList.add('result-on');document.getElementById('openTag').classList.add('hidden');showCoach(c.review||null);}
+function hideCard(){card=null;document.getElementById('resultPanel').classList.add('hidden');document.body.classList.remove('result-on');showCoach(null);}
+document.getElementById('replayBtn').addEventListener('click',e=>{e.currentTarget.blur();if(lastReplay&&!replay){const after=card&&(card.after||card);hideCard();startReplay(lastReplay,after);}});
+document.getElementById('nextBtn').addEventListener('click',e=>{e.currentTarget.blur();if(REPLAY_ID){location.href='index.html#replays';return;}hideCard();start();});
+
+// ---------------------------------------------------------------- Replays
+// Every rep is recorded 30 times a second (everybody's spot, who is blocking whom, and where you were
+// looking), so it can be watched again here and from the Replays tab, as in Read & Throw.
+const IDS=Object.keys(cast),RATE=30;
+function record(R){for(const id of IDS){const p=cast[id];R.rec.push(Math.round(p.x*100),Math.round(p.d*100),p.partner?IDS.indexOf(p.partner)+1:0);}R.look.push(Math.round(yaw*1000),Math.round(pitch*1000));}
+const plain=(o)=>o?JSON.parse(JSON.stringify(o)):null;
+function replayData(R){return{ids:IDS,count:R.rec.length/(IDS.length*3),rate:RATE,data:Int16Array.from(R.rec),look:Int16Array.from(R.look),view:R.view,thrown:plain(R.thrown),sack:plain(R.sack),windows:plain(R.windows),routes:plain(R.routes),hot:R.hot,level};}
+let replaySession=null;
+function saveReplay(data,c,grade,outcome){if(!window.QBReplays)return;try{if(!replaySession)replaySession=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+window.QBReplays.save({session:replaySession,id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,date:Date.now(),drill:'3D Pocket Pressure',page:'pocket-pressure-3d.html',
+name:`Pocket Pressure, Level ${data.level}`,concept:'Pocket Pressure',coverage:rep&&rep.pressure?rep.pressure.kind:'none',formation:null,field:null,routeIds:WR,
+grade,title:c.title,outcome,text:c.text,review:c.review||null,play:data}).catch(()=>{});}catch(e){/* a replay that cannot be saved never stops the drill */}}
+function applyFrame(D,t){const n=D.ids.length,f=Math.max(0,Math.min(D.count-1,t*D.rate)),i=Math.floor(f),j=Math.min(D.count-1,i+1),u=f-i;
+D.ids.forEach((id,k)=>{const p=cast[id];if(!p)return;const a=(i*n+k)*3,b=(j*n+k)*3;const x=(D.data[a]+(D.data[b]-D.data[a])*u)/100,d=(D.data[a+1]+(D.data[b+1]-D.data[a+1])*u)/100;
+p.vx=(D.data[b]-D.data[a])/100*D.rate;p.vd=(D.data[b+1]-D.data[a+1])/100*D.rate;p.x=x;p.d=d;const q=D.data[a+2];p.partner=q?D.ids[q-1]:null;p.state=p.partner?'engaged':'moving';});
+if(D.look&&D.look.length>=2*(i+1)&&view==='qb'){yaw=D.look[2*i]/1000;pitch=D.look[2*i+1]/1000;}}
+function startReplay(D,after){playing=false;enableMovement(false);document.body.classList.add('result-on');replay={D,t:0,after,end:D.count/D.rate+.5};
+rep={t:0,thrown:D.thrown,sack:D.sack,windows:D.windows||{},routes:D.routes,hot:D.hot,replay:true};for(const id of IDS)cast[id].run=0;applyFrame(D,0);
+document.getElementById('msg').textContent='Replay: the view follows where you looked during the rep.';}
+const REPLAY_ID=new URLSearchParams(location.search).get('replay');
+async function loadSaved(id){let rec=null;try{rec=window.QBReplays?await window.QBReplays.get(id):null;}catch(e){rec=null;}
+document.querySelectorAll('main>.card').forEach(c=>c.classList.add('hidden'));document.getElementById('game').classList.remove('hidden');document.getElementById('countdown').style.display='none';resizeScene();
+document.getElementById('msg').textContent='Watching a saved rep.';
+if(!rec||rec.page!=='pocket-pressure-3d.html'||!rec.play){lastReplay=null;showCard({title:'Replay not found',text:'This rep is no longer saved on this device. The Replays tab keeps your last 10 drills from the 3D drills.',next:'Back to Replays (Enter)'});return false;}
+const P=rec.play;lastReplay={...P,data:Int16Array.from(P.data),look:P.look?Int16Array.from(P.look):null};
+const when=new Date(rec.date).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const after={title:`Replay: ${rec.title}`,text:rec.text,review:rec.review||null,next:'Back to Replays (Enter)'};
+showCard({title:rec.name,text:`${rec.drill} · ${when}\n${rec.outcome}\n\nPress Start to watch it from the snap. The view follows where you looked during the rep.`,replayLabel:'Start (Space)',next:'Back to Replays (Enter)',after});
+rep={t:0,thrown:null,sack:null,windows:{},routes:P.routes,hot:P.hot,replay:true};applyFrame(lastReplay,0);return true;}
+
 // ---------------------------------------------------------------- Rep flow
-function reset(){enableMovement(false);rep=null;placeEveryone();pose(0);
+function reset(){enableMovement(false);rep=null;replay=null;yaw=0;pitch=-.08;placeEveryone();pose(0);
 document.getElementById('time').textContent='0.0s';document.getElementById('pressure').textContent='0%';document.getElementById('best').textContent=Math.round(best)+'%';
 document.getElementById('openTag').classList.add('hidden');throwBtn.classList.remove('open');}
-function beginRep(){clock.getDelta();rep=newRep();placeEveryone();playing=true;enableMovement(true);
+function beginRep(){clock.getDelta();rep=newRep();rep.rec=[];rep.look=[];rep.recT=0;rep.view=view;placeEveryone();playing=true;enableMovement(true);
 document.getElementById('msg').textContent=rep.hot?'Extra rusher! Get the ball out fast.':'Catch the snap, drop, and feel the rush. Hold a movement button to step up, slide, or drop back. Do not cross the line of scrimmage.';}
-function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}if(focusMode&&window.qbFullscreen)window.qbFullscreen.enter();level=Number(document.getElementById('level').value);playing=false;reset();document.getElementById('game').classList.remove('hidden');if(focusMode){document.body.classList.add('rep-focus');window.scrollTo(0,0);}
-resizeScene();document.getElementById('done').classList.add('hidden');document.getElementById('start').classList.add('hidden');document.getElementById('again').classList.add('hidden');document.getElementById('msg').textContent='Get ready. Movement starts after the countdown.';
+function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}hideCard();if(focusMode&&window.qbFullscreen)window.qbFullscreen.enter();level=Number(document.getElementById('level').value);playing=false;reset();document.getElementById('game').classList.remove('hidden');if(focusMode){document.body.classList.add('rep-focus');window.scrollTo(0,0);}
+resizeScene();document.getElementById('start').classList.add('hidden');document.getElementById('again').classList.add('hidden');document.getElementById('msg').textContent='Get ready. Movement starts after the countdown.';
 const countdown=document.getElementById('countdown');const number=document.getElementById('countdownNumber');let remaining=3;number.textContent=remaining;countdown.style.display='grid';
 countdownTimer=setInterval(()=>{remaining--;if(remaining>0){number.textContent=remaining;}else{clearInterval(countdownTimer);countdownTimer=null;countdown.style.display='none';beginRep();}},1000);}
 // Each rep is saved for the Results and Progress tabs (and synced to the player's account from there).
-// Score: 100 for an on-time throw from set feet that is caught, 80 caught on the move or under a hit,
-// 60 on time but dropped, 25 into coverage (10 intercepted); a sack scores up to 50 by how long you lasted.
-function saveRep(survived,sacked,score,result){
+// Score: 100 for an on-time throw from set feet that is caught, 80 caught off balance, 60 on time but
+// not caught, 70 thrown away with nobody open (40 if someone was), 25 into coverage (10 intercepted);
+// a sack scores up to 50 by how long you lasted.
+function scoreOf(R,grade){if(grade==='sack')return Math.round(Math.min(50,R.sack.at/3.2*50));const T=R.thrown;if(grade==='away')return T.openOther?40:70;if(grade==='bad')return T.outcome==='intercepted'?10:25;return{good:100,acceptable:80,nocatch:60}[grade];}
+function saveRep(survived,sacked,score,result,grade){
 const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:result==='Completed'?1:0,total:1,
-survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,concept:(sacked?'Sacked at ':'Ball out at ')+survived.toFixed(1)+' s',result:result};
+survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,concept:(sacked?'Sacked at ':'Ball out at ')+survived.toFixed(1)+' s',result:result,grade:grade};
 try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));}catch(e){}
 }
-const NAMES={X:'the X receiver on the go route',Slot:'the slot',Z:'Z on the curl'};
-function coaching(R){
-const P=R.pressure,stepUp=R.maxD-R.setD,drift=R.setD-R.minD;
-const moved=P?Math.hypot(qb.x-P.x,qb.d-P.d):0,slid=P?Math.abs(qb.x-P.x):0,climbed=P?qb.d-P.d:0;
-const firstOpen=Object.entries(R.windows).sort((a,b)=>a[1][0]-b[1][0])[0];
-const windowText=firstOpen?firstOpen[0]+' was open from '+firstOpen[1][0].toFixed(1)+' to '+firstOpen[1][1].toFixed(1)+' s.':'';
-if(R.sack){
-if(P&&P.kind==='unblocked')return 'An extra rusher came free: nobody could block him. That is the hot read: the slot was open on his quick slant right away. Get the ball out before the blitz gets home.';
-if(P&&P.kind==='edge'&&climbed<1)return 'The edge rusher beat the tackle around the outside. Step up into the pocket: his path bends behind you and he runs past. '+windowText;
-if(P&&(P.kind==='interior'||P.kind==='stunt'||P.kind==='blitz')&&slid<1.2)return 'Pressure came up the middle'+(P.kind==='stunt'?' on a twist':'')+'. Slide away from it, left or right, and keep your eyes downfield. Stepping up runs into it. '+windowText;
-if(drift>2)return 'You drifted back '+drift.toFixed(1)+' yards. Bailing deep runs you into the edge rushers: climb or slide instead. '+windowText;
-return 'You moved, but held the ball too long. '+windowText+' Throw on time.';}
-const T=R.thrown;
-if(!T.open)return 'Nobody was open yet. '+windowText+' Hang in the pocket a beat longer, or move to buy time.';
-if(T.hit)return 'You got hit as you threw. Move away from the rusher first, then reset and throw.';
-if(T.back)return 'You threw while backing up. Throwing off your back foot costs accuracy: stop, set, throw.';
-if(T.moving)return 'You threw on the move. Reset your feet first when you can: stop, set, throw.';
-if(P&&moved>1)return 'Good pocket presence: you moved away from the pressure and threw on time.';
-return 'Good rep: on time from a clean pocket.';}
-function end(){const R=rep;playing=false;enableMovement(false);if(focusMode){document.body.classList.remove('rep-focus');requestAnimationFrame(()=>document.getElementById('done').scrollIntoView({block:'start'}));}
-const sacked=!!R.sack,survived=sacked?R.sack.at:R.thrown.at;
-const score=sacked?Math.round(Math.min(50,survived/3.2*50)):R.thrown.score;
-const result=sacked?'Sacked':{complete:'Completed',incomplete:'Incomplete',intercepted:'Intercepted'}[R.thrown.outcome];
-saveRep(survived,sacked,score,result);
+function end(){const R=rep;playing=false;enableMovement(false);
+// Only pressure that came before the ball was out (or the sack) is part of the rep.
+if(R.pressure&&R.pressure.at>(R.thrown?R.thrown.at:R.sack.at))R.pressure=null;
+const grade=gradeOf(R),score=scoreOf(R,grade),T=R.thrown,sacked=grade==='sack',survived=sacked?R.sack.at:T.at;
+const result=sacked?'Sacked':T.away?'Thrown away':{complete:'Completed',incomplete:'Incomplete',intercepted:'Intercepted'}[T.outcome];
+saveRep(survived,sacked,score,result,grade);
 const isBest=score>best;if(isBest){best=score;localStorage.setItem('qbsense_pocket_best_score',String(best));}
-document.getElementById('game').classList.add('hidden');document.getElementById('done').classList.remove('hidden');document.getElementById('start').classList.remove('hidden');document.getElementById('again').classList.remove('hidden');
-const what=sacked?'Sacked after '+survived.toFixed(1)+' s.':result+': ball out at '+survived.toFixed(1)+' s to '+NAMES[R.thrown.target]+(R.thrown.open?'':' (not open yet)')+'.';
-document.getElementById('result').textContent=what+' Score '+score+'% at Level '+level+'.'+(isBest?' New personal best!':'');
-document.getElementById('tip').textContent=coaching(R);}
+document.getElementById('start').classList.remove('hidden');document.getElementById('again').classList.remove('hidden');
+// The card, as in Read & Throw: what happened, the coaching points, then the facts of the snap.
+const lines=[`Score ${score}% at Level ${level}.${isBest?' New personal best!':''}`];
+if(sacked)lines.push(`The pressure got home after ${num(R.sack.at)} s.`);
+else if(T.away)lines.push(`Thrown away after ${num(T.at)} s.`);
+else{const by=T.outcome==='intercepted'?` by the ${T.target==='X'?'corner':T.target==='Z'?'corner':'nickel'}`:'';lines.push(`Pass ${T.outcome}${by}.`,`Target: ${routeName(R,T.target)}. Thrown after ${num(T.at)} s.`,`Your feet: ${T.hit?'hit as you threw':T.back?'backing up':T.moving?'on the move':'set'}.`);}
+const P=R.pressure;lines.push(P?`Pressure: ${pressureText(P)}.`:'Pressure: the pocket held.');
+const tips=coachingTips(R,grade);
+const answer=`On this snap: open ${windowsText(R)}.${P?` Against ${pressureText(P).split(':')[0]}, ${ANSWER[P.kind]}.`:''}`;
+const text=lines.join('\n')+'\n\nCoaching:\n• '+tips.join('\n• ')+'\n\n'+answer;
+let rv=null;try{rv=coachReview(R,grade);}catch(e){rv=null;}
+const c={title:TITLES[grade],text,review:rv};
+lastReplay=replayData(R);saveReplay(lastReplay,c,grade,result+(sacked||T.away?'':` to ${T.target}`)+` at ${num(survived)} s`);
+showCard(c);}
 document.getElementById('level').addEventListener('input',e=>document.getElementById('levelVal').textContent=e.target.value);
 document.getElementById('start').addEventListener('click',start);
 document.getElementById('again').addEventListener('click',start);
-document.getElementById('again2').addEventListener('click',start);
 
 function animate(){requestAnimationFrame(animate);const dt=Math.min(.05,clock.getDelta());
-if(playing&&rep){
+if(replay){replay.t+=dt;rep.t=replay.t;applyFrame(replay.D,replay.t);pose(dt);
+document.getElementById('time').textContent=Math.min(replay.t,(rep.thrown?rep.thrown.at:rep.sack?rep.sack.at:replay.t)).toFixed(1)+'s';
+if(replay.t>=replay.end){const after=replay.after;replay=null;if(after)showCard(after);}}
+else if(playing&&rep){
 // Small fixed steps keep the blocking and the pursuit stable on slow phones too.
 const n=Math.ceil(dt/(1/120));for(let i=0;i<n;i++)step(dt/n);
 const R=rep,t=R.t;
+while(R.recT<=t){record(R);R.recT+=1/RATE;}
 // Pressure: how close the nearest rusher who has beaten his man is (a rusher still blocked counts less).
 let near=99;for(const id of [...DL,...R.blitz]){const p=cast[id];const g=dist(p,qb)*(p.state==='free'||p.state==='sack'?1:1.6);near=Math.min(near,g);}
 const pressure=Math.max(0,Math.min(100,(6-near)/5*100));
 const open=!R.thrown&&!R.sack?openReceiver(t):null,tag=document.getElementById('openTag');
-if(open){tag.textContent=open+' is open: throw!';tag.classList.remove('hidden');throwBtn.classList.add('open');}else{tag.classList.add('hidden');throwBtn.classList.remove('open');}
+if(open){let say=open+' is open: throw!';
+// In the quarterback's view, an open receiver off the screen gets an arrow toward him.
+if(view==='qb'){const half=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect),off=turn(bearing(open)-yaw);if(Math.abs(off)>half*.9)say=off>0?`← ${open} is open: look left`:`${open} is open: look right →`;}
+tag.textContent=say;tag.classList.remove('hidden');throwBtn.classList.add('open');}else{tag.classList.add('hidden');throwBtn.classList.remove('open');}
 if(R.pressure&&!R.saidPressure&&!R.thrown&&!R.sack){R.saidPressure=true;document.getElementById('msg').textContent={edge:'Edge pressure! Step up.',interior:'Pressure up the middle! Slide.',stunt:'Twist! Interior pressure: slide.',blitz:'Blitzer through! Slide or throw.',unblocked:'Unblocked rusher! Throw hot.'}[R.pressure.kind];}
 // Nobody throws forever: after six seconds the coverage wins too.
 if(!R.thrown&&!R.sack&&t>6){R.sack={by:DL.find(id=>cast[id].state==='free')||'DE1',at:t,late:true};}
+if((R.thrown||R.sack)&&!R.qbEnd)R.qbEnd={x:qb.x,d:qb.d};
 document.getElementById('time').textContent=(R.thrown?R.thrown.at:R.sack?R.sack.at:t).toFixed(1)+'s';document.getElementById('pressure').textContent=Math.round(pressure)+'%';
 pose(dt);
-if(!R.ended&&((R.sack&&t>R.sack.at+.9)||(R.thrown&&t>R.thrown.at+.18+R.thrown.flight+.5))){R.ended=true;end();}
+if(!R.ended&&((R.sack&&t>R.sack.at+.9)||(R.thrown&&t>R.thrown.at+.18+R.thrown.flight+.5))){R.ended=true;record(R);end();}
 }else pose(0);
 renderer.render(scene,camera);}
 const clock=new THREE.Clock();
 reset();resizeScene();animate();
+if(REPLAY_ID)window.qbReplayReady=loadSaved(REPLAY_ID);
 // For the automated checks.
-window.qbPocket={newRep,step,cast,get rep(){return rep;},set rep(r){rep=r;},setLevel:(l)=>{level=l;},placeEveryone,throwBall,openReceiver};
+window.qbPocket={newRep,step,cast,get rep(){return rep;},set rep(r){rep=r;},setLevel:(l)=>{level=l;},placeEveryone,throwBall,openReceiver,aimed,bearing,
+look:(y,p)=>{yaw=y;if(p!==undefined)pitch=p;},get view(){return view;},toggleView,get card(){return card;},get replay(){return replay;}};
 </script>
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>

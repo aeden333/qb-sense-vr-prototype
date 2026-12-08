@@ -164,7 +164,7 @@ function drillPageGate(plan, uid) {
   if (!need) return;
   // Watching one of your own saved reps (Replays tab) needs no package and uses no free session: the
   // page can only play the rep back. If that rep is not saved here, the drill's normal lock applies.
-  if (page === 'read-throw.html' && new URLSearchParams(location.search).has('replay') && window.qbReplayReady) {
+  if (['read-throw.html', 'pocket-pressure-3d.html'].includes(page) && new URLSearchParams(location.search).has('replay') && window.qbReplayReady) {
     window.qbReplayReady.then((loaded) => { if (!loaded) drillLock(plan, uid, need); }, () => drillLock(plan, uid, need));
     return;
   }

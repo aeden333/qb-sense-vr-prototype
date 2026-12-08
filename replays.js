@@ -1,7 +1,7 @@
 // Saved 3D reps for the Replays tab. Reps are grouped by drill session (one drive, one 10-rep
 // series, or one visit to Read & Throw). The last 10 drill sessions of each account are kept in
-// this browser (IndexedDB), and any rep in them can be watched again in Read & Throw's replay mode
-// (read-throw.html?replay=<id>).
+// this browser (IndexedDB), and any rep in them can be watched again in the replay mode of the drill
+// that recorded it (rep.page, e.g. pocket-pressure-3d.html?replay=<id>; Read & Throw when none).
 (function () {
   var DB = 'qbsense_replays', STORE = 'reps', KEEP = 10, PER_DRILL = 40;
   function user() {
