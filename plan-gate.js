@@ -355,6 +355,21 @@ function guestMode() {
   // Start the guest in a 10-rep series, so the drill ends with a summary.
   const seriesButton = document.getElementById('series');
   if (seriesButton) seriesButton.click();
+  // Guests stay in that series: the controls that leave it (a random situation, picking the play or
+  // the defense, and the R key) are hidden, and "← Drills" goes back to the landing page.
+  ['random', 'conceptPick', 'coveragePick'].forEach((id) => {
+    const control = document.getElementById(id);
+    if (!control) return;
+    const item = control.closest('label') || control;
+    item.hidden = true;
+    item.style.display = 'none';
+    control.disabled = true;
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key && event.key.toLowerCase() === 'r') event.stopImmediatePropagation();
+  }, true);
+  const back = document.getElementById('back');
+  if (back) back.href = 'landing.html';
   // Every rep a guest plays counts, in the series or not, and the count survives a reload, so leaving
   // the series (picking a play, a defense or a random situation) or reloading the page does not give
   // more reps. The card comes after the 10th rep's result.
