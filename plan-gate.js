@@ -256,11 +256,15 @@ function homeGate(plan, uid) {
       ? `Free sample: ${left} of ${FREE_SESSIONS} free sessions left. Try any drill, 2D or 3D. Choose a package on the Pricing page to keep training.`
       : 'Your free sample is used up. Choose a package on the Pricing page to keep training.';
     drills.prepend(note);
-    // Free-trial players see the 3D drills first (3D only, then 2D + 3D, then 2D), renumbered.
+    // Free-trial players see the same first three drills as everyone (FIRST_DRILLS, the order in
+    // index.html), then the other 3D drills (3D only, then 2D + 3D, then 2D), renumbered.
+    const FIRST_DRILLS = ['twominute-sim.html', 'game-scenarios.html', 'read-throw.html'];
     const rows = [...drills.querySelectorAll('.drill')];
     const rank = (row) => {
       const link = row.querySelector('a[href]');
       const file = link ? link.getAttribute('href').split('#')[0].toLowerCase() : '';
+      const first = FIRST_DRILLS.indexOf(file);
+      if (first >= 0) return first - FIRST_DRILLS.length;
       if (DRILL_NEEDS[file]) return 0;
       return /3D/.test((row.querySelector('.tag') || {}).textContent || '') ? 1 : 2;
     };
