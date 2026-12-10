@@ -272,7 +272,94 @@ function homeGate(plan, uid) {
   });
 }
 
+// Guest mode: a signed-out visitor who came from the landing page's "Play a drill now" button
+// (read-throw.html?guest=1, allowed by auth-guard.js) plays one Read & Throw series. After it, or on a
+// later guest visit, a card asks them to create a free account. Guest results stay in this browser.
+const GUEST_DONE = 'qbsense_guest_done';
+const isGuestPage = () => page === 'read-throw.html' && new URLSearchParams(location.search).has('guest');
+
+function guestCard(heading) {
+  css();
+  if (document.querySelector('.qb-lock')) return;
+  const cover = document.createElement('div');
+  cover.className = 'qb-lock';
+  cover.setAttribute('role', 'dialog');
+  cover.setAttribute('aria-modal', 'true');
+  const card = document.createElement('div');
+  card.className = 'qb-lock-card';
+  const icon = document.createElement('div');
+  icon.className = 'qb-icon';
+  icon.textContent = '🏈';
+  const title = document.createElement('h2');
+  title.textContent = heading;
+  const text = document.createElement('p');
+  text.textContent = 'Create a free account to save your results and get 3 free sessions of any drill, 3D included. No card needed.';
+  const join = document.createElement('a');
+  join.href = 'index.html';
+  join.textContent = 'Create a free account';
+  const back = document.createElement('a');
+  back.href = 'landing.html';
+  back.className = 'qb-ghost';
+  back.textContent = 'Back to QB Sense';
+  card.append(icon, title, text, join, back);
+  cover.append(card);
+  document.body.append(cover);
+  window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
+}
+
+function track(name, params) {
+  if (window.qbTrack) window.qbTrack(name, params);
+}
+
+function guestMode() {
+  window.qbAccount = { uid: null, email: '', plan: 'none', guest: true };
+  document.documentElement.dataset.plan = 'guest';
+  if (localStorage.getItem(GUEST_DONE)) {
+    guestCard('You’ve played your free guest series');
+    return;
+  }
+  css();
+  const bar = document.createElement('div');
+  bar.className = 'qb-plan-banner';
+  // At the top, so it does not cover the drill's buttons along the bottom.
+  bar.style.top = '14px';
+  bar.style.bottom = 'auto';
+  bar.textContent = 'Guest mode: one free 10-rep series. ';
+  const join = document.createElement('a');
+  join.href = 'index.html';
+  join.textContent = 'Create a free account';
+  bar.append(join);
+  document.body.append(bar);
+  // On a phone it covers the drill's instructions, so it goes away after a few seconds.
+  setTimeout(() => bar.remove(), 8000);
+  track('guest_start', { drill_name: 'read-throw' });
+  // Start the guest in a 10-rep series, so the drill ends with a summary.
+  const seriesButton = document.getElementById('series');
+  if (seriesButton) seriesButton.click();
+  let ended = false;
+  const end = (heading, goodReads) => {
+    if (ended) return;
+    ended = true;
+    localStorage.setItem(GUEST_DONE, '1');
+    track('guest_series_done', { drill_name: 'read-throw', good_reads: goodReads });
+    bar.remove();
+    setTimeout(() => guestCard(heading), 1500);
+  };
+  window.addEventListener('qbseriesdone', (event) => {
+    const { goodReads, total } = event.detail || {};
+    end(total ? `Nice work: ${goodReads} of ${total} good reads` : 'Nice work!', goodReads);
+  });
+  // A guest who leaves the series (by picking a situation) gets the card after 10 reps all the same.
+  let freeReps = 0;
+  window.addEventListener('qbrepdone', (event) => {
+    if (event.detail && event.detail.inSeries) return;
+    freeReps += 1;
+    if (freeReps >= 10) end('Nice work!');
+  });
+}
+
 function apply(plan, user) {
+  if (!user && isGuestPage()) { guestMode(); return; }
   window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan, admin: ADMIN_UIDS.has(user.uid) } : { uid: null, email: '', plan };
   document.documentElement.dataset.plan = plan;
   if (isHome) homeGate(plan, user && user.uid);

@@ -16,6 +16,12 @@ window.qbGetIdToken = async () => {
   return auth.currentUser ? auth.currentUser.getIdToken() : null;
 };
 
+// Guest mode: the landing page's "Play a drill now" button opens read-throw.html?guest=1, so a visitor
+// can play one Read & Throw series before making an account. plan-gate.js shows the guest banner and,
+// after the series, the sign-up card.
+const page = (location.pathname.split('/').pop() || '').toLowerCase();
+window.qbGuestAllowed = page === 'read-throw.html' && new URLSearchParams(location.search).has('guest');
+
 onAuthStateChanged(auth, (user) => {
-  if (!user) window.location.replace('index.html');
+  if (!user && !window.qbGuestAllowed) window.location.replace('index.html');
 });
