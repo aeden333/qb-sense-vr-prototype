@@ -276,6 +276,8 @@ function homeGate(plan, uid) {
 // (read-throw.html?guest=1, allowed by auth-guard.js) plays one Read & Throw series. After it, or on a
 // later guest visit, a card asks them to create a free account. Guest results stay in this browser.
 const GUEST_DONE = 'qbsense_guest_done';
+const GUEST_REPS = 'qbsense_guest_reps';
+const GUEST_LIMIT = 10;
 const isGuestPage = () => page === 'read-throw.html' && new URLSearchParams(location.search).has('guest');
 
 function guestCard(heading) {
@@ -336,25 +338,28 @@ function guestMode() {
   // Start the guest in a 10-rep series, so the drill ends with a summary.
   const seriesButton = document.getElementById('series');
   if (seriesButton) seriesButton.click();
+  // Every rep a guest plays counts, in the series or not, and the count survives a reload, so leaving
+  // the series (picking a play, a defense or a random situation) or reloading the page does not give
+  // more reps. The card comes after the 10th rep's result.
+  const counted = () => {
+    try { return JSON.parse(localStorage.getItem(GUEST_REPS) || 'null') || { reps: 0, good: 0 }; } catch (error) { return { reps: 0, good: 0 }; }
+  };
   let ended = false;
-  const end = (heading, goodReads) => {
+  const end = () => {
     if (ended) return;
     ended = true;
+    const { reps, good } = counted();
     localStorage.setItem(GUEST_DONE, '1');
-    track('guest_series_done', { drill_name: 'read-throw', good_reads: goodReads });
+    track('guest_series_done', { drill_name: 'read-throw', good_reads: good });
     bar.remove();
-    setTimeout(() => guestCard(heading), 1500);
+    setTimeout(() => guestCard(`Nice work: ${good} of ${reps} good reads`), 2500);
   };
-  window.addEventListener('qbseriesdone', (event) => {
-    const { goodReads, total } = event.detail || {};
-    end(total ? `Nice work: ${goodReads} of ${total} good reads` : 'Nice work!', goodReads);
-  });
-  // A guest who leaves the series (by picking a situation) gets the card after 10 reps all the same.
-  let freeReps = 0;
   window.addEventListener('qbrepdone', (event) => {
-    if (event.detail && event.detail.inSeries) return;
-    freeReps += 1;
-    if (freeReps >= 10) end('Nice work!');
+    const count = counted();
+    count.reps += 1;
+    if (event.detail && event.detail.good) count.good += 1;
+    localStorage.setItem(GUEST_REPS, JSON.stringify(count));
+    if (count.reps >= GUEST_LIMIT) end();
   });
 }
 

@@ -3466,7 +3466,7 @@ function finish() {
       series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, outcome: thrown ? thrown.outcome : 'sack', release: thrown ? thrown.release : null });
     }
     // Guest mode (plan-gate.js) counts reps played outside a series.
-    window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series) } }));
+    window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: grade === 'good' } }));
   }
   const done = series && series.reps.length >= SERIES_LENGTH;
   $('resultTitle').textContent = (watchingLast ? 'Last rep: ' : '') + TITLES[grade];
