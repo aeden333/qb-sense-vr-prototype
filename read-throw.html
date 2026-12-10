@@ -3875,8 +3875,9 @@ window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myP
   frames: (index) => simulate(index, 0.5).frames, trajectory, lastPlay: () => play, nextSpot: () => nextSpot(play && play.throw),
   actions: () => (play && play.throw ? Object.fromEntries(Object.entries(play.throw.actions).map(([id, a]) => [id, a.kind])) : {}), count: offence.length + 1 + Object.keys(defence).length };
 </script>
-<script type="module" src="auth-guard.js"></script>
-<script type="module" src="plan-gate.js"></script>
+<!-- ?v=… makes phones load the current guest-mode code instead of a copy they already have. -->
+<script type="module" src="auth-guard.js?v=3"></script>
+<script type="module" src="plan-gate.js?v=3"></script>
 <script type="module" src="results-sync.js"></script>
 </body>
 </html>

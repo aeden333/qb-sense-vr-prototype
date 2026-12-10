@@ -316,8 +316,25 @@ function track(name, params) {
 function guestMode() {
   window.qbAccount = { uid: null, email: '', plan: 'none', guest: true };
   document.documentElement.dataset.plan = 'guest';
-  if (localStorage.getItem(GUEST_DONE)) {
-    guestCard('You’ve played your free guest series');
+  // Once the guest's reps are used, every try to play (tap, click or key) is stopped and brings the card
+  // back, so nothing can be played even if the card were hidden or closed.
+  let blocked = false;
+  const block = (heading) => {
+    if (blocked) return;
+    blocked = true;
+    const stop = (event) => {
+      if (event.target instanceof Element && event.target.closest('.qb-lock-card')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      guestCard(heading);
+    };
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach((type) => window.addEventListener(type, stop, { capture: true, passive: false }));
+    guestCard(heading);
+  };
+  const stored = (key) => { try { return localStorage.getItem(key); } catch (error) { return null; } };
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch (error) { /* private mode: kept in memory below */ } };
+  if (stored(GUEST_DONE)) {
+    block('You’ve played your free guest series');
     return;
   }
   css();
@@ -341,24 +358,32 @@ function guestMode() {
   // Every rep a guest plays counts, in the series or not, and the count survives a reload, so leaving
   // the series (picking a play, a defense or a random situation) or reloading the page does not give
   // more reps. The card comes after the 10th rep's result.
+  // The count is also kept in memory, for browsers that refuse localStorage (some private modes).
+  let memory = null;
   const counted = () => {
-    try { return JSON.parse(localStorage.getItem(GUEST_REPS) || 'null') || { reps: 0, good: 0 }; } catch (error) { return { reps: 0, good: 0 }; }
+    if (memory) return memory;
+    try { memory = JSON.parse(stored(GUEST_REPS) || 'null'); } catch (error) { memory = null; }
+    if (!memory || typeof memory.reps !== 'number') memory = { reps: 0, good: 0 };
+    return memory;
   };
-  let ended = false;
   const end = () => {
-    if (ended) return;
-    ended = true;
+    if (blocked) return;
     const { reps, good } = counted();
-    localStorage.setItem(GUEST_DONE, '1');
+    store(GUEST_DONE, '1');
     track('guest_series_done', { drill_name: 'read-throw', good_reads: good });
     bar.remove();
-    setTimeout(() => guestCard(`Nice work: ${good} of ${reps} good reads`), 2500);
+    // Stop play now; the card follows a moment later, so the 10th rep's result can be seen.
+    const heading = `Nice work: ${good} of ${reps} good reads`;
+    block(heading);
+    const card = document.querySelector('.qb-lock');
+    if (card) { card.style.visibility = 'hidden'; setTimeout(() => { card.style.visibility = ''; }, 1000); }
   };
+  if (counted().reps >= GUEST_LIMIT) { end(); return; }
   window.addEventListener('qbrepdone', (event) => {
     const count = counted();
     count.reps += 1;
     if (event.detail && event.detail.good) count.good += 1;
-    localStorage.setItem(GUEST_REPS, JSON.stringify(count));
+    store(GUEST_REPS, JSON.stringify(count));
     if (count.reps >= GUEST_LIMIT) end();
   });
 }
