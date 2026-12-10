@@ -122,7 +122,7 @@ try{localStorage.removeItem('qbsense_users')}catch(error){}
 </script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, getAdditionalUserInfo, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDuvuM5uTaAY7tV3nazl7hZdCgC3GdxeC0',
@@ -153,6 +153,11 @@ const messages = {
 function showError(id, error) {
   $(id).textContent = messages[error.code] || `Something went wrong (${error.code || 'unknown error'}).`;
   $(id).style.display = 'block';
+}
+
+// A new account is noted here and reported by analytics.js on the next page (sign_up event).
+function noteSignup(method) {
+  try { localStorage.setItem('qbsense_signup', method); } catch (e) {}
 }
 
 function openApp(user) {
@@ -188,6 +193,7 @@ $('signupForm').addEventListener('submit', (event) => {
   event.preventDefault();
   run(event.submitter, 'signupError', async () => {
     const { user } = await createUserWithEmailAndPassword(auth, $('signupEmail').value.trim(), $('signupPassword').value);
+    noteSignup('email');
     const name = $('signupName').value.trim();
     // The account already exists at this point, so a failed name update must not block entry.
     if (name) await updateProfile(user, { displayName: name }).catch(() => {});
@@ -206,8 +212,9 @@ $('resetForm').addEventListener('submit', (event) => {
 
 $('googleSignin').addEventListener('click', () => {
   run($('googleSignin'), 'googleError', async () => {
-    const { user } = await signInWithPopup(auth, provider);
-    openApp(user);
+    const result = await signInWithPopup(auth, provider);
+    if (getAdditionalUserInfo(result)?.isNewUser) noteSignup('google');
+    openApp(result.user);
   });
 });
 </script>

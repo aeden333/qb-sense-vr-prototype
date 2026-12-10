@@ -73,6 +73,8 @@ var url=new URL(choice(selected).link);
 if(url.protocol!=='https:'||url.hostname!=='buy.stripe.com')throw new Error('bad link');
 url.searchParams.set('client_reference_id',account.uid);
 if(account.email)url.searchParams.set('prefilled_email',account.email);
+// Remembered for the purchase event that plan-gate.js sends once the payment is confirmed.
+try{var pick=choice(selected);localStorage.setItem('qbsense_checkout',JSON.stringify({plan:plan.value,name:selected.name,price:pick.price,period:pick.period,at:Date.now()}));}catch(e){}
 window.location.assign(url.href);
 }catch(error){status.textContent='The checkout link is invalid.';}
 });

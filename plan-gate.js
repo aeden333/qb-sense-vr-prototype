@@ -302,6 +302,27 @@ async function readPlan(force) {
   return { plan, user };
 }
 
+// Sends the Google Analytics purchase event (analytics.js) after a confirmed checkout. The price and
+// billing period come from what pricing-checkout.js remembered when the player clicked checkout; it
+// is used once and cleared, so a reload does not count the purchase twice.
+function trackPurchase(plan, user) {
+  let picked = null;
+  try {
+    picked = JSON.parse(localStorage.getItem('qbsense_checkout') || 'null');
+    localStorage.removeItem('qbsense_checkout');
+  } catch (error) {}
+  if (!picked || picked.plan !== plan || Date.now() - picked.at > 24 * 3600 * 1000) picked = null;
+  if (!window.qbTrack) return;
+  const value = picked ? Number(picked.price) : undefined;
+  window.qbTrack('purchase', {
+    transaction_id: `${user.uid}-${picked ? picked.at : Date.now()}`,
+    currency: 'USD',
+    value,
+    billing_period: picked ? picked.period : 'unknown',
+    items: [{ item_id: plan, item_name: NAMES[plan], price: value, quantity: 1 }],
+  });
+}
+
 async function start() {
   if (!PACKAGES_ON) {
     // Paused: lock nothing. The account is still reported, for the quote form and checkout.
@@ -329,6 +350,7 @@ async function start() {
       ({ plan, user } = await readPlan(true));
     }
     apply(plan, user);
+    if (plan !== 'none') trackPurchase(plan, user);
     banner(plan === 'none'
       ? 'Your payment is still being confirmed. Reload this page in a minute.'
       : `You're on ${NAMES[plan]}. Enjoy your training!`);

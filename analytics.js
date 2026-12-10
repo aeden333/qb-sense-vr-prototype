@@ -103,6 +103,23 @@
     window.gtag('event', name, Object.assign({send_to: id}, params));
   }
   event('page_view', {page_location: location.origin + location.pathname, page_title: document.title, page_referrer: document.referrer ? new URL(document.referrer).origin : ''});
+
+  // ---------------------------------------------------------------- Sign-ups and purchases
+  // The sign-up forms (login.html, index.html) note a new account in localStorage under
+  // "qbsense_signup" ("email" or "google"). It is sent here, on this page or the next one after the
+  // redirect, so the event is not lost when the sign-in page navigates away.
+  function sendPending() {
+    try {
+      var method = localStorage.getItem('qbsense_signup');
+      if (!method) return;
+      localStorage.removeItem('qbsense_signup');
+      event('sign_up', {method: method, transport_type: 'beacon'});
+    } catch (e) {}
+  }
+  window.qbSendPending = sendPending;
+  // Used by plan-gate.js for the purchase event once a payment is confirmed.
+  window.qbTrack = function (name, params) { event(name, params || {}); };
+  sendPending();
   document.addEventListener('click', function (e) {
     if (!(e.target instanceof Element)) return;
     var tab = e.target.closest('[data-page], [data-goto]');
@@ -120,7 +137,7 @@
     if (checkout && !checkout.disabled) {
       var select = document.getElementById('checkoutPlan');
       var plan = select ? select.value : '';
-      if (/^(starter|pro|team)$/.test(plan)) event('checkout_click', {plan_name: plan, checkout_environment: 'test', transport_type: 'beacon'});
+      if (/^(starter|pro|team)$/.test(plan)) event('checkout_click', {plan_name: plan, checkout_environment: 'live',transport_type: 'beacon'});
     }
   }, true);
 })();
