@@ -273,11 +273,13 @@ function homeGate(plan, uid) {
 }
 
 // Guest mode: a signed-out visitor who came from the landing page's "Play a drill now" button
-// (read-throw.html?guest=1, allowed by auth-guard.js) plays one Read & Throw series. After it, or on a
-// later guest visit, a card asks them to create a free account. Guest results stay in this browser.
+// (read-throw.html?guest=1, allowed by auth-guard.js) plays one 5-rep Read & Throw series. A card they can
+// close asks them to sign up after rep 3 and when they head back; after the series, or on a later guest
+// visit, a card they cannot close asks again. Guest results stay in this browser.
 const GUEST_DONE = 'qbsense_guest_done';
 const GUEST_REPS = 'qbsense_guest_reps';
-const GUEST_LIMIT = 10;
+const GUEST_STARTED = 'qbsense_guest_started';
+const GUEST_LIMIT = 5, GUEST_NUDGE_AT = 3;
 const isGuestPage = () => page === 'read-throw.html' && new URLSearchParams(location.search).has('guest');
 
 function guestCard(heading) {
@@ -299,6 +301,7 @@ function guestCard(heading) {
   const join = document.createElement('a');
   join.href = 'index.html';
   join.textContent = 'Create a free account';
+  join.addEventListener('click', () => track('guest_signup_click', { from: 'end' }));
   const back = document.createElement('a');
   back.href = 'landing.html';
   back.className = 'qb-ghost';
@@ -307,6 +310,45 @@ function guestCard(heading) {
   cover.append(card);
   document.body.append(cover);
   window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
+}
+
+// A card the guest can close, part-way through the series or when they head back: sign up, or keep playing.
+function nudgeCard(heading, from, leaveHref) {
+  css();
+  if (document.querySelector('.qb-lock')) return;
+  track('guest_prompt', { from });
+  const cover = document.createElement('div');
+  cover.className = 'qb-lock';
+  cover.setAttribute('role', 'dialog');
+  cover.setAttribute('aria-modal', 'true');
+  const card = document.createElement('div');
+  card.className = 'qb-lock-card';
+  const icon = document.createElement('div');
+  icon.className = 'qb-icon';
+  icon.textContent = '🏈';
+  const title = document.createElement('h2');
+  title.textContent = heading;
+  const text = document.createElement('p');
+  text.textContent = 'Save your progress with a free account and get 3 free sessions of any drill, 3D included. No card needed.';
+  const join = document.createElement('a');
+  join.href = 'index.html';
+  join.textContent = 'Create a free account';
+  join.addEventListener('click', () => track('guest_signup_click', { from }));
+  const stay = document.createElement('a');
+  stay.href = '#';
+  stay.className = 'qb-ghost';
+  stay.textContent = 'Keep playing';
+  stay.addEventListener('click', (event) => { event.preventDefault(); cover.remove(); });
+  card.append(icon, title, text, join, stay);
+  if (leaveHref) {
+    const leave = document.createElement('a');
+    leave.href = leaveHref;
+    leave.className = 'qb-ghost';
+    leave.textContent = 'Leave';
+    card.append(leave);
+  }
+  cover.append(card);
+  document.body.append(cover);
 }
 
 function track(name, params) {
@@ -343,16 +385,18 @@ function guestMode() {
   // At the top, so it does not cover the drill's buttons along the bottom.
   bar.style.top = '14px';
   bar.style.bottom = 'auto';
-  bar.textContent = 'Guest mode: one free 10-rep series. ';
+  bar.textContent = 'Guest mode: one free 5-rep series. ';
   const join = document.createElement('a');
   join.href = 'index.html';
   join.textContent = 'Create a free account';
+  join.addEventListener('click', () => track('guest_signup_click', { from: 'banner' }));
   bar.append(join);
   document.body.append(bar);
   // On a phone it covers the drill's instructions, so it goes away after a few seconds.
   setTimeout(() => bar.remove(), 8000);
-  track('guest_start', { drill_name: 'read-throw' });
-  // Start the guest in a 10-rep series, so the drill ends with a summary.
+  // Counted once per browser, so a reload is not a second start.
+  if (!stored(GUEST_STARTED)) { store(GUEST_STARTED, '1'); track('guest_start', { drill_name: 'read-throw' }); }
+  // Start the guest in a 5-rep series, so the drill ends with a summary.
   const seriesButton = document.getElementById('series');
   if (seriesButton) seriesButton.click();
   // Guests stay in that series: the controls that leave it (a random situation, picking the play or
@@ -369,7 +413,17 @@ function guestMode() {
     if (event.key && event.key.toLowerCase() === 'r') event.stopImmediatePropagation();
   }, true);
   const back = document.getElementById('back');
-  if (back) back.href = 'landing.html';
+  if (back) {
+    back.href = 'landing.html';
+    // Heading back before the series is done: one last, closable ask.
+    let asked = false;
+    back.addEventListener('click', (event) => {
+      if (asked || blocked) return;
+      asked = true;
+      event.preventDefault();
+      nudgeCard('Leaving already?', 'leave', 'landing.html');
+    });
+  }
   // Every rep a guest plays counts, in the series or not, and the count survives a reload, so leaving
   // the series (picking a play, a defense or a random situation) or reloading the page does not give
   // more reps. The card comes after the 10th rep's result.
@@ -399,7 +453,10 @@ function guestMode() {
     count.reps += 1;
     if (event.detail && event.detail.good) count.good += 1;
     store(GUEST_REPS, JSON.stringify(count));
+    track('guest_rep', { rep: count.reps, good: Boolean(event.detail && event.detail.good) });
     if (count.reps >= GUEST_LIMIT) end();
+    // Part-way through, after the rep's result has been seen: a closable ask.
+    else if (count.reps === GUEST_NUDGE_AT) setTimeout(() => { if (!blocked) nudgeCard(count.good ? `Nice: ${count.good} of ${count.reps} good reads` : `${count.reps} reps in`, 'mid'); }, 1500);
   });
 }
 
