@@ -198,6 +198,15 @@ blockquote { margin: 0; font: 500 clamp(1.35rem, 2.6vw, 1.75rem)/1.4 var(--body)
 .plan.featured { border-color: var(--route); background: var(--panel); }
 .plan .price { font: 800 3rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .plan .price small { font: 500 0.95rem/1 var(--body); color: var(--muted); }
+/* The limited first-month offer (api/offer.js). Hidden until the server says there are spots left. */
+.offer-bar[hidden], .offer-box[hidden], .plan .offer-price[hidden] { display: none; }
+.offer-bar { display: block; padding: 0.7rem 1rem; background: #FACC15; color: #0A1628; text-align: center; text-decoration: none; font-weight: 700; font-size: 0.95rem; line-height: 1.35; }
+.offer-bar u { text-underline-offset: 3px; white-space: nowrap; }
+.offer-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 1.5rem; margin-top: 1.75rem; padding: 1.1rem 1.4rem; border-radius: 10px; background: #FACC15; color: #0A1628; }
+.offer-box b { display: block; font-size: 1.25rem; line-height: 1.25; }
+.offer-box p { margin: 0.2rem 0 0; color: #0A1628; max-width: 60ch; }
+.offer-box a { flex: none; padding: 0.75rem 1.2rem; border-radius: 8px; background: #0A1628; color: #fff; font-weight: 700; text-decoration: none; }
+.plan .offer-price { align-self: flex-start; margin: 0; padding: 0.35rem 0.65rem; border-radius: 6px; background: #FACC15; color: #0A1628; font-weight: 800; font-size: 0.95rem; }
 .plan ul { margin: 0; padding-left: 1.1rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.4rem; }
 .plan .fine { font: 500 0.8rem/1.4 var(--mono); color: var(--muted); letter-spacing: 0.02em; }
 .tag { align-self: flex-start; font: 700 0.7rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--field); background: var(--route); padding: 0.35rem 0.55rem; border-radius: 3px; }
@@ -267,6 +276,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
 </head>
 <body>
 
+<a class="offer-bar" href="#plans" data-offer hidden></a>
 <header class="wrap top">
   <a class="brand" href="landing.html" aria-label="QB Sense VR home"><img class="brand-mark" src="/images/logo-mark.png" alt="" width="86" height="36"><span class="brand-word" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
   <nav aria-label="Sections">
@@ -490,10 +500,12 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
         <h2>Less than one private lesson a month.</h2>
         <p class="lede">Every new account starts with 3 free sessions of any drill, 2D or 3D. Not for you? New subscribers can get a full refund within 14 days of their first payment.</p>
       </div>
+      <div class="offer-box" data-offer-box hidden><div><b></b><p></p></div><a href="index.html#pricing">Get the offer</a></div>
       <div class="plans">
         <article class="plan">
           <h3>Rookie</h3>
           <p class="price">$20 <small>/ month</small></p>
+          <p class="offer-price" data-month="20" hidden></p>
           <ul>
             <li>All 2D drills, including the 2D views of Red-Zone, Two-Minute Drill and Game Situations</li>
             <li>Upload your team’s playbook or draw your own plays</li>
@@ -505,6 +517,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
           <span class="tag">Most popular</span>
           <h3>Varsity</h3>
           <p class="price">$30 <small>/ month</small></p>
+          <p class="offer-price" data-month="30" hidden></p>
           <ul>
             <li>Everything in Rookie</li>
             <li>3D drills: Read &amp; Throw, 3D Pocket Pressure, and the 3D views of Red-Zone, Two-Minute Drill and Game Situations</li>
@@ -626,6 +639,25 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
     playQuietly();
   });
 })();
+</script>
+<script>
+// The limited first-month offer: shown only while Stripe says there are spots left.
+fetch("/api/offer", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+  var o = data && data.offer;
+  if (!o || !(o.left > 0) || !(o.percent > 0)) return;
+  var spots = o.left + (o.left === 1 ? " spot" : " spots") + " left";
+  var bar = document.querySelector("[data-offer]"), box = document.querySelector("[data-offer-box]");
+  bar.textContent = o.percent + "% off your first month, for " + o.limit + " buyers only. " + spots + ". ";
+  bar.appendChild(document.createElement("u")).textContent = "See plans";
+  bar.hidden = false;
+  box.querySelector("b").textContent = o.percent + "% off your first month: " + spots;
+  box.querySelector("p").textContent = "For " + o.limit + " buyers only, on monthly Rookie or Varsity. Added for you at checkout. Then the normal monthly price until you cancel.";
+  box.hidden = false;
+  document.querySelectorAll(".offer-price").forEach(function (el) {
+    el.textContent = "$" + Number(el.dataset.month) * (100 - o.percent) / 100 + " for your first month";
+    el.hidden = false;
+  });
+}).catch(function () {});
 </script>
 <script type="module" src="referral.js"></script>
 </body>
