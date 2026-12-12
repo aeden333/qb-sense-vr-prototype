@@ -121,6 +121,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="QB Sense">
 <script src="fullscreen.js"></script>
+<script src="mouse-speed.js"></script>
 </head>
 <body>
 <div id="info" class="panel">
@@ -129,6 +130,7 @@
   <div class="tip-touch">Drag to look around. After the snap, hold <b>Bullet</b> or <b>Lob</b> to set the power, then let go to throw. <span class="rotate-tip">Turn your phone sideways for a wider view.</span> <button id="settingsToggle" type="button" style="padding:2px 8px;margin-top:4px">Settings</button></div>
   <div class="setting">Your height: <input id="height" type="range" min="160" max="205" value="185"> <span id="heightText">185 cm</span></div>
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
+  <div class="setting" data-mouse-speed style="display:none"></div>
   <div id="answer" hidden></div>
 </div>
 <div id="bar" class="panel">
@@ -875,8 +877,9 @@ function aimAt(clientX, clientY) {
   const rect = renderer.domElement.getBoundingClientRect();
   const u = THREE.MathUtils.clamp((clientX - rect.left) / rect.width, 0, 1);
   const v = THREE.MathUtils.clamp((clientY - rect.top) / rect.height, 0, 1);
-  yaw = (0.5 - u) * 2 * AIM_YAW;
-  pitch = THREE.MathUtils.clamp(-0.08 + (0.5 - v) * (v < 0.5 ? AIM_UP : AIM_DOWN) * 2, -0.6, 0.35);
+  const speed = window.qbMouseSpeed ? qbMouseSpeed() : 1;
+  yaw = THREE.MathUtils.clamp((0.5 - u) * 2 * AIM_YAW * speed, -1.7, 1.7);
+  pitch = THREE.MathUtils.clamp(-0.08 + (0.5 - v) * (v < 0.5 ? AIM_UP : AIM_DOWN) * 2 * speed, -0.6, 0.35);
   refresh();
 }
 let drag = null;

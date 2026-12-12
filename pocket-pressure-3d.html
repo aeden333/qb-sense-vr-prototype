@@ -80,6 +80,7 @@ body.result-on .pocket-joystick{display:none}
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="QB Sense">
 <script src="fullscreen.js"></script>
+<script src="mouse-speed.js"></script>
 </head>
 <body>
 <div id="game">
@@ -109,6 +110,7 @@ body.result-on .pocket-joystick{display:none}
 <div class="touch-only">You are the quarterback in the shotgun, and the rush is coming. Move with the joystick (drag the field to look) and stay alive until the ball comes out (the clock at the top). Edge rush: <b>step up</b>. Pressure up the middle: <b>slide</b> away from it.</div>
 </div>
 <div class="setting setup"><label for="level">Difficulty</label> <input type="range" id="level" min="1" max="10" value="3"> <b>Level <span id="levelVal">3</span>/10</b></div>
+<div class="setting setup" data-mouse-speed style="display:none"></div>
 <label class="setting setup" id="qualityLabel"><input type="checkbox" id="shadows"> Shadows (turn off for lighter rendering)</label>
 </div>
 <div id="bar" class="panel">
@@ -203,7 +205,7 @@ shadowSetting.addEventListener('change',()=>{renderer.shadowMap.enabled=shadowSe
 // Looking. Only the field itself turns the view: the Throw button and the joystick sit on top of it,
 // so reaching for them never swings your eyes away. A replay follows where you looked in the rep.
 const lookable=()=>view==='qb'&&!replay;
-function aimAt(cx,cy){if(!lookable())return;const r=canvas.getBoundingClientRect();const u=Math.min(1,Math.max(0,(cx-r.left)/r.width)),v=Math.min(1,Math.max(0,(cy-r.top)/r.height));yaw=(.5-u)*2*AIM_YAW;pitch=Math.max(-.6,Math.min(.35,-.08+(.5-v)*(v<.5?AIM_UP:AIM_DOWN)*2));}
+function aimAt(cx,cy){if(!lookable())return;const r=canvas.getBoundingClientRect();const u=Math.min(1,Math.max(0,(cx-r.left)/r.width)),v=Math.min(1,Math.max(0,(cy-r.top)/r.height));const s=window.qbMouseSpeed?qbMouseSpeed():1;yaw=Math.max(-1.7,Math.min(1.7,(.5-u)*2*AIM_YAW*s));pitch=Math.max(-.6,Math.min(.35,-.08+(.5-v)*(v<.5?AIM_UP:AIM_DOWN)*2*s));}
 let drag=null;
 canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){aimAt(e.clientX,e.clientY);return;}
 if(drag&&drag.id===e.pointerId&&lookable()){yaw=Math.max(-1.7,Math.min(1.7,yaw+(e.clientX-drag.x)*.006));pitch=Math.max(-.6,Math.min(.35,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;}});
