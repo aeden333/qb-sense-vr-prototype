@@ -90,6 +90,9 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-plan-banner{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147482000;max-width:92vw;padding:10px 16px;border-radius:999px;background:#0A1628;color:#fff;font:700 13px system-ui,Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .qb-plan-banner a{color:#FACC15;margin-left:6px}
 .qb-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#0A1628;color:#FACC15;font-size:11px;font-weight:800;letter-spacing:.03em;vertical-align:middle}
+.qb-offer-strip{display:block;box-sizing:border-box;width:100%;margin:0 0 14px;padding:12px 16px;border:0;border-radius:12px;background:#FACC15;color:#0A1628;font:700 15px/1.4 system-ui,Arial,sans-serif;text-align:center;cursor:pointer}
+.qb-offer-strip u{white-space:nowrap;text-underline-offset:3px}
+.qb-lock-card p.qb-offer{padding:10px 12px;border-radius:8px;background:#FACC15;color:#0A1628;font-weight:700}
 .price-card .qb-current{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#14532D;color:#fff;font-size:12px;font-weight:800}`;
   document.head.appendChild(style);
 }
@@ -127,6 +130,59 @@ function openPricing() {
   else location.href = 'index.html#pricing';
 }
 
+// The limited first-month offer (api/offer.js), for players with no package: null when there is none, it
+// is used up, or the server cannot say. Asked once per page.
+const MONTHLY = { starter: 20, pro: 30 };
+let offerAsked = null;
+function getOffer() {
+  if (!PACKAGES_ON) return Promise.resolve(null);
+  offerAsked = offerAsked || fetch('/api/offer', { cache: 'no-store' })
+    .then((result) => (result.ok ? result.json() : null))
+    .then((data) => (data && data.offer && data.offer.left > 0 && data.offer.percent > 0 ? data.offer : null))
+    .catch(() => null);
+  return offerAsked;
+}
+const spotsLeft = (offer) => `${offer.left} ${offer.left === 1 ? 'spot' : 'spots'} left`;
+
+// A strip at the top of the Home tab, and a line in the Drills tab's note once the free sample is used up.
+let homePlan = null;
+async function homeOffer(plan) {
+  homePlan = plan;
+  const offer = plan === 'none' ? await getOffer() : null;
+  const old = document.getElementById('qbOfferStrip');
+  if (old) old.remove();
+  // The package may have loaded while the server was answering.
+  if (!offer || homePlan !== 'none') return;
+  const home = document.getElementById('home');
+  if (home) {
+    const strip = document.createElement('button');
+    strip.type = 'button';
+    strip.id = 'qbOfferStrip';
+    strip.className = 'qb-offer-strip';
+    strip.textContent = `${offer.percent}% off your first month, for ${offer.limit} buyers only. ${spotsLeft(offer)}. `;
+    const more = document.createElement('u');
+    more.textContent = 'See packages';
+    strip.append(more);
+    strip.addEventListener('click', openPricing);
+    home.prepend(strip);
+  }
+  const note = document.getElementById('qbSampleNote');
+  if (note && note.dataset.used && !note.dataset.offer) {
+    note.dataset.offer = '1';
+    note.append(` ${offer.percent}% off your first month on monthly Rookie or Varsity: ${spotsLeft(offer)}.`);
+  }
+}
+
+// On the card that covers a drill once the free sessions are used up.
+async function lockOffer(card, need) {
+  const offer = await getOffer();
+  if (!offer || !MONTHLY[need]) return;
+  const line = document.createElement('p');
+  line.className = 'qb-offer';
+  line.textContent = `${offer.percent}% off your first month: ${NAMES[need]} is $${MONTHLY[need] * (100 - offer.percent) / 100}, then $${MONTHLY[need]}/month. Only ${spotsLeft(offer)}.`;
+  card.querySelector('a').before(line);
+}
+
 function lockPage(feature, need, plan) {
   css();
   if (document.querySelector('.qb-lock')) return;
@@ -134,7 +190,9 @@ function lockPage(feature, need, plan) {
   cover.className = 'qb-lock';
   cover.setAttribute('role', 'dialog');
   cover.setAttribute('aria-modal', 'true');
-  cover.append(lockCard(feature, need, plan, false));
+  const card = lockCard(feature, need, plan, false);
+  cover.append(card);
+  if (plan === 'none') lockOffer(card, need);
   document.body.append(cover);
   // Stop the drill underneath from taking keys.
   window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
@@ -255,9 +313,11 @@ function homeGate(plan, uid) {
     note.textContent = left
       ? `Free sample: ${left} of ${FREE_SESSIONS} free sessions left. Try any drill, 2D or 3D. Choose a package on the Pricing page to keep training.`
       : 'Your free sample is used up. Choose a package on the Pricing page to keep training.';
+    if (!left) note.dataset.used = '1';
     drills.prepend(note);
     // Free-trial players see the drills in the same order as paying players (the order in index.html).
   }
+  homeOffer(plan);
   // Pricing: show the current package.
   document.querySelectorAll('.price-card').forEach((card) => {
     const old = card.querySelector('.qb-current');
