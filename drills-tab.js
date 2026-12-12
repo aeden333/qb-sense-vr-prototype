@@ -32,7 +32,10 @@ function render(){
   var open=info.filter(function(x){return !x.card.querySelector('.qb-badge')});
   if(!open.length)open=info;
   var fresh=open.filter(function(x){return !x.n}),pick,why;
-  if(fresh.length){pick=fresh[0];why=total?'You have not tried this one yet':'Suggested first drill'}
+  if(fresh.length){
+    // A new player starts with Read & Throw, the drill guests have already played.
+    pick=(!total&&fresh.filter(function(x){return x.card.getAttribute('data-key')==='qbsense_readthrow_results'})[0])||fresh[0];why=total?'You have not tried this one yet':'Suggested first drill';
+  }
   else{pick=open.slice().sort(function(a,b){return a.avg-b.avg})[0];why='Your lowest recent score: '+pick.avg+'%'}
   var next=document.getElementById('drillNext'),link=pick&&pick.card.querySelector('a[href]'),name=pick&&pick.card.querySelector('.dr-name b');
   if(next&&link&&name){

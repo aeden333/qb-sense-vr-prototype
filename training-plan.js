@@ -25,15 +25,14 @@ function weakest(){
   return cats[0];
 }
 // Today's plan: Read & Throw, then Game Situations and the Two-Minute Drill in their 3D quarterback
-// view (?view=3d), the closest thing to the real field. Free-trial players (no package, set by
-// plan-gate.js) get the Two-Minute Drill first, then Game Situations, then Read & Throw.
+// view (?view=3d), the closest thing to the real field. Read & Throw is first for everyone: it is the drill
+// guests have already played, and it starts right away.
 // The focus line comes from the latest results.
-function trial(){return document.documentElement.dataset.plan==='none'}
 function plan(){
   var rt={n:'Read & Throw',u:'read-throw.html',why:'Read the coverage from the quarterback’s eyes, then throw to the first open receiver.'};
   var gs={n:'Game Situations (3D)',u:'game-scenarios.html?view=3d',why:'Real football moments in 3D: down, distance, the clock and the read.'};
   var tm={n:'Two-Minute Drill (3D)',u:'twominute-sim.html?view=3d',why:'Drive the field against the clock in 3D: manage timeouts, spikes and the sideline.'};
-  return {focus:weakest(),drills:trial()?[tm,gs,rt]:[rt,gs,tm]};
+  return {focus:weakest(),drills:[rt,gs,tm]};
 }
 // Every session of this player, newest first, with the drill's name (as on the Results tab).
 function sessions(){
@@ -99,7 +98,7 @@ function render(){
   renderPanel(all,p);
   var card=el('div','rs-card hm-plan');card.id='dailyPlan';
   card.appendChild(el('h3',null,'Today’s training plan'));
-  card.appendChild(el('p','rs-sub',(trial()?'The Two-Minute Drill, Game Situations and Read & Throw':'Read & Throw, Game Situations and the Two-Minute Drill')+', in 3D from the quarterback\u2019s eyes. Start at the top and work down.'));
+  card.appendChild(el('p','rs-sub','Read & Throw, Game Situations and the Two-Minute Drill, in 3D from the quarterback\u2019s eyes. Start at the top and work down.'));
   var focus=el('div','hm-focus');focus.appendChild(el('b',null,'Focus'));focus.appendChild(el('span',null,p.focus.tip));card.appendChild(focus);
   var grid=el('div','hm-drills');
   p.drills.forEach(function(d,i){
@@ -116,7 +115,7 @@ function render(){
 }
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-page="home"]'))setTimeout(render,0)});
 window.addEventListener('storage',render);
-// plan-gate.js reports the player's package after sign-in; free-trial players get their own order.
+// plan-gate.js reports the account after sign-in.
 window.addEventListener('qbplan',render);
 render();
 })();

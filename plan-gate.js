@@ -249,6 +249,11 @@ function drillLock(plan, uid, need) {
     if (used < FREE_SESSIONS) {
       localStorage.setItem(sampleKey(uid), String(used + 1));
       banner(`Free sample: ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS} sessions left. `, 'Choose a package');
+      // At the top and for a few seconds only, as for guests: on a phone it covered the Snap button.
+      const bar = document.querySelector('.qb-plan-banner');
+      bar.style.top = '14px';
+      bar.style.bottom = 'auto';
+      setTimeout(() => bar.remove(), 8000);
       return;
     }
   }
