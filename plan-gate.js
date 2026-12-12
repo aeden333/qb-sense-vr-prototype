@@ -116,6 +116,8 @@ function lockCard(feature, need, plan, inSection) {
   upgrade.href = 'index.html#pricing';
   upgrade.textContent = 'See packages';
   upgrade.target = '_top'; // the whole page, also when this card is inside a drill's 3D frame
+  // Analytics: "See packages" on a locked drill, or on a locked part of the home page.
+  upgrade.addEventListener('click', () => trackClick(inSection ? 'packages_click_section' : 'packages_click_lock', { needs_plan: need, current_plan: plan }));
   if (inSection) upgrade.addEventListener('click', (event) => { event.preventDefault(); openPricing(); });
   card.append(icon, title, text, upgrade);
   if (!inSection) {
@@ -168,7 +170,7 @@ async function homeOffer(plan) {
     const more = document.createElement('u');
     more.textContent = 'See packages';
     strip.append(more);
-    strip.addEventListener('click', openPricing);
+    strip.addEventListener('click', () => { trackClick('packages_click_home'); openPricing(); });
     home.prepend(strip);
   }
   const note = document.getElementById('qbSampleNote');
@@ -199,6 +201,7 @@ function lockPage(feature, need, plan) {
   cover.append(card);
   if (plan === 'none') lockOffer(card, need);
   document.body.append(cover);
+  track('lock_view', { needs_plan: need, current_plan: plan });
   // Stop the drill underneath from taking keys.
   window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
 }
@@ -215,6 +218,7 @@ function banner(text, link) {
     a.href = 'index.html#pricing';
     a.target = '_top';
     a.textContent = link;
+    a.addEventListener('click', () => trackClick('packages_click_bubble'));
     bar.append(a);
   }
   document.body.append(bar);
@@ -428,6 +432,8 @@ function nudgeCard(heading, from, leaveHref) {
 function track(name, params) {
   if (window.qbTrack) window.qbTrack(name, params);
 }
+// For a click that opens another page: "beacon" lets the event go out while this page closes.
+function trackClick(name, params) { track(name, { ...params, transport_type: 'beacon' }); }
 
 function guestMode() {
   window.qbAccount = { uid: null, email: '', plan: 'none', guest: true };
@@ -574,6 +580,12 @@ function trackPurchase(plan, user) {
   });
 }
 
+// A player who lands on the Pricing tab from a link (index.html#pricing) did not click the tab, which is
+// what analytics.js counts, so that view is sent here.
+function trackPricingArrival(user, fromCheckout) {
+  if (isHome && user && !fromCheckout && location.hash === '#pricing') track('tab_view', { tab_name: 'pricing' });
+}
+
 async function start() {
   if (!PACKAGES_ON) {
     // Paused: lock nothing. The account is still reported, for the quote form and checkout.
@@ -586,6 +598,7 @@ async function start() {
   }
   if (testPlan && testPlan in LEVEL) {
     apply(testPlan, { uid: 'local-test', email: 'test@localhost' });
+    trackPricingArrival(true, false);
     return;
   }
   // Coming back from checkout: the payment is confirmed by Stripe a few seconds later, so check
@@ -594,6 +607,7 @@ async function start() {
   const fromCheckout = params.get('checkout') === 'success';
   let { plan, user } = await readPlan(fromCheckout);
   apply(plan, user);
+  trackPricingArrival(user, fromCheckout);
   if (fromCheckout && user) {
     banner('Confirming your payment…');
     for (let i = 0; i < 10 && plan === 'none'; i++) {
