@@ -220,8 +220,9 @@ function banner(text, link) {
   document.body.append(bar);
 }
 
-// Free-sample sessions used by this account on this device.
-const sampleKey = (uid) => `qbsense_free_sessions_${uid || 'guest'}`;
+// Free-sample sessions used by this account on this device. "_v2": until 2026-12-13 a 3D drill counted twice,
+// so everyone started again with the full sample; the old count (qbsense_free_sessions_<uid>) is ignored.
+const sampleKey = (uid) => `qbsense_free_sessions_v2_${uid || 'guest'}`;
 const sampleUsed = (uid) => Number(localStorage.getItem(sampleKey(uid)) || 0);
 
 function drillPageGate(plan, uid) {
