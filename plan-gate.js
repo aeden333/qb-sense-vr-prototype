@@ -57,6 +57,9 @@ const DRILL_NEEDS = { 'read-throw.html': 'pro', 'pocket-pressure-3d.html': 'pro'
 
 const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
 const isHome = page === 'index.html' || page === '';
+// The 3D view inside Red-Zone, Two-Minute and Game Situations is read-throw.html?drive=1 in a frame on the
+// drill's page. That page has already counted the free session, or shown the lock, for the whole drill.
+const EMBEDDED_3D = window.self !== window.top && page === 'read-throw.html' && new URLSearchParams(location.search).has('drive');
 
 const app = getApps().length ? getApp() : initializeApp({
   apiKey: 'AIzaSyDuvuM5uTaAY7tV3nazl7hZdCgC3GdxeC0',
@@ -112,12 +115,14 @@ function lockCard(feature, need, plan, inSection) {
   const upgrade = document.createElement('a');
   upgrade.href = 'index.html#pricing';
   upgrade.textContent = 'See packages';
+  upgrade.target = '_top'; // the whole page, also when this card is inside a drill's 3D frame
   if (inSection) upgrade.addEventListener('click', (event) => { event.preventDefault(); openPricing(); });
   card.append(icon, title, text, upgrade);
   if (!inSection) {
     const back = document.createElement('a');
     back.href = 'index.html#drills';
     back.className = 'qb-ghost';
+    back.target = '_top';
     back.textContent = 'Back to drills';
     card.append(back);
   }
@@ -208,6 +213,7 @@ function banner(text, link) {
   if (link) {
     const a = document.createElement('a');
     a.href = 'index.html#pricing';
+    a.target = '_top';
     a.textContent = link;
     bar.append(a);
   }
@@ -235,6 +241,8 @@ function drillLock(plan, uid, need) {
     if (VIEW_3D_PAGES.has(page)) limit3dView(plan);
     return;
   }
+  // One drill is one free session: the drill's own page counts it, not the 3D view inside it.
+  if (plan === 'none' && EMBEDDED_3D) return;
   if (plan === 'none' && SAMPLE_PAGES.has(page)) {
     // Each visit to a drill (2D or 3D) uses one free session.
     const used = sampleUsed(uid);
