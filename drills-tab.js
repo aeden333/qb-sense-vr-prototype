@@ -33,8 +33,10 @@ function render(){
   if(!open.length)open=info;
   var fresh=open.filter(function(x){return !x.n}),pick,why;
   if(fresh.length){
-    // A new player starts with Read & Throw, the drill guests have already played.
-    pick=(!total&&fresh.filter(function(x){return x.card.getAttribute('data-key')==='qbsense_readthrow_results'})[0])||fresh[0];why=total?'You have not tried this one yet':'Suggested first drill';
+    // A new player starts with Read & Throw, or with something else if they just finished it as a guest.
+    var guestDone=localStorage.getItem('qbsense_guest_done'),other=fresh.filter(function(x){return x.card.getAttribute('data-key')!=='qbsense_readthrow_results'});
+    if(guestDone&&other.length)fresh=other;
+    pick=(!total&&!guestDone&&fresh.filter(function(x){return x.card.getAttribute('data-key')==='qbsense_readthrow_results'})[0])||fresh[0];why=total?'You have not tried this one yet':'Suggested first drill';
   }
   else{pick=open.slice().sort(function(a,b){return a.avg-b.avg})[0];why='Your lowest recent score: '+pick.avg+'%'}
   var next=document.getElementById('drillNext'),link=pick&&pick.card.querySelector('a[href]'),name=pick&&pick.card.querySelector('.dr-name b');

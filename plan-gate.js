@@ -237,6 +237,16 @@ const firstKey = (uid) => `qbsense_first_trial_${uid || 'guest'}`; // reps playe
 const startsWithFirst = (uid) => !sampleUsed(uid) && localStorage.getItem(`qbsense_free_sessions_${uid || 'guest'}`) === null;
 const inFirst = (uid) => { const reps = localStorage.getItem(firstKey(uid)); return reps !== null && Number(reps) < FIRST_REPS; };
 
+// A player who finished the 5 guest reps in this browser before signing up has already played the first
+// free drill: it counts as done, so they go straight to 2 drills of their choice.
+function countGuestSeries(uid) {
+  try {
+    if (!localStorage.getItem(GUEST_DONE) || !(startsWithFirst(uid) || inFirst(uid))) return;
+    if (!sampleUsed(uid)) localStorage.setItem(sampleKey(uid), '1');
+    localStorage.setItem(firstKey(uid), String(FIRST_REPS));
+  } catch (error) {}
+}
+
 // A card over the page with a main button and a quiet one; each is [text, href, analytics event].
 function trialCard(icon, heading, message, main, quiet) {
   css();
@@ -482,7 +492,7 @@ function guestCard(heading) {
   const title = document.createElement('h2');
   title.textContent = heading;
   const text = document.createElement('p');
-  text.textContent = 'Create a free account to save your results and get 3 free drills, 3D included. No card needed.';
+  text.textContent = `Create a free account to save your results and play ${FREE_SESSIONS - 1} more free drills of your choice, 3D included. No card needed.`;
   const join = document.createElement('a');
   join.href = 'index.html';
   join.textContent = 'Create a free account';
@@ -651,6 +661,7 @@ function apply(plan, user) {
   if (!user && isGuestPage()) { guestMode(); return; }
   window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan, admin: ADMIN_UIDS.has(user.uid) } : { uid: null, email: '', plan };
   document.documentElement.dataset.plan = plan;
+  if (plan === 'none' && user) countGuestSeries(user.uid);
   if (isHome) homeGate(plan, user && user.uid);
   else drillPageGate(plan, user && user.uid);
   window.dispatchEvent(new CustomEvent('qbplan', { detail: window.qbAccount }));

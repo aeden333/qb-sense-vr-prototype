@@ -25,14 +25,16 @@ function weakest(){
   return cats[0];
 }
 // Today's plan: Read & Throw, then Game Situations and the Two-Minute Drill in their 3D quarterback
-// view (?view=3d), the closest thing to the real field. Read & Throw is first for everyone: it is the drill
-// guests have already played, and it starts right away.
+// view (?view=3d), the closest thing to the real field. Read & Throw is first: it is a new player's
+// first free drill, and it starts right away.
 // The focus line comes from the latest results.
 function plan(){
   var rt={n:'Read & Throw',u:'read-throw.html',why:'Read the coverage from the quarterback’s eyes, then throw to the first open receiver.'};
   var gs={n:'Game Situations (3D)',u:'game-scenarios.html?view=3d',why:'Real football moments in 3D: down, distance, the clock and the read.'};
   var tm={n:'Two-Minute Drill (3D)',u:'twominute-sim.html?view=3d',why:'Drive the field against the clock in 3D: manage timeouts, spikes and the sideline.'};
-  return {focus:weakest(),drills:[rt,gs,tm]};
+  // Someone who just finished the guest series (plan-gate.js) has played Read & Throw: something new first.
+  var fresh=localStorage.getItem('qbsense_guest_done')&&!sessions().length;
+  return {focus:weakest(),drills:fresh?[gs,tm,rt]:[rt,gs,tm]};
 }
 // Every session of this player, newest first, with the drill's name (as on the Results tab).
 function sessions(){
@@ -77,7 +79,7 @@ function renderPanel(all,p){
     a.href=PAGES[last.drill]||'#';a.textContent='Play again →';
   }else{
     var first=p.drills[0];
-    info.appendChild(el('span',null,'Your first rep'));info.appendChild(el('b',null,first.n));
+    info.appendChild(el('span',null,first.u==='read-throw.html'?'Your first rep':'Your next drill'));info.appendChild(el('b',null,first.n));
     a.href=first.u;a.textContent='Start →';
   }
   box.appendChild(info);box.appendChild(a);panel.appendChild(box);
