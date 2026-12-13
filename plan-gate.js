@@ -87,6 +87,11 @@ function css() {
 .qb-lock-card .qb-icon{font-size:34px}
 .qb-lock-card a{display:inline-block;margin:4px;padding:11px 16px;border-radius:7px;font-weight:800;text-decoration:none;background:#14532D;color:#fff}
 .qb-lock-card a.qb-ghost{background:#fff;color:#0A1628;border:1px solid #CBD5E1}
+.qb-parent{display:block;box-sizing:border-box;width:100%;max-width:300px;margin:10px auto 4px;padding:11px 14px;border-radius:8px;border:2px solid #0E7490;background:#E0F5FB;color:#0A3A4A;font:800 15px/1.3 system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}
+.qb-lock-card p.qb-parent-note{margin:4px 0 10px;font-size:13px}
+.qb-parent-box{margin:0 0 18px;padding:16px;border-radius:12px;background:#fff;border:1px solid #CBD5E1;color:#0A1628;text-align:center}
+.qb-parent-box p{margin:0;color:#334155}.qb-parent-box p:first-child{font-weight:800;color:#0A1628}
+.qb-parent-link{display:block;box-sizing:border-box;width:100%;margin:6px 0;padding:9px;border:1px solid #CBD5E1;border-radius:7px;font:14px system-ui,Arial,sans-serif;color:#0A1628;background:#F8FAFC}
 section.qb-locked>:not(.qb-lock-card){display:none!important}
 section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-plan-note{margin:0 0 14px;padding:12px 14px;border-radius:8px;background:#ECFDF5;border:1px solid #86EFAC;color:#14532D;font-weight:700}
@@ -130,6 +135,7 @@ function lockCard(feature, need, plan, inSection) {
   if (inSection) upgrade.addEventListener('click', (event) => { event.preventDefault(); openPricing(); });
   card.append(icon, title, text, upgrade);
   if (!inSection) {
+    if (plan === 'none') card.append(...parentButton('lock'));
     const back = document.createElement('a');
     back.href = 'index.html#drills';
     back.className = 'qb-ghost';
@@ -138,6 +144,69 @@ function lockCard(feature, need, plan, inSection) {
     card.append(back);
   }
   return card;
+}
+
+// "Show my parent": only an adult may buy (terms.html), so a player under 18 can send a parent a link to
+// parents.html. The link carries the player's account id after the "#", which puts the package a parent buys
+// on the right account. The phone's own share menu picks the person; QB Sense never sees who it is.
+const ASKED_PARENT = 'qbsense_asked_parent'; // when a link was last shared (see readPlan)
+function parentButton(from) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'qb-parent';
+  button.textContent = '👋 Show my parent';
+  const note = document.createElement('p');
+  note.className = 'qb-parent-note';
+  note.setAttribute('role', 'status');
+  note.textContent = 'Under 18? Only an adult can buy. Send them a link.';
+  button.addEventListener('click', async () => {
+    const uid = window.qbAccount && window.qbAccount.uid;
+    if (!uid) { note.textContent = 'Sign in first, then send the link.'; return; }
+    const url = `${location.origin}/parents.html#p=${encodeURIComponent(uid)}`;
+    const text = 'Can you look at this? It’s the quarterback training I’ve been using. This page is for parents:';
+    track('parent_button', { from });
+    try { localStorage.setItem(ASKED_PARENT, String(Date.now())); } catch (error) {}
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'QB Sense: for parents', text, url });
+        note.textContent = 'Sent! Once they’ve paid, open QB Sense again.';
+        track('parent_link_sent', { from, how: 'share' });
+        return;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return; // closed the share menu
+      }
+    }
+    // No share menu (most computers): copy the message, and show the link in case copying is blocked.
+    let copied = false;
+    try { await navigator.clipboard.writeText(`${text} ${url}`); copied = true; } catch (error) {}
+    note.textContent = copied ? 'Copied! Paste it in a message to your parent.' : 'Copy this link and send it to your parent:';
+    if (!note.parentNode.querySelector('.qb-parent-link')) {
+      const link = document.createElement('input');
+      link.className = 'qb-parent-link';
+      link.readOnly = true;
+      link.value = url;
+      link.setAttribute('aria-label', 'Link for your parent');
+      link.addEventListener('focus', () => link.select());
+      note.after(link);
+    }
+    track('parent_link_sent', { from, how: copied ? 'copy' : 'shown' });
+  });
+  return [button, note];
+}
+// The same button on the Pricing tab, for signed-in players with no package.
+function pricingParent(show) {
+  const old = document.getElementById('qbParentBox');
+  if (!show) { if (old) old.remove(); return; }
+  const grid = document.querySelector('#pricing .pricing-grid');
+  if (old || !grid) return;
+  css();
+  const box = document.createElement('div');
+  box.id = 'qbParentBox';
+  box.className = 'qb-parent-box';
+  const title = document.createElement('p');
+  title.textContent = 'Is a parent paying?';
+  box.append(title, ...parentButton('pricing'));
+  grid.before(box);
 }
 
 function openPricing() {
@@ -461,6 +530,7 @@ function homeGate(plan, uid) {
     // Free-trial players see the drills in the same order as paying players (the order in index.html).
   }
   homeOffer(plan);
+  pricingParent(plan === 'none' && Boolean(uid));
   // Pricing: show the current package.
   document.querySelectorAll('.price-card').forEach((card) => {
     const old = card.querySelector('.qb-current');
@@ -680,7 +750,12 @@ async function readPlan(force) {
   const user = auth.currentUser;
   if (!user) return { plan: 'none', user: null };
   if (ADMIN_UIDS.has(user.uid)) return { plan: 'team', user };
-  const token = await getIdTokenResult(user, force);
+  let token = await getIdTokenResult(user, force);
+  // A package a parent bought on their own phone is only in a new token, and the one kept here can be up to
+  // an hour old: for 14 days after the player shared the link, ask for a new one.
+  if (!force && !LEVEL[token.claims.plan] && Date.now() - Number(localStorage.getItem(ASKED_PARENT) || 0) < 14 * 24 * 3600 * 1000) {
+    token = await getIdTokenResult(user, true).catch(() => token);
+  }
   const plan = LEVEL[token.claims.plan] ? token.claims.plan : 'none';
   return { plan, user };
 }
@@ -732,6 +807,8 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const fromCheckout = params.get('checkout') === 'success';
   let { plan, user } = await readPlan(fromCheckout);
+  // A parent who paid from parents.html has no account: their thank-you is on that page.
+  if (fromCheckout && !user && localStorage.getItem('qbsense_parent_checkout')) { location.replace('parents.html?paid=1'); return; }
   apply(plan, user);
   trackPricingArrival(user, fromCheckout);
   if (fromCheckout && user) {

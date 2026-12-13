@@ -9,6 +9,7 @@ var PAYMENTS_ON=true;
 var PAUSED_TEXT='Checkout is paused for now. Every drill and feature is free to use while packages are paused.';
 // Shown to admin accounts (ADMIN_UIDS in plan-gate.js), which have full access without paying.
 var ADMIN_TEXT='Admin account: you have full access to everything (All-Pro). No package or payment needed.';
+// parents.html has its own copy of these payment links and of PAYMENTS_ON: change both together.
 function inject(){
 var pricing=document.getElementById('pricing');
 if(!pricing||document.getElementById('checkoutCard'))return;
