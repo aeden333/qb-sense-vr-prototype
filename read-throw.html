@@ -2134,7 +2134,8 @@ const GRAVITY = 9.81, RELEASE = { x: 0.3, d: -4.8, y: 2.2 }, CATCH_HEIGHT = 1.3;
 // The longest throw (60 yd from the quarterback, so it reaches a 55-yard route) charges at the same
 // yards per second as before: 1.5 s used to reach 45 yd.
 const MIN_YARDS = 5, MAX_YARDS = 60, CHARGE_SECONDS = 1.5 * (60 - 5) / (45 - 5), BASE_SERIES = 10;
-const seriesLength = () => (isGuest() ? GUEST_SERIES : BASE_SERIES);
+// 5 reps for a guest, and for a new player's first free drill (plan-gate.js).
+const seriesLength = () => (isGuest() || (window.qbAccount && window.qbAccount.firstTrial) ? GUEST_SERIES : BASE_SERIES);
 const ELIGIBLE = ['X', 'Slot', 'Z', 'TE', 'RB'];
 const FRONT_FOUR = Object.keys(FRONT);
 
@@ -3914,7 +3915,7 @@ window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myP
 </script>
 <!-- ?v=… makes phones load the current guest-mode code instead of a copy they already have. -->
 <script type="module" src="auth-guard.js?v=4"></script>
-<script type="module" src="plan-gate.js?v=10"></script>
+<script type="module" src="plan-gate.js?v=11"></script>
 <script type="module" src="results-sync.js"></script>
 </body>
 </html>

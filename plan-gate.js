@@ -4,7 +4,8 @@
 //   Varsity  (pro)     - everything in Rookie plus the 3D drills (no VR)
 //   All-Pro  (team)    - everything in Varsity plus VR (Live Training, Coach Mode) and Players
 // Coach & Team is quote-only (quote-request.js); a quoted group is given the team package.
-// Signed in with no package: results and progress, plus a free sample: 3 sessions of any drill, 2D or 3D.
+// Signed in with no package: results and progress, plus a free sample of 3 drills: first a 5-rep Read &
+// Throw series, then 2 drills of their choice, 2D or 3D.
 // These locks stop normal use in the browser. Anything that costs money (AI playbook conversion) is
 // also checked on the server, since a page's files can always be opened directly.
 //
@@ -229,6 +230,101 @@ function banner(text, link) {
 const sampleKey = (uid) => `qbsense_free_sessions_v2_${uid || 'guest'}`;
 const sampleUsed = (uid) => Number(localStorage.getItem(sampleKey(uid)) || 0);
 
+// The first free drill is Read & Throw, 5 reps. Players who already used free sessions before this rule
+// (2026-12-13) were told they could pick any drill, so it does not apply to them.
+const FIRST_REPS = 5;
+const firstKey = (uid) => `qbsense_first_trial_${uid || 'guest'}`; // reps played so far
+const startsWithFirst = (uid) => !sampleUsed(uid) && localStorage.getItem(`qbsense_free_sessions_${uid || 'guest'}`) === null;
+const inFirst = (uid) => { const reps = localStorage.getItem(firstKey(uid)); return reps !== null && Number(reps) < FIRST_REPS; };
+
+// A card over the page with a main button and a quiet one; each is [text, href, analytics event].
+function trialCard(icon, heading, message, main, quiet) {
+  css();
+  const cover = document.createElement('div');
+  cover.className = 'qb-lock';
+  cover.setAttribute('role', 'dialog');
+  cover.setAttribute('aria-modal', 'true');
+  const card = document.createElement('div');
+  card.className = 'qb-lock-card';
+  const top = document.createElement('div');
+  top.className = 'qb-icon';
+  top.textContent = icon;
+  const title = document.createElement('h2');
+  title.textContent = heading;
+  const text = document.createElement('p');
+  text.textContent = message;
+  card.append(top, title, text);
+  [main, quiet].forEach(([label, href, event], i) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = label;
+    if (i) a.className = 'qb-ghost';
+    if (event) a.addEventListener('click', () => trackClick(event));
+    card.append(a);
+  });
+  cover.append(card);
+  document.body.append(cover);
+  // Stop the drill underneath from taking keys.
+  window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
+  return cover;
+}
+
+// Read & Throw as the first free drill: one 5-rep series, then a card with what is next. The reps are
+// remembered, so a reload carries on with the reps that are left and uses no other free session.
+function firstTrial(uid) {
+  window.qbAccount.firstTrial = true; // read-throw.html makes the series 5 reps long
+  let reps = Number(localStorage.getItem(firstKey(uid)) || 0), inSeries = 0, good = 0, ended = false;
+  const played = FIRST_REPS - reps;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    track('first_trial_done', { good_reads: good });
+    const left = Math.max(0, FREE_SESSIONS - sampleUsed(uid));
+    const cover = trialCard('🏈', `${good} of ${played} good reads`,
+      left ? `That was your first free drill. You have ${left} more: pick any drill, 2D or 3D.` : 'That was your last free drill. Choose a package to keep training.',
+      left ? ['Pick your next drill', 'index.html#drills'] : ['See packages', 'index.html#pricing', 'packages_click_trial'],
+      left ? ['See packages', 'index.html#pricing', 'packages_click_trial'] : ['Back to drills', 'index.html#drills']);
+    // The cover stops play at once; the card shows a moment later, so the result can be seen.
+    cover.style.opacity = '0';
+    setTimeout(() => { cover.style.opacity = ''; }, 1500);
+  };
+  const series = document.getElementById('series');
+  if (series) series.click();
+  // As for guests, the controls that leave the series are hidden.
+  ['random', 'conceptPick', 'coveragePick'].forEach((id) => {
+    const control = document.getElementById(id);
+    if (!control) return;
+    const item = control.closest('label') || control;
+    item.hidden = true;
+    item.style.display = 'none';
+    control.disabled = true;
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key && event.key.toLowerCase() === 'r') event.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('qbrepdone', (event) => {
+    const detail = event.detail || {};
+    reps += 1;
+    if (detail.good) good += 1;
+    if (detail.inSeries) inSeries += 1;
+    localStorage.setItem(firstKey(uid), String(reps));
+    // A whole series ends with its summary, which saves the result; otherwise stop here.
+    if (reps >= FIRST_REPS && !(reps === FIRST_REPS && inSeries === FIRST_REPS)) end();
+  });
+  window.addEventListener('qbseriesdone', end);
+  const left = FREE_SESSIONS - sampleUsed(uid);
+  sampleBubble(`First free drill: ${played} rep${played === 1 ? '' : 's'}. ${left} more drill${left === 1 ? '' : 's'} after this. `);
+}
+
+function sampleBubble(text) {
+  banner(text, 'Choose a package');
+  // At the top and for a few seconds only, as for guests: on a phone it covered the Snap button.
+  const bar = document.querySelector('.qb-plan-banner');
+  bar.style.top = '14px';
+  bar.style.bottom = 'auto';
+  setTimeout(() => bar.remove(), 8000);
+}
+
 function drillPageGate(plan, uid) {
   const need = PAGES[page];
   if (!need) return;
@@ -251,14 +347,23 @@ function drillLock(plan, uid, need) {
   if (plan === 'none' && SAMPLE_PAGES.has(page)) {
     // Each visit to a drill (2D or 3D) uses one free session.
     const used = sampleUsed(uid);
+    if (page === 'read-throw.html' && (startsWithFirst(uid) || inFirst(uid))) {
+      if (!inFirst(uid)) {
+        localStorage.setItem(sampleKey(uid), '1');
+        localStorage.setItem(firstKey(uid), '0');
+      }
+      firstTrial(uid);
+      return;
+    }
+    if (startsWithFirst(uid)) {
+      track('first_trial_card');
+      trialCard('🏈', 'Start with Read & Throw', `Your first free drill is ${FIRST_REPS} quick reps of Read & Throw. After that, pick any ${FREE_SESSIONS - 1} drills, 2D or 3D.`,
+        ['Play Read & Throw', 'read-throw.html'], ['Back to drills', 'index.html#drills']);
+      return;
+    }
     if (used < FREE_SESSIONS) {
       localStorage.setItem(sampleKey(uid), String(used + 1));
-      banner(`Free sample: ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS} sessions left. `, 'Choose a package');
-      // At the top and for a few seconds only, as for guests: on a phone it covered the Snap button.
-      const bar = document.querySelector('.qb-plan-banner');
-      bar.style.top = '14px';
-      bar.style.bottom = 'auto';
-      setTimeout(() => bar.remove(), 8000);
+      sampleBubble(`Free sample: ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS} sessions left. `);
       return;
     }
   }
@@ -328,7 +433,9 @@ function homeGate(plan, uid) {
     const note = document.createElement('div');
     note.id = 'qbSampleNote';
     note.className = 'qb-plan-note warn';
-    note.textContent = left
+    note.textContent = startsWithFirst(uid)
+      ? `Free sample: ${FREE_SESSIONS} free drills. Start with ${FIRST_REPS} reps of Read & Throw, then pick any ${FREE_SESSIONS - 1} drills, 2D or 3D.`
+      : left
       ? `Free sample: ${left} of ${FREE_SESSIONS} free sessions left. Try any drill, 2D or 3D. Choose a package on the Pricing page to keep training.`
       : 'Your free sample is used up. Choose a package on the Pricing page to keep training.';
     if (!left) note.dataset.used = '1';
@@ -375,7 +482,7 @@ function guestCard(heading) {
   const title = document.createElement('h2');
   title.textContent = heading;
   const text = document.createElement('p');
-  text.textContent = 'Create a free account to save your results and get 3 free sessions of any drill, 3D included. No card needed.';
+  text.textContent = 'Create a free account to save your results and get 3 free drills, 3D included. No card needed.';
   const join = document.createElement('a');
   join.href = 'index.html';
   join.textContent = 'Create a free account';
@@ -407,7 +514,7 @@ function nudgeCard(heading, from, leaveHref) {
   const title = document.createElement('h2');
   title.textContent = heading;
   const text = document.createElement('p');
-  text.textContent = 'Save your progress with a free account and get 3 free sessions of any drill, 3D included. No card needed.';
+  text.textContent = 'Save your progress with a free account and get 3 free drills, 3D included. No card needed.';
   const join = document.createElement('a');
   join.href = 'index.html';
   join.textContent = 'Create a free account';

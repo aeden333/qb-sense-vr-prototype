@@ -4,7 +4,7 @@ QB Sense VR unlocks features by package:
 
 | Package (account code) | Unlocks |
 |---|---|
-| No package (signed in) | Results and progress, plus 3 free sessions of the 2D drills |
+| No package (signed in) | Results and progress, plus 3 free drills: a 5-rep Read & Throw series first, then any 2 drills, 2D or 3D |
 | Rookie, $20/month (`starter`) | All 2D drills (including the 2D views of Red-Zone, Two-Minute Drill and Game Situations), playbook uploads (with AI conversion), results and progress |
 | Varsity, $30/month (`pro`) | Everything in Rookie, plus the 3D drills: Read & Throw, 3D Pocket Pressure, and the 3D views of Red-Zone, Two-Minute Drill and Game Situations |
 | All-Pro, $75/month (`team`) | Everything in Varsity, plus VR (Live Training, Coach Mode) and Players (follow and coach tracking: coming soon) |
