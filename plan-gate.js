@@ -113,6 +113,14 @@ function lockCard(feature, need, plan, inSection) {
   text.textContent = plan === 'none'
     ? `Choose the ${NAMES[need]} package or higher to unlock it.`
     : `Your package is ${NAMES[plan]}. Upgrade to ${NAMES[need]} to unlock it.`;
+  // A drill locks for a player with no package only once the free drills are used: say that, and what is next.
+  if (!inSection && plan === 'none' && SAMPLE_PAGES.has(page)) {
+    icon.textContent = '🏈';
+    title.textContent = `You’ve used your ${FREE_SESSIONS} free drills`;
+    text.textContent = need === 'pro'
+      ? 'Keep training with Varsity: every drill, 2D and 3D. Your results so far are saved.'
+      : 'Keep training with Rookie: all the 2D drills, playbook uploads and progress tracking. Want 3D too? That’s Varsity.';
+  }
   const upgrade = document.createElement('a');
   upgrade.href = 'index.html#pricing';
   upgrade.textContent = 'See packages';
