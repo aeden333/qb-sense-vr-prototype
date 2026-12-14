@@ -1924,7 +1924,8 @@ const everyone = { ...offenceByName, ...defence };
 // trailed all the way. An underneath defender sits just inside and under the nearest receiver in
 // his area. With nobody in his area he keeps shuffling and adjusting around his spot instead of
 // freezing. When a receiver leaves the area, the defender lets him go and returns to his zone.
-function zoneAim(id, job, previous, older, setup, t) {
+function zoneAim(id, job, previous, older, setup, t, plan) {
+  if (FLAG) return flagZone(id, job, previous, older, setup, t, plan);
   // 5v5 zones carry their own size, since the field is half as wide.
   const deep = job.deep ?? job.d >= 15;
   const half = job.half ?? (deep ? (Math.abs(job.x) < 4 ? 11 : 10) : 7);
@@ -1949,6 +1950,17 @@ function zoneAim(id, job, previous, older, setup, t) {
   // Nobody to cover: keep moving around the landmark, reading the quarterback.
   const seed = [...id].reduce((s, c) => s + c.charCodeAt(0), 0);
   return { at: [job.x + Math.sin(t * 1.4 + seed) * 0.9, job.d + Math.sin(t * 0.9 + seed * 2) * 0.5], speed: job.speed };
+}
+
+// 5v5 zones follow the shared rules in flag-football.js, the same as the 2D diagrams.
+function flagZone(id, job, previous, older, setup, t, plan) {
+  const speedOf = (rid) => { const r = previous[rid], was = older[rid] || r; return [(r[0] - was[0]) / (6 * STEP), (r[1] - was[1]) / (6 * STEP)]; };
+  const recv = Object.keys(setup.routes).map((rid) => ({ id: rid, x: previous[rid][0], d: previous[rid][1], vx: speedOf(rid)[0], vd: speedOf(rid)[1] }));
+  const aim = window.QBFlag.zoneAim(id, plan, recv);
+  if (aim.who) return { at: aim.at, speed: Math.max(job.speed, job.deep || job.carry ? 7.8 : 6.8), lead: speedOf(aim.who) };
+  // Nobody to cover yet: he keeps his feet moving around his spot.
+  const seed = [...id].reduce((s, c) => s + c.charCodeAt(0), 0);
+  return { at: [aim.at[0] + Math.sin(t * 1.4 + seed) * 0.6, aim.at[1] + Math.sin(t * 0.9 + seed * 2) * 0.4], speed: job.speed };
 }
 
 // The whole play is computed at the snap, so that replays and slow motion are identical.
@@ -2141,7 +2153,7 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
         now[id] = curve(start[id], job.via, end, u);
       } else if (job.type === 'zone') {
         // The four original situations keep their hand-tuned zone landmarks, so their answers stay right.
-        const aim = setup.classic !== null ? { at: [job.x, job.d], speed: job.speed } : zoneAim(id, job, previous, older, setup, t);
+        const aim = setup.classic !== null ? { at: [job.x, job.d], speed: job.speed } : zoneAim(id, job, previous, older, setup, t, plan);
         now[id] = t < job.delay ? previous[id] : steer(id, previous[id], [aim.at[0], Math.min(aim.at[1], deepest)], aim.speed, aim.lead);
       } else {
         // Man coverage reacts to where the receiver was a moment ago (he has to see the cut before he

@@ -144,42 +144,121 @@
   // ---------------------------------------------------------------- Defenses
   function man(target, delay, inside) { return { type: 'man', target: target, delay: delay === undefined ? 0.36 : delay, speed: 7.05, inside: inside === undefined ? 1 : inside }; }
   function deep(x, d, half) { return { type: 'zone', x: x, d: d, speed: 6.6, delay: 0.12, deep: true, half: half || 5, reach: 7 }; }
-  function under(x, d, half) { return { type: 'zone', x: x, d: d, speed: 5.8, delay: 0.15, deep: false, half: half || 4.5, reach: 4.5 }; }
+  function under(x, d, half, carry) { return { type: 'zone', x: x, d: d, speed: 5.8, delay: 0.15, deep: false, half: half || 4.5, reach: 4.5, carry: !!carry }; }
   function rush(x) { return { type: 'rush', via: [x * 0.5, 1.2] }; }
-  // Five defenders: corners CB1 (left) and CB2, safeties S1 and S2, and LB, who is usually the rusher.
-  // "spots" lines them up against a formation; "jobs" is what each one does after the snap. The strong side
-  // is on the left, as in the formations.
+  // Five defenders: corners CB1 (left) and CB2, safeties S1 and S2, and LB. "spots" lines them up against a
+  // formation; "jobs" is the one thing each of them is responsible for after the snap: a man, a zone (x, depth,
+  // half its width) or the quarterback. "free" lists the receivers nobody is assigned to. The strong side is on
+  // the left, as in the formations.
   var COVERAGES = {
-    'Cover 0': { rushers: 1, note: 'Cover 0: one rusher and everybody else in man, with nobody deep. Win quickly with a rub or a crosser, or throw over the top.',
+    'Cover 0': { rushers: 1, free: [], note: 'Cover 0 (man lock): the LB rushes. The corners have X and Z, one safety has Y and the other has the center. Nobody is deep, so win quickly with a rub or a crosser, or throw over the top.',
       spots: function (a) { return { CB1: over(a, 'X', 3), CB2: over(a, 'Z', 3), S1: over(a, 'Y', 3.5), S2: [1.2, 4.5], LB: [2.6, 7.2] }; },
       jobs: function () { return { CB1: man('X'), CB2: man('Z'), S1: man('Y'), S2: man('C', 0.36, 0.6), LB: rush(2.6) }; } },
-    'Cover 1': { rushers: 1, free: ['C'], note: 'Cover 1: man on the three receivers, one safety deep and one rusher. Nobody has the center, so he is the outlet.',
+    'Cover 1': { rushers: 1, free: ['C'], note: 'Cover 1: the LB rushes, three defenders have X, Y and Z man to man, and one safety plays deep middle. Nobody has the center short, so he is the outlet.',
       spots: function (a) { return { CB1: over(a, 'X', 4), CB2: over(a, 'Z', 4), S1: over(a, 'Y', 4), S2: [0, 11], LB: [2.4, 7.2] }; },
-      jobs: function () { return { CB1: man('X'), CB2: man('Z'), S1: man('Y'), S2: deep(0, 12, 8), LB: rush(2.4) }; } },
-    'Cover 2': { rushers: 1, note: 'Cover 2: one rusher, two men in the flats and two deep. The short middle and the hole behind the corners are soft.',
+      jobs: function () { return { CB1: man('X'), CB2: man('Z'), S1: man('Y'), S2: deep(0, 12, 12.5), LB: rush(2.4) }; } },
+    'Man Free': { rushers: 0, free: [], note: 'Man Free: nobody rushes. All four receivers, the center too, are covered man to man, with one safety deep. You have 7 seconds: let a rub or a crossing route free somebody.',
+      spots: function (a) { return { CB1: over(a, 'X', 4), CB2: over(a, 'Z', 4), S1: over(a, 'Y', 4), LB: [0.8, 5], S2: [0, 11] }; },
+      jobs: function () { return { CB1: man('X'), CB2: man('Z'), S1: man('Y'), LB: man('C', 0.36, 0.6), S2: deep(0, 12, 12.5) }; } },
+    'Cover 1 Robber': { rushers: 0, free: ['C'], note: 'Cover 1 Robber: nobody rushes. Three men on X, Y and Z, one safety deep, and the LB robs the short middle: he takes the center or jumps the first crosser. Work outside, away from him.',
+      spots: function (a) { return { CB1: over(a, 'X', 4), CB2: over(a, 'Z', 4), S1: over(a, 'Y', 4), LB: [0, 6], S2: [0, 11.5] }; },
+      jobs: function () { return { CB1: man('X'), CB2: man('Z'), S1: man('Y'), LB: under(0, 5.5, 6), S2: deep(0, 12, 12.5) }; } },
+    'Cover 2': { rushers: 1, free: [], note: 'Cover 2: the LB rushes, the corners have the flats and each safety has a deep half. Nobody has the short middle, and there is a hole behind each corner.',
       spots: function () { return { CB1: [-8.2, 5], CB2: [8.2, 5], S1: [-5.5, 10.5], S2: [5.5, 10.5], LB: [0.6, 7.4] }; },
       jobs: function () { return { CB1: under(-7.8, 5, 5), CB2: under(7.8, 5, 5), S1: deep(-6, 12, 6.5), S2: deep(6, 12, 6.5), LB: rush(0.6) }; } },
-    'Cover 3': { rushers: 0, note: 'Cover 3: nobody rushes, so you have the full 7 seconds. Three deep and two underneath. Take the flats and the short middle.',
+    '2-1-2 Zone': { rushers: 0, free: [], note: '2-1-2 Zone (Tampa 2): nobody rushes. The corners have the flats, the safeties have the deep halves, and the LB has the middle and runs with a deep route there. Look between the flat and the middle, or behind a corner.',
+      spots: function () { return { CB1: [-8.4, 5], CB2: [8.4, 5], S1: [-6, 11], S2: [6, 11], LB: [0, 6] }; },
+      jobs: function () { return { CB1: under(-8.2, 5, 4.3), CB2: under(8.2, 5, 4.3), S1: deep(-6, 12.5, 6.5), S2: deep(6, 12.5, 6.5), LB: under(0, 5.5, 4, true) }; } },
+    'Cover 2 Man': { rushers: 0, free: ['C'], note: 'Cover 2 Man: nobody rushes. Three men play underneath X, Y and Z, and each safety has a deep half. Nobody has the center, so start with him and with crossing routes.',
+      spots: function (a) { return { CB1: over(a, 'X', 3), CB2: over(a, 'Z', 3), LB: over(a, 'Y', 3.5), S1: [-6, 11.5], S2: [6, 11.5] }; },
+      jobs: function () { return { CB1: man('X'), CB2: man('Z'), LB: man('Y'), S1: deep(-6, 12.5, 6.5), S2: deep(6, 12.5, 6.5) }; } },
+    'Cover 3': { rushers: 0, free: [], note: 'Cover 3 (3-2 zone): nobody rushes, so you have the full 7 seconds. The corners and one safety have the deep thirds, and two defenders split the short field. Take the flats and the short middle.',
       spots: function () { return { CB1: [-8.6, 8], CB2: [8.6, 8], S2: [0, 11.5], S1: [-4, 5], LB: [4, 5] }; },
-      jobs: function () { return { CB1: deep(-8.4, 11, 4.5), CB2: deep(8.4, 11, 4.5), S2: deep(0, 12.5, 5), S1: under(-4.6, 5, 5), LB: under(4.6, 5, 5) }; } },
-    'Cover 4': { rushers: 1, note: 'Cover 4: one rusher and four across, about 10 yards deep. Everything short is open. Do not force the deep ball.',
+      jobs: function () { return { CB1: deep(-8.4, 11, 4.3), CB2: deep(8.4, 11, 4.3), S2: deep(0, 12.5, 4.3), S1: under(-5, 5, 6), LB: under(5, 5, 6) }; } },
+    '3-1 Zone': { rushers: 1, free: [], note: '3-1 Zone: the LB rushes, three defenders bail to the deep thirds and one safety has the whole short middle. The flats are open right away.',
+      spots: function () { return { CB1: [-9, 5.5], CB2: [9, 5.5], S2: [0, 11.5], S1: [-1, 5], LB: [2.4, 7.2] }; },
+      jobs: function () { return { CB1: deep(-8.4, 11, 4.3), CB2: deep(8.4, 11, 4.3), S2: deep(0, 12.5, 4.3), S1: under(0, 5, 6.5), LB: rush(2.4) }; } },
+    'Cover 4': { rushers: 1, free: [], note: 'Cover 4 (four across): the LB rushes and the other four each have a deep quarter. Nobody plays short, so take what is open underneath and do not force the deep ball.',
       spots: function () { return { CB1: [-9.4, 9], S1: [-3.3, 10], S2: [3.3, 10], CB2: [9.4, 9], LB: [1.6, 7.3] }; },
-      jobs: function () { return { CB1: deep(-9, 11, 3.8), S1: deep(-3.2, 11, 3.8), S2: deep(3.2, 11, 3.8), CB2: deep(9, 11, 3.8), LB: rush(1.6) }; } },
-    'Double Rush': { rushers: 2, free: ['C', 'Y'], note: 'Double rush: two rushers and only three men in coverage. Get it out fast: somebody is open short.',
-      spots: function (a) { return { CB1: over(a, 'X', 4.5), CB2: over(a, 'Z', 4.5), S2: [0, 9.5], S1: [-3, 7.2], LB: [3, 7.2] }; },
-      jobs: function () { return { CB1: man('X'), CB2: man('Z'), S2: deep(0, 10, 8), S1: rush(-3), LB: rush(3) }; } }
+      jobs: function () { return { CB1: deep(-9.3, 11, 3.3), S1: deep(-3.1, 11, 3.2), S2: deep(3.1, 11, 3.2), CB2: deep(9.3, 11, 3.3), LB: rush(1.6) }; } },
+    'Cover 6': { rushers: 1, free: [], note: 'Cover 6: the LB rushes. To the side with more receivers a corner and a safety have deep quarters; on the other side the corner has the flat and the safety the deep half. Throw short to the strong side, or behind the flat corner.',
+      spots: function () { return { CB1: [-9.2, 8.5], S1: [-3.3, 10], S2: [5.5, 11], CB2: [8.2, 5], LB: [1.2, 7.3] }; },
+      jobs: function () { return { CB1: deep(-9.3, 11, 3.3), S1: deep(-3.1, 11, 3.2), S2: deep(6.2, 12, 6.3), CB2: under(7.8, 5, 5), LB: rush(1.2) }; } },
+    Prevent: { rushers: 0, free: [], note: 'Prevent: nobody rushes. Four defenders stay very deep, one quarter each, and the LB has everything short. Take the easy yards and get out of bounds.',
+      spots: function () { return { CB1: [-9.4, 13], S1: [-3.3, 14], S2: [3.3, 14], CB2: [9.4, 13], LB: [0, 6.5] }; },
+      jobs: function () { return { CB1: deep(-9.3, 15, 3.3), S1: deep(-3.1, 15.5, 3.2), S2: deep(3.1, 15.5, 3.2), CB2: deep(9.3, 15, 3.3), LB: under(0, 6, 8) }; } },
+    'Corner Blitz': { rushers: 1, free: [], note: 'Corner Blitz: the LB looks like the rusher but takes the center. The corner over Z rushes, and a safety comes down to cover Z. Nobody is deep. Throw to Z before the safety gets there.',
+      spots: function (a) { return { CB1: over(a, 'X', 3.5), CB2: [a.Z[0] < 0 ? 6 : a.Z[0] - 1, 7.2], S1: over(a, 'Y', 4), S2: [a.Z[0] < 0 ? a.Z[0] + 1.5 : 4.5, 9.5], LB: [1, 7.2] }; },
+      jobs: function () { return { CB1: man('X'), CB2: rush(7), S1: man('Y'), S2: man('Z'), LB: man('C', 0.36, 0.6) }; } },
+    'Double Rush': { rushers: 2, free: ['C'], note: 'Double Rush: two defenders rush, one from each side, and the other three have X, Y and Z man to man. Nobody has the center and nobody is deep. Get it out fast.',
+      spots: function (a) { return { CB1: over(a, 'X', 4), CB2: over(a, 'Z', 4), S2: over(a, 'Y', 6), S1: [-3, 7.2], LB: [3, 7.2] }; },
+      jobs: function () { return { CB1: man('X'), CB2: man('Z'), S2: man('Y'), S1: rush(-3), LB: rush(3) }; } },
+    '2-1-2 Blitz': { rushers: 2, free: [], note: '2-1-2 Blitz: both corners rush from the outside, the LB jumps quick throws over the middle and each safety has a deep half. The flats are empty.',
+      spots: function () { return { CB1: [-5.5, 7.2], CB2: [5.5, 7.2], S1: [-6, 10.5], S2: [6, 10.5], LB: [0, 5] }; },
+      jobs: function () { return { CB1: rush(-5.5), CB2: rush(5.5), LB: under(0, 5, 6, true), S1: deep(-6, 12, 6.5), S2: deep(6, 12, 6.5) }; } }
   };
   // Over a receiver, a step inside him.
   function over(align, id, depth) { var x = align[id][0]; return [x - (x < 0 ? -1 : 1) * 0.8, depth]; }
-  // The space each 2D route class has against each defense (Q quick, M medium, D deep).
-  var PROB = { 'Cover 0': { Q: 0.4, M: 0.4, D: 0.4 }, 'Cover 1': { Q: 0.32, M: 0.32, D: 0.2 }, 'Cover 2': { Q: 0.42, M: 0.45, D: 0.3 },
-    'Cover 3': { Q: 0.55, M: 0.38, D: 0.18 }, 'Cover 4': { Q: 0.6, M: 0.38, D: 0.12 }, 'Double Rush': { Q: 0.5, M: 0.42, D: 0.3 } };
   var KIND = { slant: 'Q', flat: 'Q', hitch: 'Q', stick: 'Q', out: 'Q', 'in': 'Q', drag: 'Q', snag: 'Q', whip: 'Q', sit: 'Q', checkdown: 'Q', swing: 'Q', angle: 'Q',
     dig: 'M', curl: 'M', cross: 'M', comeback: 'M', corner: 'D', post: 'D', go: 'D', seam: 'D', wheel: 'D' };
-  function openChance(coverage, id, route) {
-    var c = COVERAGES[coverage] || COVERAGES['Cover 2'], p = (PROB[coverage] || PROB['Cover 2'])[KIND[route] || 'Q'];
-    if (c.free && c.free.indexOf(id) >= 0) p = Math.max(p, 0.7);
-    return Math.max(0.05, Math.min(0.85, p));
+
+  // ---------------------------------------------------------------- How a zone is played
+  // The zone rules flag teams teach, used by both views. recv: [{ id, x, d, vx, vd }], in yards.
+  // One receiver in my zone: I take him, and let him go when he leaves it. Two: I play between
+  // them. Nobody: I stay home and lean toward the next man who can enter. Deep defenders never let anybody get
+  // behind them. "cushion" is how far over the top a deep defender stays.
+  // A crossing receiver is passed on a moment before he gets to the next zone, so nobody is late to take him.
+  function going(r) { return r.x + clamp((r.vx || 0) * 0.35, -2.5, 2.5); }
+  function inLane(job, r) { return Math.abs(going(r) - job.x) <= job.half; }
+  function inZone(job, r) {
+    if (!inLane(job, r)) return false;
+    return job.deep ? r.d >= job.d - job.reach : r.d > -1.5 && r.d <= job.d + job.reach - 0.5;
+  }
+  // Where two zones of the same level touch, a receiver belongs to the defender whose zone he is further inside.
+  function owns(id, jobs, r) {
+    var me = jobs[id];
+    if (!inZone(me, r)) return false;
+    return Object.keys(jobs).every(function (k) {
+      var other = jobs[k];
+      if (k === id || other.type !== 'zone' || !!other.deep !== !!me.deep || !inZone(other, r)) return true;
+      var a = Math.abs(going(r) - me.x) / me.half, b = Math.abs(going(r) - other.x) / other.half;
+      return a < b || (a === b && id < k);
+    });
+  }
+  function zoneAim(id, jobs, recv, cushion) {
+    var job = jobs[id], mine = recv.filter(function (r) { return owns(id, jobs, r); }), inside = function (x) { return x < 0 ? 1 : -1; };
+    if (job.deep) {
+      var over = cushion === undefined ? 2.2 : cushion;
+      // A deep route coming his way next: he is already as deep as that man when he gets there.
+      var depth = 0;
+      recv.forEach(function (r) {
+        if (r.d <= 7 || Math.abs(r.x - job.x) > job.half + 5) return;
+        if (Math.abs(going(r) - job.x) < Math.abs(r.x - job.x) - 0.3 || !mine.length) depth = Math.max(depth, r.d + over);
+      });
+      if (!mine.length) {
+        var next = null;
+        recv.forEach(function (r) { if (r.d > 4 && Math.abs(r.x - job.x) < job.half + 4 && (!next || r.d > next.d)) next = r; });
+        return { at: [job.x + (next ? clamp(next.x - job.x, -1.5, 1.5) : 0), Math.max(job.d, depth)], who: null };
+      }
+      mine.sort(function (a, b) { return b.d - a.d; });
+      var top = mine[0], second = mine[1];
+      var x = second && top.d - second.d < 4 && second.d > 8 ? (top.x + second.x) / 2 : top.x + inside(top.x) * 0.7;
+      return { at: [x, Math.max(top.d + over, depth, Math.min(job.d, top.d + 6))], who: top.id };
+    }
+    // The middle man of a 2-1-2 runs with a deep route through his zone.
+    if (job.carry) {
+      var up = recv.filter(function (r) { return inLane(job, r) && r.d > 5.5 && r.d < 18 && r.vd > 3; }).sort(function (a, b) { return b.d - a.d; })[0];
+      if (up) return { at: [up.x + inside(up.x) * 0.5, up.d + 0.6], who: up.id };
+    }
+    if (!mine.length) {
+      var near = null;
+      recv.forEach(function (r) { if (r.d > job.d + job.reach || Math.abs(r.x - job.x) > job.half + 4) return; if (!near || Math.abs(r.x - job.x) < Math.abs(near.x - job.x)) near = r; });
+      return { at: [job.x + (near ? clamp(near.x - job.x, -2, 2) : 0), job.d], who: null };
+    }
+    mine.sort(function (a, b) { return Math.hypot(a.x - job.x, a.d - job.d) - Math.hypot(b.x - job.x, b.d - job.d); });
+    var one = mine[0], two = mine[1];
+    if (two && Math.hypot(one.x - two.x, one.d - two.d) < 5) return { at: [(one.x + two.x) / 2, (one.d + two.d) / 2], who: one.id };
+    return { at: [one.x + inside(one.x) * 0.8, one.d - 0.9], who: one.id };
   }
 
   // One play against one defense, in yards from the ball: the same numbers feed the 2D diagram and the 3D
@@ -245,12 +324,13 @@
     lastPlay: { 'Four Verticals': 6, 'Post-Out': 2, Flood: 1.5, other: 0.1 }
   };
   var CALLS = {
-    noRun: { 'Cover 0': 4, 'Cover 1': 1.5, 'Cover 3': 1.5, 'Cover 2': 1, 'Double Rush': 0.8, other: 0.2 },
-    redZone: { 'Cover 0': 2, 'Cover 1': 2, 'Cover 2': 2, 'Cover 3': 1.5, 'Double Rush': 1, other: 0.7 },
-    short: { 'Cover 0': 2.5, 'Cover 1': 2, 'Cover 2': 1.5, 'Double Rush': 1.2, other: 0.7 },
-    long: { 'Cover 2': 2, 'Cover 3': 2.5, 'Cover 4': 2, 'Cover 1': 1.2, 'Double Rush': 0.8, other: 0.5 },
-    hurry: { 'Cover 2': 2, 'Cover 3': 2.5, 'Cover 4': 2, 'Cover 1': 1, other: 0.5 },
-    lastPlay: { 'Cover 4': 4, 'Cover 3': 3, other: 0.2 }
+    base: { 'Double Rush': 0.5, '2-1-2 Blitz': 0.5, 'Corner Blitz': 0.6, Prevent: 0.1, 'Cover 4': 0.7, 'Cover 6': 0.7 },
+    noRun: { 'Cover 0': 4, 'Man Free': 1.5, 'Cover 1': 1.5, 'Cover 1 Robber': 1.5, 'Cover 3': 1.5, 'Cover 4': 1, 'Corner Blitz': 1, 'Double Rush': 0.8, '2-1-2 Blitz': 0.6, Prevent: 0, other: 0.6 },
+    redZone: { 'Cover 0': 2, 'Cover 1': 2, 'Cover 2': 2, 'Cover 3': 1.5, 'Cover 1 Robber': 1.5, 'Double Rush': 1, Prevent: 0, other: 1 },
+    short: { 'Cover 0': 2.5, 'Cover 1': 2, 'Man Free': 1.5, 'Cover 1 Robber': 1.5, 'Cover 2': 1.5, 'Corner Blitz': 1, 'Double Rush': 1, Prevent: 0, other: 0.6 },
+    long: { 'Cover 2': 2, '2-1-2 Zone': 2, 'Cover 3': 2, '3-1 Zone': 2, 'Cover 4': 1.5, 'Cover 2 Man': 1.5, 'Cover 6': 1.2, '2-1-2 Blitz': 0.8, 'Double Rush': 0.6, Prevent: 0.3, other: 0.6 },
+    hurry: { 'Cover 2': 2, '2-1-2 Zone': 2, 'Cover 3': 2, '3-1 Zone': 1.5, 'Cover 4': 1.5, 'Cover 2 Man': 1.5, Prevent: 1, other: 0.5 },
+    lastPlay: { Prevent: 5, 'Cover 4': 3, 'Cover 3': 1.5, other: 0.05 }
   };
   function weighted(names, table) {
     var w = names.map(function (n) { return table[n] === undefined ? (table.other === undefined ? 1 : table.other) : table[n]; });
@@ -265,7 +345,7 @@
     var late = clock <= 120 && (sit.deficit || 0) <= 0;
     var kind = ball <= RULES.noRun ? 'noRun' : clock <= 8 && ball > 15 ? 'lastPlay' : ball <= 15 ? 'redZone'
       : sit.down >= 3 && left >= 9 ? 'long' : left <= 5 ? 'short' : late ? 'hurry' : null;
-    var coverage = weighted(Object.keys(COVERAGES), kind ? CALLS[kind] : { 'Double Rush': 0.5 });
+    var coverage = weighted(Object.keys(COVERAGES), CALLS[kind || 'base']);
     return { concept: weighted(Object.keys(CONCEPTS), kind ? PLAYS[kind] : {}), coverage: coverage, blitz: Math.max(0, COVERAGES[coverage].rushers - 1) };
   }
 
@@ -323,77 +403,94 @@
   function lineup2d(built, view, los) {
     return Object.keys(built.back).map(function (id) { return { id: id, x: view.x0 + built.back[id][0] * view.sx, y: los - built.back[id][1] * view.py }; });
   }
-  // The defense after the snap. state (made here, kept by the drill) remembers where everybody is. o:
-  // { built, view, los, el (ms since the snap), press (ms until the rush or the pass clock), p (0-1 along the
-  // routes), recv (receivers in read order: {id, x, y} on the canvas), covered (one true/false each), qb }.
-  // The drill's covered/open draw decides the result, so the picture always matches it.
-  function defense2d(state, o) {
-    var b = o.built, v = o.view, yx = function (x) { return (x - v.x0) / v.sx; }, yd = function (y) { return (o.los - y) / v.py; };
-    if (!state || state.built !== b || o.el < state.last) {
-      state = { built: b, last: 0, at: {} };
-      Object.keys(b.back).forEach(function (id) { state.at[id] = b.back[id].slice(); });
+  // One rep of the 2D diagram, played out before the snap: every defender does his own job and nothing else, and
+  // who is open follows from where they end up. o: { built, view, los, recvAt(p) (receivers in read order on the
+  // canvas), sharp (0-1, how often a defender plays his job well), none (true = look for a rep where nobody is
+  // open) }. A defender who is beaten still does his job, a step and a half late. Returns { frames, cov }.
+  var ROUTE_TIME = 3.4, FRAMES = 85, OPEN = 3;
+  function rep2d(o) {
+    var b = o.built, v = o.view, ids = Object.keys(b.back), dt = ROUTE_TIME / FRAMES, path = [];
+    for (var f = 0; f <= FRAMES; f++) path.push(o.recvAt(f / FRAMES).map(function (r) { return { id: r.id, x: (r.x - v.x0) / v.sx, d: (o.los - r.y) / v.py }; }));
+    for (f = 0; f <= FRAMES; f++) path[f].forEach(function (r, i) { var was = path[Math.max(0, f - 3)][i]; r.vd = f ? (r.d - was.d) / (Math.min(3, f) * dt) : 0; r.vx = f ? (r.x - was.x) / (Math.min(3, f) * dt) : 0; });
+    var best = null;
+    for (var tries = 0; tries < 60; tries++) {
+      var rep = once();
+      // Every receiver should be clearly open or clearly covered, so the picture is a fair question.
+      var bad = rep.doubt + (o.none !== undefined && (rep.cov.indexOf(false) < 0) !== o.none ? 10 : 0);
+      if (!best || bad < best.bad) best = { bad: bad, frames: rep.frames, cov: rep.cov };
+      if (bad < 0.05) break;
     }
-    var dt = Math.min(0.2, Math.max(0, (o.el - state.last) / 1000)), t = o.el / 1000;
-    state.last = o.el;
-    var recv = o.recv.map(function (r) { return { id: r.id, x: yx(r.x), d: yd(r.y) }; }), qb = [yx(o.qb.x), yd(o.qb.y)];
-    var out = Object.keys(b.back).map(function (id) {
-      var job = b.jobs[id], at = state.at[id], aim, speed = 7;
-      if (job.type === 'rush') {
-        var q = Math.pow(clamp(o.el / o.press, 0, 1), 1.2), from = b.back[id];
-        state.at[id] = [from[0] + (qb[0] + (from[0] < 0 ? -0.8 : 0.8) - from[0]) * q, from[1] + (qb[1] + 0.9 - from[1]) * q];
-        return { id: id, rush: true, x: state.at[id][0], d: state.at[id][1] };
-      }
-      if (job.type === 'man') {
-        var m = recv.filter(function (r) { return r.id === job.target; })[0];
-        aim = m ? [m.x + (m.x < 0 ? 0.8 : -0.8), m.d + (t < 0.6 ? 2 : 0.6)] : at;
-      } else {
-        var threat = null;
-        recv.forEach(function (r) {
-          if (Math.abs(r.x - job.x) > job.half || (job.deep ? r.d < job.d - job.reach : Math.abs(r.d - job.d) > job.reach)) return;
-          var score = job.deep ? r.d : -Math.hypot(r.x - job.x, r.d - job.d);
-          if (!threat || score > threat.score) threat = { r: r, score: score };
+    return { built: b, frames: best.frames, cov: best.cov };
+
+    function once() {
+      var good = {}, frames = [], pos = {};
+      ids.forEach(function (id) { good[id] = Math.random() < (o.sharp === undefined ? 0.6 : o.sharp); pos[id] = b.back[id].slice(); });
+      frames.push(copy(pos));
+      for (var n = 1; n <= FRAMES; n++) {
+        var t = n * dt, now = path[n];
+        ids.forEach(function (id) {
+          var job = b.jobs[id], me = pos[id], aim, speed;
+          if (job.type === 'rush') return;
+          if (job.type === 'man') {
+            var i = now.findIndex(function (r) { return r.id === job.target; }), r = now[i];
+            if (good[id] || t < 0.7) {
+              var seen = path[Math.max(0, n - 3)][i];
+              aim = [seen.x + (seen.x < 0 ? 0.8 : -0.8), seen.d + Math.max(0.7, 3 - t * 1.8)]; speed = 9.2;
+            } else {
+              // Beaten on the break: he chases his own man, three and a half yards behind.
+              var k = n; while (k > 0 && Math.hypot(path[k][i].x - r.x, path[k][i].d - r.d) < 3.6) k--;
+              aim = [path[k][i].x, path[k][i].d]; speed = 8.6;
+              if (Math.hypot(me[0] - r.x, me[1] - r.d) < 3.6 && t > 1.2) speed = 3;
+            }
+          } else {
+            // A deep defender who does it badly gives too much cushion; he never lets a man behind him. One
+            // underneath reacts late.
+            if (t < (good[id] ? 0.15 : job.deep ? 0.25 : 0.5)) return;
+            var z = zoneAim(id, b.jobs, good[id] || job.deep ? now : path[Math.max(0, n - 9)], good[id] ? 1.5 : 4.4);
+            aim = z.at; speed = good[id] || job.deep ? 9.4 : 6.5;
+            // Late to his man: he closes, but not all the way.
+            if (!good[id] && z.who && !job.deep) { var w = now.filter(function (q) { return q.id === z.who; })[0], gap = Math.hypot(me[0] - w.x, me[1] - w.d); if (gap < 3.5) speed = 1.5; }
+          }
+          var dx = aim[0] - me[0], dd = aim[1] - me[1], far = Math.hypot(dx, dd), step = speed * dt;
+          pos[id] = far <= step ? aim.slice() : [me[0] + dx / far * step, me[1] + dd / far * step];
         });
-        aim = threat ? [threat.r.x + (threat.r.x < 0 ? 0.6 : -0.6), job.deep ? Math.max(threat.r.d + 1.5, Math.min(job.d, threat.r.d + 5)) : threat.r.d - 0.6] : [job.x, job.d];
-        speed = job.speed;
+        frames.push(copy(pos));
       }
-      if (t > 0.15) {
-        var dx = aim[0] - at[0], dd = aim[1] - at[1], far = Math.hypot(dx, dd), step = speed * dt;
-        state.at[id] = far <= step ? aim : [at[0] + dx / far * step, at[1] + dd / far * step];
-      }
-      return { id: id, x: state.at[id][0], d: state.at[id][1] };
-    });
-    var cover = out.filter(function (d) { return !d.rush; });
-    // A covered receiver has his nearest defender on him; an open one has at least three yards.
-    if (!state.close && o.p >= 0.35) {
-      state.close = {};
-      var used = {};
-      recv.forEach(function (r, i) {
-        if (!o.covered[i]) return;
-        var best = null;
-        cover.forEach(function (d) { if (used[d.id]) return; var far = Math.hypot(d.x - r.x, d.d - r.d); if (!best || far < best.far) best = { id: d.id, far: far }; });
-        if (best) { state.close[r.id] = best.id; used[best.id] = 1; }
+      var doubt = 0, from = Math.round(FRAMES * 0.6), cover = ids.filter(function (id) { return b.jobs[id].type !== 'rush'; });
+      var cov = path[0].map(function (_, i) {
+        var sum = 0, low = 99, count = 0;
+        for (var n = from; n <= FRAMES; n++) {
+          var r = path[n][i], space = Math.min.apply(null, cover.map(function (id) { return Math.hypot(frames[n][id][0] - r.x, frames[n][id][1] - r.d); }));
+          sum += space; count++; low = Math.min(low, space);
+        }
+        var r2 = path[FRAMES][i], end = Math.min.apply(null, cover.map(function (id) { return Math.hypot(frames[FRAMES][id][0] - r2.x, frames[FRAMES][id][1] - r2.d); }));
+        var open = sum / count >= OPEN - 0.5 && end >= OPEN;
+        doubt += open ? Math.max(0, OPEN - 0.6 - low) : Math.max(0, end - OPEN + 0.2) + Math.max(0, sum / count - OPEN + 0.2);
+        return !open;
       });
+      return { frames: frames, cov: cov, doubt: doubt };
     }
-    if (state.close) {
-      var w = clamp((o.p - 0.35) / 0.35, 0, 1);
-      recv.forEach(function (r) {
-        var s = cover.filter(function (d) { return d.id === state.close[r.id]; })[0];
-        if (s) { s.x += (r.x + (r.x < 0 ? 0.6 : -0.6) - s.x) * w; s.d += (r.d + 0.5 - s.d) * w; }
-      });
-    }
-    if (o.p >= 0.4) recv.forEach(function (r, i) {
-      if (o.covered[i]) return;
-      cover.forEach(function (s) {
-        var ux = s.x - r.x, ud = s.d - r.d, len = Math.hypot(ux, ud) || 1;
-        if (len < 3) { s.x = r.x + (ux || 0.1) / len * 3; s.d = r.d + ud / len * 3; }
-      });
-    });
-    state.shown = out.map(function (d) { return { id: d.id, rush: !!d.rush, x: v.x0 + d.x * v.sx, y: o.los - d.d * v.py }; });
-    return state;
+    function copy(p) { var c = {}; ids.forEach(function (id) { c[id] = p[id].slice(); }); return c; }
   }
-  function drawDefense2d(g, state) { state.shown.forEach(function (d) { dot(g, d.x, d.y, d.rush ? '#7F1D1D' : '#DC2626', d.rush ? 'R' : 'D', d.rush ? 12 : 11); }); }
+  // Where the defenders are now. o: { rep (from rep2d), view, los, el (ms since the snap), press (ms until the
+  // rush gets there), p (0-1 along the routes), qb }.
+  function defense2d(o) {
+    var b = o.rep.built, v = o.view, qb = [(o.qb.x - v.x0) / v.sx, (o.los - o.qb.y) / v.py], k = clamp(o.p, 0, 1) * FRAMES, i = Math.floor(k), u = k - i;
+    var a = o.rep.frames[i], c = o.rep.frames[Math.min(FRAMES, i + 1)];
+    return { shown: Object.keys(b.back).map(function (id) {
+      var x, d, rusher = b.jobs[id].type === 'rush';
+      if (rusher) {
+        var q = Math.pow(clamp(o.el / o.press, 0, 1), 1.2), from = b.back[id];
+        x = from[0] + (qb[0] + (from[0] < 0 ? -0.8 : 0.8) - from[0]) * q; d = from[1] + (qb[1] + 0.9 - from[1]) * q;
+      } else { x = a[id][0] + (c[id][0] - a[id][0]) * u; d = a[id][1] + (c[id][1] - a[id][1]) * u; }
+      return { id: id, rush: rusher, x: v.x0 + x * v.sx, y: o.los - d * v.py };
+    }) };
+  }
+  // CB1 is shown as CB, S2 as S.
+  function position(id) { return id.replace(/\d+$/, ''); }
+  function drawDefense2d(g, state) { state.shown.forEach(function (d) { dot(g, d.x, d.y, d.rush ? '#7F1D1D' : '#DC2626', d.rush ? 'R' : position(d.id), d.rush ? 12 : 11); }); }
 
   window.QBFlag = { style: style, on: on, setStyle: setStyle, bindSelect: bindSelect, RULES: RULES, spot: spot, toGo: toGo, toGoText: toGoText,
-    CONCEPTS: CONCEPTS, COVERAGES: COVERAGES, FORMATIONS: FORMATIONS, build: build, pick: pick, openChance: openChance,
-    play2d: play2d, field2d: field2d, lineup2d: lineup2d, defense2d: defense2d, drawDefense2d: drawDefense2d, dot: dot };
+    CONCEPTS: CONCEPTS, COVERAGES: COVERAGES, FORMATIONS: FORMATIONS, build: build, pick: pick, zoneAim: zoneAim, owns: owns, inZone: inZone, rep2d: rep2d,
+    play2d: play2d, field2d: field2d, lineup2d: lineup2d, defense2d: defense2d, drawDefense2d: drawDefense2d, position: position, dot: dot };
 })();

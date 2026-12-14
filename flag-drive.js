@@ -62,10 +62,6 @@
   kick = function () {};
 
   // ---------------------------------------------------------------- The next play
-  openP = function (i) {
-    var r = st.play.r[i];
-    return Math.max(0.05, Math.min(0.85, flag.openChance(st.cvg, r.id, st.built.routeNames[r.id]) - (TWO ? 0 : (G.level - 1) * 0.02)));
-  };
   nextPlay = function () {
     var menu = $('coverageChoice'), before = st.built && st.built.concept, call, tries = 0;
     do { call = flag.pick({ ball: G.ball, down: G.down, toGo: G.toGo, clock: G.tryPts ? 600 : G.clock, deficit: lead() }); } while (call.concept === before && ++tries < 8);
@@ -75,12 +71,10 @@
     // "Extra" rushers are the ones beyond the usual single rusher: a double rush counts as a blitz.
     st.cvg = call.coverage; st.extra = call.blitz;
     var none = Math.random() < 0.25, has, n = st.play.r.length;
-    tries = 0;
-    do {
-      st.cov = st.play.r.map(function (r, i) { return Math.random() >= openP(i); });
-      has = st.cov.indexOf(false) >= 0;
-    } while (has === none && ++tries < 200);
-    if (has === none) { if (none) st.cov = st.cov.map(function () { return true; }); else st.cov[Math.floor(Math.random() * n)] = false; has = !none; }
+    // The rep is played out first: who is open follows from how each defender does his job (flag-football.js).
+    st.rep = flag.rep2d({ built: st.built, view: VIEW, los: LOSY, none: none, sharp: 0.6 + (TWO ? 0 : (G.level - 1) * 0.02),
+      recvAt: function (p) { return st.play.r.map(function (r, j) { var q = rpos(j, p); return { id: r.id, x: q.x, y: q.y }; }); } });
+    st.cov = st.rep.cov; has = st.cov.indexOf(false) >= 0;
     st.ans = has ? st.cov.indexOf(false) : n;
     st.dur = 3000;
     // Nobody rushes in some defenses: then the 7-second pass clock is all you have to beat.
@@ -117,7 +111,7 @@
     flag.field2d(g, { W: W, H: H, x0: VIEW.x0, sx: VIEW.sx, py: VIEW.py, los: LOSY, ball: G.ball, toGo: Math.min(G.toGo, G.ball) });
     if (!st.built) return;
     if (phase === 'pre' && st.pv) {
-      flag.lineup2d(st.built, VIEW, LOSY).forEach(function (d) { flag.dot(g, d.x, d.y, '#DC2626', 'D'); });
+      flag.lineup2d(st.built, VIEW, LOSY).forEach(function (d) { flag.dot(g, d.x, d.y, '#DC2626', flag.position(d.id)); });
       routeLines('rgba(255,255,255,.5)');
       st.play.r.forEach(function (r, j) { var a = pts(j)[0]; receiver(a[0], a[1], String(j + 1), r.n); });
       caption([st.built.concept, st.built.formationName]);
@@ -127,7 +121,7 @@
       $('clk').style.width = Math.max(0, 1 - el / st.press) * 100 + '%';
       routeLines('rgba(255,255,255,.2)');
       var recv = st.play.r.map(function (r, j) { var q = rpos(j, p); return { id: r.id, x: q.x, y: q.y }; });
-      st.def = flag.defense2d(st.def, { built: st.built, view: VIEW, los: LOSY, el: el, press: st.press, p: p, recv: recv, covered: st.cov, qb: { x: QBX, y: QBY } });
+      st.def = flag.defense2d({ rep: st.rep, view: VIEW, los: LOSY, el: el, press: st.press, p: p, qb: { x: QBX, y: QBY } });
       flag.drawDefense2d(g, st.def);
       recv.forEach(function (q, j) { receiver(q.x, q.y, String(j + 1), st.play.r[j].n, scan === j); });
       caption([st.built.concept, st.built.formationName]);
@@ -303,7 +297,7 @@
     var key = el.getAttribute('data-flag-text');
     if (key === 'rules') el.textContent = RULE_TEXT;
     if (key === 'levels') el.textContent = 'The plays and defenses change with the down, the spot and the clock. At level 10 one rusher reaches you in 3.15 seconds in the 2D diagram, and each easier level adds 0.15 seconds. Two rushers get there sooner. The game clock counts down in real time. An incompletion, a throwaway or a run out of bounds stops it; a catch in bounds does not. A timeout stops it for free, and a spike (last two minutes) costs a down.' + (TWO ? ' Each drive starts with a random clock (0:10 to 2:00) and 1 or 2 timeouts.' : '') + ' Your score is saved to the Progress tab.';
-    if (key === 'cues') el.innerHTML = ['Count the rushers first. Nobody 7 yards off and coming means you have 7 seconds.', 'Find the safeties: one deep often means Cover 1, two deep Cover 2, three deep Cover 3, nobody deep Cover 0.', 'The center is a receiver. In Cover 1 and against a double rush nobody has him.', 'Know your line: midfield first, then the goal line. Fourth down before midfield needs a throw past the line, not short of it.', 'Sidelines and incompletions stop the clock. Catches in the middle do not.', 'A throwaway costs a down but no yards. An interception ends the drive.', 'Inside the 5 you have to pass, so the defense sits on it. Use rubs, slants and quick outs.'].map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    if (key === 'cues') el.innerHTML = ['Count the rushers first. Nobody 7 yards off and coming means you have 7 seconds.', 'Find the safeties: one deep often means man with a free safety, two deep Cover 2 or a 2-1-2, three deep Cover 3 or a 3-1, four across Cover 4, nobody deep Cover 0 or a blitz.', 'The center is a receiver. Nobody is on him in Cover 1, Cover 2 Man and Double Rush.', 'Know your line: midfield first, then the goal line. Fourth down before midfield needs a throw past the line, not short of it.', 'Sidelines and incompletions stop the clock. Catches in the middle do not.', 'A throwaway costs a down but no yards. An interception ends the drive.', 'Inside the 5 you have to pass, so the defense sits on it. Use rubs, slants and quick outs.'].map(function (t) { return '<li>' + t + '</li>'; }).join('');
   });
   if (typeof showView === 'function') showView();
 })();

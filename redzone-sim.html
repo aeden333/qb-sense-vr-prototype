@@ -188,7 +188,7 @@ var players=[];
 function $(i){return document.getElementById(i)}
 function cl(p){return p<0?0:p>1?1:p}
 function ord(n){return n===1?'1st':n===2?'2nd':n===3?'3rd':'4th'}
-function openP(i){if(FLAG)return QBFlag.openChance(st.cvg,cfg.ids[i],cfg.flag.routeNames[cfg.ids[i]]);var c=CLS[cfg.lab[i]],p=PROB[st.cvg][c];if(c==='V'&&st.d<=6)p-=0.1;if(c==='Q'&&st.d<=6)p+=0.05;return Math.max(0.05,Math.min(0.85,p))}
+function openP(i){var c=CLS[cfg.lab[i]],p=PROB[st.cvg][c];if(c==='V'&&st.d<=6)p-=0.1;if(c==='Q'&&st.d<=6)p+=0.05;return Math.max(0.05,Math.min(0.85,p))}
 function QY(){return st.los+QBOFF}
 function pts(i){var x=cfg.sx[i],y=st.los+cfg.sy[i],a=[[x,y]],r=cfg.routes[i];for(var k=0;k<r.length;k++)a.push([x+r[k][0],Math.max(12,y+r[k][1])]);return a}
 function rpos(i,p){
@@ -210,7 +210,7 @@ if(live){
 g.strokeStyle='rgba(255,255,255,.22)';g.setLineDash([6,6]);g.lineWidth=2;
 for(i=0;i<RECV;i++){var a=pts(i);g.beginPath();g.moveTo(a[0][0],a[0][1]);for(var k=1;k<a.length;k++)g.lineTo(a[k][0],a[k][1]);g.stroke()}
 g.setLineDash([]);g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='left';g.fillText(cfg.name,10,H-28);g.fillText(st.cvg,10,H-12);
-st.def=QBFlag.defense2d(st.def,{built:cfg.flag,view:VIEW,los:st.los,el:el,press:st.press,p:p,recv:recv,covered:st.cov,qb:{x:QB.x,y:QY()}});
+st.def=QBFlag.defense2d({rep:st.rep,view:VIEW,los:st.los,el:el,press:st.press,p:p,qb:{x:QB.x,y:QY()}});
 QBFlag.drawDefense2d(g,st.def);
 }
 var scan=Math.min(RECV-1,Math.floor(el/500));
@@ -275,7 +275,9 @@ st.call=(FLAG?QBFlag:QBCalls).pick({ball:st.d,down:down,toGo:dist==='Goal'?st.d:
 if(FLAG){cfg=flagCfg(S.mode,st.cvg,st.d);st.def=null}
 if(threeD){startRep3d(down,dist);return}
 var none=Math.random()<0.3,tries=0,hasOpen;
-while(true){st.cov=[];for(var j=0;j<RECV;j++)st.cov.push(Math.random()>=openP(j));hasOpen=st.cov.indexOf(false)>=0;if(hasOpen!==none)break;if(++tries>200){if(none)st.cov=st.cov.map(function(){return true});else st.cov[Math.floor(Math.random()*RECV)]=false;hasOpen=!none;break}}
+// In 5v5 the rep is played out first: who is open follows from how each defender does his job.
+if(FLAG){st.rep=QBFlag.rep2d({built:cfg.flag,view:VIEW,los:st.los,none:none,recvAt:function(p){return cfg.ids.map(function(id,j){var q=rpos(j,p);return{id:id,x:q.x,y:q.y}})}});st.cov=st.rep.cov;hasOpen=st.cov.indexOf(false)>=0}
+else while(true){st.cov=[];for(var j=0;j<RECV;j++)st.cov.push(Math.random()>=openP(j));hasOpen=st.cov.indexOf(false)>=0;if(hasOpen!==none)break;if(++tries>200){if(none)st.cov=st.cov.map(function(){return true});else st.cov[Math.floor(Math.random()*RECV)]=false;hasOpen=!none;break}}
 st.lane=Math.random()<0.5;st.side=Math.random()<0.5?-1:1;st.ans=hasOpen?st.cov.indexOf(false):(st.lane&&!FLAG?RUN:AWAY);
 // In 5v5 the defense decides whether anybody rushes. If nobody does, the 7-second pass clock ends the play.
 st.rushOn=FLAG?cfg.flag.rushers>0:st.rush;st.rx=[200,320,440][Math.floor(Math.random()*3)];st.routeMs=FLAG?2200:1650;st.press=st.rushOn?3150+(10-S.level)*150-(FLAG&&cfg.flag.rushers>1?350:0):FLAG?QBFlag.RULES.passClock*1000:5000;
@@ -330,9 +332,9 @@ fill('mode',IDS,['beforeend','<option value="rand">Random concept each rep</opti
 fill('cov',ALLCOV,['afterbegin','<option selected>Random</option>']);
 $('rushWrap').classList.add('hidden');$('sc').style.display='none';$('timeoutLabel').textContent='Pass clock ran out';
 $('introText').textContent='5v5 flag football, inside the 20. Past midfield you have four downs to score. Everybody is eligible, the center too. Read the receivers in order and throw to the first open one. You may not run past the line, so if nobody is open, throw the ball away. Never force it into coverage. A session is 10 reps.';
-$('levelText').textContent='A rusher has to start 7 yards off the line. At level 10 he reaches you in 3.15 seconds, and each easier level adds 0.15 seconds. If the defense sends nobody, the 7-second pass clock ends the play. Inside the 5 is the no-run zone: pass plays only. Each rep starts at a random spot inside the 20 with a random down. About one rep in three has nobody open in the 2D diagram. Your score is saved to the Results and Progress tabs. If players have been added to the Players tab, you can pick one to save the session to that player instead.';
+$('levelText').textContent='A rusher has to start 7 yards off the line. At level 10 he reaches you in 3.15 seconds, and each easier level adds 0.15 seconds. If the defense sends nobody, the 7-second pass clock ends the play. Inside the 5 is the no-run zone: pass plays only. Each rep starts at a random spot inside the 20 with a random down. In some reps nobody is open, most often against man coverage. Your score is saved to the Results and Progress tabs. If players have been added to the Players tab, you can pick one to save the session to that player instead.';
 $('help3d').textContent=$('help3d').textContent.replace(/ The 3D view has no scramble\..*$/,' If nobody rushes, you have 7 seconds before the pass clock runs out.');
-$('cues').innerHTML='<li>Before the snap, count the rushers: anybody who rushes starts 7 yards off the line. Nobody there means you have 7 seconds.</li><li>Throw the first open receiver. Do not wait for a better one.</li><li>The center is a receiver too. Against Cover 1 nobody has him.</li><li>A throwaway is a good play: the ball comes back to the same spot. An interception ends the drive.</li><li>Inside the 5 you cannot run, so the defense plays the pass. Use rubs, slants and quick outs.</li><li>Nobody may block or set a pick: run real routes, and let the traffic free your man.</li>';
+$('cues').innerHTML='<li>Before the snap, count the rushers: anybody who rushes starts 7 yards off the line. Nobody there means you have 7 seconds.</li><li>Throw the first open receiver. Do not wait for a better one.</li><li>The center is a receiver too. Nobody is on him in Cover 1, Cover 2 Man and Double Rush.</li><li>A throwaway is a good play: the ball comes back to the same spot. An interception ends the drive.</li><li>Inside the 5 you cannot run, so the defense plays the pass. Use rubs, slants and quick outs.</li><li>Nobody may block or set a pick: run real routes, and let the traffic free your man.</li>';
 })();
 function setMode(m){if(m==='rand'){S.rand=true;applyCfg(FIRST);$('modeNote').textContent='A new concept is picked at random on every rep.';return}S.rand=false;applyCfg(m);$('modeNote').textContent=cfg.note}
 $('mode').addEventListener('change',function(){setMode($('mode').value)});$('lvl').addEventListener('input',function(){$('lvlVal').textContent=$('lvl').value});

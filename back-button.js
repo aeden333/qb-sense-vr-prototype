@@ -138,7 +138,7 @@ if(!st.redPre||$('game').classList.contains('hidden'))return;
 g.save();g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=2;g.setLineDash([6,6]);
 for(var i=0;i<cfg.sx.length;i++){var path=pts(i);g.beginPath();g.moveTo(path[0][0],path[0][1]);for(var k=1;k<path.length;k++)g.lineTo(path[k][0],path[k][1]);g.stroke()}
 g.setLineDash([]);
-if(flag)QBFlag.lineup2d(cfg.flag,VIEW,st.los).forEach(function(p){QBFlag.dot(g,p.x,p.y,'#DC2626','D')});
+if(flag)QBFlag.lineup2d(cfg.flag,VIEW,st.los).forEach(function(p){QBFlag.dot(g,p.x,p.y,'#DC2626',QBFlag.position(p.id))});
 else redAlignment().forEach(function(p){g.fillStyle=p.role==='DL'?'#7F1D1D':'#DC2626';g.beginPath();g.arc(p.x,p.y,11,0,Math.PI*2);g.fill()});
 g.restore();
 };
