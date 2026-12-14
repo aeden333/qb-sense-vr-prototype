@@ -15,12 +15,12 @@ window.QB_RESULT_KEYS = [
 // Older records have no "view": a 3D Two-Minute or Red-Zone session said so in its concept, and
 // Game Situations had no 3D view before the field existed.
 var QB_BOTH_VIEWS = ['Red-Zone Decisions', 'Two-Minute Drill', 'Game Situations'];
-// A session of 5v5 flag football or 7v7 says so; anything else is 11v11.
+// Every session names its mode (one saved without a style is 11v11), then the view: "Two-Minute Drill (11v11, 3D)".
 window.drillLabel = function (name, record) {
-  var flag = record.style === '5v5' || record.style === '7v7' ? record.style : '';
-  if (QB_BOTH_VIEWS.indexOf(name) < 0) return flag ? name + ' (' + flag + ')' : name;
-  var view = record.view || (/\(3D\)/.test(record.concept || '') ? '3D' : '2D');
-  return name + ' (' + (flag ? flag + ', ' : '') + view + ')';
+  var style = record.style === '5v5' || record.style === '7v7' ? record.style : '11v11', plain = name.replace(/ \(3D\)$/, ''), view = '';
+  if (plain !== name) view = '3D';
+  else if (QB_BOTH_VIEWS.indexOf(name) >= 0) view = record.view || (/\(3D\)/.test(record.concept || '') ? '3D' : '2D');
+  return plain + ' (' + style + (view ? ', ' + view : '') + ')';
 };
 
 // Which sessions the Home numbers, the Drills cards, Results and Progress count: all of them, or one mode

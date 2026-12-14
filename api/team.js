@@ -226,7 +226,7 @@ export default async function handler(request, response) {
       if (!team) return response.status(404).json({ error: 'That team does not exist.' });
       if (team.data.coachUid !== user.uid && !admin) return response.status(403).json({ error: 'Only the coach can see this team’s stats.' });
       if (!(team.data.members || []).some((m) => m.uid === uid)) return response.status(404).json({ error: 'That player is not on this team.' });
-      const KEEP = ['date', 'accuracy', 'avgTime', 'total', 'plays', 'att', 'correct', 'level', 'view', 'coverage', 'concept', 'scenario',
+      const KEEP = ['date', 'accuracy', 'avgTime', 'total', 'plays', 'att', 'correct', 'level', 'view', 'style', 'coverage', 'concept', 'scenario',
         'pressureAtt', 'pressureComp', 'pressureResponse', 'completions', 'interceptions', 'sacks', 'result', 'win'];
       const results = (await listDocs(`users/${uid}/results`, token)).map((d) => {
         let record = {};
