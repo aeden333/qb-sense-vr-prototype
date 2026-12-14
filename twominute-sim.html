@@ -604,6 +604,8 @@ setPhase('read');
 else if(m.type==='result'){if(phase==='read'){spot3d=Number(m.nextX)||0;result3d(m)}}
 else if(m.type==='replay'){replay3d=!!m.on}
 else if(m.type==='nextplay'){hold3d=false}
+// "See results" on the 3D result card, once the drive is over.
+else if(m.type==='next'){if(phase==='end'&&!$('game').classList.contains('hidden'))showDone()}
 else if(m.type==='key'){if(m.key==='m')useTimeout();else if(m.key==='p')spike();else if(m.key==='k')kick();focus3d()}
 });
 function showView(){
@@ -765,6 +767,8 @@ $('rep').innerHTML=html;
 function showDone(){
 leaveFull();
 $('game').classList.add('hidden');$('done').classList.remove('hidden');$('reel3d').classList.toggle('hidden',!threeD);
+// Back from watching the plays again: these results are already shown and saved.
+if(G.shown===G.times)return;G.shown=G.times;
 var n=G.plays,acc=n?Math.round(G.correct/n*100):0;
 var avg=G.times.length?G.times.reduce(function(a,b){return a+b},0)/G.times.length:0;
 var pr=n?Math.round((n-G.sacks)/n*100):100;

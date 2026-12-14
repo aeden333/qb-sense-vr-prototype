@@ -3893,7 +3893,8 @@ function next() {
     refresh();
     return;
   }
-  if (DRIVE) { if (pendingSetup) applySetup(pendingSetup); return; }
+  // Nothing more to set up here: the drill page moves on, to its results or to its next rep.
+  if (DRIVE) { if (pendingSetup) applySetup(pendingSetup); else toDrive({ type: 'next' }); return; }
   if (series && series.reps.length >= seriesLength()) { summary(); return; }
   if (series) newRep();
   else if ($('resultTitle').textContent === 'Series summary') newRep();
@@ -3969,7 +3970,7 @@ function applySetup(s) {
   const scissors = /^Scissors\b/.test(concept);
   setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
 }
-function driveNextLabel() { return hint(driveOver ? 'Drive over' : pendingSetup ? 'Next play (Enter)' : 'Next play'); }
+function driveNextLabel() { return hint(driveOver ? 'See results (Enter)' : 'Next play (Enter)'); }
 function reportToDrive(thrown, grade) {
   const nobodyOpen = Boolean(sit.best && sit.best.top < OPEN_YARDS);
   toDrive({ type: 'result', outcome: thrown ? thrown.outcome : noThrow(), away: Boolean(thrown && thrown.away),

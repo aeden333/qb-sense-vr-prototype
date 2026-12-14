@@ -314,6 +314,8 @@ function saveSession(rec){return openDB().then(function(db){return new Promise(f
 function showDone(){
 if(typeof leaveFull==='function')leaveFull();
 $('game').classList.add('hidden');$('done').classList.remove('hidden');$('reel3d').classList.toggle('hidden',!threeD);
+// Back from watching the plays again: these results are already shown and saved.
+if(S.shown===S.times)return;S.shown=S.times;
 var acc=Math.round(S.correct/S.total*100),avg=S.times.length?S.times.reduce(function(a,b){return a+b},0)/S.times.length:0,pr=st.rush||threeD||FLAG?Math.round((S.total-S.sacks)/S.total*100):null,cname=threeD?'Random plays (3D)':S.rand?'Random concepts':cfg.name;
 $('dAcc').textContent=acc+'%';$('dOk').textContent=S.correct+'/'+S.total;$('dTime').textContent=S.times.length?avg.toFixed(1)+'s':'-';$('dPr').textContent=pr===null?'N/A':pr+'%';$('dInt').textContent=S.ints;$('dTimeout').textContent=S.timeouts;
 $('dTip').textContent=S.ints>=2?'You forced '+S.ints+' throws into coverage. In the red zone, a throwaway'+(FLAG?'':' or a scramble')+' beats an interception.':acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite red-zone decisions at the top level.':'Keep working this level. Read in order, throw to the first open receiver, and know when to throw it away.';
@@ -401,6 +403,8 @@ var m=e.data;
 if(m.type==='ready'){ready3d=true;var q=queued3d;queued3d=[];q.forEach(to3d)}
 else if(m.type==='snapped'){if(!threeD||st.done||st.live3d)return;$('snap3d').hidden=true;st.live3d=true;$('ta').disabled=false;$('msg').style.color='#111827';$('msg').textContent='Ball snapped. Find the first open receiver.'}
 else if(m.type==='result'){if(st.live3d)result3d(m)}
+// The button on the 3D result card: the next rep, or the results after the last one.
+else if(m.type==='next'){if(st.done&&!$('go').disabled&&!$('game').classList.contains('hidden'))$('go').click()}
 });
 function showView(){
 threeD=$('view3d').value==='3d';
