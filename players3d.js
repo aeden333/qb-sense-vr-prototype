@@ -11,12 +11,15 @@
 (function () {
   function qbPlayers3D(THREE, renderer) {
     const UP = new THREE.Vector3(0, 1, 0);
+    // True while a flag football player is being built: no pads, no helmet, two flags on the belt.
+    let flagKit = false;
     const material = (color, shine = 8) => new THREE.MeshPhongMaterial({ color, shininess: shine, specular: 0x222222 });
     const KIT = {
       offence: { jersey: material(0x1746a8), pants: material(0xd9dee6, 30), helmet: material(0x143a8c, 90), trim: material(0xffffff, 40), number: '#ffffff' },
       defence: { jersey: material(0xb91c1c), pants: material(0x232b36, 30), helmet: material(0x991b1b, 90), trim: material(0xf1f5f9, 40), number: '#ffffff' },
     };
     const SKINS = [0xc68e6a, 0x9a6444, 0x6f442d, 0xe0ac86].map((color) => material(color));
+    const HAIR = [0x1c1917, 0x3b2416, 0x5a3a22].map((color) => material(color)), FLAG_CLOTH = { offence: material(0xfacc15), defence: material(0xf97316) };
     const DARK = material(0x14161a, 20), MASK = material(0xaab2bd, 90), SOCK = material(0xf4f4f5);
     const vector = (p) => new THREE.Vector3(...p);
     const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -154,7 +157,8 @@
       add(part, loft(waist([[-0.2, 0.06, 0.06], [-0.1, 0.122, 0.098, 0.006], [0.02, 0.14, 0.11, 0.006], [0.14, 0.132, 0.106]]), length, 18), kit.pants);
       add(part, loft(waist([[0.09, 0.14, 0.116], [0.17, 0.14, 0.115]]), length, 18), DARK);
       add(part, loft([...waist([[0.16, 0.134, 0.11], [0.34, 0.136, 0.112, -0.006]]), ...rows([[0.55, 0.164, 0.132, -0.012], [0.75, 0.2, 0.15, -0.012], [0.9, 0.215, 0.152], [1.05, 0.185, 0.132], [1.18, 0.09, 0.088]])], length, 18), kit.jersey);
-      add(part, loft(rows([[0.8, 0.185, 0.148, -0.005], [0.9, 0.27, 0.166, -0.006], [0.99, 0.306, 0.17], [1.07, 0.296, 0.158], [1.13, 0.235, 0.128], [1.17, 0.11, 0.09]]), length, 20), kit.jersey);
+      if (flagKit) add(part, loft(rows([[0.78, 0.19, 0.146, -0.006], [0.92, 0.235, 0.15, -0.004], [1.02, 0.232, 0.136], [1.1, 0.17, 0.108], [1.16, 0.09, 0.08]]), length, 20), kit.jersey);
+      else add(part, loft(rows([[0.8, 0.185, 0.148, -0.005], [0.9, 0.27, 0.166, -0.006], [0.99, 0.306, 0.17], [1.07, 0.296, 0.158], [1.13, 0.235, 0.128], [1.17, 0.11, 0.09]]), length, 20), kit.jersey);
       const collar = add(part, new THREE.TorusGeometry(0.078 * bulk, 0.012, 6, 20), kit.trim, [0, 1.175 * length, -0.004]);
       collar.rotation.x = Math.PI / 2;
       for (const front of [true, false]) {
@@ -194,6 +198,15 @@
     function helmet(body, head, kit, skin, visor) {
       const part = new THREE.Group();
       part.position.set(...head);
+      if (flagKit) {
+        ball(part, [0, -0.02, -0.012], 0.103, skin, [0.88, 1.16, 1]);
+        ball(part, [0, 0.026, 0.016], 0.108, HAIR[SKINS.indexOf(skin) % HAIR.length], [0.9, 0.98, 0.98]);
+        ball(part, [0, -0.032, -0.112], 0.016, skin, [0.8, 1.2, 1]);
+        for (const side of [-1, 1]) ball(part, [side * 0.092, -0.03, 0.004], 0.02, skin, [0.5, 1.1, 0.8]);
+        if (visor) segment(part, [0, 0.03, 0], [0, 0.056, 0], [[0, 0.1, 0.113], [1, 0.1, 0.113]], kit.jersey, 18);
+        body.add(part);
+        return;
+      }
       const shell = shellFor(kit);
       add(part, shell.geometry.clone(), shell.mat).scale.set(0.94, 1.02, 1.1);
       ball(part, [0, -0.025, -0.04], 0.095, skin, [0.92, 1.1, 0.95]);
@@ -256,7 +269,8 @@
 
     // One player on joints: legs (hip and knee), arms (shoulder and elbow), trunk and helmet. "low"
     // players (linemen) are built lower, in their stance.
-    function build({ offence = true, number = 40, bulk = 1, low = false }) {
+    function build({ offence = true, number = 40, bulk = 1, low = false, flag = false }) {
+      flagKit = flag;
       const kit = offence ? KIT.offence : KIT.defence;
       const skin = SKINS[number % SKINS.length];
       const group = new THREE.Group(), body = new THREE.Group();
@@ -279,7 +293,7 @@
         body.add(leg);
         legs.push({ leg, knee, side });
         const arm = new THREE.Group();
-        arm.position.set(side * 0.29 * bulk, chest[1] - 0.02, chest[2]);
+        arm.position.set(side * (flag ? 0.255 : 0.29) * bulk, chest[1] - 0.02, chest[2]);
         ball(arm, [0, 0, 0], 0.082 * bulk, kit.jersey, [1, 1.05, 1]);
         upperArm(arm, [0, 0, 0], [0, -0.31, 0], bulk, kit, skin, sleeved);
         const elbow = new THREE.Group();
@@ -295,6 +309,11 @@
       const trunk = new THREE.Group();
       torso(trunk, hip, chest, kit, number, bulk, false);
       weld(trunk);
+      const flags = flag ? [-1, 1].map((side) => {
+        const strip = add(trunk, new THREE.BoxGeometry(0.055, 0.36, 0.012), offence ? FLAG_CLOTH.offence : FLAG_CLOTH.defence, [side * 0.165 * bulk, hip[1] - 0.13, 0.03]);
+        strip.rotation.set(0.12, side * 1.2, side * 0.12);
+        return strip;
+      }) : null;
       const upper = new THREE.Group();
       segment(upper, mix(chest, head, 0.15), mix(chest, head, 0.8), [[0, 0.082 * bulk, 0.082 * bulk], [0.5, 0.064 * bulk, 0.066 * bulk], [1, 0.062, 0.064]], skin, 12);
       helmet(upper, head, kit, skin, number % 4 === 0);
@@ -304,7 +323,7 @@
       group.add(body);
       const shadow = add(group, new THREE.PlaneGeometry(1.3, 1.3), shadowMaterial, [0, 0.025, 0]);
       shadow.rotation.x = -Math.PI / 2;
-      return { group, body, legs, arms, low, run: 0, chest, head };
+      return { group, body, legs, arms, low, run: 0, chest, head, flags };
     }
 
     // Poses a player for this frame. speed in m/s, yaw the way he faces, engaged: hands on an opponent

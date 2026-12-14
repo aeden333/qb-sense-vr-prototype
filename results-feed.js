@@ -49,7 +49,7 @@ function render(){
     return;
   }
   var acc=Number(r.accuracy)||0,level=r.level||1,pocket=r.survived!=null;
-  var verdict=pocket?(r.sacked?'Sacked after '+r.survived+' s':'The pocket held for '+r.survived+' s')+' at level '+level+'. '+(acc>=80?'Strong rep. Try the next level.':'Feel the rush and slide or step up before it gets home.')
+  var verdict=pocket?(r.sacked?(r.style==='5v5'?'Flag pulled after ':'Sacked after ')+r.survived+' s':(r.style==='5v5'?'Ball out after ':'The pocket held for ')+r.survived+' s')+' at level '+level+'. '+(acc>=80?'Strong rep. Try the next level.':'Feel the rush and slide or step up before it gets home.')
     :acc+'% accuracy at level '+level+(r.coverage?' against '+r.coverage:'')+'. '+(acc>=80?'Strong session. Try the next level.':'Keep working this level. Read the first option, then the second, then the third, and make the quick decision.');
   var tags=['Level '+level,r.concept,r.coverage,r.result].filter(Boolean).map(function(t){return '<span class="rs-tag">'+esc(t)+'</span>'}).join('');
   var when=new Date(r.date),focus=pocket?'':coachFocus(r);

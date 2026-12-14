@@ -63,7 +63,7 @@ body:not(.live) .pocket-joystick{display:none}
 /* While the result card is up, the joystick steps aside; on smaller
    screens the info panel does too, so it never sits under the card. */
 body.result-on .pocket-joystick{display:none}
-@media (max-width:1000px){body.result-on #info{display:none}}
+@media (max-width:1220px){body.result-on #info{display:none}}
 /* Phones: a smaller info panel, and held sideways an even more compact one. */
 .touch #info{max-width:min(320px,calc(100vw - 24px));font-size:12px;padding:8px 10px}
 .touch.live #info{max-width:calc(100vw - 24px)}
@@ -110,9 +110,10 @@ body:not(.reading) .call{display:none}
 <div id="hud"><span>Snap <b id="time">0.0s</b></span><span>Streak <b id="streak">0</b></span><span>Best <b id="best">0</b></span></div>
 <div id="msg" role="status">Press Space to come to the line.</div>
 <div id="intro" class="setup">
-<div class="desk">You are the quarterback at the line in the shotgun. Before the snap clock runs out, read the defense (move the mouse to look around) and call where the pressure is coming from: <b>← Left</b>, <b>↑ Middle</b>, <b>→ Right</b> or <b>↓ No blitz</b> (W/A/S/D work too). Watch the linebackers' feet and depth, the nickel and the corners, and how many safeties stay deep. Call it right and the ball comes out hot. V changes the view.</div>
+<div class="desk">You are the quarterback at the line in the shotgun. Before the snap clock runs out, read the defense (move the mouse to look around) and call where the pressure is coming from: <b>← Left</b>, <b>↑ Middle</b>, <b>→ Right</b> or <b>↓ No blitz</b> (W/A/S/D work too). <span id="introTells">Watch the linebackers' feet and depth, the nickel and the corners, and how many safeties stay deep. Call it right and the ball comes out hot. V changes the view.</span></div>
 <div class="touch-only">You are the quarterback at the line in the shotgun. Before the snap clock runs out, read the defense (drag the field to look around) and tap where the pressure is coming from: <b>Left</b>, <b>Middle</b>, <b>Right</b> or <b>No blitz</b>. Call it right and the ball comes out hot.</div>
 </div>
+<div class="setting setup"><label for="stylePick">Style</label> <select id="stylePick" title="11v11 football or 5v5 flag football" style="background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:5px 8px;font:inherit"><option value="11v11">11v11</option><option value="5v5">5v5 flag</option></select></div>
 <div class="setting setup"><label for="level">Difficulty</label> <input type="range" id="level" min="1" max="10" value="3"> <b>Level <span id="levelVal">3</span>/10</b></div>
 <div class="setting setup" data-mouse-speed style="display:none"></div>
 <label class="setting setup" id="qualityLabel"><input type="checkbox" id="shadows"> Shadows (turn off for lighter rendering)</label>
@@ -124,13 +125,14 @@ body:not(.reading) .call{display:none}
 <button type="button" class="call" data-call="left">Left<kbd class="desk">←</kbd></button>
 <button type="button" class="call" data-call="middle">Middle<kbd class="desk">↑</kbd></button>
 <button type="button" class="call" data-call="right">Right<kbd class="desk">→</kbd></button>
-<button type="button" class="call" data-call="none">No blitz<kbd class="desk">↓</kbd></button>
+<button type="button" class="call" data-call="none"><span class="noneName">No blitz</span><kbd class="desk">↓</kbd></button>
 <button type="button" id="viewBtn">Behind view<span class="desk"> (V)</span></button>
 <button type="button" id="fullscreen" class="touch-only">Full screen</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="stadium.js"></script>
 <script src="players3d.js"></script>
+<script src="flag-rush.js"></script>
 <script src="replays.js"></script>
 <script>
 const canvas=document.getElementById('scene');
@@ -150,10 +152,12 @@ const camera=new THREE.PerspectiveCamera(62,1,.1,900);
 // ---------------------------------------------------------------- Field
 // Positions are in yards: x across the field (right is +), d downfield from the line of scrimmage
 // (the quarterback stands at negative d). The scene is in metres with downfield along -z.
-const YD=0.9144,WIDTH=160/3,LOS_FROM_BACK=35;
+// 5v5 flag (flag-rush.js) has its own field, 25 yards wide and 70 long.
+const FIVE=!!(window.QBRush&&QBRush.five);
+const YD=0.9144,WIDTH=FIVE?QBRush.WIDTH:160/3,LENGTH=FIVE?QBRush.LENGTH:120,LOS_FROM_BACK=FIVE?QBRush.FROM_BACK:35;
 const at=(x,d,y=0)=>new THREE.Vector3(x*YD,y,-d*YD);
 const players=window.qbPlayers3D(THREE,renderer);
-const fieldTexture=players.canvasTexture(1024,2304,(c,w,h)=>{
+const fieldTexture=FIVE?players.canvasTexture(896,2508,QBRush.paint):players.canvasTexture(1024,2304,(c,w,h)=>{
 const px=w/WIDTH,py=h/120;
 for(let i=0;i<24;i++){c.fillStyle=i%2?'#2f7d3a':'#2a7234';c.fillRect(0,i*5*py,w,5*py+1);}
 c.fillStyle='#14532d';c.fillRect(0,0,w,10*py);c.fillRect(0,110*py,w,10*py);
@@ -164,10 +168,11 @@ for(let y=20;y<=100;y+=10){const n=String(50-Math.abs(60-y));for(const [x,turn] 
 });
 function flat(width,length,mat,x,d,y){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width*YD,length*YD),mat);mesh.rotation.x=-Math.PI/2;mesh.position.copy(at(x,d,y));scene.add(mesh);return mesh;}
 flat(300,300,new THREE.MeshLambertMaterial({color:0x24502c}),0,20,-.05);
-flat(WIDTH,120,new THREE.MeshLambertMaterial({map:fieldTexture}),0,60-LOS_FROM_BACK,0).receiveShadow=true;
+flat(WIDTH,LENGTH,new THREE.MeshLambertMaterial({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0).receiveShadow=true;
 flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb}),0,0,.015);
-flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15}),0,10,.015);
-park.stadium.position.copy(at(0,60-LOS_FROM_BACK));
+flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15}),0,FIVE?5:10,.015);
+const rushLine=FIVE?QBRush.marker(THREE,scene,at):null;
+park.stadium.position.copy(at(0,LENGTH/2-LOS_FROM_BACK));
 scene.add(new THREE.HemisphereLight(0xbfd8ff,0x1a5c2e,.85));
 const sun=new THREE.DirectionalLight(0xfff3d6,1.05);sun.position.set(12,20,10);sun.castShadow=true;sun.shadow.mapSize.width=mobileInput?512:1024;sun.shadow.mapSize.height=mobileInput?512:1024;
 Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,far:80});scene.add(sun,sun.target);
@@ -176,15 +181,15 @@ Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,far:80});sc
 // Eleven on eleven, minus the back (the drill is the pre-snap read): the line, the quarterback, two
 // receivers to the left (X and the slot) and one to the right (Z), the front four, two linebackers,
 // two corners, the nickel over the slot and two safeties. Linemen are bigger and built in their stance.
-const ROSTER=[
+const ROSTER=FIVE?QBRush.ROSTER:[
 ['LT',1,74,1.18,1,-3.3,-.7],['LG',1,66,1.18,1,-1.65,-.6],['C',1,55,1.18,1,0,-.5],['RG',1,63,1.18,1,1.65,-.6],['RT',1,78,1.18,1,3.3,-.7],
 ['QB',1,12,1,0,0,-5],['X',1,11,.95,0,-19,-.5],['Slot',1,3,.95,0,-11,-1.2],['Z',1,80,.95,0,19,-.5],
 ['DE1',0,91,1.18,1,-4.6,.9],['DT1',0,95,1.18,1,-1.2,.8],['DT2',0,99,1.18,1,1.2,.8],['DE2',0,94,1.18,1,4.6,.9],
 ['LB1',0,52,1.07,0,-2.4,4.6],['LB2',0,54,1.07,0,2.4,4.6],['CB1',0,21,.95,0,-19,6.5],['Nickel',0,29,.95,0,-11,5],['CB2',0,24,.95,0,19,6.5],
 ['FS',0,32,.95,0,-8,13],['SS',0,36,.95,0,8,13]];
 const cast={};
-for(const [id,offence,number,bulk,low,x,d] of ROSTER){const p=players.build({offence:!!offence,number,bulk,low:!!low});Object.assign(p,{id,offence:!!offence,x,d,vx:0,vd:0,home:[x,d],line:!!low,yaw:offence?0:Math.PI,speed:0,engaged:false});scene.add(p.group);cast[id]=p;}
-const OL=['LT','LG','C','RG','RT'],DL=['DE1','DT1','DT2','DE2'],WR=['X','Slot','Z'],BACK7=['CB1','Nickel','CB2','FS','SS','LB1','LB2'];
+for(const [id,offence,number,bulk,low,x,d] of ROSTER){const p=players.build({offence:!!offence,number,bulk,low:!!low,flag:FIVE});Object.assign(p,{id,offence:!!offence,x,d,vx:0,vd:0,home:[x,d],line:!!low,yaw:offence?0:Math.PI,speed:0,engaged:false});scene.add(p.group);cast[id]=p;}
+const OL=FIVE?[]:['LT','LG','C','RG','RT'],DL=FIVE?[]:['DE1','DT1','DT2','DE2'],WR=FIVE?['X','Y','Z','C']:['X','Slot','Z'],BACK7=FIVE?QBRush.DEFENCE:['CB1','Nickel','CB2','FS','SS','LB1','LB2'];
 const qb=cast.QB;
 const football=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),new THREE.MeshPhongMaterial({color:0x7c3f1d,shininess:20}));football.scale.set(1,1,1.65);scene.add(football);
 
@@ -201,7 +206,7 @@ function placeCamera(){
 qb.group.visible=view!=='qb';
 if(view==='qb'){
 // Sacked: the view drops and tips over as he goes down.
-const R=rep,fall=R&&R.sack?Math.min(1,Math.max(0,(R.t-R.sack.at)/.45)):0;
+const R=rep,fall=R&&R.sack&&!FIVE?Math.min(1,Math.max(0,(R.t-R.sack.at)/.45)):0;
 camera.position.copy(at(qb.x,qb.d,EYE*(1-.7*fall)));camera.rotation.order='YXZ';camera.rotation.set(pitch-fall*.35,yaw,fall*.5);return;}
 const p=at(qb.x,qb.d);camera.position.set(p.x,rig.y,p.z+rig.back);camera.lookAt(p.x,rig.lookY,p.z-rig.look);}
 function resizeScene(){const width=canvas.clientWidth,height=canvas.clientHeight;if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;const upright=width<height;camera.fov=view==='qb'?(upright?78:60):(upright?74:62);rig=upright?{y:4.6,back:6.2,lookY:-.2,look:7}:{y:2.9,back:4.6,lookY:1.1,look:9};camera.updateProjectionMatrix();}
@@ -224,8 +229,9 @@ canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;drag
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>canvas.addEventListener(n,()=>{drag=null;}));
 
 // ---------------------------------------------------------------- Input
+const BEST_KEY='qbsense_blitz3d_best_streak'+(FIVE?'_5v5':'');
 let playing=false,level=3,rep=null,countdownTimer=null,replay=null,card=null,lastReplay=null;
-let best=Number(localStorage.getItem('qbsense_blitz3d_best_streak')||0),streak=0;
+let best=Number(localStorage.getItem(BEST_KEY)||0),streak=0;
 const keys={};
 function clearInputs(){Object.keys(keys).forEach(key=>delete keys[key]);}
 // The calls are only open while you read the defense.
@@ -254,10 +260,10 @@ window.addEventListener('blur',clearInputs);
 // shows. "show" changes the start, "creep" is where a player has walked to by the snap (the tell),
 // "blitz" who really comes and through which lane, "drop" who shows pressure but bails out. Each look
 // lists its tells, said the way a coach would.
-const BASE={CB1:[-19,6.5],Nickel:[-11,5],CB2:[19,6.5],FS:[-8,13],SS:[8,13],LB1:[-2.4,4.6],LB2:[2.4,4.6]};
+const BASE=FIVE?QBRush.BASE:{CB1:[-19,6.5],Nickel:[-11,5],CB2:[19,6.5],FS:[-8,13],SS:[8,13],LB1:[-2.4,4.6],LB2:[2.4,4.6]};
 const ANSWERS={left:'pressure from the left',middle:'pressure up the middle',right:'pressure from the right',none:'no blitz (four rush)'};
 const CALL_NAMES={left:'Left',middle:'Middle',right:'Right',none:'No blitz'};
-const LOOKS=[
+const LOOKS=FIVE?QBRush.LOOKS:[
 {id:'twoDeep',name:'Four-man rush, two deep',answer:'none',min:1,creep:{},blitz:{},
 what:'no blitz: only the front four rushed',tells:['Both safeties stayed deep, at about 13 yards.','The linebackers sat at their normal depth (4–5 yards), feet still.','The nickel stayed off the slot, 5 yards deep.']},
 {id:'oneDeep',name:'Four-man rush, one deep',answer:'none',min:1,show:{SS:[6.5,8.5],FS:[0,14]},creep:{},blitz:{},
@@ -302,7 +308,7 @@ const clock=Math.round(Math.max(2.6,6.3-.33*level)*10)/10;
 const startAt=look.late?clock-.85:Math.min(clock-1.1,clock*(.08+.05*level));
 const creep={from:startAt,to:startAt+(look.late?.7:1)};
 let decoy=null;
-if(level>=4&&Math.random()<.45){const quiet=BACK7.filter(id=>!(look.creep&&look.creep[id])&&!(look.blitz&&look.blitz[id])&&/LB|SS|FS/.test(id));if(quiet.length){const id=pick(quiet);const s=startSpot(look,id);decoy={id,to:[s[0]*.85,Math.max(2.2,s[1]-2.4)],at:rand(.2,.5)*clock};}}
+if(level>=4&&Math.random()<.45){const quiet=BACK7.filter(id=>!(look.creep&&look.creep[id])&&!(look.blitz&&look.blitz[id])&&/LB|SS|FS|S1/.test(id));if(quiet.length){const id=pick(quiet);const s=startSpot(look,id);decoy={id,to:FIVE?[s[0]*.85,s[1]<7?6.4:s[1]-2]:[s[0]*.85,Math.max(2.2,s[1]-2.4)],at:rand(.2,.5)*clock};}}
 return{t:0,phase:'read',look,clock,creep,decoy,call:null,callAt:null,snapAt:null,thrown:null,sack:null,ended:false,pressure:null};}
 function placeEveryone(look){
 for(const id of Object.keys(cast)){const p=cast[id];const [x,d]=look&&BACK7.includes(id)?startSpot(look,id):p.home;Object.assign(p,{x,d,vx:0,vd:0,state:'stance',partner:null});p.run=0;}
@@ -346,6 +352,7 @@ x+=Math.sin(t*1.3+id.length)*.05;p.vx=(x-p.x)/Math.max(dt,1e-3);p.vd=(d-p.d)/Mat
 if(t>=R.clock){R.call=null;R.callAt=null;snap(R);}
 return;}
 const s=t-R.snapAt;
+if(FIVE){QBRush.blitzPlay(R,s,t,dt);return;}
 // ---- Quarterback: catch the snap at five yards and drop to seven.
 const u=Math.min(1,s/.65);qb.d=-5-2*(u*u*(3-2*u));qb.vd=u<1?-2.5*(1-u):0;qb.vx=0;
 const QB={x:qb.x,d:qb.d};
@@ -387,15 +394,16 @@ R.thrown={at:t,target:R.plan.to,kind:k,outcome,flight,from:{x:qb.x+.3,d:qb.d},to
 // ---------------------------------------------------------------- Drawing the frame
 function pose(dt){
 const R=rep,t=R?R.t:0;
+if(FIVE)QBRush.flags(qb,!!(R&&R.sack&&t>=R.sack.at));
 for(const id of Object.keys(cast)){const p=cast[id];p.group.position.copy(at(p.x,p.d));
 const speed=Math.hypot(p.vx,p.vd)*YD;let yaw=p.offence?0:Math.PI;
 if(p.partner&&cast[p.partner]){const o=cast[p.partner];yaw=Math.atan2(-(o.x-p.x),o.d-p.d);}
-else if(speed>1.4&&!(p.offence&&p.line)&&id!=='QB'){yaw=Math.atan2(-p.vx,p.vd);}
+else if(speed>1.4&&!(p.offence&&p.line)&&id!=='QB'&&!(FIVE&&R&&/read/i.test(R.phase))){yaw=Math.atan2(-p.vx,p.vd);}
 else if(!p.offence){yaw=Math.atan2(-(qb.x-p.x),qb.d-p.d);}
 const opts={speed:id==='QB'?0:speed,yaw,engaged:!!p.partner,t,dt};
 if(id==='QB'){const th=R&&R.thrown?Math.min(1,(t-R.thrown.at)/.35):0;
 opts.arms=th>0?{left:[.9-th*.4,1.2],right:[th<.4?-2.6*th/.4:-2.6+(th-.4)/.6*3.6,th<.4?1.6:1.6-(th-.4)*2.2]}:{left:[1.05,1.75,.25],right:[1.05,1.75,-.25]};
-opts.speed=Math.hypot(qb.vx,qb.vd)*YD;if(R&&R.sack)opts.fall=Math.min(1,(t-R.sack.at)/.45);}
+opts.speed=Math.hypot(qb.vx,qb.vd)*YD;if(R&&R.sack&&!FIVE)opts.fall=Math.min(1,(t-R.sack.at)/.45);}
 // Before the snap a player who has crept up leans forward, weight on his toes.
 if(R&&R.phase==='read'&&!p.offence&&!p.line&&R.look.creep&&R.look.creep[id]&&t>R.creep.from)opts.lean=-.12-.18*ease((t-R.creep.from)/(R.creep.to-R.creep.from));
 if(R&&R.sack&&id===R.sack.by){opts.lean=-.6;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
@@ -460,7 +468,7 @@ function replayData(R){return{ids:IDS,count:R.rec.length/(IDS.length*3),rate:RAT
 let replaySession=null;
 function saveReplay(data,c,grade,outcome){if(!window.QBReplays)return;try{if(!replaySession)replaySession=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 window.QBReplays.save({session:replaySession,id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,date:Date.now(),drill:'3D Blitz Recognition',page:'blitz-3d.html',
-name:`${rep.look.name}, Level ${data.level}`,concept:rep.look.name,coverage:rep.look.answer,formation:null,field:null,routeIds:WR,
+...(FIVE?{style:'5v5'}:{}),name:`${FIVE?'5v5: ':''}${rep.look.name}, Level ${data.level}`,concept:rep.look.name,coverage:rep.look.answer,formation:null,field:null,routeIds:WR,
 grade,title:c.title,outcome,text:c.text,review:c.review||null,play:data}).catch(()=>{});}catch(e){/* a replay that cannot be saved never stops the drill */}}
 function applyFrame(D,t){const n=D.ids.length,f=Math.max(0,Math.min(D.count-1,t*D.rate)),i=Math.floor(f),j=Math.min(D.count-1,i+1),u=f-i;
 D.ids.forEach((id,k)=>{const p=cast[id];if(!p)return;const a=(i*n+k)*3,b=(j*n+k)*3;const x=(D.data[a]+(D.data[b]-D.data[a])*u)/100,d=(D.data[a+1]+(D.data[b+1]-D.data[a+1])*u)/100;
@@ -474,6 +482,7 @@ const REPLAY_ID=new URLSearchParams(location.search).get('replay');
 async function loadSaved(id){let rec=null;try{rec=window.QBReplays?await window.QBReplays.get(id):null;}catch(e){rec=null;}
 document.body.classList.add('replay-mode');document.getElementById('countdown').style.display='none';resizeScene();
 document.getElementById('msg').textContent='Watching a saved rep.';
+if(rec&&rec.play&&(rec.style||'11v11')!==(FIVE?'5v5':'11v11')){location.replace(location.pathname+'?replay='+encodeURIComponent(id)+'&style='+(rec.style||'11v11'));return true;}
 if(!rec||rec.page!=='blitz-3d.html'||!rec.play){lastReplay=null;showCard({title:'Replay not found',text:'This rep is no longer saved on this device. The Replays tab keeps your last 10 drills from the 3D drills.',next:'Back to Replays (Enter)'});return false;}
 const P=rec.play;lastReplay={...P,data:Int16Array.from(P.data),look:P.look?Int16Array.from(P.look):null};
 const when=new Date(rec.date).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -486,8 +495,8 @@ function reset(){enableCalls(false);rep=null;replay=null;yaw=0;pitch=-.08;placeE
 document.getElementById('time').textContent='–';document.getElementById('streak').textContent=String(streak);document.getElementById('best').textContent=String(best);
 document.getElementById('openTag').classList.add('hidden');
 document.getElementById('msg').textContent=touchUI?'Tap Start rep to come to the line.':'Press Space to come to the line.';}
-function beginRep(){clock.getDelta();rep=newRep();rep.rec=[];rep.look2=[];rep.recT=0;placeEveryone(rep.look);playing=true;enableCalls(true);
-document.getElementById('msg').textContent=touchUI?'Read the defense. Tap your call before the snap clock runs out.':'Read the defense. Call it: ← Left, ↑ Middle, → Right, ↓ No blitz.';}
+function beginRep(){clock.getDelta();if(rushLine)rushLine.visible=level<=5;rep=newRep();rep.rec=[];rep.look2=[];rep.recT=0;placeEveryone(rep.look);playing=true;enableCalls(true);
+document.getElementById('msg').textContent=touchUI?'Read the defense. Tap your call before the snap clock runs out.':`Read the defense. Call it: ← Left, ↑ Middle, → Right, ↓ ${CALL_NAMES.none}.`;}
 function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}hideCard();if(focusMode&&window.qbFullscreen)window.qbFullscreen.enter();level=Number(document.getElementById('level').value);playing=false;reset();document.body.classList.add('live');
 resizeScene();document.getElementById('msg').textContent='Get ready: the defense lines up after the countdown.';
 const countdown=document.getElementById('countdown');const number=document.getElementById('countdownNumber');let remaining=3;number.textContent=remaining;countdown.style.display='grid';
@@ -497,11 +506,11 @@ countdownTimer=setInterval(()=>{remaining--;if(remaining>0){number.textContent=r
 function scoreOf(grade){return{good:100,acceptable:80,bad:0,sack:0}[grade];}
 function saveRep(R,score,grade){
 const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:R.right?1:0,total:1,
-avgTime:R.callAt===null?null:Number(R.callAt.toFixed(2)),concept:R.look.name,coverage:ANSWERS[R.look.answer],call:R.call||'none made',result:TITLES[grade].replace(/^\S+\s/,''),grade:grade};
+...(FIVE?{style:'5v5'}:{}),avgTime:R.callAt===null?null:Number(R.callAt.toFixed(2)),concept:R.look.name,coverage:ANSWERS[R.look.answer],call:R.call||'none made',result:TITLES[grade].replace(/^\S+\s/,''),grade:grade};
 try{const all=JSON.parse(localStorage.getItem('qbsense_blitz3d_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_blitz3d_results',JSON.stringify(list.slice(-100)));}catch(e){}}
 function end(){const R=rep;playing=false;enableCalls(false);
 const grade=gradeOf(R),score=scoreOf(grade);saveRep(R,score,grade);
-streak=R.right?streak+1:0;if(streak>best){best=streak;localStorage.setItem('qbsense_blitz3d_best_streak',String(best));}
+streak=R.right?streak+1:0;if(streak>best){best=streak;localStorage.setItem(BEST_KEY,String(best));}
 document.body.classList.remove('live');
 const L=R.look;
 const lines=[`Score ${score}% at Level ${level}. Streak: ${streak}${streak&&streak===best?' (your best)':''}.`,
@@ -510,7 +519,7 @@ R.call?`You called ${CALL_NAMES[R.call]} at ${num(R.callAt)} s of a ${num(R.cloc
 const tips=coachingTips(R,grade);
 const text=lines.join('\n')+'\n\nThe tells:\n• '+L.tells.join('\n• ')+'\n\nCoaching:\n• '+tips.join('\n• ');
 let rv=null;try{rv=coachReview(R,grade);}catch(e){rv=null;}
-const title=grade==='good'||grade==='acceptable'?`${TITLES[grade]}: ${ANSWERS[L.answer]}`:L.answer==='none'?'❌ Wrong read: no blitz came':TITLES[grade];
+const title=grade==='good'||grade==='acceptable'?`${TITLES[grade]}: ${ANSWERS[L.answer]}`:L.answer==='none'?`❌ Wrong read: no ${FIVE?'rush':'blitz'} came`:TITLES[grade];
 const c={title,text,review:rv};
 lastReplay=replayData(R);saveReplay(lastReplay,c,grade,`Called ${R.call?CALL_NAMES[R.call]:'nothing'}: ${ANSWERS[L.answer]}`);
 showCard(c);}
@@ -533,6 +542,10 @@ const s=R.snapAt===null?0:t-R.snapAt;
 if(R.phase==='play'&&!R.ended&&((R.sack&&t>R.sack.at+.9)||(R.thrown&&t>R.thrown.at+.18+R.thrown.flight+.35)||s>3.6)){R.ended=true;record(R);end();}
 }else pose(0);
 renderer.render(scene,camera);}
+if(FIVE){QBRush.blitzWords();
+document.getElementById('introTells').innerHTML='In 5v5 a defender may only rush if he starts at least <b>7 yards</b> off the line (the orange marker), and nobody may block. So watch who backs up to the marker, and who takes his man. Call it right and the ball comes out to the open receiver.';
+document.querySelectorAll('.noneName').forEach(e=>e.textContent='No rush');document.querySelectorAll('#intro b').forEach(e=>{e.textContent=e.textContent.replace('No blitz','No rush');});}
+QBRush.bindSelect(document.getElementById('stylePick'));QBRush.keepStyle();
 const clock=new THREE.Clock();
 reset();resizeScene();animate();
 if(REPLAY_ID)window.qbReplayReady=loadSaved(REPLAY_ID);

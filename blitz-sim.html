@@ -44,7 +44,8 @@ input[type=range]{width:100%;max-width:360px}
 <main>
 <div id='setup' class='card'>
 <h2>Read the blitz</h2>
-<p>Study the defense before the snap. Blitzers show a gold lean arrow pointing at the QB. Pick where the pressure is coming from, or choose No blitz, before time runs out. You get 10 reps per session.</p>
+<p><label><b>Style</b> <select id='stylePick' title='11v11 football or 5v5 flag football' style='width:auto;padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:#fff;color:#111827'><option value='11v11'>11v11</option><option value='5v5'>5v5 flag</option></select></label></p>
+<p data-intro>Study the defense before the snap. Blitzers show a gold lean arrow pointing at the QB. Pick where the pressure is coming from, or choose No blitz, before time runs out. You get 10 reps per session.</p>
 <p><b>Level: <span id='lvlVal'>1</span>/10</b><br><input type='range' id='lvl' min='1' max='10' value='1'></p>
 <small>Level 1 = longest timer, blitzers circled, clear arrows. Level 10 = shortest timer, faint arrows, and decoy defenders creeping toward the line.</small>
 <p><a href="blitz-3d.html"><b>Read it in 3D →</b></a> the same drill from the quarterback’s eyes, with real tells instead of arrows.</p>
@@ -70,7 +71,10 @@ input[type=range]{width:100%;max-width:360px}
 <div class='row'><button class='btn' id='againBtn'>Train again</button><a class='btn ghost' href='index.html#drills'>Back to drills</a></div>
 </div>
 </main>
+<script src="flag-rush.js"></script>
 <script>
+// 5v5 flag football has its own defenses and rush rule (flag-rush.js).
+const FIVE=QBRush.five;
 const W=700,H=420,QB={x:350,y:335};
 const FR=[
 {name:'4-3 Base',dl:4,lb:[290,350,410],db:[['CB',90,170],['CB',610,170],['S',285,120],['S',415,120]]},
@@ -85,6 +89,7 @@ function zone(x){return x<300?'Left':x>400?'Right':'Middle'}
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
 function shuffle(a){return a.sort(()=>Math.random()-.5)}
 function buildRep(){
+ if(FIVE)return QBRush.rep2d(S.level);
  const f=pick(FR),defs=[];
  const dx=f.dl===4?[280,325,375,420]:[300,350,400];
  dx.forEach(x=>defs.push({role:'DL',x:x,y:238}));
@@ -106,8 +111,11 @@ function draw(pos){
  for(let i=0;i<14;i++){ctx.fillStyle=i%2?'rgba(255,255,255,.03)':'rgba(0,0,0,.05)';ctx.fillRect(0,i*30,W,30)}
  ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,250);ctx.lineTo(W,250);ctx.stroke();
  ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='10px sans-serif';ctx.textAlign='left';ctx.fillText('LINE OF SCRIMMAGE',8,246);
+ if(FIVE){ctx.setLineDash([12,9]);ctx.strokeStyle='#FB923C';ctx.beginPath();ctx.moveTo(0,180);ctx.lineTo(W,180);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#FDBA74';ctx.fillText('RUSH MARKER, 7 YARDS',8,174);QBRush.OFFENCE_2D.forEach(p=>dot(p[0],p[1],9,'#E5E7EB'))}
+ else{
  [290,320,350,380,410].forEach(x=>dot(x,264,9,'#E5E7EB'));
  dot(60,258,9,'#E5E7EB');dot(640,258,9,'#E5E7EB');dot(520,264,9,'#E5E7EB');dot(350,378,9,'#E5E7EB');
+ }
  dot(QB.x,QB.y,10,'#F59E0B','QB');
  const c=S.cur;if(!c)return;
  c.defs.forEach((d,i)=>{
@@ -125,6 +133,7 @@ function draw(pos){
 function snap(){
  const c=S.cur,t0=performance.now();
  function step(now){
+  if(S.cur!==c)return; // the next rep is already up
   const t=Math.min(1,(now-t0)/1300);
   const pos=c.defs.map(d=>{
    if(d.blitz)return {x:d.x+(QB.x+(d.x-QB.x)*.15-d.x)*t,y:d.y+(QB.y-14-d.y)*t};
@@ -159,7 +168,7 @@ function answer(choice){
  const c=S.cur,ok=choice===c.side;
  if(choice!==null)S.times.push(secs);
  if(ok)S.correct++;
- const why=c.side==='None'?'No one showed a lean toward the QB. The defense played coverage.':'Blitz from the '+c.side+': '+c.bl.map(d=>d.role).join(' + ')+' ('+c.f+').';
+ const why=FIVE?QBRush.why2d(c):c.side==='None'?'No one showed a lean toward the QB. The defense played coverage.':'Blitz from the '+c.side+': '+c.bl.map(d=>d.role).join(' + ')+' ('+c.f+').';
  $('msg').innerHTML=(choice===null?'<span class="bad">Time is up.</span> ':ok?'<span class="good">Correct read in '+secs.toFixed(1)+'s.</span> ':'<span class="bad">Wrong read.</span> ')+why;
  $('okN').textContent=S.correct;
  document.querySelectorAll('#answers .btn').forEach(b=>b.disabled=true);
@@ -172,10 +181,10 @@ function finish(){
  const acc=Math.round(S.correct/S.total*100);
  const avg=S.times.length?S.times.reduce((a,b)=>a+b,0)/S.times.length:0;
  $('dAcc').textContent=acc+'%';$('dOk').textContent=S.correct+'/'+S.total;$('dTime').textContent=avg.toFixed(1)+'s';
- $('dTip').textContent=acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite recognition at the top level.':'Keep working this level. Look for the defenders leaning toward the QB and watch who walks up to the line.';
+ $('dTip').textContent=FIVE&&acc<80?'Keep working this level. Look at the 7-yard marker first: who is standing on it?':acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite recognition at the top level.':'Keep working this level. Look for the defenders leaning toward the QB and watch who walks up to the line.';
  try{
   const r=JSON.parse(localStorage.getItem('qbsense_blitz_results')||'[]');
-  r.push({email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:S.level,accuracy:acc,avgTime:Number(avg.toFixed(2))});
+  r.push({email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:S.level,...(FIVE?{style:'5v5'}:{}),accuracy:acc,avgTime:Number(avg.toFixed(2))});
   localStorage.setItem('qbsense_blitz_results',JSON.stringify(r.slice(-100)));
  }catch(e){}
 }
@@ -190,6 +199,10 @@ function begin(){
 }
 document.querySelectorAll('#answers .btn').forEach(b=>b.addEventListener('click',()=>answer(b.dataset.a)));
 $('nextBtn').addEventListener('click',()=>{if(S.rep>=S.total)finish();else startRep()});
+</script>
+<script>
+if(FIVE)QBRush.intro2d();
+QBRush.bindSelect($('stylePick'));QBRush.keepStyle();
 </script>
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>
