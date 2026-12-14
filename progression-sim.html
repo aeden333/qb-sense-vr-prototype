@@ -325,7 +325,7 @@ out.style.color='#14532D';
 try{
 var b=JSON.parse(localStorage.getItem('qbsense_progression_results')||'[]');
 b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,receivers:rcv});
-localStorage.setItem('qbsense_progression_results',JSON.stringify(b.slice(-100)));
+localStorage.setItem('qbsense_progression_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
 out.textContent='Saved to your Results tab.';
 }catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}
 $('dLink').textContent='Open Results tab';$('dLink').href='index.html#results';
@@ -368,5 +368,6 @@ tick();
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>
+<script type="module" src="results-sync.js"></script>
 </body>
 </html>

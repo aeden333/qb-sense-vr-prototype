@@ -1,5 +1,6 @@
 // Keeps drill results on the signed-in player's account, so they follow the player across devices.
-// Results are still stored in the browser first; this copies them both ways.
+// Results are still stored in the browser first; this copies them both ways when a page opens, and every
+// drill calls window.qbSyncResults() when it saves a result, so coaches and parents see it right away.
 // Firestore rules allow a player to read and create (never change) users/{uid}/results/{id}.
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
@@ -59,24 +60,36 @@ repairStored();
 // The same result gets the same id on every device.
 const idFor = (key, record) => `${key}_${record.date}`.replace(/\//g, '-');
 
-async function sync(user) {
-  const results = collection(database, 'users', user.uid, 'results');
-  const remote = new Map((await getDocs(results)).docs.map((item) => [item.id, item.data()]));
+// The results already on this player's account. Read once per visit: some drills save after every rep,
+// and reading the whole history each time would be slow and costly.
+let onAccount = { uid: null, ids: null };
 
-  // Upload this player's results that the account does not have yet.
+// Upload this player's results that the account does not have yet.
+async function upload(user, results, ids) {
   for (const key of KEYS) {
     for (const record of load(key)) {
       if (record.email !== user.email || !record.date) continue;
       const id = idFor(key, record);
-      if (remote.has(id)) continue;
+      if (ids.has(id)) continue;
       // One refused upload (for example a drill the account's rules do not know yet) must not stop the rest.
       try {
         await setDoc(doc(results, id), { key, data: JSON.stringify(record) });
+        ids.add(id);
       } catch (error) {
+        // Refused by the rules: don't ask again on this visit. Anything else (no connection) is tried again.
+        if (error.code === 'permission-denied') ids.add(id);
         console.warn('Result not synced:', key, error.code || error.message);
       }
     }
   }
+}
+
+async function sync(user) {
+  const results = collection(database, 'users', user.uid, 'results');
+  if (onAccount.uid === user.uid) { await upload(user, results, onAccount.ids); return; }
+  const remote = new Map((await getDocs(results)).docs.map((item) => [item.id, item.data()]));
+  onAccount = { uid: user.uid, ids: new Set(remote.keys()) };
+  await upload(user, results, onAccount.ids);
 
   // Download results saved from other devices.
   let added = false;

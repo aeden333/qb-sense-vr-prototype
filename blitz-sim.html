@@ -185,7 +185,7 @@ function finish(){
  try{
   const r=JSON.parse(localStorage.getItem('qbsense_blitz_results')||'[]');
   r.push({email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:S.level,...(FIVE?{style:'5v5'}:{}),accuracy:acc,avgTime:Number(avg.toFixed(2))});
-  localStorage.setItem('qbsense_blitz_results',JSON.stringify(r.slice(-100)));
+  localStorage.setItem('qbsense_blitz_results',JSON.stringify(r.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
  }catch(e){}
 }
 $('lvl').addEventListener('input',()=>{$('lvlVal').textContent=$('lvl').value});
@@ -207,5 +207,6 @@ QBRush.bindSelect($('stylePick'));QBRush.keepStyle();
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>
+<script type="module" src="results-sync.js"></script>
 </body>
 </html>
