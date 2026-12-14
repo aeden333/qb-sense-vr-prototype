@@ -59,6 +59,8 @@ var looks={
 'Cover 3 Match':{cb:7,slot:5,s:[14],lb:5},
 'Cover 6':{cb:7,slot:5,s:[12,14],lb:5,split:true},
 'Cover 4 Palms':{cb:6,slot:5,s:[12,12],lb:5},
+// Prevent: four across, very deep, and everybody else backed up.
+'Prevent':{cb:13,slot:8,s:[19,19],lb:7},
 'Fire Zone':{cb:8,slot:5,s:[14],lb:5},
 'Simulated Blitz':{cb:7,slot:5,s:[12,12],lb:5},
 // Disguises: all three show two deep safeties before the snap, then rotate (see the post-snap engine).
@@ -69,9 +71,9 @@ var looks={
 ALLCOV=Object.keys(looks);
 window.qbDefenseLooks=looks;
 // Coverages that sometimes rush only three and drop eight (the second tackle stands up and drops).
-var DROP8={'Cover 2':1,'Tampa 2':1,'Cover 3':1,'Cover 3 Cloud':1,'Cover 4':1,'Cover 6':1,'Cover 4 Palms':1,'Cover 3 Rotate':1};
+var DROP8={'Cover 2':1,'Tampa 2':1,'Cover 3':1,'Cover 3 Cloud':1,'Cover 4':1,'Cover 6':1,'Cover 4 Palms':1,'Cover 3 Rotate':1,'Prevent':1};
 // Odds that a quick, medium or deep route is open against the new coverages (both drills).
-var NEW_PROB={'Tampa 2':{Q:0.55,M:0.32,D:0.3,BLOCK:0},'Cover 3 Cloud':{Q:0.5,M:0.4,D:0.22,BLOCK:0},'Cover 3 Rotate':{Q:0.5,M:0.38,D:0.2,BLOCK:0},'Cover 1 Robber':{Q:0.3,M:0.22,D:0.25,BLOCK:0},'Corner Blitz':{Q:0.52,M:0.35,D:0.28,BLOCK:0}};
+var NEW_PROB={'Prevent':{Q:0.68,M:0.45,D:0.07,BLOCK:0},'Tampa 2':{Q:0.55,M:0.32,D:0.3,BLOCK:0},'Cover 3 Cloud':{Q:0.5,M:0.4,D:0.22,BLOCK:0},'Cover 3 Rotate':{Q:0.5,M:0.38,D:0.2,BLOCK:0},'Cover 1 Robber':{Q:0.3,M:0.22,D:0.25,BLOCK:0},'Corner Blitz':{Q:0.52,M:0.35,D:0.28,BLOCK:0}};
 Object.keys(NEW_PROB).forEach(function(k){if(!PROB[k])PROB[k]=NEW_PROB[k]});
 if(/twominute-sim\.html$/.test(location.pathname))Object.assign(PROB,{
 'Cover 2 Man':{Q:0.30,M:0.28,D:0.18},
@@ -88,6 +90,7 @@ Object.assign(COVNOTE,{
 'Cover 3 Cloud':'Cover 3 Cloud: the corner to the strength sat in the flat and the safety behind him took the deep third. Throw the hole behind the squatting corner, or the soft middle underneath.',
 'Cover 3 Match':'Cover 3 Match: three deep. Corners carry #1 if he goes vertical and pass off short routes; the underneath players carry #2 up the seam. Work the middle and short.',
 'Cover 6':'Cover 6: quarters to receiver strength and a deep half opposite in this teaching package.',
+'Prevent':'Prevent: four defenders stay very deep and the rest keep everything in front of them. Take the easy throw and get out of bounds.',
 'Cover 4 Palms':'Cover 4 Palms: the safeties read #2, carrying him vertical or helping over #1, with a trips poach check. Throw underneath.',
 'Fire Zone':'Fire Zone: five rush, three deep, three under. Get rid of it fast, hot to where the blitz came from.',
 'Simulated Blitz':'Simulated Blitz: shows extra pressure, but a linebacker and the strong-side end drop out, so only four rush. Read the real rush, not the look.',
@@ -225,7 +228,7 @@ if(c==='Cover 6')d=n===strong?7:2;
 if(bunch(n))d=Math.max(d,7);
 var cloud=c==='Cover 2'||c==='Tampa 2'||(c==='Cover 6'&&n!==strong)||(c==='Cover 3 Cloud'&&n===strong);
 if(c==='Cover 3 Cloud'&&n===strong)d=Math.min(d,4);
-add(cd,n<0?'CBL':'CBR',(r?r.x:center+n*10*scaleX)+(cloud?n:-n)*scaleX,d,'CB',cloud?'flat / reroute':'outside deep / match');
+add(cd,n<0?'CBL':'CBR',(r?r.x:center+n*10*scaleX)+(cloud?n:-n)*scaleX,d,'CB',cloud?'flat / reroute':c==='Prevent'?'prevent quarter':'outside deep / match');
 });
 }
 if(look.s.length===1){
@@ -234,6 +237,7 @@ add(sf,'FS',center+strong*(Math.max(left.length,right.length)>=3?2*scaleX:0),loo
 [-1,1].forEach(function(n,i){
 var d=look.s[i],x=safetyX(n),assignment='deep half';
 if(c==='Cover 4'||c==='Cover 4 Palms')assignment='read #2 / quarters';
+if(c==='Prevent')assignment='prevent quarter';
 if(c==='Cover 6'){d=n===strong?12:14;assignment=n===strong?'quarters / read #2':'deep half'}
 if(Math.max(left.length,right.length)>=3&&n!==strong&&(c==='Cover 4'||c==='Cover 4 Palms')){x=center+n*4*scaleX;assignment='trips poach check / read #3'}
 add(sf,n<0?'SL':'SR',x,d,'S',assignment);
@@ -306,6 +310,7 @@ var top=Math.max.apply(null,speeds.concat([8]));
 var defs=list.map(function(d){
 var n=d.x<QBX?-1:1,side=n<0?sd.left:sd.right,a=String(d.assignment||''),job;
 if(a==='rush')job={type:'rush',arrive:d.role==='BL'?.85:1};
+else if(a==='prevent quarter')job={type:'zone',lx:d.role==='S'?QBX+n*7*SX:d.x,ld:d.role==='S'?27:25,half:9,deep:true};
 else if(/^receiver (\d+)/.test(a))job={type:'man',target:Number(/^receiver (\d+)/.exec(a)[1])};
 else if(a==='outside deep / match')job=matchCov&&side[0]?{type:'match',target:side[0].i,lx:d.x,ld:16,half:9}:{type:'zone',lx:d.x,ld:16,half:9,deep:true};
 else if(a==='flat / reroute')job={type:'zone',lx:d.x+n*SX*2,ld:5,half:7,deep:false};

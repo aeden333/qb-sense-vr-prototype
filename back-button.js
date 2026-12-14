@@ -122,7 +122,7 @@ if(typeof threeD!=='undefined'&&threeD){st.redPre=false;return}
 st.on=false;st.done=false;st.fz=0;st.redPre=true;
 $('ta').disabled=true;$('sc').disabled=true;$('go').disabled=false;$('go').textContent='Snap';
 $('sit').textContent=$('sit').textContent.split(' | ')[0]+' | '+cfg.name+' | Read the defense.';
-$('msg').textContent=flag?QBFlag.seven?'Pre-snap: nobody rushes, so find the safeties and see who follows your receivers. Press Snap when ready.':'Pre-snap: count the rushers (7 yards off the line) and find the safeties. Press Snap when ready.':'Pre-snap: read the safeties, leverage and pressure threats. Press Snap when ready.';
+$('msg').textContent=flag?QBFlag.seven?'Pre-snap: find the safeties and see who follows your receivers. Press Snap when ready.':'Pre-snap: count the rushers (7 yards off the line) and find the safeties. Press Snap when ready.':'Pre-snap: read the safeties, leverage and pressure threats. Press Snap when ready.';
 $('pressureTime').textContent=(st.press/1000).toFixed(1)+'s';$('clk').style.width='100%';
 };
 $('go').addEventListener('click',function(e){

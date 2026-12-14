@@ -440,7 +440,9 @@
     var late = clock <= 120 && (sit.deficit || 0) <= 0;
     var kind = ball <= RULES.goalLine ? 'noRun' : clock <= 8 && ball > 15 ? 'lastPlay' : ball <= 15 ? 'redZone'
       : sit.down >= 3 && left >= (SEVEN ? 8 : 9) ? 'long' : left <= 5 ? 'short' : late ? 'hurry' : null;
-    var coverage = weighted(Object.keys(COVERAGES), CALLS[kind || 'base']);
+    var coverage = weighted(Object.keys(COVERAGES).filter(function (c) { return !COVERAGES[c].once; }), CALLS[kind || 'base']);
+    // 7v7: the one blitz of the game, if the defense still has it. Third down is the likeliest time.
+    if (SEVEN && sit.blitzLeft && ball < RULES.start && Math.random() < (sit.down >= 3 ? 0.3 : 0.12)) coverage = 'Cover 0 Blitz';
     return { concept: weighted(Object.keys(CONCEPTS), kind ? PLAYS[kind] : {}), coverage: coverage, blitz: Math.max(0, COVERAGES[coverage].rushers - 1) };
   }
 

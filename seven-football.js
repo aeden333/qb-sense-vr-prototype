@@ -7,7 +7,10 @@
    - half a football field at full width: a 40-yard field and a 10-yard end zone. Every drive starts on the 40;
    - first downs at the 25 and the 10, then the goal line. Three downs each time (TAPPS gives four inside the 10);
    - the ball has to be out of the quarterback's hand 4 seconds after the snap. Too late is a loss of down;
-   - nobody rushes. (Pylon and My7on7 allow one blitz a game; it is left out here);
+   - nobody rushes, except that the defense has one blitz a game. Not on a snap from the 40, and not in overtime
+     (My7on7). On a blitz the throw clock is off, and nobody may block;
+   - overtime is one snap each from the 40, and the longest completion wins by a point;
+   - one running clock for the whole game, so there is no halftime. The offense may put the ball on a hash;
    - five receivers. The center only snaps the ball, and the quarterback may not run past the line;
    - no blocking and no tackling: one hand on the ball carrier ends the play;
    - the clock runs the whole time and there are no timeouts;
@@ -15,7 +18,7 @@
 window.QBSevenData = function () {
   'use strict';
   var RULES = { length: 40, width: 160 / 3, endZone: 10, start: 40, noRun: 0, goalLine: 5, downs: 3, passClock: 4, rushFrom: 0,
-    touchdown: 6, safety: 0, sackLoss: 0, timeouts: 0, spikeInside: 0 };
+    touchdown: 6, safety: 0, sackLoss: 5, timeouts: 0, spikeInside: 0 };
 
   // Route shapes: [in, depth] from the receiver's spot, "in" toward the middle of the field.
   var SHAPES = {
@@ -95,6 +98,10 @@ window.QBSevenData = function () {
     'Cover 0': { rushers: 0, free: [], note: 'Cover 0: five defenders have a man each, and the other two sit in the middle at 6 and 10 yards. Nobody is deep, so one step past the last man is a touchdown. Work the corners and the flats, away from the two in the middle.',
       spots: function (a) { return men(a, 3, { LB1: [-1, 6], FS: [1, 9.5] }); },
       jobs: function () { return five({ LB1: under(-2, 6, 6), FS: under(2, 10, 7) }); } },
+    // The one blitz of the game: the two free defenders of Cover 0 come, one from each side (once: see pick()).
+    'Cover 0 Blitz': { rushers: 2, once: true, free: [], note: 'Cover 0 Blitz: the one blitz the defense gets in a game. Two defenders rush and nobody may block them, so there is no throw clock, only the two of them. The other five have a man each and nobody helps: throw the first man who wins, right away.',
+      spots: function (a) { return men(a, 3, { LB1: [-3, 5], FS: [3, 5.5] }); },
+      jobs: function () { return five({ LB1: { type: 'rush', via: [-3.4, 0.5] }, FS: { type: 'rush', via: [3.4, 0.5] } }); } },
     'Cover 1': { rushers: 0, free: [], note: 'Cover 1: man to man with one safety deep in the middle and LB1 robbing the short middle. Use crossing routes, rubs and throws outside the numbers.',
       spots: function (a) { return men(a, 5, { LB1: [-1, 5.5], FS: [0, 14] }); },
       jobs: function () { return five({ LB1: under(0, 6, 6), FS: deep(0, 16, 16) }); } },

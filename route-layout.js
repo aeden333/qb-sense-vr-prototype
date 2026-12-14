@@ -3,7 +3,7 @@
    The 3D view of these drills runs the same play (sent as a custom play), so 2D and 3D always match. */
 // Receiver spots on the 640-wide field (320 is the ball). y is how far off the line (pixels, behind it).
 // Trips and Bunch are three receivers to one side and one to the other; in Bunch the middle man is off
-// the line so the three do not stand on top of each other. Spread is a wide 2x2. The back is always in
+// the line so the three do not stand on top of each other. In a Stack the slot stands right behind the outside man. Spread is a wide 2x2. The back is always in
 // the backfield, so there is no empty formation.
 var FORMATIONS=[
 {name:'2x2',wr4:[{x:90},{x:190},{x:450},{x:550}]},
@@ -11,7 +11,9 @@ var FORMATIONS=[
 {name:'Trips Left',wr4:[{x:90},{x:170},{x:230},{x:550}]},
 {name:'Bunch Right',wr4:[{x:90},{x:410},{x:455,y:12},{x:500}]},
 {name:'Bunch Left',wr4:[{x:140},{x:185,y:12},{x:230},{x:550}]},
-{name:'Spread',wr4:[{x:70},{x:170},{x:470},{x:570}]}];
+{name:'Spread',wr4:[{x:70},{x:170},{x:470},{x:570}]},
+{name:'Stack Right',wr4:[{x:90},{x:190},{x:492,y:12},{x:500}]},
+{name:'Stack Left',wr4:[{x:140},{x:148,y:12},{x:450},{x:550}]}];
 // Route shapes: [in, depth] in yards from the receiver's spot; "in" is toward the middle of the field.
 // Shallow and drag stay at 1.5 yards (the site's rule for those routes, as in playbook.js).
 var YARD_SHAPES={Slant:[[0,2.5],[10,12]],Flat:[[-2,0.8],[-7,2.5],[-13,3],[-14.5,3]],Hitch:[[-0.6,3],[-0.6,6],[-0.6,5]],Go:[[-0.5,6],[-1,40]],Clear:[[-0.5,6],[-1,40]],Seam:[[0.5,6],[1,40]],Post:[[0,12],[6,18],[12,35]],Corner:[[0,11],[-6,17],[-9,24]],Dig:[[0,12],[24,12.5]],Out:[[0,10],[-9,9.6]],Curl:[[0,12],[1.5,10.5]],Sit:[[0,9],[0.5,8.5]],Stick:[[0,5.5],[1,5]],Sail:[[0,10],[-6,16],[-10,19]],Drag:[[1,1.5],[8,1.5],[35,1.5]],Shallow:[[1,1.5],[8,1.5],[30,1.5]],Cross:[[0,4],[6,9],[20,14],[35,15]],China:[[0,3],[-4,5.5],[8,6.5],[16,7]],Wheel:[[-3,1.5],[-8,3.5],[-11.5,7],[-12,40]]};
@@ -53,7 +55,9 @@ var LAYOUT={
 };
 // Concepts that are only called from some formations (every other concept uses all of them).
 var CONCEPT_FORMATIONS={'Scissors':['2x2','Trips Right','Trips Left']};
-function formationFor(conceptName){var ok=CONCEPT_FORMATIONS[conceptName];var pool=ok?FORMATIONS.filter(function(f){return ok.indexOf(f.name)>=0}):FORMATIONS;return pool[Math.floor(Math.random()*pool.length)]}
+// The stacks are only for the concepts whose two routes on that side split high and low or in and out.
+var STACK_CONCEPTS=['Smash','Curl-Flat','Post-Wheel','Drive','Dagger','Post-Dig'];
+function formationFor(conceptName){var ok=CONCEPT_FORMATIONS[conceptName];var pool=ok?FORMATIONS.filter(function(f){return ok.indexOf(f.name)>=0}):FORMATIONS.filter(function(f){return !/^Stack/.test(f.name)||STACK_CONCEPTS.indexOf(conceptName)>=0});return pool[Math.floor(Math.random()*pool.length)]}
 // The progression for each concept: who the quarterback reads first, second, and so on. Receivers are
 // numbered in this order, so "Read 1, 2, 3" follows the real read. Clear-outs come late (they rarely get
 // the ball), and a back who stays in to block is never numbered.

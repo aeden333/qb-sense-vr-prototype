@@ -381,7 +381,7 @@ function setField(ball, toGo, x = 0) {
 }
 // College hash marks (as painted on the field) are 20 yards in from each sideline.
 // Flag football has no hash marks: the ball is always spotted in the middle.
-const HASH = FLAG ? 0 : WIDTH / 2 - 20;
+const HASH = window.QBFlag.on && !window.QBFlag.seven ? 0 : WIDTH / 2 - 20;
 // Where a play's ball sits across the field, and its sidelines measured from the ball.
 const ballX = (play) => (play && play.field && play.field.x) || 0;
 const sidelines = (play) => [-WIDTH / 2 - ballX(play), WIDTH / 2 - ballX(play)];
@@ -1241,9 +1241,10 @@ const FORMATIONS = {
   quads: { name: 'Quads', align: { X: [-20, -0.5], Slot: [-15.5, -1.4], TE: [-11, -1.4], RB: [-6.5, -1.4], Z: [19, -0.5] } },
   empty: { name: 'Empty', align: { X: [-19, -0.5], Slot: [-13, -1.4], TE: [-8, -1.4], RB: [10, -1.4], Z: [19, -0.5] } },
   bunch: { name: 'Bunch', align: { X: [-12.5, -1.4], Slot: [-10.5, -0.5], TE: [-8.5, -1.4], Z: [19, -0.5], RB: [1.8, -5] } },
+  stack: { name: 'Stack', align: { X: [-14.5, -0.5], Slot: [-13.2, -2.2], TE: [4.9, -0.6], Z: [19, -1.4], RB: [1.8, -5] } },
 };
 // How often each formation comes up (among the ones a concept is run from).
-const FORMATION_WEIGHT = { '2x2': 4, trips: 4, bunch: 2.5, empty: 2, quads: 1.5 };
+const FORMATION_WEIGHT = { '2x2': 4, trips: 4, bunch: 2.5, empty: 2, quads: 1.5, stack: 1.5 };
 // The other formations each concept is run from, with its routes from there (2x2 is the concept as
 // listed above). Only real-life fits: quads for the concepts built to flood or stretch one side
 // (Flood, Four Verticals, Spacing, Stick), empty for the quick and spread concepts, bunch for the
@@ -1319,6 +1320,10 @@ const LOOKS = {
   'Post-Dig': {
     trips: { routes: { X: 'post', Slot: 'dig', TE: 'stick', Z: 'curl', RB: 'checkdown' }, order: ['X', 'Slot', 'Z', 'TE', 'RB'] } },
 };
+// Stack: the Slot right behind X, for the concepts whose two routes on that side split high and low or in
+// and out. They run the routes of 2x2, from one spot.
+for (const name of ['Slant-Flat', 'Smash', 'Curl-Flat', 'Post-Wheel', 'Drive', 'Shallow Cross', 'Dagger', 'Post-Dig'])
+  (LOOKS[name] = LOOKS[name] || {}).stack = { routes: { ...CONCEPTS[name].routes }, order: CONCEPTS[name].order.slice() };
 // The formation for a play: the one a drill page asks for, 2x2 when the page shows the concept in 2D
 // (options.side, drawn from 2x2), or one at random from those the concept is run from.
 function pickFormation(conceptName, options = {}) {
@@ -1388,6 +1393,11 @@ const COVERAGES = {
     back: { CB1: [-19, 7], FS: [-7, 12], Nickel: [-10, 5], CB2: [18, 5], SS: [10, 13], ...NORMAL_LB },
     plan: () => ({ CB1: zone(-19, 22), FS: match('Slot', zone(-11, 21)), Nickel: zone(-15, 7), CB2: zone(21, 5, 6, 0.2), SS: zone(13, 21),
       LB1: zone(-3, 10), LB2: zone(5, 10) }) },
+  // Prevent: quarters played very deep, with the underneath defenders backed up too.
+  Prevent: { note: 'Prevent: four defenders stay very deep and the others keep everything in front of them. Take the easy throw and get out of bounds. Do not throw it over their heads.',
+    back: { CB1: [-19, 13], CB2: [19, 13], FS: [-7, 19], SS: [7, 19], Nickel: [-11, 8], LB1: [-3, 7], LB2: [4, 7] }, drop8: true,
+    plan: () => ({ CB1: zone(-19, 27), CB2: zone(19, 27), FS: zone(-7, 29), SS: zone(7, 29), Nickel: zone(-15, 11, 6, 0.3),
+      LB1: zone(-2, 12, 5.8, 0.3), LB2: zone(11, 11, 5.8, 0.3) }) },
   'Cover 4 Palms': { note: 'Cover 4 Palms: the safeties take the slot and tight end vertically and the corners sit deep. Throw underneath.',
     back: { CB1: [-18, 6], CB2: [18, 6], FS: [-9, 9], SS: [9, 9], Nickel: [-10, 4.5], ...NORMAL_LB },
     // Palms: the safeties carry #2 vertical and otherwise help deep over #1; the corners sit deep.
@@ -1431,7 +1441,7 @@ if (FLAG) {
 }
 // A 5v5 or 7v7 play. Without a drive the ball is where every drive starts: your own 5, or the 40 in 7v7.
 function flagPlay(conceptName, coverageName, options) {
-  const field = options.field ? { ...options.field, x: 0 } : { ball: window.QBFlag.RULES.start, toGo: window.QBFlag.toGo(window.QBFlag.RULES.start), x: 0 };
+  const field = options.field ? { ...options.field, x: SEVEN ? THREE.MathUtils.clamp(Number(options.field.x) || 0, -HASH, HASH) : 0 } : { ball: window.QBFlag.RULES.start, toGo: window.QBFlag.toGo(window.QBFlag.RULES.start), x: 0 };
   const built = window.QBFlag.build(conceptName, coverageName, { side: options.side, ball: field.ball });
   const copy = (job) => ({ ...job, ...(job.via ? { via: job.via.slice() } : {}) });
   const play = { classic: null, flag: true, concept: built.concept, coverage: built.coverage, name: `${built.concept} vs ${built.coverage}`, formation: built.formation,
@@ -1439,6 +1449,7 @@ function flagPlay(conceptName, coverageName, options) {
     // The center snaps the ball before he releases.
     delays: { C: 0.3 }, plan: () => Object.fromEntries(Object.entries(built.jobs).map(([id, job]) => [id, copy(job)])),
     field, depthLimit: field.ball + 9, sackBonus: options.sackBonus || 0, rushers: built.rushers, note: built.note, mirrored: built.side === 'right' };
+  fitToHash(play);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${built.read} ${built.note}`;
   return play;
@@ -1601,12 +1612,12 @@ function formationOf(play) {
 function reshapePlay(play, fx, front = {}) {
   const move = ([x, ...rest]) => [fx(x), ...rest];
   const align = {};
-  for (const id of ['X', 'Slot', 'Z', 'TE', 'RB']) align[id] = move(alignOf(play, id));
+  for (const id of play.flag ? Object.keys(play.align) : ['X', 'Slot', 'Z', 'TE', 'RB']) align[id] = move(alignOf(play, id));
   play.align = align;
   play.routes = Object.fromEntries(Object.entries(play.routes).map(([id, pts]) => [id, pts.map(move)]));
   const back = {};
   for (const [id, spot] of Object.entries(play.back)) back[id] = move(spot);
-  for (const id of Object.keys(FRONT)) if (!(id in play.back)) back[id] = move(front[id] || FRONT[id]);
+  if (!play.flag) for (const id of Object.keys(FRONT)) if (!(id in play.back)) back[id] = move(front[id] || FRONT[id]);
   play.back = back;
   const moveJob = (job) => (!job ? job : job.type === 'zone' ? { ...job, x: fx(job.x) }
     : job.type === 'rush' && Array.isArray(job.via) ? { ...job, via: move(job.via) }
@@ -3130,7 +3141,7 @@ function show(t) {
   $('clock').hidden = false;
   $('clock').classList.toggle('late', sacked);
   const shown = play.throw ? Math.min(time, play.throw.release) : Math.min(time, play.sack);
-  $('clock').textContent = (sacked ? (passClock() ? (SEVEN ? 'Throw clock! ' : 'Pass clock! ') : FLAG ? 'Flag pulled! ' : 'Sack! ') : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`;
+  $('clock').textContent = (sacked ? (passClock() ? (SEVEN ? 'Throw clock! ' : 'Pass clock! ') : SEVEN ? 'Touched! ' : FLAG ? 'Flag pulled! ' : 'Sack! ') : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`;
   followLook();
   updateAim();
   refresh();
@@ -3417,7 +3428,7 @@ function runToTackle(thrown) {
 const TITLES = { good: '✅ Good read', acceptable: '🟡 Acceptable read', nocatch: '🟡 Right idea, but no catch', bad: '❌ Bad read', sack: '❌ Sack',
   away: '↗ Thrown away' };
 const number = (v) => v.toFixed(1);
-const titleOf = (grade) => (grade === 'sack' && passClock() ? (SEVEN ? '❌ Throw clock expired' : '❌ Pass clock expired') : grade === 'sack' && FLAG ? '❌ Flag pulled (sack)' : TITLES[grade]);
+const titleOf = (grade) => (grade === 'sack' && passClock() ? (SEVEN ? '❌ Throw clock expired' : '❌ Pass clock expired') : grade === 'sack' && FLAG ? (SEVEN ? '❌ Touched by the blitz' : '❌ Flag pulled (sack)') : TITLES[grade]);
 
 // "Good read" and "Acceptable read" now need the receiver to catch the ball; a sound
 // decision that ends incomplete, deflected or dropped is "Right idea, but no catch".
@@ -3828,11 +3839,11 @@ function summary() {
   $('resultText').textContent = [
     `Good reads: ${result.goodReads} / ${reps.length}`,
     `Completions: ${result.completions} / ${reps.length}`,
-    SEVEN ? `Interceptions: ${result.interceptions}   Throw clock ran out: ${count('passclock')}`
+    SEVEN ? `Interceptions: ${result.interceptions}   Throw clock ran out: ${count('passclock')}${result.sacks ? `   Sacks: ${result.sacks}` : ''}`
       : `Interceptions: ${result.interceptions}   Sacks: ${result.sacks}${FLAG ? `   Pass clock ran out: ${count('passclock')}` : ''}`,
     `Average time to throw: ${average === null ? '--' : number(average) + ' s'}`,
     saved ? 'Saved to your Results and Progress.' : 'This series could not be saved.',
-    // Nobody rushes in 7v7.
+    // In 7v7 only the one blitz rushes.
     ...SEVEN ? [] : [`${FLAG ? 'With a rusher' : 'With blitz'}: ${good(withBlitz)} / ${withBlitz.length}   ${FLAG ? 'No rusher' : 'Without blitz'}: ${good(without)} / ${without.length}`],
   ].join('\n');
   series = null;
@@ -3982,7 +3993,7 @@ function applySetup(s) {
   // The drill page can send the front it showed in 2D ('four' or 'three'), so both views match.
   // side ('left' or 'right'): where the drill page shows the concept, so the 3D play matches it.
   // x: where the ball sits across the field (0 the middle, ±HASH a hash), from the last play's result.
-  const options = { field: { ball: s.ball, toGo: s.toGo, x: FLAG ? 0 : Number(s.x) || 0 }, sackBonus: s.sackBonus || 0, front: s.front, side: s.side, formation: s.formation };
+  const options = { field: { ball: s.ball, toGo: s.toGo, x: FIVE ? 0 : Number(s.x) || 0 }, sackBonus: s.sackBonus || 0, front: s.front, side: s.side, formation: s.formation };
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
   const custom = s.customPlay && !FLAG ? customPlay(s.customPlay, coverage, options) : null;
   const scissors = /^Scissors\b/.test(concept);
