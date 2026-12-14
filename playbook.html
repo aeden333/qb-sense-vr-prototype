@@ -64,7 +64,7 @@ select:focus,input:focus{outline:2px solid var(--cyan);outline-offset:1px;border
 .two label{margin-top:0}
 /* One row per player */
 #routeRows{display:grid;gap:8px;margin-top:6px}
-.route-row{display:grid;grid-template-columns:64px 1fr 1fr;gap:8px;align-items:center;background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:8px}
+.route-row{display:grid;grid-template-columns:64px 1fr 1fr .8fr;gap:8px;align-items:center;background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:8px}
 .route-row b{display:grid;place-items:center;height:34px;border-radius:9px;background:#FFD700;color:var(--navy);font-size:12px}
 .route-row select{padding:8px 10px}
 details.more{border:1px solid var(--border);border-radius:12px;padding:0 14px;margin-top:12px;background:#fff}
@@ -107,7 +107,7 @@ details.more h3:first-child{display:none}
 .play-tile .meta{padding:10px 12px;flex:1}
 .play-tile .meta b{display:block;font-size:15px}
 .play-tile .meta small{color:var(--muted)}
-.play-tile .acts{display:flex;justify-content:flex-end;padding:0 10px 10px}
+.play-tile .acts{display:flex;gap:8px;justify-content:flex-end;padding:0 10px 10px}
 .play-tile .acts .btn{padding:7px 12px;font-size:12px}
 /* The plays AI found on one page */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -143,7 +143,7 @@ details.more h3:first-child{display:none}
  .pb-tab{flex:1 1 0;padding:10px 6px;font-size:12.5px;gap:5px;white-space:normal;text-align:center;border-radius:14px}
  .two{grid-template-columns:1fr}
  .route-row{grid-template-columns:52px 1fr;}
- .route-row b{grid-row:span 2;height:100%}
+ .route-row b{grid-row:span 3;height:100%}
  .flag-row{grid-template-columns:44px 1fr 1fr}
  .flag-row .btn,.flag-row input{grid-column:2/4}
  .ai-row{grid-template-columns:1fr}
@@ -196,6 +196,10 @@ details.more h3:first-child{display:none}
 <div><label for="playName">Play name</label><input id="playName" placeholder="Example: Team Mesh"></div>
 <div><label for="playConcept">Concept</label><input id="playConcept" placeholder="Example: Mesh"></div>
 </div>
+<div class="two" style="margin-top:12px">
+<div><label for="startFrom">Start from</label><select id="startFrom"><option value="">Blank play</option></select></div>
+<div><label for="startLook">Lined up in</label><select id="startLook"><option>2x2</option><option>Trips Right</option><option>Trips Left</option><option>Bunch Right</option><option>Bunch Left</option></select></div>
+</div>
 </div>
 <div class="card c-lineup">
 <h2>2 · Line them up</h2>
@@ -203,7 +207,7 @@ details.more h3:first-child{display:none}
 <div><label for="formation">Formation</label><select id="formation"><option value="custom">Custom</option><option value="spread">Spread</option><option value="trips-left">Trips Left</option><option value="trips-right">Trips Right</option><option value="bunch-left">Bunch Left</option><option value="bunch-right">Bunch Right</option><option value="2x2-tight-left">2x2 Tight Left</option><option value="2x2-tight-right">2x2 Tight Right</option><option value="empty">Empty</option></select></div>
 <div><label for="receiverCount">Receivers</label><select id="receiverCount"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></div>
 </div>
-<h3>Spot and route for each player</h3>
+<h3>Spot, route and read for each player</h3>
 <div id="routeRows"></div>
 <div id="pbMore"></div>
 </div>
@@ -212,6 +216,7 @@ details.more h3:first-child{display:none}
 <p class="hint">Saved plays go to My plays and run in the drills.</p>
 <div id="convertStatus"></div>
 <button class="btn big" id="savePlay">Save play</button>
+<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="newPlay">Start a new play</button></div>
 </div>
 </div>
 </div>
@@ -303,6 +308,7 @@ details.more h3:first-child{display:none}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="playbook.js"></script>
+<script src="route-layout.js"></script>
 <script>
 function $(i){return document.getElementById(i)}
 var savedRecord=null,objectUrl=null,customPositions=[null,null,null,null,null],dragIndex=-1;
@@ -345,14 +351,14 @@ function renderPlays(){
  if(!plays.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1"><b>No plays yet.</b><br>Build one by hand, or AI convert a page of your PDF.<br><button class="btn" type="button" onclick="showTab(\'build\')">✏️ Build a play</button></div>';return}
  grid.innerHTML=plays.map(function(p,i){
   var n=(p.r||[]).length;
-  return '<div class="play-tile"><canvas width="440" height="230" data-i="'+i+'"></canvas><div class="meta"><b>'+escapeText(p.name||'Play '+(i+1))+'</b><small>'+escapeText(p.concept||'')+(p.concept?' · ':'')+n+' route'+(n===1?'':'s')+'</small></div><div class="acts"><button class="btn danger" type="button" data-del="'+i+'">Delete</button></div></div>';
+  return '<div class="play-tile"><canvas width="440" height="230" data-i="'+i+'"></canvas><div class="meta"><b>'+escapeText(p.name||'Play '+(i+1))+'</b><small>'+escapeText(p.concept||'')+(p.concept?' · ':'')+n+' route'+(n===1?'':'s')+'</small></div><div class="acts"><button class="btn ghost" type="button" data-change="'+i+'">Edit</button><button class="btn danger" type="button" data-del="'+i+'">Delete</button></div></div>';
  }).join('');
  grid.querySelectorAll('canvas').forEach(function(c){drawThumb(c,plays[Number(c.dataset.i)])});
 }
 function deletePlay(i){
  var team=getTeamPlaybook();if(!team||!team.plays[i])return;
  if(!confirm('Delete "'+(team.plays[i].name||'this play')+'"?'))return;
- team.plays.splice(i,1);
+ team.plays.splice(i,1);if(window.pbDeleted)window.pbDeleted(i);
  if(team.plays.length)saveTeamPlaybook(team);else{clearTeamPlaybook();setTeamPlaybookActive(false)}
  update();
 }
@@ -569,7 +575,7 @@ $('savePlay').addEventListener('click',function(){
 });
 $('useTeam').addEventListener('click',function(){setTeamPlaybookActive(true);setStatus('Team plays active.',true);update()});
 $('useDefault').addEventListener('click',function(){setTeamPlaybookActive(false);setStatus('Using default plays.',true);update()});
-$('clearTeam').addEventListener('click',function(){clearTeamPlaybook();setTeamPlaybookActive(false);setStatus('Team plays removed.',true);update()});
+$('clearTeam').addEventListener('click',function(){clearTeamPlaybook();setTeamPlaybookActive(false);if(window.pbDeleted)window.pbDeleted(-1);setStatus('Team plays removed.',true);update()});
 function showPdf(){
  if(!savedRecord)return;
  if(objectUrl)URL.revokeObjectURL(objectUrl);
@@ -764,7 +770,22 @@ getRecord().then(function(record){
 }).catch(function(){update()});
 document.querySelectorAll('[data-tab]').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.tab)})});
 document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.go);document.querySelector('.pb-tabs').scrollIntoView({behavior:'smooth'})})});
-$('playGrid').addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(b)deletePlay(Number(b.dataset.del))});
+$('playGrid').addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(b){deletePlay(Number(b.dataset.del));return}
+ var c=e.target.closest('[data-change]'),team=c&&getTeamPlaybook(),i=c?Number(c.dataset.change):-1;
+ if(team&&team.plays[i]){showTab('build');window.pbLoadPlay(team.plays[i],i);setConvert('Change what you like, then press Save changes.',true);document.querySelector('.pb-tabs').scrollIntoView({behavior:'smooth'})}
+});
+// Start from a built-in play (the concepts of Game Situations and the Two-Minute Drill, route-layout.js).
+$('startFrom').insertAdjacentHTML('beforeend',Object.keys(LAYOUT).map(function(n){return '<option>'+n+'</option>'}).join(''));
+function startFromBuiltIn(){
+ var name=$('startFrom').value;if(!name)return;
+ var form=FORMATIONS.filter(function(f){return f.name===$('startLook').value})[0]||FORMATIONS[0];
+ window.pbLoadPlay(buildPlay({name:name,rb:[{n:'Checkdown',p:[[0,-20]],c:'Q'}]},form),-1);
+ $('startFrom').value=name;$('playName').value='My '+name;$('playConcept').value=name;
+ setConvert('Started from '+name+'. Change anything, then save it under your own name.',true);
+}
+$('startFrom').addEventListener('change',function(){if(this.value)startFromBuiltIn();else window.pbNewPlay()});
+$('startLook').addEventListener('change',startFromBuiltIn);
+$('newPlay').addEventListener('click',function(){window.pbNewPlay()});
 $('aiPickerList').addEventListener('click',function(e){var b=e.target.closest('[data-ai]');if(b)loadAiPlay(Number(b.dataset.ai))});
 $('pdfFile').addEventListener('change',function(){var f=this.files[0];$('pdfPick').textContent=f?'📄 '+f.name:'📄 Choose a PDF playbook'});
 window.addEventListener('hashchange',function(){showTab(location.hash.slice(1))});

@@ -13,12 +13,12 @@ if(d>=weekStart)weekReps+=reps;days[dayKey(r.date)]=true;
 var acc=Number(r.accuracy)||0,pa=Number(r.pressureAtt||0),pc=Number(r.pressureComp||0),f=Number(r.forced||0),tot=Number(r.total||r.att||r.plays||0);
 var pr=pa?pc/pa:1,fr=tot?f/tot:0;
 var rating=Math.round(Math.max(0,Math.min(100,acc*.6+pr*100*.2+(1-fr)*100*.2)));
-ratings.push({date:r.date,rating:rating,acc:acc,drill:r.drill});
+if(!window.QBMode||QBMode.keep(r))ratings.push({date:r.date,rating:rating,acc:acc,drill:r.drill});
 });
 var d=new Date(today);d.setHours(0,0,0,0);if(!days[dayKey(d)])d.setDate(d.getDate()-1);
 while(days[dayKey(d)]){streak++;d.setDate(d.getDate()-1)}
 var totalReps=rs.reduce(function(a,r){return a+Number(r.plays||r.att||r.total||0)},0);
-return{weekReps:weekReps,streak:streak,ratings:ratings.slice(0,10).reverse(),totalReps:totalReps,sessions:rs.length,latestAccuracy:ratings.length?ratings[0].acc:0,hasResults:rs.length>0};
+return{weekReps:weekReps,streak:streak,ratings:ratings.slice(0,10).reverse(),totalReps:totalReps,sessions:rs.length,latestAccuracy:rs.length?Number(rs[0].accuracy)||0:0,hasResults:rs.length>0};
 }
 function spark(vals){if(!vals.length)return '';var w=240,h=64,min=Math.min.apply(null,vals.concat([0])),max=Math.max.apply(null,vals.concat([100])),rng=(max-min)||1;var xy=vals.map(function(v,i){return[i/(vals.length-1||1)*(w-8)+4,h-4-((v-min)/rng)*(h-8)]});var line=xy.map(function(p,i){return(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ');var last=xy[xy.length-1];return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Session rating trend"><defs><linearGradient id="rsSpark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A34A" stop-opacity=".3"/><stop offset="1" stop-color="#16A34A" stop-opacity="0"/></linearGradient></defs>'+(xy.length>1?'<path d="'+line+' L'+last[0]+' '+h+' L'+xy[0][0]+' '+h+' Z" fill="url(#rsSpark)"/>':'')+'<path d="'+line+'" fill="none" stroke="#14532D" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+last[0]+'" cy="'+last[1]+'" r="4.5" fill="#F59E0B" stroke="#fff" stroke-width="2"/></svg>'}
 function badgeList(c){return[

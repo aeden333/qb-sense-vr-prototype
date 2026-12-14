@@ -40,7 +40,7 @@ function plan(){
 function sessions(){
   var me=localStorage.getItem('qbsense_user')||'guest',all=[];
   (window.QB_RESULT_KEYS||[]).forEach(function(k){
-    load(k[0]).forEach(function(r){if((r.email||'guest')===me)all.push({drill:k[1],label:window.drillLabel?drillLabel(k[1],r):k[1],date:r.date,acc:Number(r.accuracy)||0})});
+    load(k[0]).forEach(function(r){if((r.email||'guest')===me)all.push({drill:k[1],label:window.drillLabel?drillLabel(k[1],r):k[1],date:r.date,style:r.style,acc:Number(r.accuracy)||0})});
   });
   all.sort(function(a,b){return new Date(b.date)-new Date(a.date)});
   return all;
@@ -76,7 +76,7 @@ function renderPanel(all,p){
   var last=all[0],box=el('div','hm-last'),info=el('div'),a=el('a');
   if(last){
     info.appendChild(el('span',null,'Jump back in'));info.appendChild(el('b',null,last.label+' · '+last.acc+'%'));
-    a.href=PAGES[last.drill]||'#';a.textContent='Play again →';
+    a.href=(PAGES[last.drill]||'#')+(PAGES[last.drill]&&last.style?'?style='+encodeURIComponent(last.style):'');a.textContent='Play again →';
   }else{
     var first=p.drills[0];
     info.appendChild(el('span',null,first.u==='read-throw.html'?'Your first rep':'Your next drill'));info.appendChild(el('b',null,first.n));

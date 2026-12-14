@@ -6,7 +6,7 @@ function sessions(){
   QB_RESULT_KEYS.forEach(function(k){
     try{
       JSON.parse(localStorage.getItem(k[0])||'[]').forEach(function(r){
-        if((r.email||'guest')===me){r.drill=drillLabel(k[1],r);all.push(r)}
+        if((r.email||'guest')===me&&(!window.QBMode||QBMode.keep(r))){r.drill=drillLabel(k[1],r);all.push(r)}
       });
     }catch(e){}
   });

@@ -1,11 +1,12 @@
 (function(){
 var KEYS=QB_RESULT_KEYS;
-function load(){
+function load(every){
   var me=localStorage.getItem('qbsense_user')||'guest',all=[];
   KEYS.forEach(function(k){
     try{
       JSON.parse(localStorage.getItem(k[0])||'[]').forEach(function(r){
         if((r.email||'guest')===me){
+          if(!every&&window.QBMode&&!QBMode.keep(r))return;
           all.push({drill:drillLabel(k[1],r),date:r.date,level:r.level||1,acc:Number(r.accuracy)||0,time:r.avgTime!=null?Number(r.avgTime):null,pr:r.pressureResponse!=null?Number(r.pressureResponse):(r.pressureAtt?Number(r.pressureComp)/Number(r.pressureAtt)*100:null),concept:r.concept||'',cov:r.coverage||'',result:r.result||'',tot:Number(r.total)||0,pa:Number(r.passAtt)||0,pc:Number(r.passComp)||0,py:Number(r.passYds)||0,pt:Number(r.passTd)||0,pi:Number(r.passInt)||0,forced:Number(r.forced)||0,pAtt:Number(r.pressureAtt)||0,pComp:Number(r.pressureComp)||0});
         }
       });
@@ -202,7 +203,7 @@ function render(){
   var t=n+' session'+(n===1?'':'s')+' saved.';
   if(n>=2)t+=' Your latest '+last.length+' sessions are '+(diff>=0?'up ':'down ')+Math.abs(diff)+' point'+(Math.abs(diff)===1?'':'s')+' on your first '+first.length+'.';
   hero.appendChild(mk('p',t));
-  var streak=streakOf(all),kpis=mk('div',null,{'class':'pg-kpis'});
+  var streak=streakOf(load(true)),kpis=mk('div',null,{'class':'pg-kpis'});
   [[String(n),'Sessions'],[overall+'%','Avg accuracy'],[n>=2?(diff>=0?'▲ ':'▼ ')+Math.abs(diff):'–','Trend (points)',n>=2?(diff>=0?'pg-up':'pg-down'):''],[String(streak),'Day streak']].forEach(function(k){
     var d=mk('div',null,{'class':'pg-kpi'}),b=mk('b',k[0]);if(k[2])b.className=k[2];d.appendChild(b);d.appendChild(mk('span',k[1]));kpis.appendChild(d);
   });

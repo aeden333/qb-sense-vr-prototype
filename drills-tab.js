@@ -3,7 +3,7 @@
 // plan-gate.js marks locked drills with a .qb-badge inside the card; the suggestion skips those.
 function mine(key){
   var me=localStorage.getItem('qbsense_user')||'guest';
-  try{return JSON.parse(localStorage.getItem(key)||'[]').filter(function(r){return (r.email||'guest')===me})}catch(e){return []}
+  try{return JSON.parse(localStorage.getItem(key)||'[]').filter(function(r){return (r.email||'guest')===me&&(!window.QBMode||QBMode.keep(r))})}catch(e){return []}
 }
 function scoreClass(v){return v>=80?'rs-good':v>=60?'rs-ok':'rs-low'}
 function day(d){return new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
