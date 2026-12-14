@@ -91,7 +91,8 @@
   .touch #resultTitle{font-size:18px}
   /* In the full-screen drive inside another drill, keep the play call clear of that drill's Back button. */
   .touch.hud #info{left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 52px)}
-  .touch.hud #bar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
+  /* Here the bar spans the screen, so it is not centred with a shift (that pushed Bullet off the left edge). */
+  .touch.hud #bar{transform:none;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
   .touch.drive.hud #info{max-width:calc(100vw - min(46vw,250px) - 24px)}
   /* Phones held sideways: the screen is short, so the buttons sit together in the bottom-right
      corner (under the right thumb), the play card and instructions shrink, and the result card fits
