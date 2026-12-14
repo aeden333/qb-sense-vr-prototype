@@ -44,6 +44,11 @@ function render(){
   var top=document.getElementById('resultsTop');
   if(!top)return;
   var all=sessions(),r=all[0];
+  var mode=window.QBMode?QBMode.chosen():'';
+  if(!r&&mode){
+    top.innerHTML='<div class="rs-hero"><div class="rs-main"><div class="rs-kicker">'+mode+'</div><h2>No '+mode+' results yet</h2><p>Finish a drill in '+mode+' and your score, how fast you decided, and what to work on next show up here.</p><a class="btn primary" style="display:inline-block;margin-top:14px;text-decoration:none" href="read-throw.html?style='+QBMode.now()+'">Play '+mode+' →</a></div></div>';
+    return;
+  }
   if(!r){
     top.innerHTML='<div class="rs-hero"><div class="rs-main"><div class="rs-kicker">Latest session</div><h2>No results yet</h2><p>Complete a drill to see your latest rep here: your score, how fast you decided, and what to work on next.</p></div></div>';
     return;

@@ -196,6 +196,12 @@ function render(){
   var hero=mk('div',null,{'class':'pg-hero'});
   hero.appendChild(mk('h2','Your progress'));
   sec.appendChild(hero);
+  var mode=window.QBMode?QBMode.chosen():'';
+  if(!all.length&&mode){
+    hero.appendChild(mk('p','No '+mode+' sessions yet. Finish a drill in '+mode+' to start tracking it here.'));
+    hero.appendChild(mk('a','Play '+mode+' →',{'class':'btn primary',style:'display:inline-block;margin-top:14px;text-decoration:none',href:'read-throw.html?style='+QBMode.now()}));
+    return;
+  }
   if(!all.length){hero.appendChild(mk('p','No training data yet. Complete a drill to start tracking your progress.'));emptyState(sec);return}
   var n=all.length,first=all.slice(0,Math.min(5,n)),last=all.slice(-Math.min(5,n));
   var overall=Math.round(avg(all.map(function(a){return a.acc})));

@@ -24,7 +24,8 @@ window.drillLabel = function (name, record) {
 };
 
 // Which sessions the Home numbers, the Drills cards, Results and Progress count: all of them, or one mode
-// (11v11, 7v7 or 5v5). A row of buttons chooses it, shown once a player has sessions in more than one mode.
+// (11v11, 7v7 or 5v5). A row of buttons chooses it, shown once a player has a session. All three modes are always there, so a
+// player can see that a mode they have not played yet counts too.
 (function () {
   var KEY = 'qbsense_stats_mode', NAMES = { all: 'All modes', '11v11': '11v11', '7v7': '7v7', '5v5': '5v5 flag' };
   function of(r) { return r && (r.style === '5v5' || r.style === '7v7') ? r.style : '11v11'; }
@@ -39,19 +40,18 @@ window.drillLabel = function (name, record) {
     return ['11v11', '7v7', '5v5'].filter(function (m) { return has[m]; });
   }
   function mode() {
-    var kept = 'all', list = played();
+    var kept = 'all';
     try { kept = localStorage.getItem(KEY) || 'all'; } catch (e) { /* no storage */ }
-    return list.length > 1 && list.indexOf(kept) >= 0 ? kept : 'all';
+    return NAMES[kept] && played().length ? kept : 'all';
   }
   function bar() {
-    var list = played();
-    if (list.length < 2) return null;
+    if (!played().length) return null;
     var now = mode(), box = document.createElement('div');
     box.className = 'qb-modes';
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', 'Sessions to count');
     box.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px';
-    ['all'].concat(list).forEach(function (m) {
+    Object.keys(NAMES).forEach(function (m) {
       var b = document.createElement('button'), on = m === now;
       b.type = 'button'; b.textContent = NAMES[m]; b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.style.cssText = 'min-height:38px;padding:8px 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;border:1px solid ' + (on ? '#0A1628' : '#CBD5E1') + ';background:' + (on ? '#0A1628' : '#fff') + ';color:' + (on ? '#fff' : '#334155');
@@ -74,7 +74,9 @@ window.drillLabel = function (name, record) {
       if (row) at.before(row);
     });
   }
-  window.QBMode = { of: of, now: mode, keep: function (r) { var m = mode(); return m === 'all' || of(r) === m; } };
+  // The chosen mode's name, or '' when every mode counts.
+  function chosen() { var m = mode(); return m === 'all' ? '' : NAMES[m]; }
+  window.QBMode = { of: of, now: mode, chosen: chosen, keep: function (r) { var m = mode(); return m === 'all' || of(r) === m; } };
   function soon() { setTimeout(place, 0); }
   window.addEventListener('storage', soon);
   window.addEventListener('pageshow', soon);
