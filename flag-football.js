@@ -160,7 +160,7 @@
     'Man Free': { rushers: 0, free: [], note: 'Man Free: nobody rushes. All four receivers, the center too, are covered man to man, with one safety deep. You have 7 seconds: let a rub or a crossing route free somebody.',
       spots: function (a) { return { CB1: over(a, 'X', 4), CB2: over(a, 'Z', 4), S1: over(a, 'Y', 4), LB: [0.8, 5], S2: [0, 11] }; },
       jobs: function () { return { CB1: man('X'), CB2: man('Z'), S1: man('Y'), LB: man('C', 0.36, 0.6), S2: deep(0, 12, 12.5) }; } },
-    'Cover 1 Robber': { rushers: 0, free: ['C'], note: 'Cover 1 Robber: nobody rushes. Three men on X, Y and Z, one safety deep, and the LB robs the short middle: he takes the center or jumps the first crosser. Work outside, away from him.',
+    'Cover 1 Robber': { rushers: 0, free: ['C'], note: 'Cover 1 Robber: nobody rushes. Three men on X, Y and Z, one safety deep, and the LB robs the short middle: he covers whoever runs through it and lets him go outside it. Nobody follows the center to the sideline.',
       spots: function (a) { return { CB1: over(a, 'X', 4), CB2: over(a, 'Z', 4), S1: over(a, 'Y', 4), LB: [0, 6], S2: [0, 11.5] }; },
       jobs: function () { return { CB1: man('X'), CB2: man('Z'), S1: man('Y'), LB: under(0, 5.5, 6), S2: deep(0, 12, 12.5) }; } },
     'Cover 2': { rushers: 1, free: [], note: 'Cover 2: the LB rushes, the corners have the flats and each safety has a deep half. Nobody has the short middle, and there is a hole behind each corner.',
@@ -187,7 +187,7 @@
     Prevent: { rushers: 0, free: [], note: 'Prevent: nobody rushes. Four defenders stay very deep, one quarter each, and the LB has everything short. Take the easy yards and get out of bounds.',
       spots: function () { return { CB1: [-9.4, 13], S1: [-3.3, 14], S2: [3.3, 14], CB2: [9.4, 13], LB: [0, 6.5] }; },
       jobs: function () { return { CB1: deep(-9.3, 15, 3.3), S1: deep(-3.1, 15.5, 3.2), S2: deep(3.1, 15.5, 3.2), CB2: deep(9.3, 15, 3.3), LB: under(0, 6, 8) }; } },
-    'Corner Blitz': { rushers: 1, free: [], note: 'Corner Blitz: the LB looks like the rusher but takes the center. The corner over Z rushes, and a safety comes down to cover Z. Nobody is deep. Throw to Z before the safety gets there.',
+    'Corner Blitz': { rushers: 1, free: [], note: 'Corner Blitz: the LB looks like the rusher but takes the center. The corner away from the strong side rushes, and a safety comes down to cover Z. Nobody is deep. Throw to Z before the safety gets there.',
       spots: function (a) { return { CB1: over(a, 'X', 3.5), CB2: [a.Z[0] < 0 ? 6 : a.Z[0] - 1, 7.2], S1: over(a, 'Y', 4), S2: [a.Z[0] < 0 ? a.Z[0] + 1.5 : 4.5, 9.5], LB: [1, 7.2] }; },
       jobs: function () { return { CB1: man('X'), CB2: rush(7), S1: man('Y'), S2: man('Z'), LB: man('C', 0.36, 0.6) }; } },
     'Double Rush': { rushers: 2, free: ['C'], note: 'Double Rush: two defenders rush, one from each side, and the other three have X, Y and Z man to man. Nobody has the center and nobody is deep. Get it out fast.',
@@ -413,7 +413,7 @@
     for (var f = 0; f <= FRAMES; f++) path.push(o.recvAt(f / FRAMES).map(function (r) { return { id: r.id, x: (r.x - v.x0) / v.sx, d: (o.los - r.y) / v.py }; }));
     for (f = 0; f <= FRAMES; f++) path[f].forEach(function (r, i) { var was = path[Math.max(0, f - 3)][i]; r.vd = f ? (r.d - was.d) / (Math.min(3, f) * dt) : 0; r.vx = f ? (r.x - was.x) / (Math.min(3, f) * dt) : 0; });
     var best = null;
-    for (var tries = 0; tries < 60; tries++) {
+    for (var tries = 0; tries < 40; tries++) {
       var rep = once();
       // Every receiver should be clearly open or clearly covered, so the picture is a fair question.
       var bad = rep.doubt + (o.none !== undefined && (rep.cov.indexOf(false) < 0) !== o.none ? 10 : 0);
