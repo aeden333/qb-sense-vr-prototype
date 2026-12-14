@@ -123,6 +123,7 @@
 <script src="fullscreen.js"></script>
 <script src="mouse-speed.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
+<script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
 </head>
 <body>
@@ -145,7 +146,7 @@
   <button id="series" class="extra">10-rep series</button>
   <button id="slow" class="extra">Slow motion (S)</button>
   <button id="random" class="extra">Random situation (R)</button>
-  <label class="extra" id="styleWrap">Style <select id="stylePick" title="11v11 football or 5v5 flag football"><option value="11v11">11v11</option><option value="5v5">5v5</option></select></label>
+  <label class="extra" id="styleWrap">Style <select id="stylePick" title="11v11 football, 7v7 football or 5v5 flag football"><option value="11v11">11v11</option><option value="7v7">7v7</option><option value="5v5">5v5</option></select></label>
   <label class="extra">Play <select id="conceptPick" title="Offensive concept"></select></label>
   <label class="extra">Defense <select id="coveragePick" title="Defensive coverage"></select></label>
   <button id="reveal" class="extra">Show answer</button>
@@ -183,7 +184,8 @@ const DRIVE = new URLSearchParams(location.search).has('drive');
 if (DRIVE) document.documentElement.classList.add('drive');
 // 5v5 flag football (flag-football.js) instead of 11v11. It is fixed while the page is open: the Style menu
 // loads the page again. Inside another drill, that drill has the menu.
-const FLAG = window.QBFlag.on;
+// FLAG is true for both small-sided styles: 5v5 flag (FIVE) and 7v7 (SEVEN, the passing game without a rush).
+const FLAG = window.QBFlag.on, SEVEN = FLAG && window.QBFlag.seven, FIVE = FLAG && !SEVEN;
 if (DRIVE) document.getElementById('styleWrap').remove();
 else window.QBFlag.bindSelect(document.getElementById('stylePick'));
 // Guest mode (plan-gate.js sets window.qbAccount.guest): a shorter series that opens with easier looks
@@ -221,12 +223,12 @@ if (TOUCH) {
   }
 }
 
-const OFFENCE = FLAG ? [['X', -10, -0.5], ['Y', -5.5, -1], ['Z', 9.5, -0.5], ['C', 0, -0.3], ['QB', 0, -5]] : [
+const OFFENCE = SEVEN ? [['X', -19, -0.5], ['H', -11, -1.2], ['Y', 9, -1.2], ['Z', 19, -0.5], ['RB', -3.2, -5], ['C', 0, -0.3], ['QB', 0, -5]] : FIVE ? [['X', -10, -0.5], ['Y', -5.5, -1], ['Z', 9.5, -0.5], ['C', 0, -0.3], ['QB', 0, -5]] : [
   ['LT', -3.2, -0.6], ['LG', -1.6, -0.5], ['C', 0, -0.3], ['RG', 1.6, -0.5], ['RT', 3.2, -0.6],
   ['TE', 4.9, -0.6], ['X', -19, -0.5], ['Slot', -11, -1.4], ['Z', 19, -1.4], ['RB', 1.8, -5], ['QB', 0, -5],
 ];
-// The players who can run a route. In 5v5 everybody but the quarterback can, the center included.
-const ELIGIBLE = FLAG ? ['X', 'Y', 'Z', 'C'] : ['X', 'Slot', 'Z', 'TE', 'RB'];
+// The players who can run a route. In 5v5 everybody but the quarterback can, the center included. In 7v7 the center cannot.
+const ELIGIBLE = FLAG ? window.QBFlag.IDS : ['X', 'Slot', 'Z', 'TE', 'RB'];
 // The defensive line. 5v5 has none (and nobody blocks).
 const FRONT = FLAG ? {} : { DE1: [-4.6, 0.8], DT1: [-1.4, 0.8], DT2: [1.4, 0.8], DE2: [5.9, 0.8] };
 const SITUATIONS = [
@@ -272,9 +274,10 @@ function canvasTexture(width, height, draw) {
 // Field: 53 1/3 yards wide, 120 long. The ball is on the offence's own 30-yard line.
 // A 5v5 flag field is 25 yards wide and 70 long (50 plus two 10-yard end zones), and the ball starts on the
 // offence's own 5.
-const WIDTH = FLAG ? 25 : 160 / 3, LENGTH = FLAG ? 70 : 120, LOS_FROM_BACK = FLAG ? 15 : 40;
+// 7v7 is played on one half of a full football field.
+const WIDTH = FIVE ? 25 : 160 / 3, LENGTH = FIVE ? 70 : 120, LOS_FROM_BACK = FIVE ? 15 : 40;
 
-const field = FLAG ? canvasTexture(896, 2508, (c, w, h) => {
+const field = FIVE ? canvasTexture(896, 2508, (c, w, h) => {
   const px = w / WIDTH, py = h / LENGTH;
   for (let i = 0; i < 14; i++) {
     c.fillStyle = i % 2 ? '#2f7d3a' : '#2a7234';
@@ -336,7 +339,7 @@ flat(300, 300, new THREE.MeshLambertMaterial({ color: 0x24502c }), 0, 20, -0.05)
 // By default the back end line is 40 yards behind the ball (own 30). In a drive, setField moves it.
 const fieldMesh = flat(WIDTH, LENGTH, new THREE.MeshLambertMaterial({ map: field }), 0, LENGTH / 2 - LOS_FROM_BACK, 0);
 const scrimmageLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0x2563eb }), 0, 0, 0.015);
-const firstDownLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), 0, FLAG ? 20 : 10, 0.015);
+const firstDownLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), 0, FIVE ? 20 : 10, 0.015);
 
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // The stadium, sky and crowd come from stadium.js, shared with the other 3D drills.
@@ -346,7 +349,7 @@ scene.add(park.sky, stadium);
 // The stadium is built around the middle of the field.
 stadium.position.copy(world(0, LENGTH / 2 - LOS_FROM_BACK));
 // Flag football has no goal posts (and no kicking).
-const goalPosts = (FLAG ? [] : [-LOS_FROM_BACK, 120 - LOS_FROM_BACK]).map((d) => {
+const goalPosts = (FIVE ? [] : [-LOS_FROM_BACK, 120 - LOS_FROM_BACK]).map((d) => {
   const posts = new THREE.Group();
   for (const [w, h, x, y] of [[0.2, 3, 0, 1.5], [5.7, 0.15, 0, 3], [0.15, 7, -2.8, 6.5], [0.15, 7, 2.8, 6.5]]) {
     const post = box(w, h, 0.2, 0xfacc15);
@@ -440,7 +443,7 @@ const KIT = {
 const SKINS = [0xc68e6a, 0x9a6444, 0x6f442d, 0xe0ac86].map((color) => material(color));
 const DARK = material(0x14161a, 20), MASK = material(0xaab2bd, 90), SOCK = material(0xf4f4f5);
 const NUMBERS = { LT: 74, LG: 66, C: 55, RG: 63, RT: 78, TE: 87, X: 11, Slot: 3, Z: 80, RB: 22, QB: 12,
-  DE1: 91, DT1: 95, DT2: 99, DE2: 94, CB1: 21, CB2: 24, FS: 32, SS: 36, Nickel: 29, LB1: 52, LB2: 54, ...(FLAG ? { Y: 7, C: 15, S1: 32, S2: 36, LB: 5 } : {}) };
+  DE1: 91, DT1: 95, DT2: 99, DE2: 94, CB1: 21, CB2: 24, FS: 32, SS: 36, Nickel: 29, LB1: 52, LB2: 54, ...(SEVEN ? { H: 3, Y: 7 } : FIVE ? { Y: 7, C: 15, S1: 32, S2: 36, LB: 5 } : {}) };
 // Flag players wear no pads or helmet, and two flags on a belt that come off when they are pulled.
 const FLAG_CLOTH = { offence: material(0xfacc15), defence: material(0xf97316) }, HAIR = [0x1c1917, 0x3b2416, 0x5a3a22].map((color) => material(color));
 FLAG_CLOTH.offence.side = FLAG_CLOTH.defence.side = THREE.DoubleSide;
@@ -643,10 +646,12 @@ function helmet(body, head, kit, skin, visor) {
   if (FLAG) {
     // No helmet: a head with short hair and, for some, a headband in team colour.
     ball(part, [0, -0.02, -0.012], 0.103, skin, [0.88, 1.16, 1]);
-    ball(part, [0, 0.026, 0.016], 0.108, HAIR[SKINS.indexOf(skin) % HAIR.length], [0.9, 0.98, 0.98]);
+    // 7v7 players wear a soft-shell helmet: a padded cap in team colour.
+    if (SEVEN) ball(part, [0, 0.03, 0.017], 0.122, kit.helmet, [0.9, 0.98, 1]);
+    else ball(part, [0, 0.026, 0.016], 0.108, HAIR[SKINS.indexOf(skin) % HAIR.length], [0.9, 0.98, 0.98]);
     ball(part, [0, -0.032, -0.112], 0.016, skin, [0.8, 1.2, 1]);
     for (const side of [-1, 1]) ball(part, [side * 0.092, -0.03, 0.004], 0.02, skin, [0.5, 1.1, 0.8]);
-    if (visor) segment(part, [0, 0.03, 0], [0, 0.056, 0], [[0, 0.1, 0.113], [1, 0.1, 0.113]], kit.jersey, 18);
+    if (visor && FIVE) segment(part, [0, 0.03, 0], [0, 0.056, 0], [[0, 0.1, 0.113], [1, 0.1, 0.113]], kit.jersey, 18);
     body.add(part);
     return;
   }
@@ -738,7 +743,7 @@ function player(name, offence, id = name) {
     forearm(body, pose.elbows[i], pose.hands[i], bulk, kit, skin, sleeved);
   }
   torso(body, hip, chest, kit, number, bulk, !FLAG && ['C', 'LT', 'RT', 'RB', 'QB'].includes(name));
-  if (FLAG) for (const side of [-1, 1]) { const strip = beltFlag(side, bulk, offence); strip.position.y += hip[1] - 0.96; strip.position.z += hip[2]; body.add(strip); }
+  if (FIVE) for (const side of [-1, 1]) { const strip = beltFlag(side, bulk, offence); strip.position.y += hip[1] - 0.96; strip.position.z += hip[2]; body.add(strip); }
   segment(body, mix(chest, head, 0.15), mix(chest, head, 0.8), [[0, 0.082 * bulk, 0.082 * bulk], [0.5, 0.064 * bulk, 0.066 * bulk], [1, 0.062, 0.064]], skin, 12);
   helmet(body, head, kit, skin, number % 4 === 0);
   weld(body);
@@ -760,7 +765,7 @@ const offence = OFFENCE.filter(([name]) => name !== 'QB').map(([name, x, d]) => 
   p.position.copy(world(x, d));
   return p;
 });
-const defenceNames = FLAG ? ['CB1', 'CB2', 'S1', 'S2', 'LB'] : [...Object.keys(FRONT), ...Object.keys(SITUATIONS[0].back)];
+const defenceNames = SEVEN ? ['CB1', 'CB2', 'Nickel', 'LB1', 'LB2', 'FS', 'SS'] : FIVE ? ['CB1', 'CB2', 'S1', 'S2', 'LB'] : [...Object.keys(FRONT), ...Object.keys(SITUATIONS[0].back)];
 const defence = Object.fromEntries(defenceNames.map((name) => [name, player(name.replace(/\d$/, ''), false, name)]));
 // The quarterback is the camera; his body only appears in the top view.
 const quarterback = player('QB', true);
@@ -804,7 +809,7 @@ const setSituation = (index) => setPlay(classicPlay(index));
 // Hides the coverage name when it was picked at random, so the player has to read it.
 let hideNumber = true;
 // The top view's frame, in yards: half its width, half its depth, and its middle (past the line).
-const TOP_HALF_WIDTH = FLAG ? 15 : 29, TOP_HALF_DEPTH = FLAG ? 19 : 28, TOP_CENTER = FLAG ? 10 : 8;
+const TOP_HALF_WIDTH = FIVE ? 15 : 29, TOP_HALF_DEPTH = FIVE ? 19 : 28, TOP_CENTER = FIVE ? 10 : 8;
 function refresh() {
   if (sit) $('title').textContent = hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`;
   $('view').classList.toggle('on', topView);
@@ -996,7 +1001,7 @@ const DURATION = 8, STEP = 1 / 60;
 // In 5v5 a rusher starts 7 yards off the line, so he needs longer. Two rushers get there sooner. With nobody
 // rushing, the 7-second pass clock ends the play instead.
 const SACK_RANGE = FLAG ? { blitz: [2.7, 3.5], double: [2.3, 2.9] } : { blitz: [2.0, 2.5], noBlitz: [2.8, 3.8] };
-const PASS_CLOCK = window.QBFlag.RULES.passClock;
+const PASS_CLOCK = window.QBFlag.RULES.passClock, CLOCK_NAME = SEVEN ? 'throw clock' : 'pass clock';
 
 // Receiver routes, in yards. The first point is the line-up spot.
 const ROUTES = {
@@ -1006,7 +1011,7 @@ const ROUTES = {
   TE: [[4.9, -0.6], [5.5, 3], [5.5, 6], [5.5, 6.2]],                 // hitch
 };
 // Top speeds in yards per second while running a route (about 16 mph for the receivers).
-const SPEED = FLAG ? { X: 7.6, Y: 7.5, Z: 7.6, C: 7.1 } : { X: 8.0, Slot: 7.7, Z: 8.0, TE: 6.9, RB: 7.4 };
+const SPEED = SEVEN ? { X: 8.0, H: 7.8, Y: 7.6, Z: 8.0, RB: 7.5 } : FIVE ? { X: 7.6, Y: 7.5, Z: 7.6, C: 7.1 } : { X: 8.0, Slot: 7.7, Z: 8.0, TE: 6.9, RB: 7.4 };
 
 // Where a runner is after "distance" yards along a route.
 function along(points, distance) {
@@ -1080,7 +1085,7 @@ function routeTail(route, name, top, depthCap = MAX_DEPTH, edges = [-WIDTH / 2, 
   if (!prev) return null;
   const dx = end[0] - prev[0], dd = end[1] - prev[1], len = Math.hypot(dx, dd);
   const settle = SETTLE_NAME.test(String(name || '')) || len < 0.5 || (dd < -0.25 && len < 4);
-  const inset = FLAG ? 1.2 : 2.17, EDGE_L = edges[0] + inset, EDGE_R = edges[1] - inset, cap = Math.max(end[1] + 1, Math.min(depthCap, MAX_DEPTH));
+  const inset = FIVE ? 1.2 : 2.17, EDGE_L = edges[0] + inset, EDGE_R = edges[1] - inset, cap = Math.max(end[1] + 1, Math.min(depthCap, MAX_DEPTH));
   const left = Math.min(EDGE_L, end[0]), right = Math.max(EDGE_R, end[0]);
   const inField = ([x, d]) => [THREE.MathUtils.clamp(x, left, right), THREE.MathUtils.clamp(d, -2, cap)];
   if (settle) {
@@ -1424,7 +1429,7 @@ if (FLAG) {
   for (const key of Object.keys(COVERAGES)) delete COVERAGES[key];
   Object.assign(COVERAGES, window.QBFlag.COVERAGES);
 }
-// A 5v5 play. Without a drive the ball is on your own 5, where every flag drive starts.
+// A 5v5 or 7v7 play. Without a drive the ball is where every drive starts: your own 5, or the 40 in 7v7.
 function flagPlay(conceptName, coverageName, options) {
   const field = options.field ? { ...options.field, x: 0 } : { ball: window.QBFlag.RULES.start, toGo: window.QBFlag.toGo(window.QBFlag.RULES.start), x: 0 };
   const built = window.QBFlag.build(conceptName, coverageName, { side: options.side, ball: field.ball });
@@ -1774,7 +1779,7 @@ function bestRead(play) {
   const lineUp = Object.fromEntries(Object.keys(everyone).map((id) => [id, id in defence ? spots[id] : alignOf(play, id)]));
   const { frames, sack, blitz } = simulate(play, 0.5, lineUp);
   // With nobody rushing (5v5) there is time for a later window, but a quarterback does not want to need it.
-  const latest = FLAG && !blitz ? 3.4 : 2.8;
+  const latest = SEVEN ? 3.2 : FLAG && !blitz ? 3.4 : 2.8;
   let best = null, most = null;
   for (const id of play.order) {
     let top = 0, when = 0;
@@ -1791,14 +1796,14 @@ function bestRead(play) {
   }
   return best || most;
 }
-const RECEIVER = FLAG ? { X: 'X', Y: 'Y', Z: 'Z', C: 'Center' } : { X: 'X', Slot: 'Slot', Z: 'Z', TE: 'Tight end', RB: 'Running back' };
+const RECEIVER = SEVEN ? { X: 'X', H: 'H', Y: 'Y', Z: 'Z', RB: 'Running back' } : FIVE ? { X: 'X', Y: 'Y', Z: 'Z', C: 'Center' } : { X: 'X', Slot: 'Slot', Z: 'Z', TE: 'Tight end', RB: 'Running back' };
 const receiverName = (play, id) => (play.routeNames[id] ? `${RECEIVER[id]} (${play.routeNames[id]})` : RECEIVER[id]);
 
 // ---------------------------------------------------------------- The play diagram
 // Before the snap each route is painted on the grass, like a play drawn on a whiteboard: a coloured
 // stripe from the receiver's spot along his route, an arrow at the end and the route's name.
 // It disappears at the snap, so the read itself is still made live.
-const ROUTE_COLOURS = { X: 0x38bdf8, Slot: 0xfacc15, Z: 0xfb923c, TE: 0xf472b6, RB: 0xa3e635, ...(FLAG ? { Y: 0xfacc15, C: 0xa3e635 } : {}) };
+const ROUTE_COLOURS = { X: 0x38bdf8, Slot: 0xfacc15, Z: 0xfb923c, TE: 0xf472b6, RB: 0xa3e635, ...(SEVEN ? { H: 0xfacc15, Y: 0xf472b6 } : FIVE ? { Y: 0xfacc15, C: 0xa3e635 } : {}) };
 const routeGroup = new THREE.Group();
 scene.add(routeGroup);
 function clearRoutes() {
@@ -1859,7 +1864,7 @@ function drawPlayCard(play, pathOf) {
   svg += `<rect x="0" y="0" width="${W}" height="${H}" rx="8" fill="#14532d"/>`;
   for (let d = 5; d < top; d += 5) svg += `<line x1="6" x2="${W - 6}" y1="${sy(d)}" y2="${sy(d)}" stroke="rgba(255,255,255,.12)"/>`;
   svg += `<line x1="6" x2="${W - 6}" y1="${sy(0)}" y2="${sy(0)}" stroke="#60a5fa" stroke-width="2"/>`;
-  for (const x of FLAG ? [] : [-3.2, -1.6, 0, 1.6, 3.2]) svg += `<rect x="${sx(x) - 3}" y="${sy(-0.6) - 3}" width="6" height="6" fill="#cbd5e1"/>`;
+  for (const x of SEVEN ? [0] : FIVE ? [] : [-3.2, -1.6, 0, 1.6, 3.2]) svg += `<rect x="${sx(x) - 3}" y="${sy(-0.6) - 3}" width="6" height="6" fill="#cbd5e1"/>`;
   svg += `<circle cx="${sx(0)}" cy="${sy(-5)}" r="4" fill="#f59e0b"/>`;
   const placed = [];
   for (const id of ids) {
@@ -1880,7 +1885,7 @@ function drawPlayCard(play, pathOf) {
 const QB_SPOT = [0, -5];
 // Pass protection forms a cup: the tackles drop deeper and wider than the guards and centre.
 // (Nobody blocks in flag football.)
-const BLOCKS = FLAG ? {} : { LT: [-4.2, -3.3], LG: [-1.9, -2], C: [0, -1.5], RG: [1.9, -2], RT: [4.2, -3.3], RB: [2.4, -4.3] };
+const BLOCKS = SEVEN ? { C: [0, -0.3] } : FIVE ? {} : { LT: [-4.2, -3.3], LG: [-1.9, -2], C: [0, -1.5], RG: [1.9, -2], RT: [4.2, -3.3], RB: [2.4, -4.3] };
 const MATCHUP = FLAG ? {} : { DE1: 'LT', DT1: 'LG', DT2: 'RG', DE2: 'RT' };
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -2007,7 +2012,7 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   // A three-man rush takes longer to get home.
   const rushArrives = Math.round((low + draw * (high - low) + (setup.sackBonus || 0) + (setup.front === 'three' ? 0.4 : 0)) * 10) / 10;
   // In 5v5 the pass clock ends the play if nobody rushes, and no rush takes longer than that.
-  const sack = !FLAG ? rushArrives : blitz ? Math.min(PASS_CLOCK - 0.2, rushArrives) : PASS_CLOCK;
+  const sack = !FLAG ? rushArrives : blitz ? Math.min(PASS_CLOCK - 0.2, rushArrives) : PASS_CLOCK + (SEVEN ? setup.sackBonus || 0 : 0);
   const deepest = setup.depthLimit ?? Infinity;
   const frames = [{ ...start }];
   // Numbers between 0 and 1 that differ from rep to rep but stay the same on a replay.
@@ -2077,6 +2082,8 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     Object.entries(BLOCKS).forEach(([id, home], k) => {
       // A running back with a route does not stay in to block.
       if (id in setup.routes) return;
+      // In 7v7 the center snaps the ball and stays where he is.
+      if (SEVEN) { now[id] = start[id].slice(); return; }
       // In a play run to the other side the back lines up on the left, so he blocks on that side.
       const spot = id === 'RB' && setup.mirrored ? [-home[0], home[1]] : home;
       if (id === 'RB' && pickup && t > 0.35) {
@@ -2237,7 +2244,7 @@ function runner(id, group) {
   weld(upper);
   body.add(trunk, upper);
   // The flags stay separate, so one can come off when it is pulled.
-  const flags = FLAG ? [-1, 1].map((side) => { const strip = beltFlag(side, bulk, isOffence); body.add(strip); return strip; }) : [];
+  const flags = FIVE ? [-1, 1].map((side) => { const strip = beltFlag(side, bulk, isOffence); body.add(strip); return strip; }) : [];
   body.visible = false;
   // Turn first, then lean.
   body.rotation.order = 'YXZ';
@@ -2245,7 +2252,7 @@ function runner(id, group) {
   const stance = group.children[0];
   // The flag he pulled, in his hand.
   let pulled = null;
-  if (FLAG) {
+  if (FIVE) {
     pulled = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.36, 0.012), isOffence ? FLAG_CLOTH.defence : FLAG_CLOTH.offence);
     pulled.position.set(0, -0.48, 0);
     pulled.visible = false;
@@ -2964,13 +2971,14 @@ function carrierPose(r, thrown) {
 
 // Turns part of the way from one heading to another, the short way round.
 const turnTo = (from, to, part) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
-// 5v5: the flag comes off the belt and the defender holds it up. Everybody stays on his feet.
+// 5v5: the flag comes off the belt and the defender holds it up. 7v7: a hand on the ball carrier is enough.
+// Everybody stays on his feet.
 function flagPullPose(r, pull, carrier) {
   const since = time - pull.at;
   if (carrier) { if (since >= 0 && r.flags.length) r.flags[pull.side > 0 ? 1 : 0].visible = false; return; }
-  r.pulled.visible = since >= 0;
+  if (r.pulled) r.pulled.visible = since >= 0;
   if (since < -0.35) return;
-  const reach = ease(THREE.MathUtils.clamp((since + 0.35) / 0.3, 0, 1)), raise = ease(THREE.MathUtils.clamp((since - 0.25) / 0.4, 0, 1));
+  const reach = ease(THREE.MathUtils.clamp((since + 0.35) / 0.3, 0, 1)), raise = SEVEN ? 0 : ease(THREE.MathUtils.clamp((since - 0.25) / 0.4, 0, 1));
   const { arm, elbow } = r.arms[1];
   arm.rotation.x += (1.05 - arm.rotation.x) * reach;
   elbow.rotation.x += (0.15 - elbow.rotation.x) * reach;
@@ -3030,7 +3038,9 @@ function brakePose(r, brake, armsFree) {
   if (armsFree) for (const { arm, side } of r.arms) arm.rotation.z = side * (0.08 + 0.8 * bump);
 }
 
-// 5v5 with nobody rushing: the 7-second pass clock is what ends the play.
+// Nobody rushing: the 7-second pass clock (5v5) or the 4-second throw clock (7v7) is what ends the play.
+// What a throwaway costs. The 7v7 clock never stops.
+const AWAY_TEXT = SEVEN ? 'No yards lost, only the down.' : 'No loss, and the clock stops.';
 const passClock = () => FLAG && Boolean(play) && !play.blitz;
 // Places every player and the ball for time t.
 function show(t) {
@@ -3120,7 +3130,7 @@ function show(t) {
   $('clock').hidden = false;
   $('clock').classList.toggle('late', sacked);
   const shown = play.throw ? Math.min(time, play.throw.release) : Math.min(time, play.sack);
-  $('clock').textContent = (sacked ? (passClock() ? 'Pass clock! ' : FLAG ? 'Flag pulled! ' : 'Sack! ') : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`;
+  $('clock').textContent = (sacked ? (passClock() ? (SEVEN ? 'Throw clock! ' : 'Pass clock! ') : FLAG ? 'Flag pulled! ' : 'Sack! ') : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`;
   followLook();
   updateAim();
   refresh();
@@ -3214,7 +3224,7 @@ const TACKLE_FEET = 1.1, TACKLE_HOLD = 0.8, LUNGE_SPEED = 8.8;
 const AIRBORNE = 0.25;
 const MAX_MOVES = 2, MOVE_RANGE = 3.2, MOVE_SUCCESS = 0.3, BEATEN_FOR = 1.4;
 // He starts to turn back from the sideline this far from the middle of the field.
-const STAY_IN = FLAG ? 9.5 : 21;
+const STAY_IN = FIVE ? 9.5 : 21;
 const pursuitSpeed = (id) => (FRONT_FOUR.includes(id) ? 5.6 : /^LB/.test(id) ? 7.1 : 7.7);
 function runToTackle(thrown) {
   const goal = sit.field ? sit.field.ball : LENGTH - 20 - (LOS_FROM_BACK - 10);
@@ -3407,7 +3417,7 @@ function runToTackle(thrown) {
 const TITLES = { good: '✅ Good read', acceptable: '🟡 Acceptable read', nocatch: '🟡 Right idea, but no catch', bad: '❌ Bad read', sack: '❌ Sack',
   away: '↗ Thrown away' };
 const number = (v) => v.toFixed(1);
-const titleOf = (grade) => (grade === 'sack' && passClock() ? '❌ Pass clock expired' : grade === 'sack' && FLAG ? '❌ Flag pulled (sack)' : TITLES[grade]);
+const titleOf = (grade) => (grade === 'sack' && passClock() ? (SEVEN ? '❌ Throw clock expired' : '❌ Pass clock expired') : grade === 'sack' && FLAG ? '❌ Flag pulled (sack)' : TITLES[grade]);
 
 // "Good read" and "Acceptable read" now need the receiver to catch the ball; a sound
 // decision that ends incomplete, deflected or dropped is "Right idea, but no catch".
@@ -3429,7 +3439,8 @@ function missedBy(thrown) {
 function coaching(thrown, grade) {
   const tips = [], best = bestId();
   if (!thrown && passClock()) {
-    tips.push('Nobody rushed, so you had the full 7 seconds. The play is dead and the down is lost, but the ball comes back to the same spot.');
+    if (SEVEN) tips.push(`The ball was still in your hand when the throw clock ran out at ${number(play.sack)} s. The down is lost, but the ball comes back to the same spot.`);
+    else tips.push('Nobody rushed, so you had the full 7 seconds. The play is dead and the down is lost, but the ball comes back to the same spot.');
     tips.push(`The best read was ${receiverName(sit, best)}, open when thrown at about ${number(sit.best.when)} s. Work through your reads, then take the short throw or throw it away.`);
     return tips;
   }
@@ -3439,8 +3450,8 @@ function coaching(thrown, grade) {
     return tips;
   }
   if (thrown.away) {
-    if (sit.best && sit.best.top < OPEN_YARDS) tips.push('Smart: nobody got open, so you threw it away. No loss, and the clock stops.');
-    else tips.push(`Thrown away: no loss, and the clock stops. But ${receiverName(sit, best)} got open${sit.best ? `, about ${number(sit.best.top)} yd when thrown at ${number(sit.best.when)} s` : ''}.`);
+    if (sit.best && sit.best.top < OPEN_YARDS) tips.push('Smart: nobody got open, so you threw it away. ' + AWAY_TEXT);
+    else tips.push(`Thrown away: ${AWAY_TEXT.charAt(0).toLowerCase() + AWAY_TEXT.slice(1)} But ${receiverName(sit, best)} got open${sit.best ? `, about ${number(sit.best.top)} yd when thrown at ${number(sit.best.when)} s` : ''}.`);
     return tips;
   }
   if (!thrown.target) {
@@ -3562,7 +3573,7 @@ function coachReview(thrown, grade) {
   const sawShot = shot && eyes.some((e) => e.id === shot.id && e.t <= end);
 
   if (!thrown) {
-    wrong.push(passClock() ? 'The 7-second pass clock ran out with the ball in your hands.' : `You held the ball for ${number(play.sack)} s and the rush got home.`);
+    wrong.push(passClock() ? `The ${SEVEN ? 'throw clock' : '7-second pass clock'} ran out with the ball in your hands.` : `You held the ball for ${number(play.sack)} s and the rush got home.`);
     if (shot && !sawShot) wrong.push(`Your eyes never got to ${name(shot.id)}. A throw to him at about ${number(shot.t)} s would have been caught.`);
     else if (shot) wrong.push(`You looked at ${name(shot.id)} but did not let it go. A throw to him at about ${number(shot.t)} s would have been caught.`);
   } else if (thrown.away) {
@@ -3591,7 +3602,7 @@ function coachReview(thrown, grade) {
   if (thrown && thrown.outcome === 'intercepted' && thrown.shot && thrown.shot.type === 'bullet' && thrown.arrival && thrown.arrival[target] && thrown.arrival[target][1] > 12) {
     better.push('Over an underneath defender, use a lob (hold L) to get the ball over him.');
   }
-  if (!thrown && !shot) better.push(`Nobody got open. Throw it away (T) before about ${number(Math.max(1, play.sack - 0.5))} s rather than ${passClock() ? 'let the pass clock run out' : 'take the sack'}.`);
+  if (!thrown && !shot) better.push(`Nobody got open. Throw it away (T) before about ${number(Math.max(1, play.sack - 0.5))} s rather than ${passClock() ? `let the ${CLOCK_NAME} run out` : 'take the sack'}.`);
   if (!better.length) better.push('Same read, same timing next time.');
 
   if (thrown && !thrown.away) outcomes.push(`What you did: ${target ? name(target) : 'nobody'} at ${number(thrown.release)} s, ${whatIfText(thrown, thrown.target)}.`);
@@ -3599,8 +3610,8 @@ function coachReview(thrown, grade) {
     if (thrown && !thrown.away && o.id === thrown.target && Math.abs(o.t - thrown.release) < 0.31) continue;
     outcomes.push(`${name(o.id)} at ${number(o.t)} s: ${whatIfText(o.r, o.id)}.`);
   }
-  if (!options.length || options[0].score <= 0) outcomes.push('Throw it away: no loss, and the clock stops.');
-  return { summary: !thrown && passClock() ? 'The pass clock ran out: loss of down.' : SUMMARY[grade], wrong: wrong.slice(0, 3), better: better.slice(0, 3), outcomes };
+  if (!options.length || options[0].score <= 0) outcomes.push(`Throw it away: ${AWAY_TEXT.charAt(0).toLowerCase() + AWAY_TEXT.slice(1)}`);
+  return { summary: !thrown && passClock() ? `The ${CLOCK_NAME} ran out: loss of down.` : SUMMARY[grade], wrong: wrong.slice(0, 3), better: better.slice(0, 3), outcomes };
 }
 // The review the button shows, or null (no button).
 let review = null;
@@ -3645,10 +3656,10 @@ function finish() {
       if (thrown.target) lines.push(`Accuracy: ${number(thrown.miss)} yd from the receiver. Closest defender: ${number(thrown.openness)} yd.`);
     }
     if (thrown.gain !== undefined) {
-      lines.push(thrown.td ? 'Touchdown!' : `Gain of ${thrown.gain} yd: caught ${Math.round(thrown.caughtAt)} yd past the line, ${thrown.oob ? 'then ran out of bounds' : thrown.tackledBy ? `${FLAG ? 'then his flag was pulled by' : 'then tackled by'} the ${thrown.tackledBy}` : 'then down'}.`);
+      lines.push(thrown.td ? 'Touchdown!' : `Gain of ${thrown.gain} yd: caught ${Math.round(thrown.caughtAt)} yd past the line, ${thrown.oob ? 'then ran out of bounds' : thrown.tackledBy ? `${SEVEN ? 'then touched by' : FLAG ? 'then his flag was pulled by' : 'then tackled by'} the ${thrown.tackledBy}` : 'then down'}.`);
     }
   } else {
-    lines.push(passClock() ? 'The 7-second pass clock ran out. Dead ball, loss of down, same spot.' : `The pressure arrived after ${number(play.sack)} s.`);
+    lines.push(passClock() ? `The ${SEVEN ? 'throw clock' : '7-second pass clock'} ran out. Dead ball, loss of down, same spot.` : `The pressure arrived after ${number(play.sack)} s.`);
   }
   if (!recorded) {
     recorded = true;
@@ -3718,13 +3729,13 @@ function saveReplay(grade) {
     const t = play.throw;
     // Plain copies only: the saved record cannot hold functions.
     const thrown = t ? JSON.parse(JSON.stringify({ shot: t.shot, release: t.release, at: t.at, by: t.by, outcome: t.outcome, away: t.away, actions: t.actions, tackle: t.tackle, moves: t.moves, flagPull: t.flagPull })) : null;
-    const outcome = !t ? (passClock() ? 'Pass clock expired' : 'Sacked') : t.away ? 'Thrown away' : t.outcome === 'complete' ? (t.td ? 'Touchdown' : `Complete, ${t.gain} yd`) : t.outcome === 'intercepted' ? 'Intercepted' : 'Incomplete';
+    const outcome = !t ? (passClock() ? (SEVEN ? 'Throw clock expired' : 'Pass clock expired') : 'Sacked') : t.away ? 'Thrown away' : t.outcome === 'complete' ? (t.td ? 'Touchdown' : `Complete, ${t.gain} yd`) : t.outcome === 'intercepted' ? 'Intercepted' : 'Incomplete';
     if (!replaySession) replaySession = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     window.QBReplays.save({
       session: replaySession, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
-      name: `${FLAG ? '5v5: ' : ''}${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
+      name: `${FLAG ? window.QBFlag.style + ': ' : ''}${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
       field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo, x: sit.field.x || 0 } : null, routeIds: Object.keys(sit.routes || {}),
-      ...(FLAG ? { style: '5v5', blitz: play.blitz } : {}), grade, title: titleOf(grade), outcome, text: $('resultText').textContent, review: play.review || null,
+      ...(FLAG ? { style: window.QBFlag.style, blitz: play.blitz } : {}), grade, title: titleOf(grade), outcome, text: $('resultText').textContent, review: play.review || null,
       play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown,
         look: hasLook() ? Int16Array.from(play.look, (v, i) => Math.round(v * (i % 3 ? 1000 : 100))) : null },
     }).catch(() => {});
@@ -3764,8 +3775,9 @@ async function loadReplay(id) {
   }
   // A rep from another 3D drill (Pocket Pressure) plays back in that drill.
   if (rec.page && rec.page !== 'read-throw.html') { location.replace(`${rec.page}?replay=${encodeURIComponent(id)}`); return true; }
-  // A 5v5 rep needs the 5v5 field and players.
-  if ((rec.style === '5v5') !== FLAG) { location.replace(`read-throw.html?replay=${encodeURIComponent(id)}&style=${rec.style === '5v5' ? '5v5' : '11v11'}`); return true; }
+  // A 5v5 or 7v7 rep needs its own field and players.
+  const recStyle = rec.style === '5v5' || rec.style === '7v7' ? rec.style : '11v11';
+  if (recStyle !== window.QBFlag.style) { location.replace(`read-throw.html?replay=${encodeURIComponent(id)}&style=${recStyle}`); return true; }
   replayRec = rec;
   const { ids, count, data, thrown } = rec.play;
   const frames = new Array(count);
@@ -3806,7 +3818,7 @@ function summary() {
       accuracy: Math.round(result.goodReads / result.total * 100), correct: result.goodReads, total: result.total,
       avgTime: average === null ? null : Number(average.toFixed(2)),
       pressureAtt: withBlitz.length, pressureComp: good(withBlitz), concept: only(reps.map((r) => r.concept)), coverage: only(reps.map((r) => r.coverage)),
-      completions: result.completions, interceptions: result.interceptions, sacks: result.sacks, ...(FLAG ? { style: '5v5', passClocks: count('passclock') } : {}) };
+      completions: result.completions, interceptions: result.interceptions, sacks: result.sacks, ...(FLAG ? { style: window.QBFlag.style, passClocks: count('passclock') } : {}) };
     const all = JSON.parse(localStorage.getItem('qbsense_readthrow_results') || '[]');
     localStorage.setItem('qbsense_readthrow_results', JSON.stringify([...all, record]));
   } catch (error) {
@@ -3816,10 +3828,12 @@ function summary() {
   $('resultText').textContent = [
     `Good reads: ${result.goodReads} / ${reps.length}`,
     `Completions: ${result.completions} / ${reps.length}`,
-    `Interceptions: ${result.interceptions}   Sacks: ${result.sacks}${FLAG ? `   Pass clock ran out: ${count('passclock')}` : ''}`,
+    SEVEN ? `Interceptions: ${result.interceptions}   Throw clock ran out: ${count('passclock')}`
+      : `Interceptions: ${result.interceptions}   Sacks: ${result.sacks}${FLAG ? `   Pass clock ran out: ${count('passclock')}` : ''}`,
     `Average time to throw: ${average === null ? '--' : number(average) + ' s'}`,
     saved ? 'Saved to your Results and Progress.' : 'This series could not be saved.',
-    `${FLAG ? 'With a rusher' : 'With blitz'}: ${good(withBlitz)} / ${withBlitz.length}   ${FLAG ? 'No rusher' : 'Without blitz'}: ${good(without)} / ${without.length}`,
+    // Nobody rushes in 7v7.
+    ...SEVEN ? [] : [`${FLAG ? 'With a rusher' : 'With blitz'}: ${good(withBlitz)} / ${withBlitz.length}   ${FLAG ? 'No rusher' : 'Without blitz'}: ${good(without)} / ${without.length}`],
   ].join('\n');
   series = null;
   replaySession = null;

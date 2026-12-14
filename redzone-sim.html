@@ -85,7 +85,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
-<label>Style <select id="stylePick" title="11v11 football or 5v5 flag football"><option value="11v11">11v11</option><option value="5v5">5v5</option></select></label>
+<label>Style <select id="stylePick" title="11v11 football, 7v7 football or 5v5 flag football"><option value="11v11">11v11</option><option value="7v7">7v7</option><option value="5v5">5v5</option></select></label>
 <label>Concept <select id="mode"><option value="sff">Slant / Fade / Flat</option><option value="mesh">Mesh + Corner</option><option value="smash">Smash</option><option value="stick">Stick + Fade</option><option value="scissors">Scissors (2x2)</option><option value="scissorsTR">Scissors (Trips Right)</option><option value="scissorsTL">Scissors (Trips Left)</option><option value="drive">Drive</option><option value="postWheel">Post-Wheel</option><option value="postDig">Post-Dig</option><option value="snag">Snag (Trips)</option><option value="bunchRub">Bunch Rub</option><option value="yOption">Y-Option</option><option value="fadeOut">Fade-Out</option><option value="slants">Double Slants</option><option value="rand">Random concept each rep</option></select></label>
 <label id="playerWrap" class="hidden">Player <select id="player"><option value="">Results tab (just me)</option></select></label>
 <label>Coverage <select id="cov"><option>Random</option><option>Man</option><option>Cover 0</option><option>Cover 1</option><option>Cover 2</option><option>Cover 3</option><option>Cover 4</option><option>Cover 2 Man</option><option>Cover 1 Robber</option><option>Cover 3 Match</option><option>Fire Zone</option><option>Cover 4 Palms</option></select></label>
@@ -123,14 +123,15 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </main>
 <script src="play-calls.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
+<script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
 <script>
 var cv=document.getElementById('c'),g=cv.getContext('2d');
-// 5v5 flag football: four receivers, nobody blocks, and the quarterback may not run past the line, so there is
+// 5v5 flag football: four receivers (7v7: five, and nobody rushes), nobody blocks, and the quarterback may not run past the line, so there is
 // no scramble. RECV receivers are numbered from 0; the answers after them are throw it away and scramble.
-var FLAG=QBFlag.on,RECV=FLAG?4:3,AWAY=RECV,RUN=FLAG?-9:4;
+var FLAG=QBFlag.on,SEVEN=FLAG&&QBFlag.seven,RECV=FLAG?QBFlag.IDS.length:3,AWAY=RECV,RUN=FLAG?-9:4;
 var W=640,H=440,GL=FLAG?96:60,PX=FLAG?12:10,QBOFF=FLAG?60:75,QB={x:320};
-var VIEW={x0:320,sx:16,py:12};
+var VIEW={x0:320,sx:SEVEN?11:16,py:12};
 var CON={
 sff:{name:'Slant / Fade / Flat',sx:[130,560,400],sy:[0,0,40],lab:['Slant','Fade','Flat'],routes:[[[0,-20],[60,-45]],[[10,-90]],[[70,-5]]],note:'Read the slant (#1), then the fade (#2), then the flat (#3).'},
 mesh:{name:'Mesh + Corner',sx:[200,440,560],sy:[0,0,0],lab:['Drag','Drag','Corner'],routes:[[[0,-30],[200,-35]],[[0,-35],[-200,-35]],[[0,-60],[40,-100]]],note:'Two drags cross in the middle, then the corner. Read the drags first.'},
@@ -215,7 +216,7 @@ function elapsed(){return st.on?performance.now()-st.t0:st.fz}
 function updateClock(el){var left=Math.max(0,st.press-el);$('clk').style.width=(left/st.press*100)+'%';$('pressureTime').textContent=(left/1000).toFixed(1)+'s'}
 // The 5v5 picture: five against five on the narrow field.
 function drawFlag(){
-QBFlag.field2d(g,{W:W,H:H,x0:VIEW.x0,sx:VIEW.sx,py:VIEW.py,los:st.los,ball:st.d,toGo:st.d});
+QBFlag.field2d(g,{W:W,H:H,x0:VIEW.x0,sx:VIEW.sx,py:VIEW.py,los:st.los,ball:st.d,toGo:QBFlag.toGo(st.d)});
 if(!cfg.flag)return;
 var live=st.on||st.done,el=live?elapsed():0,p=live?cl(el/st.routeMs):0,recv=[],i;
 for(i=0;i<RECV;i++){var r=rpos(i,p);recv.push({id:cfg.ids[i],x:r.x,y:r.y})}
@@ -286,7 +287,8 @@ if(st.own)useCfg(ownCfg(st.own));
 else if(!FLAG)useCfg(!/^scissorsT/.test(S.mode)&&Math.random()<.5?flipCon(CON[S.mode]):CON[S.mode]);
 st.cvg=S.cvSel==='Random'?ALLCOV[Math.floor(Math.random()*ALLCOV.length)]:S.cvSel;st.d=3+Math.floor(Math.random()*18);st.los=GL+st.d*PX;
 // In 5v5 a drive past midfield has four downs to score, so it is always goal to go.
-var down=1+Math.floor(Math.random()*(FLAG?4:3)),dist=FLAG||st.d<=10?'Goal':String(5+Math.floor(Math.random()*6));
+// In 7v7 there are three downs, and the 10 is a first down.
+var down=1+Math.floor(Math.random()*(FLAG?QBFlag.RULES.downs:3)),dist=SEVEN&&st.d>10?String(st.d-10):FLAG||st.d<=10?'Goal':String(5+Math.floor(Math.random()*6));
 // "Random" coverage follows red-zone tendencies for this spot, down and distance (play-calls.js).
 st.call=(FLAG?QBFlag:QBCalls).pick({ball:st.d,down:down,toGo:dist==='Goal'?st.d:+dist},null,ALLCOV);if(S.cvSel==='Random')st.cvg=st.call.coverage;
 if(FLAG){useCfg(flagCfg(S.mode,st.cvg,st.d));st.def=null}
@@ -297,12 +299,12 @@ if(FLAG){st.rep=QBFlag.rep2d({built:cfg.flag,view:VIEW,los:st.los,none:none,recv
 else while(true){st.cov=[];for(var j=0;j<RECV;j++)st.cov.push(Math.random()>=openP(j));hasOpen=st.cov.indexOf(false)>=0;if(hasOpen!==none)break;if(++tries>200){if(none)st.cov=st.cov.map(function(){return true});else st.cov[Math.floor(Math.random()*RECV)]=false;hasOpen=!none;break}}
 st.lane=Math.random()<0.5;st.side=Math.random()<0.5?-1:1;st.ans=hasOpen?st.cov.indexOf(false):(st.lane&&!FLAG?RUN:AWAY);
 // In 5v5 the defense decides whether anybody rushes. If nobody does, the 7-second pass clock ends the play.
-st.rushOn=FLAG?cfg.flag.rushers>0:st.rush;st.rx=[200,320,440][Math.floor(Math.random()*3)];st.routeMs=FLAG?2200:1650;st.press=st.rushOn?3150+(10-S.level)*150-(FLAG&&cfg.flag.rushers>1?350:0):FLAG?QBFlag.RULES.passClock*1000:5000;
+st.rushOn=FLAG?cfg.flag.rushers>0:st.rush;st.rx=[200,320,440][Math.floor(Math.random()*3)];st.routeMs=FLAG?2200:1650;st.press=st.rushOn?3150+(10-S.level)*150-(FLAG&&cfg.flag.rushers>1?350:0):FLAG?QBFlag.RULES.passClock*1000+(SEVEN?(10-S.level)*150:0):5000;
 st.t0=performance.now();st.on=true;st.done=false;
 $('repN').textContent=S.rep;$('sit').textContent=ord(down)+' & '+dist+' at the '+st.d+'-yard line'+(FLAG&&st.d<=QBFlag.RULES.noRun?' (no-run zone)':'')+' | '+st.cvg;
 $('go').disabled=true;$('ta').disabled=false;$('sc').disabled=false;
-$('pressureLabel').firstChild.nodeValue=st.rushOn?'Rush remaining ':FLAG?'Pass clock ':'Read time remaining ';updateClock(0);
-$('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent=FLAG?cfg.name+'. Read 1 → 2 → 3 → 4. First open receiver, or throw it away if nobody is open.':cfg.name+'. Read '+cfg.sx.map(function(_,i){return i+1}).join(' → ')+'. First open receiver, or scramble or throw away if nobody is open.';
+$('pressureLabel').firstChild.nodeValue=st.rushOn?'Rush remaining ':SEVEN?'Throw clock ':FLAG?'Pass clock ':'Read time remaining ';updateClock(0);
+$('msg').style.color='#111827';$('covNote').textContent='';$('msg').textContent=FLAG?cfg.name+'. Read '+cfg.sx.map(function(_,i){return i+1}).join(' → ')+'. First open receiver, or throw it away if nobody is open.':cfg.name+'. Read '+cfg.sx.map(function(_,i){return i+1}).join(' → ')+'. First open receiver, or scramble or throw away if nobody is open.';
 }
 function nameOf(c){return c===RUN?'scramble':c<RECV?'#'+(c+1)+' ('+cfg.lab[c]+')':'throw it away'}
 function finish(p){
@@ -313,7 +315,7 @@ var m=$('msg');if(p===-1)S.sacks++;else if(p===-2)S.timeouts++;else S.times.push
 if(p===st.ans){S.correct++;m.style.color='#14532D';m.textContent=st.ans>=0&&st.ans<RECV?'Correct! #'+(st.ans+1)+' ('+cfg.lab[st.ans]+') was the first open receiver ('+rt+'s).':st.ans===RUN?'Correct! Nobody was open and the lane was clear, so you scramble ('+rt+'s).':FLAG?'Correct! Nobody was open, so you throw it away ('+rt+'s).':'Correct! Nobody was open and a spy took the lane, so you throw it away ('+rt+'s).'}
 else{m.style.color='#DC2626';
 if(p===-1)m.textContent=(FLAG?'Flag pulled! The rusher got to you.':'Sacked! The rush got home.')+' Best play: '+nameOf(st.ans)+'.';
-else if(p===-2&&FLAG)m.textContent='The 7-second pass clock ran out: dead ball and loss of down. Best play: '+nameOf(st.ans)+'.';
+else if(p===-2&&FLAG)m.textContent='The '+(SEVEN?'throw clock':'7-second pass clock')+' ran out: dead ball and loss of down. Best play: '+nameOf(st.ans)+'.';
 else if(p===-2)m.textContent='Read timeout. No sack was recorded. Best play: '+nameOf(st.ans)+'.';
 else if(p<RECV&&st.cov[p]){S.ints++;m.textContent='Forced into coverage. Interception risk. Best play: '+nameOf(st.ans)+'.'}
 else if(p<RECV)m.textContent='#'+(p+1)+' was open but not first in the progression. Best play: '+nameOf(st.ans)+'.';
@@ -337,12 +339,12 @@ var acc=Math.round(S.correct/S.total*100),avg=S.times.length?S.times.reduce(func
 $('dAcc').textContent=acc+'%';$('dOk').textContent=S.correct+'/'+S.total;$('dTime').textContent=S.times.length?avg.toFixed(1)+'s':'-';$('dPr').textContent=pr===null?'N/A':pr+'%';$('dInt').textContent=S.ints;$('dTimeout').textContent=S.timeouts;
 $('dTip').textContent=S.ints>=2?'You forced '+S.ints+' throws into coverage. In the red zone, a throwaway'+(FLAG?'':' or a scramble')+' beats an interception.':acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite red-zone decisions at the top level.':'Keep working this level. Read in order, throw to the first open receiver, and know when to throw it away.';
 var date=new Date().toISOString(),at=Number(avg.toFixed(2)),out=$('dSave');
-if(!S.player){out.style.color='#14532D';try{var b=JSON.parse(localStorage.getItem('qbsense_redzone_results')||'[]');b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,turnovers:S.ints,readTimeouts:S.timeouts,passRush:st.rush,view:threeD?'3D':'2D',style:FLAG?'5v5':'11v11',timingVersion:2});localStorage.setItem('qbsense_redzone_results',JSON.stringify(b.slice(-100)));out.textContent='Saved to your Progress history.'}catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}$('dLink').textContent='Open Progress tab';$('dLink').href='index.html#progress';return}
-var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:S.player.coachEmail,playerId:S.player.id,date:date,drill:'Red-Zone Decisions',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Red-Zone Decisions ('+cname+'), '+(FLAG?'5v5 flag football, ':'')+(threeD?'3D view, ':'')+'level '+S.level+', coverage '+S.cvSel+(FLAG?'':', pass rush '+(st.rush?'on':'off'))+', forced throws '+S.ints+(FLAG?', pass clock ran out ':', read timeouts ')+S.timeouts+', timing v2, '+S.total+' reps'};
+if(!S.player){out.style.color='#14532D';try{var b=JSON.parse(localStorage.getItem('qbsense_redzone_results')||'[]');b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,turnovers:S.ints,readTimeouts:S.timeouts,passRush:st.rush,view:threeD?'3D':'2D',style:QBFlag.style,timingVersion:2});localStorage.setItem('qbsense_redzone_results',JSON.stringify(b.slice(-100)));out.textContent='Saved to your Progress history.'}catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}$('dLink').textContent='Open Progress tab';$('dLink').href='index.html#progress';return}
+var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:S.player.coachEmail,playerId:S.player.id,date:date,drill:'Red-Zone Decisions',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Red-Zone Decisions ('+cname+'), '+(SEVEN?'7v7, ':FLAG?'5v5 flag football, ':'')+(threeD?'3D view, ':'')+'level '+S.level+', coverage '+S.cvSel+(FLAG?'':', pass rush '+(st.rush?'on':'off'))+', forced throws '+S.ints+(SEVEN?', throw clock ran out ':FLAG?', pass clock ran out ':', read timeouts ')+S.timeouts+', timing v2, '+S.total+' reps'};
 $('dLink').textContent='Open Players tab';$('dLink').href='index.html#players';out.textContent='Saving...';out.style.color='#5B6B7C';saveSession(rec).then(function(){out.textContent='Saved to '+S.player.name+' on the Players tab.';out.style.color='#14532D'}).catch(function(){out.textContent='Could not save to the Players tab.';out.style.color='#DC2626'});
 }
 // The first concept in the menu. 5v5 has its own plays and defenses, and its own wording.
-var FIRST=FLAG?'Slants':'sff';
+var FIRST=FLAG?Object.keys(QBFlag.CONCEPTS)[0]:'sff';
 QBFlag.bindSelect($('stylePick'));
 if(FLAG)(function(){
 var fill=function(id,names,extra){$(id).innerHTML=names.map(function(n){return'<option value="'+n+'">'+n+'</option>'}).join('');extra&&$(id).insertAdjacentHTML(extra[0],extra[1])};
@@ -354,6 +356,12 @@ $('introText').textContent='5v5 flag football, inside the 20. Past midfield you 
 $('levelText').textContent='A rusher has to start 7 yards off the line. At level 10 he reaches you in 3.15 seconds, and each easier level adds 0.15 seconds. If the defense sends nobody, the 7-second pass clock ends the play. Inside the 5 is the no-run zone: pass plays only. Each rep starts at a random spot inside the 20 with a random down. In some reps nobody is open, most often against man coverage. Your score is saved to the Results and Progress tabs. If players have been added to the Players tab, you can pick one to save the session to that player instead.';
 $('help3d').textContent=$('help3d').textContent.replace(/ The 3D view has no scramble\..*$/,' If nobody rushes, you have 7 seconds before the pass clock runs out.');
 $('cues').innerHTML='<li>Before the snap, count the rushers: anybody who rushes starts 7 yards off the line. Nobody there means you have 7 seconds.</li><li>Throw the first open receiver. Do not wait for a better one.</li><li>The center is a receiver too. Nobody is on him in Cover 1, Cover 2 Man and Double Rush.</li><li>A throwaway is a good play: the ball comes back to the same spot. An interception ends the drive.</li><li>Inside the 5 you cannot run, so the defense plays the pass. Use rubs, slants and quick outs.</li><li>Nobody may block or set a pick: run real routes, and let the traffic free your man.</li>';
+if(!SEVEN)return;
+$('timeoutLabel').textContent='Throw clock ran out';
+$('introText').textContent='7v7, inside the 20. Five receivers against seven defenders, nobody rushes, and the ball has to be out of your hand before the throw clock runs out. Outside the 10 you have three downs to reach the 10, then three to score. Read the receivers in order and throw to the first open one. You may not run, so if nobody is open, throw the ball away. Never force it into coverage. A session is 10 reps.';
+$('levelText').textContent='At level 10 you have the real 4 seconds of a 7v7 tournament, and each easier level adds 0.15 seconds. All seven defenders cover. Each rep starts at a random spot inside the 20 with a random down. In some reps nobody is open, most often against man coverage. Your score is saved to the Results and Progress tabs. If players have been added to the Players tab, you can pick one to save the session to that player instead.';
+$('help3d').textContent=$('help3d').textContent.replace(/ If nobody rushes, you have 7 seconds.*$/,' The ball has to be out before the throw clock runs out: 4 seconds at level 10.');
+$('cues').innerHTML='<li>Nobody rushes, so the clock is your pass rush. Know your first two reads before the snap.</li><li>Find the safeties: one deep means Cover 1 or Cover 3, two deep Cover 2, Tampa 2 or Cover 2 Man, four across Cover 4, nobody deep Cover 0.</li><li>Throw the first open receiver. Do not wait for a better one.</li><li>The running back is your last read. Two deep safeties often leave him open underneath.</li><li>A throwaway is a good play: the ball comes back to the same spot. An interception ends the drive.</li><li>Inside the 10 the defense has less grass to cover. Use rubs, slants and corner routes.</li>';
 })();
 function setMode(m){if(m==='rand'){S.rand=true;applyCfg(FIRST);$('modeNote').textContent='A new concept is picked at random on every rep.';return}S.rand=false;applyCfg(m);$('modeNote').textContent=cfg.note}
 $('mode').addEventListener('change',function(){setMode($('mode').value)});$('lvl').addEventListener('input',function(){$('lvlVal').textContent=$('lvl').value});
@@ -363,7 +371,7 @@ setMode(FIRST);
 // Own plays: the ones for this style. The switch on the Playbook page sets which plays are used at first.
 (function(){
 var sel=$('plays3d'),opt=sel.querySelector('[value="mine"]'),n=FLAG?QBFlag.myKeys().length:savedPlays().length,active=FLAG?QBFlag.mineActive():localStorage.getItem('qbsense_team_playbook_active')==='true';
-if(!n){opt.disabled=true;opt.textContent='My playbook (no '+(FLAG?'5v5':'11v11')+' plays yet)'}
+if(!n){opt.disabled=true;opt.textContent='My playbook (no '+QBFlag.style+' plays yet)'}
 else if(active)sel.value='mine';
 function sync(){$('mode').disabled=sel.value==='mine';$('modeNote').textContent=sel.value==='mine'?'One of your own plays, picked at random on every rep, as you drew it.':S.rand?'A new concept is picked at random on every rep.':cfg.note}
 sel.addEventListener('change',sync);sync();
@@ -411,7 +419,7 @@ if(m.outcome==='sack')S.sacks++;else if(m.outcome==='passclock')S.timeouts++;els
 if(m.correct)S.correct++;
 if(m.outcome==='intercepted')S.ints++;
 if(m.outcome==='sack'){msg.style.color='#DC2626';msg.textContent=FLAG?'Flag pulled! The rusher got to you before the ball came out.':'Sacked! The rush got home before the ball came out.'}
-else if(m.outcome==='passclock'){msg.style.color='#DC2626';msg.textContent='The 7-second pass clock ran out: dead ball and loss of down.'}
+else if(m.outcome==='passclock'){msg.style.color='#DC2626';msg.textContent='The '+(SEVEN?'throw clock':'7-second pass clock')+' ran out: dead ball and loss of down.'}
 else if(m.outcome==='intercepted'){msg.style.color='#DC2626';msg.textContent='Intercepted by the '+m.by+'. In the red zone, a throwaway beats a turnover.'}
 else if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#14532D':'#B45309';msg.textContent=(m.td?'Touchdown! ':'Caught. ')+m.title+' ('+t+'s).'}
 else if(m.away){msg.style.color=m.correct?'#14532D':'#B45309';msg.textContent=m.correct?'Correct! Nobody got open, so you threw it away ('+t+'s).':'Thrown away, but a receiver was open ('+t+'s).'}
@@ -437,7 +445,7 @@ threeD=$('view3d').value==='3d';
 $('c').classList.toggle('hidden',threeD);$('clockBar').classList.toggle('hidden',threeD);$('wrap3d').classList.toggle('hidden',!threeD);
 $('sc').classList.toggle('hidden',threeD);$('pressureLabel').classList.toggle('hidden',threeD);
 document.querySelector('main').style.maxWidth=threeD?'1100px':'';
-if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'+(FLAG?'&style=5v5':'')}
+if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'+(FLAG?'&style='+QBFlag.style:'')}
 }
 $('view3d').addEventListener('change',function(){if($('game').classList.contains('hidden'))showView();else $('view3d').value=threeD?'3d':'2d'});
 // ---------------------------------------------------------------- Full screen (3D view)

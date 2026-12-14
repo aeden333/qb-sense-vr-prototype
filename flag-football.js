@@ -2,7 +2,9 @@
    Situations. Load it before the drill's own script. It holds the game style (11v11 or 5v5), the flag rules
    the drills use, and the 5v5 plays and defenses, in yards, for both the 2D diagrams and the 3D view.
 
-   Rules used here (common to the NFL FLAG, USA Football and IFAF-style 5v5 rulebooks unless noted):
+   7v7 runs on the same code: seven-football.js, loaded first, brings its rules, plays and defenses.
+
+   5v5 rules used here (common to the NFL FLAG, USA Football and IFAF-style 5v5 rulebooks unless noted):
    - field 50 yards long and 25 wide, plus two 10-yard end zones; no kicking, so no punts and no field goals;
    - a drive starts on your own 5. Four downs to cross midfield, then four downs to score;
    - the last 5 yards before the goal line are a no-run zone: pass plays only. The ball is always spotted in
@@ -18,14 +20,15 @@
 
   // ---------------------------------------------------------------- Style
   var KEY = 'qbsense_style', params = new URLSearchParams(location.search);
+  function known(name) { return name === '11v11' || name === '5v5' || name === '7v7'; }
   function chosenStyle() {
     var asked = params.get('style');
-    if (asked === '5v5' || asked === '11v11') return asked;
+    if (known(asked)) return asked;
     // A 3D view inside a drill, a saved replay and a play asked for by name are 11v11 unless the address says so.
     if (params.has('drive') || params.has('replay') || params.has('concept') || params.has('coverage')) return '11v11';
-    try { return localStorage.getItem(KEY) === '5v5' ? '5v5' : '11v11'; } catch (e) { return '11v11'; }
+    try { var kept = localStorage.getItem(KEY); return known(kept) ? kept : '11v11'; } catch (e) { return '11v11'; }
   }
-  var style = chosenStyle(), on = style === '5v5';
+  var style = chosenStyle(), on = style !== '11v11';
   function urlFor(next) {
     var p = new URLSearchParams(location.search);
     p.set('style', next);
@@ -35,7 +38,7 @@
   }
   // The style is fixed while a page is open, so changing it loads the page again.
   function setStyle(next) {
-    if (next !== '5v5' && next !== '11v11') return;
+    if (!known(next)) return;
     try { localStorage.setItem(KEY, next); } catch (e) { /* private window: the address still carries it */ }
     if (next === style) return;
     // The free-session counter (plan-gate.js) sees this as the same visit.
@@ -50,13 +53,19 @@
     window.addEventListener('pageshow', function () { select.value = style; });
   }
 
+  // Everything below belongs to one small-sided style, '5v5' or '7v7'. The Playbook page uses both at once.
+  function game(kind) {
+  var SEVEN = kind === '7v7', DATA = SEVEN ? window.QBSevenData() : null;
+  // The players who can catch a pass. In 5v5 the center is one of them; in 7v7 he only snaps the ball.
+  var IDS = SEVEN ? ['X', 'H', 'Y', 'Z', 'RB'] : ['X', 'Y', 'Z', 'C'];
+
   // ---------------------------------------------------------------- Rules
-  var RULES = { length: 50, width: 25, endZone: 10, start: 45, midfield: 25, noRun: 5, passClock: 7, rushFrom: 7,
+  var RULES = SEVEN ? DATA.RULES : { downs: 4, goalLine: 5, length: 50, width: 25, endZone: 10, start: 45, midfield: 25, noRun: 5, passClock: 7, rushFrom: 7,
     touchdown: 6, safety: 2, sackLoss: 5, timeouts: 2, spikeInside: 120 };
   // "d" is yards to the goal line the offense attacks.
-  function spot(d) { return d >= 50 ? 'own goal line' : d > 25 ? 'own ' + (50 - d) : d === 25 ? 'midfield' : d > 0 ? 'opp ' + d : 'goal'; }
-  // Yards to the next first down: midfield, and past it the goal line.
-  function toGo(ball) { return ball > 25 ? ball - 25 : ball; }
+  function spot(d) { return SEVEN ? (d > 0 ? 'opp ' + d : 'goal') : d >= 50 ? 'own goal line' : d > 25 ? 'own ' + (50 - d) : d === 25 ? 'midfield' : d > 0 ? 'opp ' + d : 'goal'; }
+  // Yards to the next first down: midfield, and past it the goal line. In 7v7 the 25, the 10, then the goal line.
+  function toGo(ball) { return SEVEN ? (ball > 25 ? ball - 25 : ball > 10 ? ball - 10 : ball) : ball > 25 ? ball - 25 : ball; }
   function toGoText(ball, left) { return left >= ball ? 'Goal' : String(left); }
 
   // ---------------------------------------------------------------- Plays
@@ -267,14 +276,14 @@
   var EDGE = RULES.width / 2 - 1.1;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
-  // ---------------------------------------------------------------- The user's own 5v5 plays
+  // ---------------------------------------------------------------- The user's own plays
   // Drawn on the Playbook page and kept in this browser, apart from the 11v11 ones (qbsense_team_playbook).
   // A play is { name, players: [{ center, x, d, route, label, flip, path: [[x, d], ...] }] } in read order, in
   // yards as drawn: x right of the ball, d past the line. The drills know it by its key, "Name (my play)".
-  var MINE = 'qbsense_flag_playbook', MINE_ON = 'qbsense_flag_playbook_active', EDGE_OF_FIELD = RULES.width / 2 - 1.1;
+  var MINE = SEVEN ? 'qbsense_seven_playbook' : 'qbsense_flag_playbook', MINE_ON = MINE + '_active', EDGE_OF_FIELD = RULES.width / 2 - 1.1;
   function clean(text, max) { return String(text === undefined || text === null ? '' : text).replace(/[<>&"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); }
   function point(p) { return Array.isArray(p) && p.length > 1 && isFinite(p[0]) && isFinite(p[1]) ? [clamp(Number(p[0]), -EDGE_OF_FIELD, EDGE_OF_FIELD), clamp(Number(p[1]), -8, 40)] : null; }
-  // A usable play has the center and three receivers, each with a route. Anything else is left out.
+  // A usable play has the center and three receivers (7v7: five receivers), each with a route. Anything else is left out.
   function tidy(play) {
     var list = play && Array.isArray(play.players) ? play.players : [];
     var players = list.map(function (p) {
@@ -282,7 +291,7 @@
       return { center: center, x: center ? 0 : clamp(Number(p && p.x) || 0, -EDGE_OF_FIELD, EDGE_OF_FIELD), d: center ? -0.3 : clamp(Number(p && p.d) || -0.5, -7, -0.3),
         route: clean(p && p.route, 20), label: clean(p && p.label, 20), flip: Boolean(p && p.flip), path: (p && Array.isArray(p.path) ? p.path : []).map(point).filter(Boolean) };
     });
-    if (players.length !== 4 || players.filter(function (p) { return p.center; }).length !== 1 || players.some(function (p) { return !p.path.length; })) return null;
+    if (players.length !== IDS.length || players.filter(function (p) { return p.center; }).length !== (SEVEN ? 0 : 1) || players.some(function (p) { return !p.path.length; })) return null;
     return { name: clean(play.name, 40) || 'My play', players: players };
   }
   function myPlays() {
@@ -313,12 +322,25 @@
     if (spot[1] <= -3 && BACK[name]) return BACK[name].map(function (p) { return [x0 - inward * way * p[0], p[1]]; });
     return (SHAPES[name] || SHAPES.slant).map(function (p) { return [x0 + inward * way * p[0], p[1]]; });
   }
+  // 7v7: the back is RB, the others are X, H, Y and Z across the field. With nobody in the backfield the fourth
+  // man across is RB, as in the Empty formation.
+  function sevenId(p, all) {
+    var back = all.filter(function (o) { return o.d <= -3; })[0] || all[3];
+    return p === back ? 'RB' : ['X', 'H', 'Y', 'Z'][all.filter(function (o) { return o !== back; }).indexOf(p)];
+  }
+  function sevenLook(recv, s) {
+    var strong = recv.filter(function (p) { return p.d > -3 && p.x * s < -0.2; }).map(function (p) { return p.x; });
+    var gap = Math.max.apply(null, strong) - Math.min.apply(null, strong);
+    if (strong.length > 2) return gap <= 6.5 ? 'bunch' : recv.every(function (p) { return p.d > -3; }) ? 'empty' : 'trips';
+    return strong.length === 2 && gap < 2 ? 'stack' : 'doubles';
+  }
   // A drawn play in the form of CONCEPTS: X, Y, Z and C, with the side that has more receivers on the left.
   // It is turned back when it is built, so the drills show it exactly as drawn.
   function fromDrawing(play) {
-    var recv = play.players.filter(function (p) { return !p.center; }), count = function (way) { return recv.filter(function (p) { return p.x * way > 0.2; }).length; };
+    // A 7v7 back beside the quarterback does not make a side strong.
+    var recv = play.players.filter(function (p) { return !p.center; }), count = function (way) { return recv.filter(function (p) { return p.x * way > 0.2 && !(SEVEN && p.d <= -3); }).length; };
     var s = count(1) > count(-1) ? -1 : 1, ids = new Map(), align = {}, paths = {}, names = {}, kinds = {};
-    recv.slice().sort(function (a, b) { return Math.abs(a.x - b.x) < 0.05 ? b.d - a.d : (a.x - b.x) * s; }).forEach(function (p, i) { ids.set(p, 'XYZ'[i]); });
+    recv.slice().sort(function (a, b) { return Math.abs(a.x - b.x) < 0.05 ? b.d - a.d : (a.x - b.x) * s; }).forEach(function (p, i, all) { ids.set(p, SEVEN ? sevenId(p, all) : 'XYZ'[i]); });
     play.players.forEach(function (p) {
       var id = p.center ? 'C' : ids.get(p), from = [p.x, p.center ? -0.3 : p.d], path = p.path, name = (p.route === 'drawn' ? p.label || 'route' : p.route || 'route').toLowerCase();
       // A straight line drawn with one tap still has a direction to keep running in.
@@ -327,8 +349,9 @@
       align[id] = [from[0] * s, from[1]]; paths[id] = path.map(function (q) { return [q[0] * s, q[1]]; });
       names[id] = name; kinds[id] = KIND[name] || (deepest > 12 ? 'D' : deepest > 7 ? 'M' : 'Q');
     });
-    var x = ['X', 'Y', 'Z'].map(function (id) { return align[id][0]; }), look = 'spread';
-    if (['X', 'Y', 'Z'].some(function (id) { return align[id][1] <= -3; })) look = 'back';
+    var x = SEVEN ? null : ['X', 'Y', 'Z'].map(function (id) { return align[id][0]; }), look = 'spread';
+    if (SEVEN) look = sevenLook(recv, s);
+    else if (['X', 'Y', 'Z'].some(function (id) { return align[id][1] <= -3; })) look = 'back';
     else if (x[2] < -0.2) look = x[2] - x[0] <= 4.5 ? 'bunch' : 'trips';
     else if (x[1] - x[0] < 1.2) look = 'stack';
     var order = play.players.map(function (p) { return p.center ? 'C' : ids.get(p); });
@@ -338,7 +361,7 @@
   function build(conceptName, coverageName, options) {
     options = options || {};
     var own = CONCEPTS[conceptName] ? null : myTable()[conceptName];
-    var concept = own ? fromDrawing(own) : CONCEPTS[conceptName] || CONCEPTS[conceptName = 'Slants'];
+    var concept = own ? fromDrawing(own) : CONCEPTS[conceptName] || CONCEPTS[conceptName = Object.keys(CONCEPTS)[0]];
     var cover = COVERAGES[coverageName] || COVERAGES[coverageName = 'Cover 2'];
     // The user's own play keeps the side it was drawn on.
     var side = concept.side || (options.side === 'left' || options.side === 'right' ? options.side : Math.random() < 0.5 ? 'left' : 'right');
@@ -356,7 +379,7 @@
       routes[id] = shape.map(function (p) { return [clamp(p[0], -EDGE, EDGE) * s, squeeze(p[1])]; });
     });
     // The defense: lined up to the formation, no deeper than the end zone allows.
-    var floor = ball + 8, back = cover.spots(align), jobs = cover.jobs(), tight = ball <= 12 ? clamp(0.45 + ball * 0.045, 0.55, 1) : 1;
+    var floor = ball + 8, back = cover.spots(align), jobs = cover.jobs(align), tight = ball <= 12 ? clamp(0.45 + ball * 0.045, 0.55, 1) : 1;
     Object.keys(back).forEach(function (id) {
       var job = jobs[id], d = back[id][1];
       // Rushers keep their 7 yards, whatever the spot on the field.
@@ -366,7 +389,7 @@
         job.x *= s;
         if (job.deep) job.d = Math.min(Math.max(6.5, job.d * tight), floor);
         // With three receivers to one side the defense leans that way.
-        if (concept.look === 'trips' || concept.look === 'bunch') { var lean = -(job.deep ? 1.2 : 2) * s; job.x = clamp(job.x + lean, -9.6, 9.6); back[id][0] = clamp(back[id][0] + lean, -10, 10); }
+        if (concept.look === 'trips' || concept.look === 'bunch' || concept.look === 'empty') { var edge = SEVEN ? 21.5 : 9.6, past = SEVEN ? 22 : 10, lean = -(job.deep ? 1.2 : 2) * s; job.x = clamp(job.x + lean, -edge, edge); back[id][0] = clamp(back[id][0] + lean, -past, past); }
       } else if (job.type === 'rush') job.via = [job.via[0] * s, job.via[1]];
     });
     // Nobody lines up on top of a teammate.
@@ -403,6 +426,7 @@
     hurry: { 'Cover 2': 2, '2-1-2 Zone': 2, 'Cover 3': 2, '3-1 Zone': 1.5, 'Cover 4': 1.5, 'Cover 2 Man': 1.5, Prevent: 1, other: 0.5 },
     lastPlay: { Prevent: 5, 'Cover 4': 3, 'Cover 3': 1.5, other: 0.05 }
   };
+  if (SEVEN) { SHAPES = DATA.SHAPES; BACK = DATA.BACK; FORMATIONS = DATA.FORMATIONS; CONCEPTS = DATA.CONCEPTS; COVERAGES = DATA.COVERAGES; PLAYS = DATA.PLAYS; CALLS = DATA.CALLS; }
   function weighted(names, table) {
     var w = names.map(function (n) { return table[n] === undefined ? (table.other === undefined ? 1 : table.other) : table[n]; });
     var r = Math.random() * w.reduce(function (a, b) { return a + b; }, 0);
@@ -414,8 +438,8 @@
     sit = sit || {};
     var ball = Number(sit.ball) || RULES.start, left = Number(sit.toGo) || toGo(ball), clock = sit.clock === undefined ? 600 : Number(sit.clock);
     var late = clock <= 120 && (sit.deficit || 0) <= 0;
-    var kind = ball <= RULES.noRun ? 'noRun' : clock <= 8 && ball > 15 ? 'lastPlay' : ball <= 15 ? 'redZone'
-      : sit.down >= 3 && left >= 9 ? 'long' : left <= 5 ? 'short' : late ? 'hurry' : null;
+    var kind = ball <= RULES.goalLine ? 'noRun' : clock <= 8 && ball > 15 ? 'lastPlay' : ball <= 15 ? 'redZone'
+      : sit.down >= 3 && left >= (SEVEN ? 8 : 9) ? 'long' : left <= 5 ? 'short' : late ? 'hurry' : null;
     var coverage = weighted(Object.keys(COVERAGES), CALLS[kind || 'base']);
     return { concept: weighted(Object.keys(CONCEPTS), kind ? PLAYS[kind] : {}), coverage: coverage, blitz: Math.max(0, COVERAGES[coverage].rushers - 1) };
   }
@@ -436,6 +460,7 @@
   }
   // The 50-yard field around the ball: side lines, a line every 5 yards, midfield, the no-run zones and the goal.
   function field2d(g, o) {
+    if (SEVEN) { field7(g, o); return; }
     var left = o.x0 - RULES.width / 2 * o.sx, right = o.x0 + RULES.width / 2 * o.sx, goal = o.los - o.ball * o.py;
     g.clearRect(0, 0, o.W, o.H);
     g.fillStyle = '#12351f'; g.fillRect(0, 0, o.W, o.H);
@@ -470,7 +495,35 @@
     g.strokeStyle = 'rgba(248,113,113,.5)'; g.lineWidth = 1; g.setLineDash([3, 5]);
     g.beginPath(); g.moveTo(left, o.los - RULES.rushFrom * o.py); g.lineTo(right, o.los - RULES.rushFrom * o.py); g.stroke(); g.setLineDash([]);
   }
-  // Where the five defenders line up, on the canvas.
+  // 7v7 is played on one half of a football field: the goal, first downs at the 10 and the 25, the start on the 40.
+  function field7(g, o) {
+    var left = o.x0 - RULES.width / 2 * o.sx, right = o.x0 + RULES.width / 2 * o.sx, goal = o.los - o.ball * o.py, top = Math.max(0, goal - RULES.endZone * o.py), n, y;
+    var line = function (at, colour, width) { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); g.moveTo(left, at); g.lineTo(right, at); g.stroke(); };
+    g.clearRect(0, 0, o.W, o.H);
+    g.fillStyle = '#12351f'; g.fillRect(0, 0, o.W, o.H);
+    g.fillStyle = '#1a5c2e'; g.fillRect(left, top, right - left, o.H - top);
+    if (goal > 0) {
+      g.fillStyle = '#14432a'; g.fillRect(left, top, right - left, goal - top);
+      if (goal - top >= 16) { g.fillStyle = 'rgba(255,255,255,.42)'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('END ZONE', o.x0, (goal + top) / 2 + 4); }
+    }
+    for (n = 0; n <= 60; n += 5) {
+      y = goal + n * o.py;
+      if (y < 0 || y > o.H) continue;
+      var first = n === 10 || n === 25;
+      line(y, n === 0 ? '#fff' : first ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.22)', n === 0 ? 4 : first ? 2 : 1);
+      if (first || (n && n % 10 === 0 && n <= 40)) { g.fillStyle = 'rgba(255,255,255,.6)'; g.font = 'bold 12px sans-serif'; g.textAlign = 'left'; g.fillText(n === 40 ? '40 (start)' : String(n), left + 5, y - 4); }
+    }
+    // Hash marks, 20 yards from each sideline.
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.beginPath();
+    for (n = 1; n < 60; n++) { y = goal + n * o.py; if (y > 0 && y < o.H) [-1, 1].forEach(function (w) { var x = o.x0 + w * (RULES.width / 2 - 20) * o.sx; g.moveTo(x - 4, y); g.lineTo(x + 4, y); }); }
+    g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(left, top); g.lineTo(left, o.H); g.moveTo(right, top); g.lineTo(right, o.H); g.stroke();
+    if (o.toGo < o.ball) line(o.los - o.toGo * o.py, '#FACC15', 3);
+    line(o.los, '#60A5FA', 3);
+    // The center only snaps the ball.
+    dot(g, o.x0, o.los + 4, '#64748B', 'C', 9);
+  }
+  // Where the defenders line up, on the canvas.
   function lineup2d(built, view, los) {
     return Object.keys(built.back).map(function (id) { return { id: id, x: view.x0 + built.back[id][0] * view.sx, y: los - built.back[id][1] * view.py }; });
   }
@@ -558,11 +611,17 @@
     }) };
   }
   // CB1 is shown as CB, S2 as S.
-  function position(id) { return id.replace(/\d+$/, ''); }
+  function position(id) { return id === 'Nickel' ? 'N' : id.replace(/\d+$/, ''); }
   function drawDefense2d(g, state) { state.shown.forEach(function (d) { dot(g, d.x, d.y, d.rush ? '#7F1D1D' : '#DC2626', d.rush ? 'R' : position(d.id), d.rush ? 12 : 11); }); }
 
-  window.QBFlag = { style: style, on: on, setStyle: setStyle, bindSelect: bindSelect, RULES: RULES, spot: spot, toGo: toGo, toGoText: toGoText,
+  return { style: style, on: on, kind: kind, seven: SEVEN, IDS: IDS, of: of, setStyle: setStyle, bindSelect: bindSelect, RULES: RULES, spot: spot, toGo: toGo, toGoText: toGoText,
     CONCEPTS: CONCEPTS, COVERAGES: COVERAGES, FORMATIONS: FORMATIONS, SHAPES: SHAPES, CENTER: CENTER, BACK: BACK, build: build, preset: preset,
     myPlays: myPlays, saveMyPlays: saveMyPlays, myKeys: myKeys, isMine: isMine, randomMine: randomMine, mineActive: mineActive, setMineActive: setMineActive, pick: pick, zoneAim: zoneAim, owns: owns, inZone: inZone, rep2d: rep2d,
     play2d: play2d, field2d: field2d, lineup2d: lineup2d, defense2d: defense2d, drawDefense2d: drawDefense2d, position: position, dot: dot };
+  }
+
+  // QBFlag is the small-sided style of this page. While the page runs 11v11 it is 5v5, and "on" is false.
+  var games = {};
+  function of(kind) { return games[kind] || (games[kind] = game(kind)); }
+  window.QBFlag = of(on ? style : '5v5');
 })();

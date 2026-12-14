@@ -86,12 +86,51 @@ Return only a JSON object with this exact shape:
 "label" is the route or player name as written on the diagram, or an empty string if nothing is written.
 Do not include markdown, explanations, or any text outside the JSON object.`;
 
-function cleanFlagPlay(play) {
+// 7v7 (the 7-on-7 passing game): five receivers, placed in yards on the full-width field. Same answer as 5v5.
+const SEVEN_PROMPT = `Analyze this 7v7 (7-on-7 passing league) football playbook page. It may contain one play or multiple separate play diagrams.
+
+Identify each separate play. Do not combine players or routes from different diagrams.
+
+In 7v7 the offense has a quarterback, a center who only snaps the ball, and five receivers: wide receivers, slot receivers, a tight end or a running back. There are no blockers. The quarterback and the center do not run routes: never list them. Never list linemen if the page draws them. One of the five may start in the backfield beside or behind the quarterback. Never list defenders.
+
+For each play, list every receiver who has a drawn route, up to five. Do not invent players or routes. Leave out a player with no route.
+
+Return only a JSON object with this exact shape:
+{
+  "plays": [
+    {
+      "name": "play name",
+      "concept": "offensive concept",
+      "receivers": [
+        {
+          "x": -19,
+          "depth": 0,
+          "route": "dig",
+          "path": [[0, 12], [19, 12]],
+          "read": 1,
+          "label": "X dig"
+        }
+      ]
+    }
+  ]
+}
+
+"x" is where the player lines up, in yards from the ball: left is negative, right is positive, as seen from behind the offense. The field is 53 yards wide, so x is between -25.5 and 25.5. A wide receiver is about 19, a slot receiver about 8 to 13, a tight end about 5, a running back beside the quarterback about 3. Keep the left-to-right order and the spacing of the diagram. If the diagram is drawn with the offense moving down the page, turn it around so the offense moves up the page.
+"depth" is how many yards behind the line of scrimmage the player lines up: 0 on the line, 1 just off it, 5 beside the quarterback.
+"path" is the drawn route: its turning points in order and then its end, as [across, downfield] pairs in yards. Across is measured from the player's own starting spot (right is positive, left is negative). Downfield is yards past the line of scrimmage, negative while he is still behind it. Use the yard lines or written depths if the page has them, otherwise realistic depths (short 3 to 6 yards, medium 8 to 14, deep 15 to 30). Always give the path.
+"route" is one of: ${FLAG_ROUTES.filter((name) => name !== 'checkdown').join(', ')}, custom. Pick the one that matches the drawn route. Use custom when none of them fits, for example a double move.
+"read" is the player's place in the quarterback's progression, 1 to 5, only if the page shows it (a number, "primary", "1st read" or a highlighted main target). Otherwise 0.
+"label" is the route or player name as written on the diagram, or an empty string if nothing is written.
+Do not include markdown, explanations, or any text outside the JSON object.`;
+
+function cleanFlagPlay(play, seven) {
+  // Half the field, less a step from the sideline.
+  const edge = seven ? 25.5 : 11.4;
   const limit = (value, low, high) => Math.max(low, Math.min(high, Math.round(value * 10) / 10));
   return {
     name: String(play.name || 'Unnamed play').slice(0, 40),
     concept: String(play.concept || '').slice(0, 40),
-    receivers: play.receivers.slice(0, 6).map(function(receiver) {
+    receivers: play.receivers.slice(0, seven ? 8 : 6).map(function(receiver) {
       const route = String(receiver?.route || '').toLowerCase().trim();
       const points = (Array.isArray(receiver?.path) ? receiver.path : []).slice(0, 8).map(function(point) {
         return Array.isArray(point) && point.length >= 2 ? [Number(point[0]), Number(point[1])] : [NaN, NaN];
@@ -101,11 +140,11 @@ function cleanFlagPlay(play) {
       const read = Number(receiver?.read);
       return {
         center: receiver?.center === true,
-        x: limit(Number(receiver?.x) || 0, -11.4, 11.4),
+        x: limit(Number(receiver?.x) || 0, -edge, edge),
         depth: limit(Math.abs(Number(receiver?.depth) || 0), 0, 7),
         route: FLAG_ROUTES.includes(route) ? route : 'custom',
-        path: whole ? points.map(function(point) { return [limit(point[0], -25, 25), limit(point[1], -8, 40)]; }) : [],
-        read: Number.isInteger(read) && read >= 1 && read <= 4 ? read : 0,
+        path: whole ? points.map(function(point) { return [limit(point[0], seven ? -51 : -25, seven ? 51 : 25), limit(point[1], -8, 40)]; }) : [],
+        read: Number.isInteger(read) && read >= 1 && read <= (seven ? 5 : 4) ? read : 0,
         label: String(receiver?.label || '').replace(/\s+/g, ' ').trim().slice(0, 20)
       };
     })
@@ -137,8 +176,8 @@ export default async function handler(request, response) {
   }
 
   const { imageData, mimeType, style } = request.body || {};
-  // The page says which builder is open. Anything but '5v5' is read as an 11v11 page.
-  const flag = style === '5v5';
+  // The page says which builder is open. Anything but '5v5' or '7v7' is read as an 11v11 page.
+  const seven = style === '7v7', flag = seven || style === '5v5';
   if (!imageData || !mimeType) {
     return response.status(400).json({ error: 'A PDF page image is required.' });
   }
@@ -149,7 +188,7 @@ export default async function handler(request, response) {
     return response.status(429).json({ error: 'Too many conversions. Wait a few minutes and try again.' });
   }
 
-  const prompt = flag ? FLAG_PROMPT : `Analyze this American football playbook page. It may contain one play or multiple separate play diagrams.\n\nIdentify each separate play. Do not combine routes, receivers, or concepts from different diagrams.\n\nFor each play, identify every eligible offensive player with a drawn route: wide receivers, slot receivers, tight ends, running backs, and any other skill player. Include short routes, flat routes, checkdowns, and drags.\n\nFor each individual play, return between 2 and 5 receivers, based only on the routes clearly shown in that play. Do not invent routes.\n\nReturn only a JSON object with this exact shape:\n{\n  "plays": [\n    {\n      "name": "play name",\n      "concept": "offensive concept",\n      "receivers": [\n        {\n          "side": "left",\n          "alignment": "wide",\n          "route": "slant",\n          "label": "Z slant"\n        }\n      ]\n    }\n  ]\n}\n\nUse only these route values: slant, out, comeback, curl, flat, flat-left, flat-right, drag, shallow, cross, dig, post, corner, seam, go, fade, hitch, stick, sit, sail, wheel, swing-left, swing-right, custom. Use custom only when none of the others fits the drawn route (for example a double move such as an out-and-up, a whip, or an option route), and then also give "path": the route's turning points in order, as [across, depth] pairs in yards, where across is measured from the player's own starting spot (right is positive, left is negative, as seen from behind the offense) and depth is yards downfield past the line of scrimmage. Use realistic football depths, not the size it is drawn at. Give no path for the other route values. Give "label": the route or player name as written on the diagram (for example "Y option" or "Z out and up"), or an empty string if nothing is written.Pick the value that matches the drawn route (for example a 5-yard stop is hitch, a deep out at 12 to 18 yards is sail).\nUse only these side values: left, middle, right (middle only for a player in the backfield behind the quarterback).\nUse only these alignment values, for where each player lines up on his side of the ball: wide (the widest receiver, near the sideline), slot (the next receiver inside him, off the line), inside (a third receiver further inside, as in trips or quads), tight (a tight end attached to the offensive line), backfield (a running back or fullback behind the line). List the receivers on each side from the sideline in.\nDo not include markdown, explanations, or any text outside the JSON object.`;
+  const prompt = seven ? SEVEN_PROMPT : flag ? FLAG_PROMPT : `Analyze this American football playbook page. It may contain one play or multiple separate play diagrams.\n\nIdentify each separate play. Do not combine routes, receivers, or concepts from different diagrams.\n\nFor each play, identify every eligible offensive player with a drawn route: wide receivers, slot receivers, tight ends, running backs, and any other skill player. Include short routes, flat routes, checkdowns, and drags.\n\nFor each individual play, return between 2 and 5 receivers, based only on the routes clearly shown in that play. Do not invent routes.\n\nReturn only a JSON object with this exact shape:\n{\n  "plays": [\n    {\n      "name": "play name",\n      "concept": "offensive concept",\n      "receivers": [\n        {\n          "side": "left",\n          "alignment": "wide",\n          "route": "slant",\n          "label": "Z slant"\n        }\n      ]\n    }\n  ]\n}\n\nUse only these route values: slant, out, comeback, curl, flat, flat-left, flat-right, drag, shallow, cross, dig, post, corner, seam, go, fade, hitch, stick, sit, sail, wheel, swing-left, swing-right, custom. Use custom only when none of the others fits the drawn route (for example a double move such as an out-and-up, a whip, or an option route), and then also give "path": the route's turning points in order, as [across, depth] pairs in yards, where across is measured from the player's own starting spot (right is positive, left is negative, as seen from behind the offense) and depth is yards downfield past the line of scrimmage. Use realistic football depths, not the size it is drawn at. Give no path for the other route values. Give "label": the route or player name as written on the diagram (for example "Y option" or "Z out and up"), or an empty string if nothing is written.Pick the value that matches the drawn route (for example a 5-yard stop is hitch, a deep out at 12 to 18 yards is sail).\nUse only these side values: left, middle, right (middle only for a player in the backfield behind the quarterback).\nUse only these alignment values, for where each player lines up on his side of the ball: wide (the widest receiver, near the sideline), slot (the next receiver inside him, off the line), inside (a third receiver further inside, as in trips or quads), tight (a tight end attached to the offensive line), backfield (a running back or fullback behind the line). List the receivers on each side from the sideline in.\nDo not include markdown, explanations, or any text outside the JSON object.`;
 
   function isHighDemand(message) {
     const text = String(message || '').toLowerCase();
@@ -209,7 +248,7 @@ export default async function handler(request, response) {
       return plays.filter(function(play) {
         return play && Array.isArray(play.receivers) && play.receivers.length >= 2;
       }).slice(0, 10).map(function(play) {
-        if (flag) return cleanFlagPlay(play);
+        if (flag) return cleanFlagPlay(play, seven);
         return {
           name: play.name || 'Unnamed play',
           concept: play.concept || '',

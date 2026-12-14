@@ -162,7 +162,7 @@ details.more h3:first-child{display:none}
 <section class="pb-hero">
 <h2>Your playbook</h2>
 <p>Build your own plays, or turn the plays in your PDF playbook into drill reps. Saved plays run in Read &amp; Throw, Game Situations, the Two-Minute Drill and Red-Zone Decisions, against every defense.</p>
-<div class="seg pb-style" role="group" aria-label="Style"><button type="button" class="btn on" data-pbstyle="11v11">11v11</button><button type="button" class="btn" data-pbstyle="5v5">5v5 flag</button></div>
+<div class="seg pb-style" role="group" aria-label="Style"><button type="button" class="btn on" data-pbstyle="11v11">11v11</button><button type="button" class="btn" data-pbstyle="7v7">7v7</button><button type="button" class="btn" data-pbstyle="5v5">5v5 flag</button></div>
 <div class="pb-steps">
 <button type="button" class="pb-step" data-go="pdf"><b>1</b><span>Upload your PDF<small>Optional: for AI convert</small></span></button>
 <button type="button" class="pb-step" data-go="build"><b>2</b><span>Build a play<small>Draw it, or let AI read a page</small></span></button>
@@ -215,8 +215,8 @@ details.more h3:first-child{display:none}
 </div>
 </div>
 </div>
-<!-- The 5v5 builder (flag-playbook.js): three receivers and the center on the 25-yard-wide field. -->
-<div class="pb-build hidden" id="flagBuild" data-for="5v5">
+<!-- The 5v5 and 7v7 builder (flag-playbook.js): three receivers and the center on the 25-yard-wide flag field, or five receivers on the full width. -->
+<div class="pb-build hidden" id="flagBuild" data-for="5v5 7v7">
 <div class="card c-pick hidden" id="flagPicker">
 <p class="hint" id="flagPickerTitle" style="margin:0 0 10px;color:var(--navy);font-weight:700"></p>
 <div class="chips" id="flagPickerList"></div>
@@ -239,11 +239,11 @@ details.more h3:first-child{display:none}
 <label for="flagFormation" style="margin-top:0">Formation</label><select id="flagFormation"></select>
 <h3>Route and read for each player</h3>
 <div id="flagRows"></div>
-<p class="hint" style="margin:12px 0 0">The center snaps the ball, then runs a route too. Nobody may block.</p>
+<p class="hint" id="flagHint" style="margin:12px 0 0">The center snaps the ball, then runs a route too. Nobody may block.</p>
 </div>
 <div class="card c-save">
 <h2>3 · Save it</h2>
-<p class="hint">Saved plays go to My plays and run in the four drills that have a 5v5 style.</p>
+<p class="hint">Saved plays go to My plays and run in the four drills that have a <span data-kind>5v5</span> style.</p>
 <div id="flagStatus" role="status"></div>
 <button type="button" class="btn big" id="flagSave">Save 5v5 play</button>
 <div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="flagNew">Start a new play</button></div>
@@ -253,10 +253,10 @@ details.more h3:first-child{display:none}
 </section>
 
 <section class="pb-panel" id="panel-plays" role="tabpanel" aria-labelledby="tab-plays" hidden>
-<div class="card hidden" data-for="5v5">
+<div class="card hidden" data-for="5v5 7v7">
 <div class="plays-head">
-<div><h2>My 5v5 plays</h2><p class="hint" style="margin:0">5v5 drills start with: <b id="flagUsing">Built-in plays</b></p></div>
-<div class="seg" role="group" aria-label="Which 5v5 plays the drills use"><button type="button" class="btn ghost" id="flagUse">My plays</button><button type="button" class="btn ghost" id="flagDefault">Built-in plays</button></div>
+<div><h2>My <span data-kind>5v5</span> plays</h2><p class="hint" style="margin:0"><span data-kind>5v5</span> drills start with: <b id="flagUsing">Built-in plays</b></p></div>
+<div class="seg" role="group" id="flagGroup" aria-label="Which 5v5 plays the drills use"><button type="button" class="btn ghost" id="flagUse">My plays</button><button type="button" class="btn ghost" id="flagDefault">Built-in plays</button></div>
 </div>
 <div id="flagGrid" class="play-grid"></div>
 </div>
@@ -284,8 +284,9 @@ details.more h3:first-child{display:none}
 </div>
 <div class="card">
 <h2>AI convert a page</h2>
-<p data-for="11v11">Enter the page with the play on it. AI reads it as an <b>11v11</b> play: it suggests the name, concept and routes, and opens them in Build a play so you can check them before saving. For a 5v5 page, choose 5v5 flag at the top first.</p>
-<p data-for="5v5" class="hidden">Enter the page with the play on it. AI reads it as a <b>5v5 flag</b> play: three receivers and the center. It opens in Build a play so you can check the spots, routes and read order before saving. For an 11v11 page, choose 11v11 at the top first.</p>
+<p data-for="11v11">Enter the page with the play on it. AI reads it as an <b>11v11</b> play: it suggests the name, concept and routes, and opens them in Build a play so you can check them before saving. For a 7v7 or 5v5 page, choose that style at the top first.</p>
+<p data-for="7v7" class="hidden">Enter the page with the play on it. AI reads it as a <b>7v7</b> play: five receivers, and no linemen or rushers. It opens in Build a play so you can check the spots, routes and read order before saving. For an 11v11 or 5v5 page, choose that style at the top first.</p>
+<p data-for="5v5" class="hidden">Enter the page with the play on it. AI reads it as a <b>5v5 flag</b> play: three receivers and the center. It opens in Build a play so you can check the spots, routes and read order before saving. For an 11v11 or 7v7 page, choose that style at the top first.</p>
 <div class="ai-row">
 <div><label for="aiPage">PDF page number</label><input id="aiPage" type="number" min="1" value="1"></div>
 <button class="btn" id="aiConvert">✨ AI convert this page</button>
@@ -739,7 +740,7 @@ $('aiConvert').addEventListener('click',async function(){
   $('aiStatus').textContent='';
   showTab('build');
   if(window.pbShowStyle)window.pbShowStyle(style);
-  if(style==='5v5'){window.pbLoadFlagAi(plays,pageNumber);return}
+  if(style!=='11v11'){window.pbLoadFlagAi(plays,pageNumber);return}
   aiPlays=plays;aiPage=pageNumber;
   loadAiPlay(0);
  }catch(error){
@@ -784,6 +785,7 @@ document.addEventListener('DOMContentLoaded',function(){
  showTab(location.hash.slice(1));
 });
 </script>
+<script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
 <script src="flag-playbook.js"></script>
 <script src="back-button.js"></script>

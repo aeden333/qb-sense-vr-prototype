@@ -139,7 +139,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
-<label>Style <select id="stylePick" title="11v11 football or 5v5 flag football"><option value="11v11">11v11</option><option value="5v5">5v5</option></select></label>
+<label>Style <select id="stylePick" title="11v11 football, 7v7 football or 5v5 flag football"><option value="11v11">11v11</option><option value="7v7">7v7</option><option value="5v5">5v5</option></select></label>
 <label>Score <select id="def"><option value="rand">Random</option><option value="2">Down 2 (field goal wins)</option><option value="3">Down 3 (field goal ties)</option><option value="6">Down 6 (need a touchdown)</option></select></label>
 <label>View <select id="view3d"><option value="3d">3D (quarterback's view)</option><option value="2d">2D diagram</option></select></label>
 <label id="playerWrap" class="hidden">Player <select id="player"><option value="">Results tab (just me)</option></select></label>
@@ -186,6 +186,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <script src="play-calls.js"></script>
 <script src="route-layout.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
+<script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
 <script>
 QBFlag.bindSelect(document.getElementById('stylePick'));
@@ -623,7 +624,7 @@ function showView(){
 threeD=$('view3d').value==='3d';
 $('c').classList.toggle('hidden',threeD);$('clockBar').classList.toggle('hidden',threeD);$('wrap3d').classList.toggle('hidden',!threeD);
 document.querySelector('main').style.maxWidth=threeD?'1100px':'';
-if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'+(QBFlag.on?'&style=5v5':'')}
+if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'+(QBFlag.on?'&style='+QBFlag.style:'')}
 updPlaybookStatus();
 }
 $('view3d').addEventListener('change',showView);
@@ -763,9 +764,11 @@ if(!timedOut)cm+=.5;
 if(!(timedOut&&G.timeouts>0))cm+=.3;
 if(G.spikes<=2)cm+=.2;
 var cmG=grade(cm),cmT=!timedOut?(cm>=.9?'Strong clock management. You never let the clock beat you.':'You beat the clock, but spike less: each spike costs a down.'):G.timeouts>0?'Time ran out with '+G.timeouts+' timeout'+(G.timeouts===1?'':'s')+' left. Use them, and get out of bounds.':'Time ran out. Throw to the sideline, throw it away or spike earlier to stop the clock.';
+// The 7v7 clock never stops, and nobody rushes.
+var seven=QBFlag.on&&QBFlag.seven;if(seven)cmT=!timedOut?'You beat a clock that never stops.':'Time ran out. The clock never stops in 7v7: throw sooner and snap the ball right after the play.';
 var prRate=G.pressureAtt?G.pressureComp/G.pressureAtt:1,prG=grade(prRate),prT=!G.pressureAtt?'No blitzes this drive.':prRate>=.7?'You handled the blitz well and got the ball out.':prRate>=.4?'Against the blitz, look for the hot read sooner.':'The blitz is beating you. Get to your hot read or throw it away faster.';
 var to=G.startTimeouts-G.timeouts;
-var rows=[['First-open receiver',Math.round(acc*100)+'%',foG,foT],['Decision time',avg.toFixed(1)+'s (target '+target.toFixed(1)+'s)',dtG,dtT],['Forced throws',G.forced+' of '+thrown,fG,fT],['Clock management',to+' TO used, '+G.spikes+' spike'+(G.spikes===1?'':'s'),cmG,cmT],['Pressure response',G.pressureAtt?G.pressureComp+'/'+G.pressureAtt+' against the blitz':'No blitzes',prG,prT]];
+var rows=[['First-open receiver',Math.round(acc*100)+'%',foG,foT],['Decision time',avg.toFixed(1)+'s (target '+target.toFixed(1)+'s)',dtG,dtT],['Forced throws',G.forced+' of '+thrown,fG,fT],['Clock management',seven?fmt(G.clock)+' left':to+' TO used, '+G.spikes+' spike'+(G.spikes===1?'':'s'),cmG,cmT],['Pressure response',G.pressureAtt?G.pressureComp+'/'+G.pressureAtt+' against the blitz':'No blitzes',prG,prT]];
 // The drive grade: the five letters averaged like a GPA (A 4, B 3, C 2, D 1, F 0).
 var PTS={A:4,B:3,C:2,D:1,F:0},gpa=rows.reduce(function(s,r){return s+PTS[r[2][0]]},0)/rows.length;
 var dg=gpa>=3.5?['A','#14532D']:gpa>=2.5?['B','#16A34A']:gpa>=1.5?['C','#F59E0B']:gpa>=0.5?['D','#EA580C']:['F','#DC2626'];
@@ -788,7 +791,7 @@ buildReport();
 $('dRes').textContent='Result: '+G.result;
 $('dAcc').textContent=acc+'%';$('dOk').textContent=G.correct+'/'+n;$('dTime').textContent=avg.toFixed(1)+'s';$('dPr').textContent=pr+'%';$('dTo').textContent=G.timeouts+' of '+G.startTimeouts;$('dClk').textContent=fmt(G.clock)+' of '+fmt(G.startClock);
 $('dPass').textContent=G.comp+'/'+G.att;$('dYds').textContent=G.yds;$('dTd').textContent=G.td;$('dInt').textContent=G.ints;$('dRat').textContent=rat===null?'--':rat.toFixed(1);
-var tip=G.win?'You finished the drive. Next, try a higher level.':G.result==='Interception'?'You forced a throw into coverage. Throw it away and live for the next down.':G.result==='Time expired'?'You ran out of time. Use timeouts, throw it away and get to the sideline.':G.result==='Turnover on downs'?'You ran out of downs. Take the open checkdown to stay on schedule.':'Keep working. Read in order and manage the clock.';
+var tip=G.win?'You finished the drive. Next, try a higher level.':G.result==='Interception'?'You forced a throw into coverage. Throw it away and live for the next down.':G.result==='Time expired'?QBFlag.on&&QBFlag.seven?'You ran out of time. The clock never stops, so throw sooner and snap the ball right after the play.':'You ran out of time. Use timeouts, throw it away and get to the sideline.':G.result==='Turnover on downs'?'You ran out of downs. Take the open checkdown to stay on schedule.':'Keep working. Read in order and manage the clock.';
 $('dTip').textContent=tip;
 var date=new Date().toISOString(),at=Number(avg.toFixed(2)),out=$('dSave');
 if(!player){
@@ -801,7 +804,7 @@ out.textContent='Saved to your Progress history.';
 }catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}
 $('dLink').textContent='Open Progress tab';$('dLink').href='index.html#progress';
 return}
-var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:player.coachEmail,playerId:player.id,date:date,drill:'Two-Minute Drill',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Two-Minute Drill, '+(QBFlag.on?'5v5 flag football, ':'')+'level '+G.level+', down '+G.deficit+', started with '+fmt(G.startClock)+' and '+G.startTimeouts+' timeouts, result '+G.result+', '+n+' plays, passing '+G.comp+'/'+G.att+' for '+G.yds+' yards, '+G.td+' TD, '+G.ints+' INT, passer rating '+(rat===null?'n/a':rat.toFixed(1))+', timeouts left '+G.timeouts+', clock left '+fmt(G.clock)};
+var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:player.coachEmail,playerId:player.id,date:date,drill:'Two-Minute Drill',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Two-Minute Drill, '+(QBFlag.on?(QBFlag.seven?'7v7, ':'5v5 flag football, '):'')+'level '+G.level+', down '+G.deficit+', started with '+fmt(G.startClock)+' and '+G.startTimeouts+' timeouts, result '+G.result+', '+n+' plays, passing '+G.comp+'/'+G.att+' for '+G.yds+' yards, '+G.td+' TD, '+G.ints+' INT, passer rating '+(rat===null?'n/a':rat.toFixed(1))+', timeouts left '+G.timeouts+', clock left '+fmt(G.clock)};
 $('dLink').textContent='Open Players tab';$('dLink').href='index.html#players';
 out.textContent='Saving...';out.style.color='#5B6B7C';
 saveSession(rec).then(function(){out.textContent='Saved to '+player.name+' on the Players tab.';out.style.color='#14532D'}).catch(function(){out.textContent='Could not save to the Players tab.';out.style.color='#DC2626'});

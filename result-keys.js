@@ -15,10 +15,10 @@ window.QB_RESULT_KEYS = [
 // Older records have no "view": a 3D Two-Minute or Red-Zone session said so in its concept, and
 // Game Situations had no 3D view before the field existed.
 var QB_BOTH_VIEWS = ['Red-Zone Decisions', 'Two-Minute Drill', 'Game Situations'];
-// A session of 5v5 flag football says so; anything else is 11v11.
+// A session of 5v5 flag football or 7v7 says so; anything else is 11v11.
 window.drillLabel = function (name, record) {
-  var flag = record.style === '5v5';
-  if (QB_BOTH_VIEWS.indexOf(name) < 0) return flag ? name + ' (5v5)' : name;
+  var flag = record.style === '5v5' || record.style === '7v7' ? record.style : '';
+  if (QB_BOTH_VIEWS.indexOf(name) < 0) return flag ? name + ' (' + flag + ')' : name;
   var view = record.view || (/\(3D\)/.test(record.concept || '') ? '3D' : '2D');
-  return name + ' (' + (flag ? '5v5, ' : '') + view + ')';
+  return name + ' (' + (flag ? flag + ', ' : '') + view + ')';
 };

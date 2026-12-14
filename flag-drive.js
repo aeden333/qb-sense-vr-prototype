@@ -1,16 +1,18 @@
-/* QB Sense VR: 5v5 flag football in the two drives, Two-Minute Drill and Game Situations. Load it after the
+/* QB Sense VR: 5v5 flag football and 7v7 in the two drives, Two-Minute Drill and Game Situations. Load it after the
    drill's own script (and before offensive-line.js). With the 11v11 style it does nothing at all.
 
    The drill keeps its clock, scoreboard, stats, coaching report and saving. This file replaces what flag
    football plays differently: the field, the plays and defenses (flag-football.js), the downs (midfield, then
-   the goal line), the 7-second pass clock, flag pulls, safeties, no kicking, and the try after a touchdown. */
+   the goal line), the 7-second pass clock, flag pulls, safeties, no kicking, and the try after a touchdown.
+   7v7 differs again (SEVEN below): first downs at the 25 and the 10, three downs, a 4-second throw clock, a hand
+   on the ball carrier instead of a flag, and a game clock that never stops. */
 (function () {
   'use strict';
   var flag = window.QBFlag;
   if (!flag || !flag.on || typeof nextPlay !== 'function' || typeof G === 'undefined') return;
-  var RULES = flag.RULES, TWO = /twominute-sim/.test(location.pathname);
-  var VIEW = { x0: 320, sx: 16, py: 8 };
-  // The canvas, for the code in the drill that measures with these: 8 pixels a yard deep, 16 across.
+  var RULES = flag.RULES, SEVEN = flag.seven, TWO = /twominute-sim/.test(location.pathname);
+  var VIEW = { x0: 320, sx: SEVEN ? 11 : 16, py: 8 };
+  // The canvas, for the code in the drill that measures with these: 8 pixels a yard deep, 16 across (11 in 7v7).
   PX = VIEW.py; SL = VIEW.x0 - RULES.width / 2 * VIEW.sx; SR = VIEW.x0 + RULES.width / 2 * VIEW.sx; QBY = LOSY + 5 * VIEW.py;
 
   // The Two-Minute Drill stores how far you trail; Game Situations stores the score difference (minus = trailing).
@@ -54,10 +56,10 @@
     $('fg').disabled = true;
     // Spiking is allowed in the last two minutes, and there is no clock on a try.
     if (G.tryPts || G.clock > RULES.spikeInside) $('sp').disabled = true;
-    if (G.tryPts) $('to').disabled = true;
+    if (G.tryPts || SEVEN) $('to').disabled = true;
   };
   var baseTimeout = useTimeout, baseSpike = spike;
-  useTimeout = function () { if (!G.tryPts) baseTimeout(); };
+  useTimeout = function () { if (!G.tryPts && !SEVEN) baseTimeout(); };
   spike = function () { if (!G.tryPts && G.clock <= RULES.spikeInside) baseSpike(); };
   kick = function () {};
 
@@ -67,7 +69,7 @@
   nextPlay = function () {
     var menu = $('coverageChoice'), before = st.built && st.built.concept, call, tries = 0, own = useMine() ? flag.randomMine(before) : null;
     do { call = flag.pick({ ball: G.ball, down: G.down, toGo: G.toGo, clock: G.tryPts ? 600 : G.clock, deficit: lead() }); } while (!own && call.concept === before && ++tries < 8);
-    // One of the user's own 5v5 plays instead of a built-in one. The defense is still called for the situation.
+    // One of the user's own plays for this style instead of a built-in one. The defense is still called for the situation.
     if (own) call.concept = own;
     if (menu && flag.COVERAGES[menu.value]) { call.coverage = menu.value; call.blitz = Math.max(0, flag.COVERAGES[menu.value].rushers - 1); }
     st.call = call; st.built = flag.build(call.concept, call.coverage, { ball: G.ball });
@@ -81,8 +83,9 @@
     st.cov = st.rep.cov; has = st.cov.indexOf(false) >= 0;
     st.ans = has ? st.cov.indexOf(false) : n;
     st.dur = 3000;
-    // Nobody rushes in some defenses: then the 7-second pass clock is all you have to beat.
-    st.press = st.built.rushers ? (st.built.rushers > 1 ? 2600 : 3150) + (10 - G.level) * 150 : RULES.passClock * 1000;
+    // Nobody rushes in some defenses: then the 7-second pass clock is all you have to beat. In 7v7 that is every
+    // play: 4 seconds at level 10, a little more on the easier levels.
+    st.press = st.built.rushers ? (st.built.rushers > 1 ? 2600 : 3150) + (10 - G.level) * 150 : RULES.passClock * 1000 + (SEVEN ? (10 - G.level) * 150 : 0);
   };
   // The routes are already drawn for this field.
   pts = function (i) {
@@ -139,7 +142,7 @@
   startYac = function (i, p) {
     var at = rpos(i, p), defs = (st.def && st.def.shown || []).filter(function (d) { return !d.rush; }).map(function (d) { return { x: d.x, y: d.y, l: 'D' }; });
     st.y = { x: at.x, y: at.y, t: 0, last: Date.now(), oob: !!st.play.r[i].oob, defs: defs };
-    $('msg').textContent = $('msg').textContent.replace(/ He runs until.*$/, ' He runs until a defender pulls his flag.');
+    $('msg').textContent = $('msg').textContent.replace(/ He runs until.*$/, SEVEN ? ' He runs until a defender touches him.' : ' He runs until a defender pulls his flag.');
     setPhase('yac');
   };
   // The rusher got there, or nobody rushed and the pass clock ran out.
@@ -161,27 +164,34 @@
       say('Flag pulled behind the line for a ' + RULES.sackLoss + '-yard loss.' + best, RED);
       G.ball += RULES.sackLoss; G.down++; sbFlag('Sack', 'bad');
     } else if (o.t === 'passclock') {
-      say('The 7-second pass clock ran out: dead ball and loss of down. Nobody rushed, so you had time to work through every read.' + best, RED);
-      G.down++; sbFlag('Pass clock', 'bad');
+      if (SEVEN) say('The throw clock ran out with the ball still in your hand: loss of down.' + best, RED);
+      else say('The 7-second pass clock ran out: dead ball and loss of down. Nobody rushed, so you had time to work through every read.' + best, RED);
+      G.down++; sbFlag(SEVEN ? 'Throw clock' : 'Pass clock', 'bad');
     } else if (o.t === 'inc') { G.down++; stop = true; }
     else if (o.t === 'catch') {
       G.ball -= o.gain; G.comp++; G.yds += o.gain;
       if (G.ball <= 0) { touchdown(); return; }
+      // Nothing is ever spotted behind the 40, where a 7v7 drive starts.
+      if (SEVEN) G.ball = Math.min(G.ball, RULES.start);
       stop = o.oob;
       var extra = '';
-      if (line > 0 && G.ball <= line) { G.down = 1; line = 0; extra = ' Past midfield: first down, four downs to score.'; sbFlag('First down'); } else G.down++;
-      $('msg').textContent = $('msg').textContent.replace(/ He runs until.*$/, '') + ' ' + (o.kind === 'oob' ? 'He ran out of bounds' : 'His flag was pulled')
+      if (line > 0 && G.ball <= line) {
+        G.down = 1; line = G.ball - flag.toGo(G.ball); sbFlag('First down');
+        extra = !SEVEN ? ' Past midfield: first down, four downs to score.' : line ? ' First down: three downs to reach the 10.' : ' First down inside the 10: three downs to score.';
+      } else G.down++;
+      $('msg').textContent = $('msg').textContent.replace(/ He runs until.*$/, '') + ' ' + (o.kind === 'oob' ? 'He ran out of bounds' : SEVEN ? 'He was touched down' : 'His flag was pulled')
         + (o.gain > 0 ? ' after a ' + o.gain + '-yard gain.' : o.gain < 0 ? ' for a loss of ' + -o.gain + '.' : ' for no gain.') + extra;
     }
     G.toGo = G.ball - line;
-    if (G.ball >= RULES.length) {
+    if (!SEVEN && G.ball >= RULES.length) {
       G.them += RULES.safety; G.ball = RULES.length;
       upd(); endDrive('Safety', false); return;
     }
-    if (G.down > 4) { upd(); endDrive('Turnover on downs', false); return; }
+    if (G.down > RULES.downs) { upd(); endDrive('Turnover on downs', false); return; }
     if (G.clock <= 0) { upd(); endDrive('Time expired', false); return; }
+    if (SEVEN) stop = false;
     G.running = !stop;
-    $('msg').textContent += ' ' + (stop ? 'Clock stopped.' : 'Clock is running.');
+    $('msg').textContent += ' ' + (stop ? 'Clock stopped.' : SEVEN ? 'The clock keeps running.' : 'Clock is running.');
     nextPlay(); if (threeD) setup3d(false); setPhase('pre');
   };
   function touchdown() {
@@ -236,7 +246,25 @@
   };
 
   // ---------------------------------------------------------------- Scenarios (Game Situations)
-  var LIST = {
+  var LIST = SEVEN ? {
+    start: ['Start of a drive (the 40)', { ball: 40, down: 1, toGo: 15, clock: 240, deficit: 0, timeouts: 0 }],
+    thirdLong: ['Third-and-15 from the 40', { ball: 40, down: 3, toGo: 15, clock: 120, deficit: -6, timeouts: 0 }],
+    secondTen: ['Second-and-10, at the 35', { ball: 35, down: 2, toGo: 10, clock: 150, deficit: 0, timeouts: 0 }],
+    thirdShort: ['Third-and-3, at the 28', { ball: 28, down: 3, toGo: 3, clock: 90, deficit: -4, timeouts: 0 }],
+    atTwentyFive: ['First down at the 25', { ball: 25, down: 1, toGo: 15, clock: 100, deficit: 0, timeouts: 0 }],
+    thirdTen: ['Third-and-5, at the 15', { ball: 15, down: 3, toGo: 5, clock: 60, deficit: -4, timeouts: 0 }],
+    goalTen: ['First-and-goal from the 10', { ball: 10, down: 1, toGo: 10, clock: 60, deficit: 0, timeouts: 0 }],
+    thirdGoal: ['Third-and-goal from the 5', { ball: 5, down: 3, toGo: 5, clock: 30, deficit: -4, timeouts: 0 }],
+    tryOne: ['1-point try from the 5', { ball: 5, down: 1, toGo: 5, clock: 30, deficit: 0, timeouts: 0, tryPts: 1 }],
+    tryTwo: ['2-point try from the 10', { ball: 10, down: 1, toGo: 10, clock: 30, deficit: -1, timeouts: 0, tryPts: 2 }],
+    twominute: ['Two-minute drive', { ball: 40, down: 1, toGo: 15, clock: 120, deficit: -4, timeouts: 0 }],
+    oneMinute: ['One minute left', { ball: 40, down: 1, toGo: 15, clock: 60, deficit: -6, timeouts: 0 }],
+    hurryUp: ['20 seconds left, at the 25', { ball: 25, down: 1, toGo: 15, clock: 20, deficit: -4, timeouts: 0 }],
+    lastPlay: ['Last play of the game', { ball: 22, down: 2, toGo: 12, clock: 4, deficit: -4, timeouts: 0 }],
+    comeback: ['Comeback drive, down 8', { ball: 40, down: 1, toGo: 15, clock: 90, deficit: -8, timeouts: 0 }],
+    suddenChange: ['After an interception, ball on the 40', { ball: 40, down: 1, toGo: 15, clock: 75, deficit: -6, timeouts: 0 }],
+    protectLead: ['Protect the lead', { ball: 40, down: 1, toGo: 15, clock: 75, deficit: 6, timeouts: 0 }]
+  } : {
     ownFive: ['Start of a drive (own 5)', { ball: 45, down: 1, toGo: 20, clock: 240, deficit: 0, timeouts: 2 }],
     thirdLong: ['Third-and-12, own 13', { ball: 37, down: 3, toGo: 12, clock: 90, deficit: -6, timeouts: 2 }],
     fourthMid: ['Fourth-and-4 for midfield', { ball: 29, down: 4, toGo: 4, clock: 80, deficit: -4, timeouts: 2 }],
@@ -263,21 +291,21 @@
     Object.keys(LIST).forEach(function (k) { SCENARIOS[k] = LIST[k][1]; });
     options('scenario', [['random', 'Random scenario']].concat(Object.keys(LIST).map(function (k) { return [k, LIST[k][0]]; })));
     options('def', [['rand', 'Random'], ['-4', 'Down 4: a touchdown wins'], ['-6', 'Down 6: touchdown and a 1-point try'], ['-7', 'Down 7: touchdown and a 2-point try'], ['0', 'Tied game'], ['6', 'Up 6: protect the lead']]);
-    // The menu offers the player's own 5v5 plays, if there are any.
+    // The menu offers the player's own plays for this style, if there are any.
     var saved = $('playbookSource').querySelector('[value="saved"]');
-    if (!flag.myKeys().length) { saved.disabled = true; saved.textContent = 'Saved 5v5 plays (none yet)'; } else saved.textContent = 'Saved 5v5 plays';
+    if (!flag.myKeys().length) { saved.disabled = true; saved.textContent = 'Saved ' + flag.kind + ' plays (none yet)'; } else saved.textContent = 'Saved ' + flag.kind + ' plays';
     $('playbookSource').value = flag.mineActive() ? 'saved' : 'auto';
   } else {
     options('def', [['rand', 'Random'], ['4', 'Down 4 (a touchdown wins)'], ['6', 'Down 6 (touchdown and a 1-point try)'], ['7', 'Down 7 (touchdown and a 2-point try)']]);
-    updPlaybookStatus = function () { var n = flag.myKeys().length; $('pbStatus').textContent = flag.mineActive() ? 'Your saved 5v5 plays (' + n + ')' : '15 built-in 5v5 plays, chosen for the situation' + (n ? '. Turn on My plays on the Playbook page to run your own' : ''); };
+    updPlaybookStatus = function () { var n = flag.myKeys().length; $('pbStatus').textContent = flag.mineActive() ? 'Your saved ' + flag.kind + ' plays (' + n + ')' : Object.keys(flag.CONCEPTS).length + ' built-in ' + flag.kind + ' plays, chosen for the situation' + (n ? '. Turn on My plays on the Playbook page to run your own' : ''); };
     updPlaybookStatus();
   }
-  // Called by the drill's Start button once it has set up a drive: the 5v5 spot, downs, timeouts and score.
+  // Called by the drill's Start button once it has set up a drive: the spot, downs, timeouts and score of this style.
   window.flagStart = function () {
     var scenario = TWO ? null : SCENARIOS[$('scenario').value];
     G.tryPts = scenario && scenario.tryPts || 0;
     if (!scenario) {
-      G.ball = RULES.start; G.down = 1; G.toGo = flag.toGo(G.ball); G.timeouts = one([1, 2]);
+      G.ball = RULES.start; G.down = 1; G.toGo = flag.toGo(G.ball); G.timeouts = SEVEN ? 0 : one([1, 2]);
       if ($('def').value === 'rand') G.deficit = TWO ? one([4, 6, 7]) : one([-4, -6, -7, 0, 6]);
     }
     if (TWO) G.startTimeouts = G.timeouts;
@@ -296,14 +324,19 @@
     options('coverageChoice', [['rand', 'Random']].concat(Object.keys(flag.COVERAGES).map(function (c) { return [c, c]; })));
   }
   $('fg').style.display = 'none';
+  // No timeouts and no spike in 7v7: the clock never stops.
+  if (SEVEN) { $('to').style.display = $('sp').style.display = 'none'; document.querySelectorAll('.sb-to').forEach(function (el) { el.style.visibility = 'hidden'; }); }
   ['.sb-us', '.sb-them'].forEach(function (team) { var last = document.querySelector(team + ' .sb-to i:nth-child(3)'); if (last) last.style.display = 'none'; });
-  $('help3d').textContent = $('help3d').textContent.replace('M, P and K call a timeout, spike or kick.', 'M and P call a timeout or a spike. If nobody rushes, you have 7 seconds before the pass clock runs out.');
+  $('help3d').textContent = $('help3d').textContent.replace('M, P and K call a timeout, spike or kick.', SEVEN ? 'The ball has to be out before the throw clock runs out: 4 seconds at level 10.' : 'M and P call a timeout or a spike. If nobody rushes, you have 7 seconds before the pass clock runs out.');
   var RULE_TEXT = 'The field is 50 yards long and 25 wide. A drive starts on your own 5: four downs to cross midfield, then four downs to score. There is no kicking. Everybody can catch a pass, the center too. You may not run past the line. A rusher starts 7 yards off the line and nobody may block him. If nobody rushes, the 7-second pass clock ends the play: the down is lost and the ball comes back to the same spot. A pulled flag ends the run. Inside the 5 is the no-run zone, where only pass plays are allowed. A touchdown is 6 points, then a try for 1 point from the 5 or 2 points from the 10. Leagues differ in small ways, so check your own rule book.';
+  var LEVELS7 = 'The plays and defenses change with the down, the spot and the clock. At level 10 you have the real 4 seconds of a 7v7 tournament to throw, and each easier level adds 0.15 seconds. The game clock counts down in real time and never stops, not even for an incompletion, so get to the line and snap it.' + (TWO ? ' Each drive starts with a random clock (0:10 to 2:00).' : '') + ' Your score is saved to the Progress tab.';
+  var CUES7 = ['Nobody rushes, so the clock is your pass rush. Know your first two reads before the snap.', 'Find the safeties: one deep means Cover 1 or Cover 3, two deep Cover 2, Tampa 2 or Cover 2 Man, four across Cover 4, nobody deep Cover 0. Then check again after the snap: Cover 3 Rotate and Inverted Cover 2 change the picture.', 'See who runs with your receivers. Defenders who follow them are in man: use crossers and rubs. Defenders who stay home are in zone: throw into the space between two of them.', 'Know your line: the 25, then the 10, then the goal line. You only have three downs.', 'The running back is your last read. Two deep safeties often leave him open underneath.', 'The clock never stops. Late in the game, do not waste time on a throw that does not help you.', 'A throwaway costs a down but no yards. An interception ends the drive.'];
+  if (SEVEN) RULE_TEXT = 'Half a football field at full width. A drive starts on the 40: three downs to reach the 25, three to reach the 10, then three to score. Five receivers against seven defenders. Nobody rushes, but the ball has to be out of your hand before the throw clock runs out, or the down is lost. The center only snaps the ball, and you may not run. One hand on the ball carrier ends the play. The game clock never stops and there are no timeouts and no kicks. A touchdown is 6 points, then a try for 1 point from the 5 or 2 points from the 10. Tournaments write their own rules, so check yours: some allow one blitz a game, or four downs inside the 10.';
   document.querySelectorAll('[data-flag-text]').forEach(function (el) {
     var key = el.getAttribute('data-flag-text');
     if (key === 'rules') el.textContent = RULE_TEXT;
-    if (key === 'levels') el.textContent = 'The plays and defenses change with the down, the spot and the clock. At level 10 one rusher reaches you in 3.15 seconds in the 2D diagram, and each easier level adds 0.15 seconds. Two rushers get there sooner. The game clock counts down in real time. An incompletion, a throwaway or a run out of bounds stops it; a catch in bounds does not. A timeout stops it for free, and a spike (last two minutes) costs a down.' + (TWO ? ' Each drive starts with a random clock (0:10 to 2:00) and 1 or 2 timeouts.' : '') + ' Your score is saved to the Progress tab.';
-    if (key === 'cues') el.innerHTML = ['Count the rushers first. Nobody 7 yards off and coming means you have 7 seconds.', 'Find the safeties: one deep often means man with a free safety, two deep Cover 2 or a 2-1-2, three deep Cover 3 or a 3-1, four across Cover 4, nobody deep Cover 0 or a blitz.', 'The center is a receiver. Nobody is on him in Cover 1, Cover 2 Man and Double Rush.', 'Know your line: midfield first, then the goal line. Fourth down before midfield needs a throw past the line, not short of it.', 'Sidelines and incompletions stop the clock. Catches in the middle do not.', 'A throwaway costs a down but no yards. An interception ends the drive.', 'Inside the 5 you have to pass, so the defense sits on it. Use rubs, slants and quick outs.'].map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    if (key === 'levels') el.textContent = SEVEN ? LEVELS7 : 'The plays and defenses change with the down, the spot and the clock. At level 10 one rusher reaches you in 3.15 seconds in the 2D diagram, and each easier level adds 0.15 seconds. Two rushers get there sooner. The game clock counts down in real time. An incompletion, a throwaway or a run out of bounds stops it; a catch in bounds does not. A timeout stops it for free, and a spike (last two minutes) costs a down.' + (TWO ? ' Each drive starts with a random clock (0:10 to 2:00) and 1 or 2 timeouts.' : '') + ' Your score is saved to the Progress tab.';
+    if (key === 'cues') el.innerHTML = (SEVEN ? CUES7 : ['Count the rushers first. Nobody 7 yards off and coming means you have 7 seconds.', 'Find the safeties: one deep often means man with a free safety, two deep Cover 2 or a 2-1-2, three deep Cover 3 or a 3-1, four across Cover 4, nobody deep Cover 0 or a blitz.', 'The center is a receiver. Nobody is on him in Cover 1, Cover 2 Man and Double Rush.', 'Know your line: midfield first, then the goal line. Fourth down before midfield needs a throw past the line, not short of it.', 'Sidelines and incompletions stop the clock. Catches in the middle do not.', 'A throwaway costs a down but no yards. An interception ends the drive.', 'Inside the 5 you have to pass, so the defense sits on it. Use rubs, slants and quick outs.']).map(function (t) { return '<li>' + t + '</li>'; }).join('');
   });
   if (typeof showView === 'function') showView();
 })();
