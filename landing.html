@@ -108,6 +108,12 @@ a { color: inherit; }
 .hero h1 span { color: var(--route); display: block; }
 .hero .lede { font-size: 1.25rem; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 0.85rem; margin-top: 0.5rem; }
+.hero .lede strong { color: var(--chalk); font-weight: 700; }
+.pick { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.pick span { color: var(--chalk); font-weight: 600; margin-right: 0.25rem; }
+.pick a { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0.4rem 1.1rem; border: 2px solid var(--route); border-radius: 6px; color: var(--route); font: 800 1.35rem/1 var(--display); text-decoration: none; white-space: nowrap; }
+.pick a:hover { background: var(--route); color: var(--field); }
+@media (max-width: 560px) { .pick { order: -1; margin-bottom: 0.35rem; display: grid; grid-template-columns: repeat(3, 1fr); } .pick span { grid-column: 1 / -1; margin: 0; } .pick a { padding-inline: 0.4rem; } }
 .cta-note { font: 500 0.85rem/1.4 var(--mono); color: var(--muted); letter-spacing: 0.03em; }
 .board { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; max-width: 100%; }
 .scorebug {
@@ -287,8 +293,8 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
 <header class="wrap top">
   <a class="brand" href="landing.html" aria-label="QB Sense VR home"><img class="brand-mark" src="/images/logo-mark.png" alt="" width="86" height="36"><span class="brand-word" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
   <nav aria-label="Sections">
-    <a href="#story">Story</a>
     <a href="#modes">7v7 &amp; flag</a>
+    <a href="#story">Story</a>
     <a href="#how">How it works</a>
     <a href="#playbook">Your plays</a>
     <a href="#plans">Plans</a>
@@ -306,10 +312,16 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
       <div class="stack">
         <p class="eyebrow">11v11 · 7v7 · 5v5 flag</p>
         <h1>Game reps. <span>No roster needed.</span></h1>
-        <p class="lede">QB Sense VR lets quarterbacks train complete game situations anywhere, without ten teammates, a coach or a field. Run your own team’s plays, not generic ones. Train in your browser today. VR is coming soon.</p>
+        <p class="lede">QB Sense VR lets quarterbacks train complete <strong>11v11, 7v7 and 5v5 flag</strong> game situations anywhere, without ten teammates, a coach or a field. Run your own team’s plays, not generic ones. Train in your browser today. VR is coming soon.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="read-throw.html?guest=1" id="playNow">Play a drill now</a>
           <a class="btn btn-ghost" href="index.html">Create a free account</a>
+          <div class="pick" role="group" aria-labelledby="pick-title">
+            <span id="pick-title">Pick your game:</span>
+            <a href="read-throw.html?guest=1&amp;style=11v11" aria-label="Play 11v11 free">11v11</a>
+            <a href="read-throw.html?guest=1&amp;style=7v7" aria-label="Play 7v7 free">7v7</a>
+            <a href="read-throw.html?guest=1&amp;style=5v5" aria-label="Play 5v5 flag free">5v5 flag</a>
+          </div>
         </div>
         <p class="cta-note">No sign-up, no download. Play a 5-rep Read &amp; Throw series right in your browser.</p>
       </div>
@@ -364,6 +376,33 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
     </div>
   </section>
 
+  <section id="modes" aria-labelledby="modes-title">
+    <div class="wrap">
+      <div class="stack">
+        <p class="eyebrow">Pick your game</p>
+        <h2 id="modes-title">11v11, 7v7 or 5v5 flag.</h2>
+        <p class="lede">Each one has its own field, rules, plays and defenses. Switch any time in Read &amp; Throw, Red-Zone, Two-Minute Drill and Game Situations. Blitz Recognition and Pocket Pressure play as 11v11 and 5v5.</p>
+      </div>
+      <div class="games">
+        <article class="game">
+          <h3>11v11</h3>
+          <p>Tackle football. An offensive line, a real pass rush, blitzes and the full field.</p>
+          <a href="read-throw.html?guest=1&amp;style=11v11">Try 11v11 free</a>
+        </article>
+        <article class="game">
+          <h3>7v7</h3>
+          <p>The passing game. Five receivers against seven defenders, and four seconds to get the ball out.</p>
+          <a href="read-throw.html?guest=1&amp;style=7v7">Try 7v7 free</a>
+        </article>
+        <article class="game">
+          <h3>5v5 flag</h3>
+          <p>No line and no blockers. Everybody is eligible, the center too, and a rusher may be coming.</p>
+          <a href="read-throw.html?guest=1&amp;style=5v5">Try 5v5 free</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section id="story" class="band">
     <div class="wrap story-grid">
       <figure class="photo">
@@ -405,33 +444,6 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
       <p class="eyebrow">Why we exist</p>
       <h2>Every quarterback deserves the reps to reach his potential, <em>whatever his spot on the depth chart, his budget or his zip code.</em></h2>
       <p class="lede">Talent shouldn’t depend on who gets the snaps in practice or who can pay for a private coach. We give every quarterback a way to train, prove himself and get noticed.</p>
-    </div>
-  </section>
-
-  <section id="modes" aria-labelledby="modes-title">
-    <div class="wrap">
-      <div class="stack">
-        <p class="eyebrow">Pick your game</p>
-        <h2 id="modes-title">11v11, 7v7 or 5v5 flag.</h2>
-        <p class="lede">Each one has its own field, rules, plays and defenses. Switch any time in Read &amp; Throw, Red-Zone, Two-Minute Drill and Game Situations. Blitz Recognition and Pocket Pressure play as 11v11 and 5v5.</p>
-      </div>
-      <div class="games">
-        <article class="game">
-          <h3>11v11</h3>
-          <p>Tackle football. An offensive line, a real pass rush, blitzes and the full field.</p>
-          <a href="read-throw.html?guest=1&amp;style=11v11">Try 11v11 free</a>
-        </article>
-        <article class="game">
-          <h3>7v7</h3>
-          <p>The passing game. Five receivers against seven defenders, and four seconds to get the ball out.</p>
-          <a href="read-throw.html?guest=1&amp;style=7v7">Try 7v7 free</a>
-        </article>
-        <article class="game">
-          <h3>5v5 flag</h3>
-          <p>No line and no blockers. Everybody is eligible, the center too, and a rusher may be coming.</p>
-          <a href="read-throw.html?guest=1&amp;style=5v5">Try 5v5 free</a>
-        </article>
-      </div>
     </div>
   </section>
 
