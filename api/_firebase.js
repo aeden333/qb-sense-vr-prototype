@@ -241,6 +241,19 @@ export async function queryArrayContains(collection, field, value, token) {
   if (!result.ok) throw new Error(`Searching ${collection} failed (${result.status})`);
   return (await result.json()).filter((row) => row.document).map((row) => docOf(row.document));
 }
+// The records of one subcollection whose id lies between two ids. Only those are read, however long the
+// rest of the collection is.
+export async function queryIdRange(parent, collection, from, to, token) {
+  const at = (id) => ({ referenceValue: `projects/${PROJECT_ID}/databases/(default)/documents/${parent}/${collection}/${id}` });
+  const side = (op, id) => ({ fieldFilter: { field: { fieldPath: '__name__' }, op, value: at(id) } });
+  const result = await fetch(`${DOCS}/${parent}:runQuery`, {
+    method: 'POST', headers: auth(token),
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collection }], limit: 200,
+      where: { compositeFilter: { op: 'AND', filters: [side('GREATER_THAN_OR_EQUAL', from), side('LESS_THAN', to)] } } } }),
+  });
+  if (!result.ok) throw new Error(`Querying ${parent}/${collection} failed (${result.status})`);
+  return (await result.json()).filter((r) => r.document).map((r) => docOf(r.document));
+}
 export async function queryEqual(collection, field, value, token) {
   const result = await fetch(`${DOCS}:runQuery`, {
     method: 'POST', headers: auth(token),

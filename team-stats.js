@@ -1,5 +1,6 @@
 // Team stats on the Players tab (index.html): a coach picks one of their team's players from a menu and
 // sees that player's drill stats. Only one player is shown at a time, so the tab stays uncluttered.
+// Above the menu, "Played today" lists everyone who trained today (action "today").
 // The results come from /api/team (action "playerStats"), which only answers the team's coach or an
 // admin. Load it as a module after the page's other Firebase scripts and result-keys.js.
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
@@ -100,6 +101,55 @@ function statsView(results) {
     el('details', { className: 'ts-more' }, el('summary', {}, 'Recent sessions'), recentList));
 }
 
+// Everyone on these teams who trained today, the latest first: one row per player with their drills.
+// Pressing a row opens that player's stats. It loads when the card is first on screen.
+function todayBox(teams, open) {
+  const active = teams.filter((t) => t.members.length), body = el('div', { className: 'ts-today-body' });
+  const again = el('button', { type: 'button', className: 'btn', textContent: 'Refresh' });
+  const title = el('h3', {}, 'Played today');
+  const box = el('div', { className: 'ts-today' }, el('div', { className: 'ts-today-top' }, title, again), body);
+  async function load() {
+    again.disabled = true;
+    if (!body.childElementCount) body.replaceChildren(el('p', { className: 'ts-hint' }, 'Loading…'));
+    const since = new Date();
+    since.setHours(0, 0, 0, 0);
+    try {
+      const found = [];
+      for (const t of active) {
+        for (let from = 0; from !== null;) {
+          const r = await call({ action: 'today', code: t.code, since: since.toISOString(), from });
+          (r.players || []).forEach((p) => found.push({ ...p, team: t }));
+          from = r.next ?? null;
+        }
+      }
+      found.sort((a, b) => new Date(b.results[0].date) - new Date(a.results[0].date));
+      title.textContent = found.length ? `Played today (${found.length})` : 'Played today';
+      body.replaceChildren(found.length ? el('ul', {}, ...found.map(row)) : el('p', { className: 'ts-hint' }, 'Nobody has trained yet today.'));
+    } catch (error) { body.replaceChildren(el('p', { style: 'color:#B91C1C' }, error.message)); }
+    again.disabled = false;
+  }
+  function row(p) {
+    const byDrill = {};
+    p.results.forEach((r) => { const k = drillName(r); (byDrill[k] = byDrill[k] || []).push(r); });
+    const drills = Object.entries(byDrill).map(([name, list]) => {
+      const n = list.reduce((s, r) => s + reps(r), 0), scored = list.filter((r) => num(r.accuracy) !== null);
+      // A longer session counts for more in the average.
+      const weight = scored.reduce((s, r) => s + (reps(r) || 1), 0);
+      const avg = weight ? Math.round(scored.reduce((s, r) => s + num(r.accuracy) * (reps(r) || 1), 0) / weight) : null;
+      return el('span', { className: 'ts-today-drill' }, el('b', {}, name), n ? ` ${n} rep${n === 1 ? '' : 's'}` : '', avg === null ? '' : ` · ${avg}%`);
+    });
+    const time = new Date(p.results[0].date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const press = el('button', { type: 'button', title: 'Show this player’s stats' },
+      el('span', { className: 'ts-today-who' }, el('b', {}, p.email || p.uid), el('small', {}, `${active.length > 1 ? `${p.team.name} · ` : ''}last at ${time}`)), ...drills);
+    press.addEventListener('click', () => open(p.team.code, p.uid));
+    return el('li', {}, press);
+  }
+  again.addEventListener('click', load);
+  const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); load(); } });
+  seen.observe(box);
+  return box;
+}
+
 // The invitation, written for the coach's own email app (QB Sense does not send email itself).
 function inviteMail(team, email) {
   const link = `https://qbsense.com/index.html?team=${encodeURIComponent(team.code)}#pricing`;
@@ -190,7 +240,8 @@ async function render() {
   });
   const total = teams.reduce((n, t) => n + t.members.length, 0);
   card.replaceChildren(el('h3', {}, 'Team stats ', el('span', { className: 'rs-count' }, `${total} player${total === 1 ? '' : 's'}`)),
-    el('p', { className: 'rs-sub' }, 'Pick one of your players to see their drill results: sessions, accuracy, decision time and how they are trending.'),
+    el('p', { className: 'rs-sub' }, 'See who trained today, or pick a player for their drill results: sessions, accuracy, decision time and how they are trending.'),
+    total ? todayBox(teams, (code, uid) => { select.value = `${code}|${uid}`; select.dispatchEvent(new Event('change')); select.scrollIntoView({ behavior: 'smooth', block: 'center' }); }) : '',
     el('div', { className: 'field ts-pick' }, el('label', { htmlFor: 'teamStatsPlayer' }, 'Player'), select), view,
     inviteBox(teams, () => render()));
   card.hidden = false;
@@ -230,6 +281,20 @@ function start() {
 #teamStatsCard .ts-recent li{margin:0;padding:8px 0;border-bottom:1px solid #F1F5F9;color:#334155}
 #teamStatsCard .ts-recent li:last-child{border-bottom:0}
 #teamStatsCard .ts-hint{color:#64748B}
+#teamStatsCard .ts-today{margin:12px 0 16px;padding:14px;border-radius:14px;background:#F8FAFC;border:1px solid var(--border,#E5E7EB)}
+#teamStatsCard .ts-today-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#teamStatsCard .ts-today h3{font-size:15px;margin:0}
+#teamStatsCard .ts-today-top .btn{padding:4px 12px;font-size:12px;color:var(--navy,#0A1628);border:1px solid var(--border,#E5E7EB);background:#fff}
+#teamStatsCard .ts-today-body p{margin:8px 0 0}
+#teamStatsCard .ts-today ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;max-height:420px;overflow-y:auto}
+#teamStatsCard .ts-today li{margin:0}
+#teamStatsCard .ts-today li button{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:10px 12px;border:1px solid var(--border,#E5E7EB);border-radius:12px;background:#fff;color:#334155;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+#teamStatsCard .ts-today li button:hover{border-color:var(--green,#14532D)}
+#teamStatsCard .ts-today li button:focus-visible{outline:3px solid #F59E0B;outline-offset:2px}
+#teamStatsCard .ts-today-who{flex:1 1 200px;min-width:0}
+#teamStatsCard .ts-today-who b{display:block;color:var(--navy,#0A1628);overflow-wrap:anywhere}
+#teamStatsCard .ts-today-who small{color:#64748B}
+#teamStatsCard .ts-today-drill{padding:4px 10px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0;color:#14532D}
 #teamStatsCard .ts-invite{margin-top:16px;padding:16px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0}
 #teamStatsCard .ts-invite h3{font-size:15px}
 #teamStatsCard .ts-invite .field{max-width:420px}

@@ -11,6 +11,8 @@
 //   { action: 'remove', code, uid }              the coach (or an admin) frees a player's seat
 //   { action: 'invite' | 'uninvite', code, email } the coach invites a player by email (or takes it back)
 //   { action: 'playerStats', code, uid }         the coach (or an admin) reads one player's drill results
+//   { action: 'today', code, since, from }       the coach (or an admin) reads what the players did since
+//                                                a time (the start of their day), 40 players at a time
 //   { action: 'create', coachEmail, name, seats, plan }   admin: a new team for a coach who paid
 //   { action: 'end', code } / { action: 'reopen', code }  admin: the team stops (or restarts): every
 //                                                player on it loses (or gets back) the team's package
@@ -18,7 +20,7 @@
 //   { action: 'delete', code }                   admin: delete an ended team with no players
 import crypto from 'node:crypto';
 import { ADMIN_UIDS, PLANS, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
-  getDoc, createDoc, replaceDoc, deleteDoc, listDocs, queryEqual, queryArrayContains } from './_firebase.js';
+  getDoc, createDoc, replaceDoc, deleteDoc, listDocs, queryEqual, queryArrayContains, queryIdRange } from './_firebase.js';
 
 // Codes: 8 letters and digits in two groups (no 0/O or 1/I), e.g. "K7QF-2MXD".
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -62,6 +64,23 @@ async function sendInvite({ to, team, code, coachEmail }) {
     return false;
   }
 }
+// One saved drill result, with only the fields a coach is shown.
+const KEEP = ['date', 'accuracy', 'avgTime', 'total', 'plays', 'att', 'correct', 'level', 'view', 'style', 'coverage', 'concept', 'scenario',
+  'pressureAtt', 'pressureComp', 'pressureResponse', 'completions', 'interceptions', 'sacks', 'result', 'win'];
+function resultOf(d) {
+  let record = null;
+  try { record = JSON.parse(d.data.data || '{}'); } catch (error) { return null; }
+  if (!record || !record.date) return null;
+  const out = { key: d.data.key };
+  KEEP.forEach((k) => { if (record[k] !== undefined) out[k] = record[k]; });
+  // Early Game Situations sessions stored the decision time divided by 1000 twice (see results-sync.js).
+  const t = Number(out.avgTime);
+  if (t > 0 && t < 0.05) out.avgTime = Math.round(t * 1000 * 100) / 100;
+  return out;
+}
+// The drills that save results (the same keys as result-keys.js). A result's id is its key and its date.
+const RESULT_KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d'].map((k) => `qbsense_${k}_results`);
+const TODAY_PAGE = 40;
 const validUid = (uid) => typeof uid === 'string' && /^[A-Za-z0-9]{1,128}$/.test(uid);
 
 // A few join attempts per account, so codes cannot be guessed (kept per server instance).
@@ -226,19 +245,25 @@ export default async function handler(request, response) {
       if (!team) return response.status(404).json({ error: 'That team does not exist.' });
       if (team.data.coachUid !== user.uid && !admin) return response.status(403).json({ error: 'Only the coach can see this team’s stats.' });
       if (!(team.data.members || []).some((m) => m.uid === uid)) return response.status(404).json({ error: 'That player is not on this team.' });
-      const KEEP = ['date', 'accuracy', 'avgTime', 'total', 'plays', 'att', 'correct', 'level', 'view', 'style', 'coverage', 'concept', 'scenario',
-        'pressureAtt', 'pressureComp', 'pressureResponse', 'completions', 'interceptions', 'sacks', 'result', 'win'];
-      const results = (await listDocs(`users/${uid}/results`, token)).map((d) => {
-        let record = {};
-        try { record = JSON.parse(d.data.data || '{}'); } catch (error) { return null; }
-        const out = { key: d.data.key };
-        KEEP.forEach((k) => { if (record[k] !== undefined) out[k] = record[k]; });
-        // Early Game Situations sessions stored the decision time divided by 1000 twice (see results-sync.js).
-        const t = Number(out.avgTime);
-        if (t > 0 && t < 0.05) out.avgTime = Math.round(t * 1000 * 100) / 100;
-        return out.date ? out : null;
-      }).filter(Boolean).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 300);
+      const results = (await listDocs(`users/${uid}/results`, token)).map(resultOf)
+        .filter(Boolean).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 300);
       return response.status(200).json({ ok: true, results });
+    }
+
+    if (action === 'today') {
+      // Who trained since a moment in the last two days: the page sends the start of the coach's own day.
+      const code = cleanCode(body.code), since = new Date(body.since), from = Math.max(0, Math.floor(Number(body.from) || 0));
+      const age = Date.now() - since.getTime();
+      if (!code || !(age >= 0 && age <= 48 * 3600 * 1000)) return response.status(400).json({ error: 'Choose a team and a day.' });
+      const team = await getDoc(`teams/${code}`, token);
+      if (!team) return response.status(404).json({ error: 'That team does not exist.' });
+      if (team.data.coachUid !== user.uid && !admin) return response.status(403).json({ error: 'Only the coach can see this team’s stats.' });
+      const members = (team.data.members || []).filter((m) => validUid(m.uid)), page = members.slice(from, from + TODAY_PAGE);
+      const players = (await Promise.all(page.map(async (m) => {
+        const lists = await Promise.all(RESULT_KEYS.map((key) => queryIdRange(`users/${m.uid}`, 'results', `${key}_${since.toISOString()}`, `${key}_9`, token)));
+        return { uid: m.uid, email: m.email, results: lists.flat().map(resultOf).filter(Boolean).sort((a, b) => new Date(b.date) - new Date(a.date)) };
+      }))).filter((p) => p.results.length);
+      return response.status(200).json({ ok: true, players, next: from + TODAY_PAGE < members.length ? from + TODAY_PAGE : null });
     }
 
     // Everything below is for admins only.
