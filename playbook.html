@@ -116,6 +116,7 @@ details.more h3:first-child{display:none}
 .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .chip.on small{color:#CBD5E1}
 .c-pick{border-color:var(--cyan)}
+#flagPicker{grid-column:1/-1;margin-bottom:0}
 .empty{border:2px dashed #CBD5E1;border-radius:14px;padding:28px;text-align:center;color:var(--muted)}
 .empty .btn{margin-top:12px}
 /* PDF upload */
@@ -216,6 +217,10 @@ details.more h3:first-child{display:none}
 </div>
 <!-- The 5v5 builder (flag-playbook.js): three receivers and the center on the 25-yard-wide field. -->
 <div class="pb-build hidden" id="flagBuild" data-for="5v5">
+<div class="card c-pick hidden" id="flagPicker">
+<p class="hint" id="flagPickerTitle" style="margin:0 0 10px;color:var(--navy);font-weight:700"></p>
+<div class="chips" id="flagPickerList"></div>
+</div>
 <div class="pb-field">
 <div class="card">
 <canvas id="flagField" width="640" height="630"></canvas>
@@ -279,7 +284,8 @@ details.more h3:first-child{display:none}
 </div>
 <div class="card">
 <h2>AI convert a page</h2>
-<p>Enter the page with the play on it. This works for 11v11 plays; draw 5v5 plays by hand. AI suggests the name, concept and routes, and opens them in Build a play so you can check them before saving.</p>
+<p data-for="11v11">Enter the page with the play on it. AI reads it as an <b>11v11</b> play: it suggests the name, concept and routes, and opens them in Build a play so you can check them before saving. For a 5v5 page, choose 5v5 flag at the top first.</p>
+<p data-for="5v5" class="hidden">Enter the page with the play on it. AI reads it as a <b>5v5 flag</b> play: three receivers and the center. It opens in Build a play so you can check the spots, routes and read order before saving. For an 11v11 page, choose 11v11 at the top first.</p>
 <div class="ai-row">
 <div><label for="aiPage">PDF page number</label><input id="aiPage" type="number" min="1" value="1"></div>
 <button class="btn" id="aiConvert">✨ AI convert this page</button>
@@ -694,7 +700,11 @@ $('aiConvert').addEventListener('click',async function(){
  if(!savedRecord){setConvert('Save your PDF playbook first.',false);return}
  var pageNumber=Number($('aiPage').value);
  if(!pageNumber||pageNumber<1){setConvert('Enter a valid page number.',false);return}
+ // Read as the style that is open now, even if the user switches while the AI is working.
+ var style=window.pbStyle?window.pbStyle():'11v11';
  setConvert('Reading PDF page '+pageNumber+'…',true);
+ // One page at a time: a second click would draw on the same canvas and ask the AI twice.
+ var button=this;button.disabled=true;
  try{
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   var buffer=await savedRecord.file.arrayBuffer();
@@ -715,7 +725,7 @@ $('aiConvert').addEventListener('click',async function(){
   var response=await fetch('/api/convert-play',{
    method:'POST',
    headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-   body:JSON.stringify({imageData:imageData,mimeType:'image/jpeg'})
+   body:JSON.stringify({imageData:imageData,mimeType:'image/jpeg',style:style})
   });
   var responseText=await response.text();
   var result;
@@ -726,14 +736,16 @@ $('aiConvert').addEventListener('click',async function(){
   if(!response.ok){setConvert(result.error||('AI conversion failed with status '+response.status+'.'),false);return}
   var plays=(Array.isArray(result.plays)?result.plays:[]).filter(function(p){return p&&Array.isArray(p.receivers)&&p.receivers.length});
   if(!plays.length){setConvert('Gemini did not identify a playable play. Try another page or enter the routes manually.',false);return}
-  aiPlays=plays;aiPage=pageNumber;
   $('aiStatus').textContent='';
   showTab('build');
+  if(window.pbShowStyle)window.pbShowStyle(style);
+  if(style==='5v5'){window.pbLoadFlagAi(plays,pageNumber);return}
+  aiPlays=plays;aiPage=pageNumber;
   loadAiPlay(0);
  }catch(error){
   var details=(error&&error.message)?error.message:String(error);
   setConvert('Could not convert this page: '+details,false);
- }
+ }finally{button.disabled=false}
 });
 buildRows();
 // A new page starts in Spread, not with every receiver on the same spot.

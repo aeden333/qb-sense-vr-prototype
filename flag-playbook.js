@@ -222,6 +222,74 @@
   $('flagUse').addEventListener('click', function () { flag.setMineActive(true); list(); });
   $('flagDefault').addEventListener('click', function () { flag.setMineActive(false); list(); });
 
+  // ---------------------------------------------------------------- Plays the AI read from a PDF page
+  var aiPlays = [], aiPage = 0;
+  function rounded(v) { return Math.round(v * 10) / 10; }
+  // One player from the AI: { center, x, depth, route, path, read, label }, in yards, the path from his own spot.
+  // A route the menu has is taken from the menu, turned the way it is drawn on the page. Any other is drawn.
+  function fromAi(r) {
+    var center = Boolean(r.center), depth = Number(r.depth) || 0, m = { center: center, x: center ? 0 : Math.max(-EDGE, Math.min(EDGE, half(Number(r.x) || 0))), d: center ? -0.3 : -Math.max(0.5, Math.min(6, depth)),
+      route: r.route, label: String(r.label || ''), flip: false, path: [], read: -1, asked: Number(r.read) || 0 };
+    var path = Array.isArray(r.path) ? r.path : [], end = path[path.length - 1], known = routesFor(m).indexOf(m.route) >= 0;
+    if (known) {
+      refit(m);
+      var mine = m.path[m.path.length - 1][0] - m.x;
+      // Only a route that clearly goes sideways has a side to get wrong.
+      if (end && Math.abs(end[0]) >= 1.5 && Math.abs(mine) >= 1 && end[0] * mine < 0) { m.flip = true; refit(m); }
+      return m;
+    }
+    m.label = m.label || (r.route && r.route !== 'custom' ? NAMES[r.route] || '' : '');
+    m.route = 'drawn';
+    m.path = path.map(function (p) { return [rounded(Math.max(-EDGE, Math.min(EDGE, m.x + p[0]))), rounded(Math.max(-6, Math.min(24.5, p[1])))]; });
+    return m;
+  }
+  function loadAi(k) {
+    var play = aiPlays[k]; if (!play) return;
+    var notes = [], all = play.receivers.map(fromAi), center = all.filter(function (m) { return m.center; })[0], recv = all.filter(function (m) { return !m.center; });
+    // Four receivers and no center: the one over the ball is the center.
+    if (!center && recv.length > 3) {
+      var mid = recv.filter(function (m) { return Math.abs(m.x) <= 1 && m.d > -2; })[0];
+      if (mid) { var raw = play.receivers[all.indexOf(mid)]; recv.splice(recv.indexOf(mid), 1); center = fromAi(Object.assign({}, raw, { center: true })); }
+    }
+    if (recv.length > 3) { notes.push('The page shows more than three receivers, so only three were loaded. Is it a 5v5 play?'); recv = recv.slice(0, 3); }
+    var added = [];
+    if (!center) { center = man(true, 0, -0.3, 'sit', -1); center.asked = 0; added.push('the center'); }
+    [-10, 10, -5.5, 5.5].forEach(function (x) {
+      if (recv.length < 3 && !recv.some(function (m) { return Math.abs(m.x - x) < 3; })) { var m = man(false, x, -0.5, 'hitch', -1); m.asked = 0; m.extra = true; recv.push(m); }
+    });
+    recv.sort(function (a, b) { return a.x - b.x; });
+    // Nobody stands on another player or on the quarterback.
+    recv.forEach(function (m) { if (Math.abs(m.x) < 1.5) shift(m, m.x < 0 ? -1.5 : 1.5); });
+    for (var pass = 0; pass < 6; pass++) for (var i = 0; i < 2; i++) {
+      var a = recv[i], b = recv[i + 1];
+      if (Math.hypot(a.x - b.x, a.d - b.d) < 1.2) { if (b.x + 1.5 <= EDGE && b.x >= 0) shift(b, b.x + 1.5); else shift(a, a.x - 1.5); }
+    }
+    men = recv.concat([center]);
+    // The read order on the page, then the others from left to right, the center last.
+    men.map(function (m, i) { return { m: m, i: i }; }).sort(function (a, b) { return (a.m.asked || 9) - (b.m.asked || 9) || a.i - b.i; }).forEach(function (o, n) { o.m.read = n; });
+    recv.forEach(function (m, i) { if (m.extra) added.push('receiver ' + (i + 1)); });
+    var empty = men.filter(function (m) { return !m.path.length; }), drawn = men.filter(function (m) { return m.route === 'drawn' && m.path.length; });
+    var who = function (m) { return m.center ? 'the center' : 'receiver ' + (men.indexOf(m) + 1); };
+    if (added.length) notes.push('No route was found for ' + added.join(' and ') + ', so a short one was added.');
+    if (empty.length) notes.push('Draw a route for ' + empty.map(who).join(' and ') + ': it could not be read.');
+    if (drawn.length) notes.push('Drawn from the page: ' + drawn.map(who).join(', ') + '.');
+    if (!men.some(function (m) { return m.asked; })) notes.push('The page shows no read order, so set it yourself.');
+    editing = -1; chosen = 0; mode('move');
+    $('flagName').value = String(play.name || '').slice(0, 40); $('flagFormation').value = ''; $('flagStart').value = '';
+    $('flagPicker').classList.toggle('hidden', aiPlays.length < 2);
+    $('flagPickerTitle').textContent = 'AI found ' + aiPlays.length + ' plays on page ' + aiPage + '. Pick one to load:';
+    $('flagPickerList').innerHTML = aiPlays.map(function (p, i) { return '<button type="button" class="chip' + (i === k ? ' on' : '') + '" data-flagai="' + i + '">' + escapeText(p.name || 'Play ' + (i + 1)) + '</button>'; }).join('');
+    refresh();
+    say('Loaded ' + (play.name || 'the play') + ' from page ' + aiPage + '. Check the spots and routes, then save it. ' + notes.join(' '), true);
+  }
+  // Moves a player to another spot with his route.
+  function shift(m, x) {
+    var to = Math.max(-EDGE, Math.min(EDGE, x)), dx = to - m.x; m.x = to;
+    if (m.route === 'drawn') m.path = m.path.map(function (p) { return [rounded(Math.max(-EDGE, Math.min(EDGE, p[0] + dx))), p[1]]; }); else refit(m);
+  }
+  $('flagPickerList').addEventListener('click', function (e) { var b = e.target.closest('[data-flagai]'); if (b) loadAi(Number(b.dataset.flagai)); });
+  window.pbLoadFlagAi = function (plays, page) { aiPlays = plays; aiPage = page; loadAi(0); };
+
   // ---------------------------------------------------------------- 11v11 or 5v5
   var five = false;
   function counts() { if (five) $('teamCount').textContent = flag.myPlays().length; }
@@ -235,8 +303,9 @@
   // The 11v11 code refreshes the number on the My plays tab; in 5v5 it counts the 5v5 plays.
   var baseUpdate = window.update;
   window.update = function () { baseUpdate.apply(this, arguments); counts(); };
-  // AI convert reads 11v11 pages, so what it makes opens in the 11v11 builder.
-  $('aiConvert').addEventListener('click', function () { show('11v11'); }, true);
+  // AI convert (playbook.html) reads the page as the style that is open, and opens the plays in its builder.
+  window.pbStyle = function () { return five ? '5v5' : '11v11'; };
+  window.pbShowStyle = show;
 
   $('flagStart').innerHTML = '<option value="">Blank play</option>' + Object.keys(flag.CONCEPTS).map(function (n) { return '<option>' + n + '</option>'; }).join('');
   $('flagFormation').innerHTML = [['', 'My own spots'], ['spread', 'Spread'], ['spread-right', 'Spread, two right'], ['trips', 'Trips Left'], ['trips-right', 'Trips Right'], ['bunch', 'Bunch Left'], ['bunch-right', 'Bunch Right'], ['stack', 'Stack Left'], ['stack-right', 'Stack Right'], ['back', 'Single Back Left'], ['back-right', 'Single Back Right']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
