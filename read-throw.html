@@ -3745,7 +3745,7 @@ function saveReplay(grade) {
     if (!replaySession) replaySession = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     window.QBReplays.save({
       session: replaySession, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
-      name: `${FLAG ? window.QBFlag.style + ': ' : ''}${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
+      name: `${FLAG ? window.QBFlag.style : '11v11'}: ${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
       field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo, x: sit.field.x || 0 } : null, routeIds: Object.keys(sit.routes || {}),
       ...(FLAG ? { style: window.QBFlag.style, blitz: play.blitz } : {}), grade, title: titleOf(grade), outcome, text: $('resultText').textContent, review: play.review || null,
       play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown,

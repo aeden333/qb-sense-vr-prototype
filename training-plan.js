@@ -1,17 +1,29 @@
 (function(){
 function load(key){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(e){return[]}}
+// The mode the plan is for: the one chosen above the numbers, or the one the drills open in.
+function planMode(){
+  var m=window.QBMode?QBMode.now():'all';
+  if(m==='all'){try{m=localStorage.getItem('qbsense_style')}catch(e){m=''}}
+  return m==='7v7'||m==='5v5'?m:'11v11';
+}
+// Advice that does not fit every mode. 7v7 has no pass rush, timeouts or spike; in 5v5 a rusher starts 7 yards off.
+var TIPS={
+  '7v7':{accuracy:'Find the first open receiver before the throw clock runs out.',pressure:'When the one blitz of the game comes, get the ball to the quick outlet sooner.',clock:'The clock never stops in 7v7: throw on time and snap again right after the play.'},
+  '5v5':{accuracy:'Find the first open receiver before the rusher or the pass clock gets you.',pressure:'Nobody blocks in 5v5: find the rusher early and get to the quick outlet sooner. If you have to move, step aside late.',blitz:'Find the rusher before the snap: who backs up to the 7-yard marker, and who takes that defender\u2019s man.'}
+};
 function weakest(){
-  var me=localStorage.getItem('qbsense_user')||'guest';
-  var gs=load('qbsense_game_results').filter(function(r){return (r.email||'guest')===me});
-  var pr=load('qbsense_progression_results').filter(function(r){return (r.email||'guest')===me});
-  var bl=load('qbsense_blitz_results').filter(function(r){return (r.email||'guest')===me});
-  var rz=load('qbsense_redzone_results').filter(function(r){return (r.email||'guest')===me});
-  var tm=load('qbsense_twominute_results').filter(function(r){return (r.email||'guest')===me});
+  var me=localStorage.getItem('qbsense_user')||'guest',mode=planMode();
+  function mine(r){return (r.email||'guest')===me&&(!window.QBMode||QBMode.of(r)===mode)}
+  var gs=load('qbsense_game_results').filter(function(r){return mine(r)});
+  var pr=load('qbsense_progression_results').filter(function(r){return mine(r)});
+  var bl=load('qbsense_blitz_results').filter(function(r){return mine(r)});
+  var rz=load('qbsense_redzone_results').filter(function(r){return mine(r)});
+  var tm=load('qbsense_twominute_results').filter(function(r){return mine(r)});
   // The 3D drills: Read & Throw saves a 10-rep series, Pocket Pressure and 3D Blitz Recognition one
   // record per rep (so their last five reps are averaged).
-  var rt=load('qbsense_readthrow_results').filter(function(r){return (r.email||'guest')===me});
-  var pk=load('qbsense_pocket_results').filter(function(r){return (r.email||'guest')===me});
-  var b3=load('qbsense_blitz3d_results').filter(function(r){return (r.email||'guest')===me});
+  var rt=load('qbsense_readthrow_results').filter(function(r){return mine(r)});
+  var pk=load('qbsense_pocket_results').filter(function(r){return mine(r)});
+  var b3=load('qbsense_blitz3d_results').filter(function(r){return mine(r)});
   var recent=function(list){var l=list.slice(-5);return l.reduce(function(s,r){return s+(Number(r.accuracy)||0)},0)/l.length};
   var cats=[];
   if(rt.length){var rr=rt[rt.length-1];cats.push({k:'reads',v:1-(Number(rr.accuracy)||0)/100,tip:'Read the coverage and throw to the first open receiver, on time.'})}
@@ -22,6 +34,8 @@ function weakest(){
   if(tm.length){var t2=tm[tm.length-1];var ta=Number(t2.accuracy)||0;cats.push({k:'clock',v:1-ta/100,tip:'Manage the clock — use timeouts or spike when needed.'})}
   if(!cats.length)return {k:'reads',v:0.5,tip:'Start in 3D: read the coverage from the quarterback\u2019s eyes and throw to the first open receiver.'};
   cats.sort(function(a,b){return b.v-a.v});
+  var own=TIPS[mode]&&TIPS[mode][cats[0].k];
+  if(own)cats[0].tip=own;
   return cats[0];
 }
 // Today's plan: Read & Throw, then Game Situations and the Two-Minute Drill in their 3D quarterback
@@ -32,9 +46,13 @@ function plan(){
   var rt={n:'Read & Throw',u:'read-throw.html',why:'Read the coverage from the quarterback’s eyes, then throw to the first open receiver.'};
   var gs={n:'Game Situations (3D)',u:'game-scenarios.html?view=3d',why:'Real football moments in 3D: down, distance, the clock and the read.'};
   var tm={n:'Two-Minute Drill (3D)',u:'twominute-sim.html?view=3d',why:'Drive the field against the clock in 3D: manage timeouts, spikes and the sideline.'};
+  var mode=planMode();
+  if(mode==='7v7')tm.why='Drive the field in 3D against a clock that never stops: read fast, throw and snap again.';
+  // Each drill opens in the plan's mode.
+  [rt,gs,tm].forEach(function(d){d.u+=(d.u.indexOf('?')<0?'?':'&')+'style='+mode});
   // Someone who just finished the guest series (plan-gate.js) has played Read & Throw: something new first.
   var fresh=localStorage.getItem('qbsense_guest_done')&&!sessions().length;
-  return {focus:weakest(),drills:fresh?[gs,tm,rt]:[rt,gs,tm]};
+  return {mode:mode,focus:weakest(),drills:fresh?[gs,tm,rt]:[rt,gs,tm]};
 }
 // Every session of this player, newest first, with the drill's name (as on the Results tab).
 function sessions(){
@@ -76,10 +94,10 @@ function renderPanel(all,p){
   var last=all[0],box=el('div','hm-last'),info=el('div'),a=el('a');
   if(last){
     info.appendChild(el('span',null,'Jump back in'));info.appendChild(el('b',null,last.label+' · '+last.acc+'%'));
-    a.href=(PAGES[last.drill]||'#')+(PAGES[last.drill]&&last.style?'?style='+encodeURIComponent(last.style):'');a.textContent='Play again →';
+    a.href=(PAGES[last.drill]||'#')+(PAGES[last.drill]?'?style='+(window.QBMode?QBMode.of(last):'11v11'):'');a.textContent='Play again →';
   }else{
     var first=p.drills[0];
-    info.appendChild(el('span',null,first.u==='read-throw.html'?'Your first rep':'Your next drill'));info.appendChild(el('b',null,first.n));
+    info.appendChild(el('span',null,first.n==='Read & Throw'?'Your first rep':'Your next drill'));info.appendChild(el('b',null,first.n));
     a.href=first.u;a.textContent='Start →';
   }
   box.appendChild(info);box.appendChild(a);panel.appendChild(box);
@@ -99,7 +117,7 @@ function render(){
   var p=plan(),all=sessions();
   renderPanel(all,p);
   var card=el('div','rs-card hm-plan');card.id='dailyPlan';
-  card.appendChild(el('h3',null,'Today’s training plan'));
+  card.appendChild(el('h3',null,'Today’s training plan: '+(p.mode==='5v5'?'5v5 flag':p.mode)));
   card.appendChild(el('p','rs-sub','Read & Throw, Game Situations and the Two-Minute Drill, in 3D from the quarterback\u2019s eyes. Start at the top and work down.'));
   var focus=el('div','hm-focus');focus.appendChild(el('b',null,'Focus'));focus.appendChild(el('span',null,p.focus.tip));card.appendChild(focus);
   var grid=el('div','hm-drills');

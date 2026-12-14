@@ -468,7 +468,7 @@ function replayData(R){return{ids:IDS,count:R.rec.length/(IDS.length*3),rate:RAT
 let replaySession=null;
 function saveReplay(data,c,grade,outcome){if(!window.QBReplays)return;try{if(!replaySession)replaySession=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 window.QBReplays.save({session:replaySession,id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,date:Date.now(),drill:'3D Blitz Recognition',page:'blitz-3d.html',
-...(FIVE?{style:'5v5'}:{}),name:`${FIVE?'5v5: ':''}${rep.look.name}, Level ${data.level}`,concept:rep.look.name,coverage:rep.look.answer,formation:null,field:null,routeIds:WR,
+...(FIVE?{style:'5v5'}:{}),name:`${FIVE?'5v5':'11v11'}: ${rep.look.name}, Level ${data.level}`,concept:rep.look.name,coverage:rep.look.answer,formation:null,field:null,routeIds:WR,
 grade,title:c.title,outcome,text:c.text,review:c.review||null,play:data}).catch(()=>{});}catch(e){/* a replay that cannot be saved never stops the drill */}}
 function applyFrame(D,t){const n=D.ids.length,f=Math.max(0,Math.min(D.count-1,t*D.rate)),i=Math.floor(f),j=Math.min(D.count-1,i+1),u=f-i;
 D.ids.forEach((id,k)=>{const p=cast[id];if(!p)return;const a=(i*n+k)*3,b=(j*n+k)*3;const x=(D.data[a]+(D.data[b]-D.data[a])*u)/100,d=(D.data[a+1]+(D.data[b+1]-D.data[a+1])*u)/100;

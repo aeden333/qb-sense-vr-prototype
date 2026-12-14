@@ -22,6 +22,7 @@ function coachFocus(r){
   var fr=r.total? f/r.total : 0;if(fr>w){worst='forced';w=fr}
   if(pa&&(1-pr)>w){worst='pressure';w=1-pr}
   var tips={accuracy:'Find the first open receiver before the rush gets home.',decision:'Get the ball out faster — read progression, then throw.',forced:'Do not force into coverage. Take the checkdown or throw it away.',pressure:'Under pressure, get to the quick outlet sooner.'};
+  if(r.style==='7v7')tips.accuracy='Find the first open receiver before the throw clock runs out.';
   return tips[worst];
 }
 function mean(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:null}

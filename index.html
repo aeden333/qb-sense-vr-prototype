@@ -1136,6 +1136,8 @@ function renderReplays(){
   const color=r=>(GRADES[r.grade]||['#94A3B8'])[0];
   // Each rep opens in the drill that recorded it (reps saved before this have no page: Read & Throw).
   const watchUrl=r=>(r.page||'read-throw.html')+'?replay='+encodeURIComponent(r.id);
+  // A rep saved before 11v11 reps were named too.
+  const named=r=>/^(11v11|7v7|5v5): /.test(r.name)?r.name:'11v11: '+r.name;
   const SHOW=6;
   QBReplays.drills().then(drills=>{
     if(!drills.length){empty('No replays yet','Finish a rep in a 3D drill and it shows up here, ready to watch again.');return;}
@@ -1149,7 +1151,7 @@ function renderReplays(){
       hero.querySelector('.rs-main').append(stats);
       const newest=drills[0].reps[drills[0].reps.length-1];
       const a=el('a','rp-latest');a.href=watchUrl(newest);
-      const txt=el('span');txt.append('Watch your latest rep',el('small',null,newest.name));
+      const txt=el('span');txt.append('Watch your latest rep',el('small',null,named(newest)));
       a.append(el('i',null,'▶'),txt);hero.append(a);
     }
     const legend=el('div','rp-legend');
@@ -1174,8 +1176,8 @@ function renderReplays(){
         // "Sack · Sacked" says it twice: the outcome is only added when the grade does not already say it.
         const same=String(r.title||'').toLowerCase().includes(String(r.outcome).toLowerCase().slice(0,4));
         const a=el('a','rp-rep');a.href=watchUrl(r);a.style.borderLeftColor=color(r);
-        a.title=`Watch rep ${i+1}: ${r.name}`;
-        const t=el('div');t.append(el('b',null,`Rep ${i+1} · ${r.name}`),el('small',null,same?r.title:`${r.title} · ${r.outcome}`));
+        a.title=`Watch rep ${i+1}: ${named(r)}`;
+        const t=el('div');t.append(el('b',null,`Rep ${i+1} · ${named(r)}`),el('small',null,same?r.title:`${r.title} · ${r.outcome}`));
         a.append(el('span','rp-play','▶'),t);
         return a;
       };

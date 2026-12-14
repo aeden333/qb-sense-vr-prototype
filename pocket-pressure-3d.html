@@ -494,7 +494,7 @@ function replayData(R){return{ids:IDS,count:R.rec.length/(IDS.length*3),rate:RAT
 let replaySession=null;
 function saveReplay(data,c,grade,outcome){if(!window.QBReplays)return;try{if(!replaySession)replaySession=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 window.QBReplays.save({session:replaySession,id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,date:Date.now(),drill:'3D Pocket Pressure',page:'pocket-pressure-3d.html',
-...(FIVE?{style:'5v5'}:{}),name:`${FIVE?'5v5: ':''}Pocket Pressure, Level ${data.level}`,concept:'Pocket Pressure',coverage:rep&&rep.pressure?rep.pressure.kind:'none',formation:null,field:null,routeIds:[],
+...(FIVE?{style:'5v5'}:{}),name:`${FIVE?'5v5':'11v11'}: Pocket Pressure, Level ${data.level}`,concept:'Pocket Pressure',coverage:rep&&rep.pressure?rep.pressure.kind:'none',formation:null,field:null,routeIds:[],
 grade,title:c.title,outcome,text:c.text,review:c.review||null,play:data}).catch(()=>{});}catch(e){/* a replay that cannot be saved never stops the drill */}}
 // Players a saved rep has that this version no longer shows (receivers, from before the drill was
 // only about the rush) are hidden while it plays.
