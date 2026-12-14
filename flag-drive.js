@@ -62,9 +62,13 @@
   kick = function () {};
 
   // ---------------------------------------------------------------- The next play
+  // The Two-Minute Drill follows the switch on the Playbook page; Game Situations has its own menu.
+  function useMine() { return TWO ? flag.mineActive() : $('playbookSource').value === 'saved'; }
   nextPlay = function () {
-    var menu = $('coverageChoice'), before = st.built && st.built.concept, call, tries = 0;
-    do { call = flag.pick({ ball: G.ball, down: G.down, toGo: G.toGo, clock: G.tryPts ? 600 : G.clock, deficit: lead() }); } while (call.concept === before && ++tries < 8);
+    var menu = $('coverageChoice'), before = st.built && st.built.concept, call, tries = 0, own = useMine() ? flag.randomMine(before) : null;
+    do { call = flag.pick({ ball: G.ball, down: G.down, toGo: G.toGo, clock: G.tryPts ? 600 : G.clock, deficit: lead() }); } while (!own && call.concept === before && ++tries < 8);
+    // One of the user's own 5v5 plays instead of a built-in one. The defense is still called for the situation.
+    if (own) call.concept = own;
     if (menu && flag.COVERAGES[menu.value]) { call.coverage = menu.value; call.blitz = Math.max(0, flag.COVERAGES[menu.value].rushers - 1); }
     st.call = call; st.built = flag.build(call.concept, call.coverage, { ball: G.ball });
     st.play = flag.play2d(st.built, VIEW); st.def = null; st.pv = true;
@@ -259,11 +263,13 @@
     Object.keys(LIST).forEach(function (k) { SCENARIOS[k] = LIST[k][1]; });
     options('scenario', [['random', 'Random scenario']].concat(Object.keys(LIST).map(function (k) { return [k, LIST[k][0]]; })));
     options('def', [['rand', 'Random'], ['-4', 'Down 4: a touchdown wins'], ['-6', 'Down 6: touchdown and a 1-point try'], ['-7', 'Down 7: touchdown and a 2-point try'], ['0', 'Tied game'], ['6', 'Up 6: protect the lead']]);
-    $('playbookSource').value = 'auto'; $('playbookSource').closest('label').classList.add('hidden');
+    // The menu offers the player's own 5v5 plays, if there are any.
+    var saved = $('playbookSource').querySelector('[value="saved"]');
+    if (!flag.myKeys().length) { saved.disabled = true; saved.textContent = 'Saved 5v5 plays (none yet)'; } else saved.textContent = 'Saved 5v5 plays';
+    $('playbookSource').value = flag.mineActive() ? 'saved' : 'auto';
   } else {
     options('def', [['rand', 'Random'], ['4', 'Down 4 (a touchdown wins)'], ['6', 'Down 6 (touchdown and a 1-point try)'], ['7', 'Down 7 (touchdown and a 2-point try)']]);
-    // The player's saved plays are drawn for eleven players.
-    updPlaybookStatus = function () { $('pbStatus').textContent = '15 built-in 5v5 plays, chosen for the situation. Your saved plays are drawn for 11v11, so they are not used here.'; };
+    updPlaybookStatus = function () { var n = flag.myKeys().length; $('pbStatus').textContent = flag.mineActive() ? 'Your saved 5v5 plays (' + n + ')' : '15 built-in 5v5 plays, chosen for the situation' + (n ? '. Turn on My plays on the Playbook page to run your own' : ''); };
     updPlaybookStatus();
   }
   // Called by the drill's Start button once it has set up a drive: the 5v5 spot, downs, timeouts and score.

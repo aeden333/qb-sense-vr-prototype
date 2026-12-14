@@ -211,7 +211,19 @@ var CONCEPTS=[
 {name:'Post-Wheel',wr3:[{n:'Post',p:[[0,-170],[-110,-250]],c:'D'},{n:'Wheel',p:[[0,-20],[60,-60],[80,-250]],c:'D'},{n:'Shallow',p:[[0,-55],[-100,-55]],c:'Q'}],wr4:[{n:'Post',p:[[0,-170],[-110,-250]],c:'D'},{n:'Wheel',p:[[0,-20],[60,-60],[80,-250]],c:'D'},{n:'Dig',p:[[0,-120],[-110,-120]],c:'M'},{n:'Drag',p:[[0,-10],[-150,-10]],c:'Q'}],rb:[{n:'Checkdown',p:[[0,-25]],c:'Q'},{n:'Swing',p:[[0,-10],[80,-50]],c:'Q'},{n:'Pass Pro',p:[[0,0]],c:'BLOCK'}]},
 {name:'Post-Dig',wr3:[{n:'Post',p:[[0,-170],[-110,-250]],c:'D'},{n:'Dig',p:[[0,-120],[-110,-120]],c:'M'},{n:'Drag',p:[[0,-10],[-150,-10]],c:'Q'}],wr4:[{n:'Post',p:[[0,-170],[-110,-250]],c:'D'},{n:'Dig',p:[[0,-120],[-110,-120]],c:'M'},{n:'Curl',p:[[0,-60],[0,-50]],c:'M'},{n:'Drag',p:[[0,-10],[-150,-10]],c:'Q'}],rb:[{n:'Checkdown',p:[[0,-25]],c:'Q'},{n:'Swing',p:[[0,-10],[80,-50]],c:'Q'},{n:'Pass Pro',p:[[0,0]],c:'BLOCK'}]}
 ];
+// With My plays turned on (Playbook page), every snap is one of the user's own plays, in 2D and 3D.
+var lastOwn=-1;
+function ownPlay(){
+var team=isTeamPlaybookActive()?getTeamPlaybook():null;if(!team)return null;
+var list=team.plays.map(function(p,i){return {i:i,r:(Array.isArray(p.r)?p.r:[]).filter(function(x){return Array.isArray(x.p)&&x.p.length&&x.assignment!=='block'})}}).filter(function(p){return p.r.length});
+if(list.length>1)list=list.filter(function(p){return p.i!==lastOwn});
+if(!list.length)return null;
+var own=list[Math.floor(Math.random()*list.length)];lastOwn=own.i;
+own.r.forEach(function(x){if(!/^[QMD]$/.test(x.c))x.c='Q'});
+return Object.assign({},team.plays[own.i],{r:own.r,own:true});
+}
 function pickPlay(){
+var own=ownPlay();if(own)return own;
 var want=st&&st.call&&st.call.concept,concept=CONCEPTS.filter(function(c){return c.name===want})[0]||CONCEPTS[Math.floor(Math.random()*CONCEPTS.length)];
 // Routes by where the receivers line up, in the concept's read order (route-layout.js).
 return buildPlay(concept,formationFor(concept.name));
@@ -569,10 +581,9 @@ function focus3d(){if(threeD&&frame3d){frame3d.focus();try{frame3d.contentWindow
 var spot3d=0;
 function setup3d(fresh){if(fresh)spot3d=0;
 var call=st.call||QBCalls.pick({ball:G.ball,down:G.down,toGo:G.toGo,clock:G.clock,deficit:-G.deficit});
-// With the team playbook turned on, each 3D snap is a random play from it (the user's own plays).
-var team=getTeamPlaybook(),custom=team&&isTeamPlaybookActive()&&team.plays.length?JSON.parse(JSON.stringify(team.plays[Math.floor(Math.random()*team.plays.length)])):null;
-// Otherwise the 3D view runs the same play the 2D diagram shows.
-if(!custom&&st.play&&Array.isArray(st.play.r)&&st.play.r.length)custom=JSON.parse(JSON.stringify(st.play));
+// The 3D view runs the same play the 2D diagram shows: a built-in one, or the user's own.
+var custom=null;
+if(st.play&&Array.isArray(st.play.r)&&st.play.r.length)custom=JSON.parse(JSON.stringify(st.play));
 to3d({type:'setup',fresh:fresh,front:st.front||'four',concept:call.concept,coverage:call.coverage,customPlay:custom,ball:G.ball,toGo:G.toGo,x:spot3d,sackBonus:(10-G.level)*0.15});
 }
 function result3d(m){

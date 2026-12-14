@@ -130,7 +130,7 @@ if(!st.redPre)return;
 e.preventDefault();e.stopImmediatePropagation();
 st.redPre=false;st.t0=performance.now();st.fz=0;st.on=true;st.done=false;
 $('ta').disabled=false;$('sc').disabled=false;$('go').disabled=true;
-$('msg').textContent=flag?cfg.name+'. Read 1 → 2 → 3 → 4. First open receiver, or throw it away if nobody is open.':cfg.name+'. Read 1 → 2 → 3. First open receiver, or scramble or throw away if nobody is open.';
+$('msg').textContent=flag?cfg.name+'. Read 1 → 2 → 3 → 4. First open receiver, or throw it away if nobody is open.':cfg.name+'. Read '+cfg.sx.map(function(_,i){return i+1}).join(' → ')+'. First open receiver, or scramble or throw away if nobody is open.';
 },true);
 draw=function(){
 originalDraw();

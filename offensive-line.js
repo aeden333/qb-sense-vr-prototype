@@ -128,7 +128,8 @@ if(r.length>5)r=r.slice(0,5);
 // drawn matches the play call. Only when the concept has none does he run a short checkdown.
 var called=typeof CONCEPTS!=='undefined'&&Array.isArray(CONCEPTS)?CONCEPTS.filter(function(c){return String(st.play.name||'').indexOf(c.name+' — ')===0})[0]:null;
 var spare=called&&called.wr4&&called.wr4[3]&&typeof orient==='function'?called.wr4[3]:null;
-while(r.length<5){
+// The user's own play keeps the receivers he drew: nobody is added.
+while(!st.play.own&&r.length<5){
 var x=90;
 if(r.some(function(q){return Math.abs(q.x-90)<60})){x=550;if(r.some(function(q){return Math.abs(q.x-550)<60}))x=300}
 if(spare){r.push({n:spare.n,x:x,y:0,p:orient(spare,x),c:spare.c,oob:spare.oob});spare=null}

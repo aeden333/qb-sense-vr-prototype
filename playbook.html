@@ -46,7 +46,7 @@ label:has(input[type=checkbox]){display:inline-flex;align-items:center;gap:6px;f
 .btn.danger:hover{background:#FEF2F2}
 .btn.big{width:100%;justify-content:center;padding:15px;font-size:15px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-#status,#convertStatus,#aiStatus{font-weight:700;min-height:22px;margin:10px 0;line-height:1.45}
+#status,#convertStatus,#aiStatus,#flagStatus{font-weight:700;min-height:22px;margin:10px 0;line-height:1.45}
 .hidden{display:none}
 .pdf-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:#fff}
 select,input{padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;width:100%;background:#fff;color:var(--ink);font-family:inherit}
@@ -80,6 +80,22 @@ details.more h3:first-child{display:none}
 #pbTools>section>p:first-of-type{font-size:13px;color:var(--muted);line-height:1.5}
 #pbTools .btn{padding:9px 12px;font-size:13px}
 #pbTools input,#pbTools select{padding:8px 10px}
+/* 5v5 builder */
+.pb-style{margin-top:16px;background:rgba(255,255,255,.12)}
+.pb-style .btn{color:#fff;padding:10px 20px}
+.pb-style .btn:hover{background:rgba(255,255,255,.16)}
+.pb-style .btn.on{background:var(--cyan);color:var(--navy)}
+#flagField{width:100%;height:auto;border-radius:10px;display:block;touch-action:none;cursor:crosshair}
+.flag-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 8px}
+.flag-tools .btn{padding:9px 12px;font-size:13px}
+#flagTip{margin:0;font-size:13px}
+#flagRows{display:grid;gap:8px}
+.flag-row{grid-template-columns:44px 1fr 1fr 1fr}
+.flag-row.on{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy)}
+.flag-row b{cursor:pointer}
+.flag-row .btn{padding:8px;font-size:12.5px;justify-content:center}
+.flag-row input{padding:8px 10px}
+.pb-build.hidden{display:none}
 /* My plays */
 .plays-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .seg{display:inline-flex;background:#EEF2F7;border-radius:999px;padding:4px;gap:4px}
@@ -127,6 +143,8 @@ details.more h3:first-child{display:none}
  .two{grid-template-columns:1fr}
  .route-row{grid-template-columns:52px 1fr;}
  .route-row b{grid-row:span 2;height:100%}
+ .flag-row{grid-template-columns:44px 1fr 1fr}
+ .flag-row .btn,.flag-row input{grid-column:2/4}
  .ai-row{grid-template-columns:1fr}
 }
 </style>
@@ -142,7 +160,8 @@ details.more h3:first-child{display:none}
 <main>
 <section class="pb-hero">
 <h2>Your playbook</h2>
-<p>Build your own plays, or turn the plays in your PDF playbook into drill reps. Saved plays run in the 2D and 3D drills, against every defense.</p>
+<p>Build your own plays, or turn the plays in your PDF playbook into drill reps. Saved plays run in Read &amp; Throw, Game Situations, the Two-Minute Drill and Red-Zone Decisions, against every defense.</p>
+<div class="seg pb-style" role="group" aria-label="Style"><button type="button" class="btn on" data-pbstyle="11v11">11v11</button><button type="button" class="btn" data-pbstyle="5v5">5v5 flag</button></div>
 <div class="pb-steps">
 <button type="button" class="pb-step" data-go="pdf"><b>1</b><span>Upload your PDF<small>Optional: for AI convert</small></span></button>
 <button type="button" class="pb-step" data-go="build"><b>2</b><span>Build a play<small>Draw it, or let AI read a page</small></span></button>
@@ -157,7 +176,7 @@ details.more h3:first-child{display:none}
 </nav>
 
 <section class="pb-panel" id="panel-build" role="tabpanel" aria-labelledby="tab-build">
-<div class="pb-build">
+<div class="pb-build" data-for="11v11">
 <div class="pb-field">
 <div class="card">
 <canvas id="playPreview" width="640" height="360"></canvas>
@@ -195,10 +214,48 @@ details.more h3:first-child{display:none}
 </div>
 </div>
 </div>
+<!-- The 5v5 builder (flag-playbook.js): three receivers and the center on the 25-yard-wide field. -->
+<div class="pb-build hidden" id="flagBuild" data-for="5v5">
+<div class="pb-field">
+<div class="card">
+<canvas id="flagField" width="640" height="630"></canvas>
+<div class="flag-tools"><div class="seg"><button type="button" class="btn on" id="flagMove">Move players</button><button type="button" class="btn" id="flagDraw">Draw route</button></div><button type="button" class="btn ghost" id="flagUndo">Undo point</button><button type="button" class="btn ghost" id="flagClear">Clear route</button></div>
+<p class="hint" id="flagTip" role="status"></p>
+</div>
+</div>
+<div class="pb-controls">
+<div class="card c-name">
+<h2>1 · Name the play</h2>
+<label for="flagName" style="margin-top:0">Play name</label><input id="flagName" maxlength="40" placeholder="Example: Trips Center Post">
+<label for="flagStart">Start from</label><select id="flagStart"></select>
+</div>
+<div class="card c-lineup">
+<h2>2 · Line them up</h2>
+<label for="flagFormation" style="margin-top:0">Formation</label><select id="flagFormation"></select>
+<h3>Route and read for each player</h3>
+<div id="flagRows"></div>
+<p class="hint" style="margin:12px 0 0">The center snaps the ball, then runs a route too. Nobody may block.</p>
+</div>
+<div class="card c-save">
+<h2>3 · Save it</h2>
+<p class="hint">Saved plays go to My plays and run in the four drills that have a 5v5 style.</p>
+<div id="flagStatus" role="status"></div>
+<button type="button" class="btn big" id="flagSave">Save 5v5 play</button>
+<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="flagNew">Start a new play</button></div>
+</div>
+</div>
+</div>
 </section>
 
 <section class="pb-panel" id="panel-plays" role="tabpanel" aria-labelledby="tab-plays" hidden>
-<div class="card">
+<div class="card hidden" data-for="5v5">
+<div class="plays-head">
+<div><h2>My 5v5 plays</h2><p class="hint" style="margin:0">5v5 drills start with: <b id="flagUsing">Built-in plays</b></p></div>
+<div class="seg" role="group" aria-label="Which 5v5 plays the drills use"><button type="button" class="btn ghost" id="flagUse">My plays</button><button type="button" class="btn ghost" id="flagDefault">Built-in plays</button></div>
+</div>
+<div id="flagGrid" class="play-grid"></div>
+</div>
+<div class="card" data-for="11v11">
 <div class="plays-head">
 <div><h2>My plays</h2><p class="hint" style="margin:0">Drills are using: <b id="teamStatus">Default plays</b></p></div>
 <div class="seg" role="group" aria-label="Which plays the drills use"><button class="btn ghost" id="useTeam">My plays</button><button class="btn ghost" id="useDefault">Default plays</button></div>
@@ -222,7 +279,7 @@ details.more h3:first-child{display:none}
 </div>
 <div class="card">
 <h2>AI convert a page</h2>
-<p>Enter the page with the play on it. AI suggests the name, concept and routes, and opens them in Build a play so you can check them before saving.</p>
+<p>Enter the page with the play on it. This works for 11v11 plays; draw 5v5 plays by hand. AI suggests the name, concept and routes, and opens them in Build a play so you can check them before saving.</p>
 <div class="ai-row">
 <div><label for="aiPage">PDF page number</label><input id="aiPage" type="number" min="1" value="1"></div>
 <button class="btn" id="aiConvert">✨ AI convert this page</button>
@@ -480,7 +537,15 @@ preview.addEventListener('mouseleave',endDrag);
 preview.addEventListener('touchstart',startDrag,{passive:false});
 preview.addEventListener('touchmove',moveDrag,{passive:false});
 preview.addEventListener('touchend',endDrag);
-$('receiverCount').addEventListener('change',buildRows);
+// Changing the number of players keeps the spots and routes of those already there. (It used to put everybody
+// back on the same spot.) A new player gets the next open spot of the Spread formation.
+$('receiverCount').addEventListener('change',function(){
+ var kept=[];for(var i=0;$('side'+i);i++)kept.push([$('side'+i).value,$('route'+i).value]);
+ window.buildRows();
+ var open=['left','right','left-hash','right-hash','behind-qb'].filter(function(side){return !kept.some(function(k){return k[0]===side})});
+ for(i=0;$('side'+i);i++){$('side'+i).value=i<kept.length?kept[i][0]:open.shift()||'middle';if(i<kept.length)$('route'+i).value=kept[i][1]}
+ drawPreview();
+});
 $('formation').addEventListener('change',applyFormation);
 $('routeRows').addEventListener('change',drawPreview);
 $('savePlay').addEventListener('click',function(){
@@ -492,7 +557,7 @@ $('savePlay').addEventListener('click',function(){
  team.plays.push({name:name,concept:concept,r:routes});
  saveTeamPlaybook(team);
  setTeamPlaybookActive(true);
- setConvert('Saved '+name+'. It is now available in the Two-Minute Drill.',true);
+ setConvert('Saved '+name+'. It is now in My plays.',true);
  update();
 });
 $('useTeam').addEventListener('click',function(){setTeamPlaybookActive(true);setStatus('Team plays active.',true);update()});
@@ -671,6 +736,8 @@ $('aiConvert').addEventListener('click',async function(){
  }
 });
 buildRows();
+// A new page starts in Spread, not with every receiver on the same spot.
+$('formation').value='spread';['left','right','left-hash','right-hash'].forEach(function(side,i){$('side'+i).value=side});
 getRecord().then(function(record){
  if(record&&record.data){
   record.file=new File([record.data],record.name||'team-playbook.pdf',{type:'application/pdf'});
@@ -705,6 +772,8 @@ document.addEventListener('DOMContentLoaded',function(){
  showTab(location.hash.slice(1));
 });
 </script>
+<script src="flag-football.js"></script>
+<script src="flag-playbook.js"></script>
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>

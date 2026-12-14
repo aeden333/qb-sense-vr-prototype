@@ -266,20 +266,91 @@
   // the goal line: near it, routes stop inside the end zone and the defense plays tighter).
   var EDGE = RULES.width / 2 - 1.1;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // ---------------------------------------------------------------- The user's own 5v5 plays
+  // Drawn on the Playbook page and kept in this browser, apart from the 11v11 ones (qbsense_team_playbook).
+  // A play is { name, players: [{ center, x, d, route, label, flip, path: [[x, d], ...] }] } in read order, in
+  // yards as drawn: x right of the ball, d past the line. The drills know it by its key, "Name (my play)".
+  var MINE = 'qbsense_flag_playbook', MINE_ON = 'qbsense_flag_playbook_active', EDGE_OF_FIELD = RULES.width / 2 - 1.1;
+  function clean(text, max) { return String(text === undefined || text === null ? '' : text).replace(/[<>&"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); }
+  function point(p) { return Array.isArray(p) && p.length > 1 && isFinite(p[0]) && isFinite(p[1]) ? [clamp(Number(p[0]), -EDGE_OF_FIELD, EDGE_OF_FIELD), clamp(Number(p[1]), -8, 40)] : null; }
+  // A usable play has the center and three receivers, each with a route. Anything else is left out.
+  function tidy(play) {
+    var list = play && Array.isArray(play.players) ? play.players : [];
+    var players = list.map(function (p) {
+      var center = Boolean(p && p.center);
+      return { center: center, x: center ? 0 : clamp(Number(p && p.x) || 0, -EDGE_OF_FIELD, EDGE_OF_FIELD), d: center ? -0.3 : clamp(Number(p && p.d) || -0.5, -7, -0.3),
+        route: clean(p && p.route, 20), label: clean(p && p.label, 20), flip: Boolean(p && p.flip), path: (p && Array.isArray(p.path) ? p.path : []).map(point).filter(Boolean) };
+    });
+    if (players.length !== 4 || players.filter(function (p) { return p.center; }).length !== 1 || players.some(function (p) { return !p.path.length; })) return null;
+    return { name: clean(play.name, 40) || 'My play', players: players };
+  }
+  function myPlays() {
+    try { var data = JSON.parse(localStorage.getItem(MINE) || 'null'); return data && Array.isArray(data.plays) ? data.plays.map(tidy).filter(Boolean) : []; } catch (e) { return []; }
+  }
+  function saveMyPlays(plays) {
+    if (plays.length) localStorage.setItem(MINE, JSON.stringify({ plays: plays.map(tidy).filter(Boolean) })); else localStorage.removeItem(MINE);
+  }
+  function mineActive() { try { return localStorage.getItem(MINE_ON) === 'true' && myPlays().length > 0; } catch (e) { return false; } }
+  function setMineActive(yes) { localStorage.setItem(MINE_ON, yes ? 'true' : 'false'); }
+  function myTable() {
+    var table = {};
+    myPlays().forEach(function (p) { var key = p.name + ' (my play)', n = 2; while (table[key]) key = p.name + ' (my play ' + n++ + ')'; table[key] = p; });
+    return table;
+  }
+  function myKeys() { return Object.keys(myTable()); }
+  function isMine(key) { return Object.prototype.hasOwnProperty.call(myTable(), key); }
+  // One of the user's plays at random, not the same one twice in a row. Null if there are none.
+  function randomMine(last) {
+    var keys = myKeys(), other = keys.filter(function (k) { return k !== last; });
+    keys = other.length ? other : keys;
+    return keys.length ? keys[Math.floor(Math.random() * keys.length)] : null;
+  }
+  // The path of a named route from a spot, in yards as drawn. "flip" turns it the other way.
+  function preset(name, spot, center, flip) {
+    var x0 = spot[0], inward = x0 < 0 ? 1 : -1, way = flip ? -1 : 1;
+    if (center) return (CENTER[name] || CENTER.sit).map(function (p) { return [p[0] * way, p[1]]; });
+    if (spot[1] <= -3 && BACK[name]) return BACK[name].map(function (p) { return [x0 - inward * way * p[0], p[1]]; });
+    return (SHAPES[name] || SHAPES.slant).map(function (p) { return [x0 + inward * way * p[0], p[1]]; });
+  }
+  // A drawn play in the form of CONCEPTS: X, Y, Z and C, with the side that has more receivers on the left.
+  // It is turned back when it is built, so the drills show it exactly as drawn.
+  function fromDrawing(play) {
+    var recv = play.players.filter(function (p) { return !p.center; }), count = function (way) { return recv.filter(function (p) { return p.x * way > 0.2; }).length; };
+    var s = count(1) > count(-1) ? -1 : 1, ids = new Map(), align = {}, paths = {}, names = {}, kinds = {};
+    recv.slice().sort(function (a, b) { return Math.abs(a.x - b.x) < 0.05 ? b.d - a.d : (a.x - b.x) * s; }).forEach(function (p, i) { ids.set(p, 'XYZ'[i]); });
+    play.players.forEach(function (p) {
+      var id = p.center ? 'C' : ids.get(p), from = [p.x, p.center ? -0.3 : p.d], path = p.path, name = (p.route === 'drawn' ? p.label || 'route' : p.route || 'route').toLowerCase();
+      // A straight line drawn with one tap still has a direction to keep running in.
+      if (path.length === 1) path = [[(from[0] + path[0][0]) / 2, (from[1] + path[0][1]) / 2], path[0]];
+      var deepest = Math.max.apply(null, path.map(function (q) { return q[1]; }));
+      align[id] = [from[0] * s, from[1]]; paths[id] = path.map(function (q) { return [q[0] * s, q[1]]; });
+      names[id] = name; kinds[id] = KIND[name] || (deepest > 12 ? 'D' : deepest > 7 ? 'M' : 'Q');
+    });
+    var x = ['X', 'Y', 'Z'].map(function (id) { return align[id][0]; }), look = 'spread';
+    if (['X', 'Y', 'Z'].some(function (id) { return align[id][1] <= -3; })) look = 'back';
+    else if (x[2] < -0.2) look = x[2] - x[0] <= 4.5 ? 'bunch' : 'trips';
+    else if (x[1] - x[0] < 1.2) look = 'stack';
+    var order = play.players.map(function (p) { return p.center ? 'C' : ids.get(p); });
+    return { look: look, align: align, paths: paths, routes: names, kinds: kinds, order: order, side: s === -1 ? 'right' : 'left',
+      note: 'Your own play. Read it in your order: ' + order.map(function (id) { return names[id]; }).join(', then ') + '.' };
+  }
   function build(conceptName, coverageName, options) {
     options = options || {};
-    var concept = CONCEPTS[conceptName] || CONCEPTS[conceptName = 'Slants'];
+    var own = CONCEPTS[conceptName] ? null : myTable()[conceptName];
+    var concept = own ? fromDrawing(own) : CONCEPTS[conceptName] || CONCEPTS[conceptName = 'Slants'];
     var cover = COVERAGES[coverageName] || COVERAGES[coverageName = 'Cover 2'];
-    var side = options.side === 'left' || options.side === 'right' ? options.side : Math.random() < 0.5 ? 'left' : 'right';
+    // The user's own play keeps the side it was drawn on.
+    var side = concept.side || (options.side === 'left' || options.side === 'right' ? options.side : Math.random() < 0.5 ? 'left' : 'right');
     var s = side === 'right' ? -1 : 1, ball = Number(options.ball) || RULES.start, deepest = ball + 8.5;
-    var align = {}, routes = {}, base = FORMATIONS[concept.look].align;
+    var align = {}, routes = {}, base = concept.align || FORMATIONS[concept.look].align;
     Object.keys(base).forEach(function (id) { align[id] = base[id].slice(); });
     align.C = [0, -0.3];
     // Near the goal line there is less grass, so the deep break of a route comes earlier.
     var squeeze = function (d) { return d <= 5 ? d : Math.min(d, Math.max(5, deepest)); };
     Object.keys(concept.routes).forEach(function (id) {
       var name = concept.routes[id], x0 = align[id][0], inward = x0 < 0 ? 1 : -1;
-      var shape = id === 'C' ? CENTER[name].map(function (p) { return [p[0], p[1]]; })
+      var shape = concept.paths ? concept.paths[id] : id === 'C' ? CENTER[name].map(function (p) { return [p[0], p[1]]; })
         : align[id][1] <= -3 ? BACK[name].map(function (p) { return [x0 - inward * p[0], p[1]]; })
           : SHAPES[name].map(function (p) { return [x0 + inward * p[0], p[1]]; });
       routes[id] = shape.map(function (p) { return [clamp(p[0], -EDGE, EDGE) * s, squeeze(p[1])]; });
@@ -309,7 +380,7 @@
     });
     Object.keys(align).forEach(function (id) { align[id] = [align[id][0] * s, align[id][1]]; });
     return { concept: conceptName, coverage: coverageName, formation: concept.look, formationName: FORMATIONS[concept.look].name, side: side, align: align, routes: routes,
-      routeNames: Object.assign({}, concept.routes), order: concept.order.slice(), back: back, jobs: jobs, rushers: cover.rushers,
+      routeNames: Object.assign({}, concept.routes), order: concept.order.slice(), kinds: concept.kinds || null, back: back, jobs: jobs, rushers: cover.rushers,
       note: cover.note, read: concept.note, ball: ball };
   }
 
@@ -355,7 +426,7 @@
   function play2d(built, view) {
     return { name: built.concept + ' — ' + built.formationName, flag: built, r: built.order.map(function (id) {
       var a = built.align[id], x = view.x0 + a[0] * view.sx, y = -a[1] * view.py, route = built.routeNames[id];
-      return { id: id, n: route.charAt(0).toUpperCase() + route.slice(1), x: x, y: y, c: KIND[route] || 'Q', oob: route === 'out' || route === 'comeback',
+      return { id: id, n: route.charAt(0).toUpperCase() + route.slice(1), x: x, y: y, c: built.kinds ? built.kinds[id] : KIND[route] || 'Q', oob: route === 'out' || route === 'comeback',
         p: built.routes[id].map(function (p) { return [view.x0 + p[0] * view.sx - x, -p[1] * view.py - y]; }) };
     }) };
   }
@@ -491,6 +562,7 @@
   function drawDefense2d(g, state) { state.shown.forEach(function (d) { dot(g, d.x, d.y, d.rush ? '#7F1D1D' : '#DC2626', d.rush ? 'R' : position(d.id), d.rush ? 12 : 11); }); }
 
   window.QBFlag = { style: style, on: on, setStyle: setStyle, bindSelect: bindSelect, RULES: RULES, spot: spot, toGo: toGo, toGoText: toGoText,
-    CONCEPTS: CONCEPTS, COVERAGES: COVERAGES, FORMATIONS: FORMATIONS, build: build, pick: pick, zoneAim: zoneAim, owns: owns, inZone: inZone, rep2d: rep2d,
+    CONCEPTS: CONCEPTS, COVERAGES: COVERAGES, FORMATIONS: FORMATIONS, SHAPES: SHAPES, CENTER: CENTER, BACK: BACK, build: build, preset: preset,
+    myPlays: myPlays, saveMyPlays: saveMyPlays, myKeys: myKeys, isMine: isMine, randomMine: randomMine, mineActive: mineActive, setMineActive: setMineActive, pick: pick, zoneAim: zoneAim, owns: owns, inZone: inZone, rep2d: rep2d,
     play2d: play2d, field2d: field2d, lineup2d: lineup2d, defense2d: defense2d, drawDefense2d: drawDefense2d, position: position, dot: dot };
 })();

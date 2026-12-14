@@ -864,7 +864,11 @@ function pickPlay() {
   hideNumber = v === 'random';
   yaw = 0;
   pitch = -0.08;
-  if (FLAG) { setPlay(makePlay(c === 'random' ? randomOf(Object.keys(CONCEPTS)) : c, coverage)); return; }
+  if (FLAG) {
+    const own = c === 'mine' ? window.QBFlag.randomMine(sit && sit.concept) : c;
+    setPlay(makePlay(c === 'random' || !own ? randomOf(Object.keys(CONCEPTS)) : own, coverage));
+    return;
+  }
   // "My playbook": one saved play ("mine:3") or a random one ("mine").
   if (c.startsWith('mine')) {
     const mine = myPlaybook(), index = c === 'mine' ? Math.floor(Math.random() * mine.length) : Number(c.slice(5));
@@ -914,12 +918,12 @@ function fillMenus() {
   for (const [id, names] of [['conceptPick', Object.keys(CONCEPTS)], ['coveragePick', Object.keys(COVERAGES)]]) {
     $(id).append(new Option('Random', 'random'), ...names.map((n) => new Option(n, n)));
     // The user's own plays from the Playbook page, built or uploaded.
-    // (Those are drawn for eleven players, so they are not offered in 5v5.)
-    const mine = id === 'conceptPick' && !FLAG ? myPlaybook() : [];
+    // Each style has its own: the 5v5 ones are kept by flag-football.js, under their own names.
+    const mine = id !== 'conceptPick' ? [] : FLAG ? window.QBFlag.myKeys() : myPlaybook();
     if (mine.length) {
       const group = document.createElement('optgroup');
       group.label = 'My playbook';
-      group.append(new Option('Random play from my playbook', 'mine'), ...mine.map((p, k) => new Option(String(p.name || `Play ${k + 1}`), `mine:${k}`)));
+      group.append(new Option('Random play from my playbook', 'mine'), ...mine.map((p, k) => (FLAG ? new Option(p.replace(/ \(my play( \d+)?\)$/, '$1'), p) : new Option(String(p.name || `Play ${k + 1}`), `mine:${k}`))));
       $(id).append(group);
     }
     // Choosing from a menu leaves the series and sets up that play straight away.
@@ -3968,7 +3972,7 @@ function applySetup(s) {
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
   const custom = s.customPlay && !FLAG ? customPlay(s.customPlay, coverage, options) : null;
   const scissors = /^Scissors\b/.test(concept);
-  setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
+  setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] || (FLAG && window.QBFlag.isMine(concept)) ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
 }
 function driveNextLabel() { return hint(driveOver ? 'See results (Enter)' : 'Next play (Enter)'); }
 function reportToDrive(thrown, grade) {
@@ -4048,7 +4052,7 @@ function matchName(text, names, words) {
   return [...names].sort((a, b) => b.length - a.length).find((n) => s.includes(squash(n))) || null;
 }
 const ASKED = new URLSearchParams(location.search);
-const askedConcept = !DRIVE && !REPLAY_ID ? matchName(ASKED.get('concept'), Object.keys(CONCEPTS), CONCEPT_WORDS) : null;
+const askedConcept = !DRIVE && !REPLAY_ID ? matchName(ASKED.get('concept'), [...Object.keys(CONCEPTS), ...(FLAG ? window.QBFlag.myKeys() : [])], CONCEPT_WORDS) : null;
 const askedCoverage = !DRIVE && !REPLAY_ID ? matchName(ASKED.get('coverage'), Object.keys(COVERAGES), COVERAGE_WORDS) : null;
 if (askedConcept) $('conceptPick').value = askedConcept;
 if (askedCoverage) $('coveragePick').value = askedCoverage;
