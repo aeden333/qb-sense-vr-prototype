@@ -37,7 +37,10 @@
   function setStyle(next) {
     if (next !== '5v5' && next !== '11v11') return;
     try { localStorage.setItem(KEY, next); } catch (e) { /* private window: the address still carries it */ }
-    if (next !== style) location.replace(urlFor(next));
+    if (next === style) return;
+    // The free-session counter (plan-gate.js) sees this as the same visit.
+    try { sessionStorage.setItem('qbsense_style_switch', location.pathname); } catch (e) { /* counts as a new visit */ }
+    location.replace(urlFor(next));
   }
   function bindSelect(select) {
     if (!select) return;
@@ -295,6 +298,9 @@
     band(goal - RULES.endZone * o.py, goal, '#14432a', 'END ZONE');
     band(goal + 50 * o.py, goal + 60 * o.py, '#14432a', 'YOUR END ZONE');
     band(goal, goal + RULES.noRun * o.py, 'rgba(250,204,21,.16)');
+    // Behind the end zones there is no field.
+    band(-1, goal - RULES.endZone * o.py, '#12351f');
+    band(goal + 60 * o.py, o.H + 1, '#12351f');
     for (var n = 0; n <= 50; n += 5) {
       var y = goal + n * o.py;
       if (y < 0 || y > o.H) continue;

@@ -28,6 +28,8 @@ document.body.insertBefore(bar,document.body.firstChild);
 // Do not reinstall the obsolete align() override or a competing selector here.
 (function(){
 if(!/redzone-sim\.html$/.test(location.pathname)||typeof startRep!=='function'||typeof cfg==='undefined')return;
+// 5v5 flag football has its own defenses (flag-football.js); only the pre-snap look and the Snap button are shared.
+var flag=!!(window.QBFlag&&QBFlag.on);
 var looks={
 'Man':{cb:1,s:2,man:true},'Cover 0':{cb:1,s:0,man:true},'Cover 1':{cb:2,s:1,man:true},
 'Cover 2':{cb:2,s:2},'Tampa 2':{cb:2,s:2,tampa:true},'Cover 3':{cb:8,s:1},'Cover 3 Cloud':{cb:7,s:2,cloud:true},'Cover 4':{cb:7,s:2},
@@ -36,6 +38,7 @@ var looks={
 // Cover 1 Robber shows two deep before the snap (one rotates to the middle, the other robs the hole).
 'Cover 1 Robber':{cb:2,s:2,man:true}
 };
+if(!flag){
 ALLCOV=Object.keys(looks);
 var extraProbs={'Tampa 2':{Q:.5,X:.3,V:.3},'Cover 3 Cloud':{Q:.45,X:.4,V:.25},'Cover 2 Man':{Q:.35,X:.25,V:.3},'Cover 3 Match':{Q:.5,X:.3,V:.25},'Cover 6':{Q:.5,X:.3,V:.2},'Cover 4 Palms':{Q:.5,X:.3,V:.2},'Fire Zone':{Q:.4,X:.35,V:.3},'Simulated Blitz':{Q:.35,X:.3,V:.35}};
 Object.keys(extraProbs).forEach(function(c){if(!PROB[c])PROB[c]=extraProbs[c]});
@@ -56,6 +59,7 @@ if(!Array.from(coverageSelect.options).some(function(o){return o.value===name}))
 var option=document.createElement('option');option.value=name;option.textContent=name;coverageSelect.appendChild(option);
 }
 });
+}
 function redAlignment(){
 var look=looks[st.cvg]||looks['Cover 3'],out=[],L=st.los,c=st.cvg,cx=QB.x,sx=W/(160/3);
 var routes=cfg.sx.map(function(x,i){return{x:x,i:i,back:cfg.sy[i]>20}});
@@ -118,7 +122,7 @@ if(typeof threeD!=='undefined'&&threeD){st.redPre=false;return}
 st.on=false;st.done=false;st.fz=0;st.redPre=true;
 $('ta').disabled=true;$('sc').disabled=true;$('go').disabled=false;$('go').textContent='Snap';
 $('sit').textContent=$('sit').textContent.split(' | ')[0]+' | '+cfg.name+' | Read the defense.';
-$('msg').textContent='Pre-snap: read the safeties, leverage and pressure threats. Press Snap when ready.';
+$('msg').textContent=flag?'Pre-snap: count the rushers (7 yards off the line) and find the safeties. Press Snap when ready.':'Pre-snap: read the safeties, leverage and pressure threats. Press Snap when ready.';
 $('pressureTime').textContent=(st.press/1000).toFixed(1)+'s';$('clk').style.width='100%';
 };
 $('go').addEventListener('click',function(e){
@@ -126,7 +130,7 @@ if(!st.redPre)return;
 e.preventDefault();e.stopImmediatePropagation();
 st.redPre=false;st.t0=performance.now();st.fz=0;st.on=true;st.done=false;
 $('ta').disabled=false;$('sc').disabled=false;$('go').disabled=true;
-$('msg').textContent=cfg.name+'. Read 1 → 2 → 3. First open receiver, or scramble or throw away if nobody is open.';
+$('msg').textContent=flag?cfg.name+'. Read 1 → 2 → 3 → 4. First open receiver, or throw it away if nobody is open.':cfg.name+'. Read 1 → 2 → 3. First open receiver, or scramble or throw away if nobody is open.';
 },true);
 draw=function(){
 originalDraw();
@@ -134,11 +138,12 @@ if(!st.redPre||$('game').classList.contains('hidden'))return;
 g.save();g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=2;g.setLineDash([6,6]);
 for(var i=0;i<cfg.sx.length;i++){var path=pts(i);g.beginPath();g.moveTo(path[0][0],path[0][1]);for(var k=1;k<path.length;k++)g.lineTo(path[k][0],path[k][1]);g.stroke()}
 g.setLineDash([]);
-redAlignment().forEach(function(p){g.fillStyle=p.role==='DL'?'#7F1D1D':'#DC2626';g.beginPath();g.arc(p.x,p.y,11,0,Math.PI*2);g.fill()});
+if(flag)QBFlag.lineup2d(cfg.flag,VIEW,st.los).forEach(function(p){QBFlag.dot(g,p.x,p.y,'#DC2626','D')});
+else redAlignment().forEach(function(p){g.fillStyle=p.role==='DL'?'#7F1D1D':'#DC2626';g.beginPath();g.arc(p.x,p.y,11,0,Math.PI*2);g.fill()});
 g.restore();
 };
 var coach=document.querySelector('#setup .coach');
-if(coach){var note=document.createElement('small');note.textContent='Pre-snap alignments use the red-zone field scale, receiver strength, slot/back positioning and compressed safety depths. Press Snap to start the read timer. The three-receiver drill and post-snap probability, spy and single-rusher models remain simplified; full match rules and pressure exchanges are not simulated.';coach.parentNode.insertBefore(note,coach.nextSibling)}
+if(coach&&!flag){var note=document.createElement('small');note.textContent='Pre-snap alignments use the red-zone field scale, receiver strength, slot/back positioning and compressed safety depths. Press Snap to start the read timer. The three-receiver drill and post-snap probability, spy and single-rusher models remain simplified; full match rules and pressure exchanges are not simulated.';coach.parentNode.insertBefore(note,coach.nextSibling)}
 })();
 /* Match the dashboard tabs on the standalone Playbook page only. */
 (function(){

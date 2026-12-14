@@ -57,6 +57,15 @@ const SECTIONS = {
 const DRILL_NEEDS = { 'read-throw.html': 'pro', 'pocket-pressure-3d.html': 'pro', 'blitz-3d.html': 'pro' };
 
 const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+// Choosing 11v11 or 5v5 loads the same drill again (flag-football.js): that is still the same visit, so it uses
+// no other free session.
+const STYLE_SWITCH = (() => {
+  try {
+    const from = sessionStorage.getItem('qbsense_style_switch');
+    sessionStorage.removeItem('qbsense_style_switch');
+    return from === location.pathname;
+  } catch (error) { return false; }
+})();
 const isHome = page === 'index.html' || page === '';
 // The 3D view inside Red-Zone, Two-Minute and Game Situations is read-throw.html?drive=1 in a frame on the
 // drill's page. That page has already counted the free session, or shown the lock, for the whole drill.
@@ -448,6 +457,7 @@ function drillLock(plan, uid, need) {
         ['Play Read & Throw', 'read-throw.html'], ['Back to drills', 'index.html#drills']);
       return;
     }
+    if (STYLE_SWITCH && used > 0) return;
     if (used < FREE_SESSIONS) {
       localStorage.setItem(sampleKey(uid), String(used + 1));
       sampleBubble(`Free sample: ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS} sessions left. `);

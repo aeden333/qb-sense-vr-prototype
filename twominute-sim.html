@@ -135,10 +135,11 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </head>
 <body>
 <main>
-<div class="card"><h2>Two-Minute Drill</h2><p>You are down late. Read the defense, throw to the first open receiver, and score before time runs out.</p><details class="how"><summary>How it works</summary><p>Each drive starts with a random amount of time (anywhere from 0:10 to 2:00) and a random number of timeouts (1 to 3), with the ball at your own 25. Drive the field and score. Every snap has a random play call, a random coverage, a full four-man pass rush and a random blitz of 0 to 3 extra rushers. Before each snap you can see the play call, its routes and the defense lined up. The coverage is never labeled. Read the alignment yourself and find out what it was after the play. Throw to the first open receiver, or throw it away if nobody is open. After a catch the receiver runs until a defender touches him, and then he is down. Running out of bounds or an incomplete pass stops the clock. A catch in bounds does not, so use a timeout or spike to save time. Your passing stats from each drive (completions, attempts, yards, touchdowns and interceptions) give you an NFL passer rating.</p></details></div>
+<div class="card"><h2>Two-Minute Drill</h2><p>You are down late. Read the defense, throw to the first open receiver, and score before time runs out.</p><details class="how"><summary>How it works</summary><p data-flag-text="rules">Each drive starts with a random amount of time (anywhere from 0:10 to 2:00) and a random number of timeouts (1 to 3), with the ball at your own 25. Drive the field and score. Every snap has a random play call, a random coverage, a full four-man pass rush and a random blitz of 0 to 3 extra rushers. Before each snap you can see the play call, its routes and the defense lined up. The coverage is never labeled. Read the alignment yourself and find out what it was after the play. Throw to the first open receiver, or throw it away if nobody is open. After a catch the receiver runs until a defender touches him, and then he is down. Running out of bounds or an incomplete pass stops the clock. A catch in bounds does not, so use a timeout or spike to save time. Your passing stats from each drive (completions, attempts, yards, touchdowns and interceptions) give you an NFL passer rating.</p></details></div>
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
+<label>Style <select id="stylePick" title="11v11 football or 5v5 flag football"><option value="11v11">11v11</option><option value="5v5">5v5</option></select></label>
 <label>Score <select id="def"><option value="rand">Random</option><option value="2">Down 2 (field goal wins)</option><option value="3">Down 3 (field goal ties)</option><option value="6">Down 6 (need a touchdown)</option></select></label>
 <label>View <select id="view3d"><option value="3d">3D (quarterback's view)</option><option value="2d">2D diagram</option></select></label>
 <label id="playerWrap" class="hidden">Player <select id="player"><option value="">Results tab (just me)</option></select></label>
@@ -146,7 +147,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p><b>Level: <span id="lvlVal">1</span>/10</b><br><input type="range" id="lvl" min="1" max="10" value="1"></p>
 <p><b>Playbook:</b> <span id="pbStatus">Default plays</span></p>
 <p><button class="btn" id="start">Start drive</button></p>
-<details class="how"><summary>Rules and levels</summary><p>The starting clock (0:10 to 2:00) and the number of timeouts (1 to 3) are picked at random for every drive. Play calls and coverages are random every snap. The pass rush is always full and blitzes are random. Level 10 = real pass-rush timing. Levels 1-9 add training time. More blitzers shorten the pressure window. The game clock counts down in real time during plays and stays running between snaps after an in-bounds play. Use a timeout or spike to stop it. A timeout stops that clock for free. A spike costs 2 seconds and a down. The drive ends on a touchdown, a made or missed field goal, an interception, a turnover on downs or when time runs out. Your score is saved to the Progress tab. If players have been added to the Players tab, you can pick one to save to that player instead.</p></details>
+<details class="how"><summary>Rules and levels</summary><p data-flag-text="levels">The starting clock (0:10 to 2:00) and the number of timeouts (1 to 3) are picked at random for every drive. Play calls and coverages are random every snap. The pass rush is always full and blitzes are random. Level 10 = real pass-rush timing. Levels 1-9 add training time. More blitzers shorten the pressure window. The game clock counts down in real time during plays and stays running between snaps after an in-bounds play. Use a timeout or spike to stop it. A timeout stops that clock for free. A spike costs 2 seconds and a down. The drive ends on a touchdown, a made or missed field goal, an interception, a turnover on downs or when time runs out. Your score is saved to the Progress tab. If players have been added to the Players tab, you can pick one to save to that player instead.</p></details>
 </div>
 <div id="game" class="card hidden">
 <div class="fsbar" id="fsbar"><button class="btn ghost hidden" id="fsBack">&larr; Back to drill</button><button class="btn ghost hidden" id="fsEnter">Full screen</button></div>
@@ -179,12 +180,15 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p id="dSave" style="font-weight:800"></p>
 <button class="btn" id="again">Run another drive</button> <button class="btn ghost hidden" id="reel3d">Watch every play in 3D</button> <a class="btn ghost" id="dLink" href="index.html#progress">Open Progress tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
 </div>
-<div class="card"><b>Coaching cues</b><ul><li>Look at the safeties first. Two deep safeties often mean Cover 2 or man. One deep safety often means Cover 1 or Cover 3. No deep safety means Cover 0 and a blitz.</li><li>Defenders close to the line over your receivers usually mean man coverage.</li><li>Sidelines and incompletions stop the clock. Middle-of-the-field catches do not.</li><li>With the clock running and under about 30 seconds, call a timeout or spike before you snap.</li><li>Throwing it away is a good play. It stops the clock and keeps the drive alive.</li><li>Do not force it. An interception ends the drive.</li></ul></div>
+<div class="card"><b>Coaching cues</b><ul data-flag-text="cues"><li>Look at the safeties first. Two deep safeties often mean Cover 2 or man. One deep safety often means Cover 1 or Cover 3. No deep safety means Cover 0 and a blitz.</li><li>Defenders close to the line over your receivers usually mean man coverage.</li><li>Sidelines and incompletions stop the clock. Middle-of-the-field catches do not.</li><li>With the clock running and under about 30 seconds, call a timeout or spike before you snap.</li><li>Throwing it away is a good play. It stops the clock and keeps the drive alive.</li><li>Do not force it. An interception ends the drive.</li></ul></div>
 </main>
 <script src="playbook.js"></script>
 <script src="play-calls.js"></script>
 <script src="route-layout.js"></script>
+<!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
+<script src="flag-football.js"></script>
 <script>
+QBFlag.bindSelect(document.getElementById('stylePick'));
 var cv=document.getElementById('c'),g=cv.getContext('2d');
 var W=640,H=440,LOSY=250,PX=5,QBX=320,QBY=280,SL=6,SR=634;
 
@@ -376,7 +380,8 @@ var betweenPlays=phase==='pre'&&G.running;
 
 // The game clock pauses while a 3D replay of the last rep is playing, and on the 3D result card
 // until the player moves on to the next play.
-if((livePlay||betweenPlays)&&!replay3d&&!hold3d){
+// (A 5v5 try after a touchdown is untimed.)
+if((livePlay||betweenPlays)&&!replay3d&&!hold3d&&!G.tryPts){
 G.clock=Math.max(0,G.clock-dt);
 $('clkT').textContent=fmt(G.clock);
 
@@ -402,7 +407,7 @@ requestAnimationFrame(tick);
 function snap(){
 if(phase!=='pre')return;
 if(threeD){to3d({type:'snap'});focus3d();return}
-if(G.clock<=0){
+if(G.clock<=0&&!G.tryPts){
 G.clock=0;
 endDrive('Time expired before the snap.',false);
 return;
@@ -605,7 +610,7 @@ function showView(){
 threeD=$('view3d').value==='3d';
 $('c').classList.toggle('hidden',threeD);$('clockBar').classList.toggle('hidden',threeD);$('wrap3d').classList.toggle('hidden',!threeD);
 document.querySelector('main').style.maxWidth=threeD?'1100px':'';
-if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'}
+if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'+(QBFlag.on?'&style=5v5':'')}
 updPlaybookStatus();
 }
 $('view3d').addEventListener('change',showView);
@@ -775,13 +780,13 @@ if(!player){
 out.style.color='#14532D';
 try{
 var b=JSON.parse(localStorage.getItem('qbsense_twominute_results')||'[]');
-b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:G.level,accuracy:acc,correct:G.correct,total:n,avgTime:at,pressureResponse:pr,coverage:'Random',concept:threeD?'Random plays (3D)':'Random plays',result:G.result,timeoutsLeft:G.timeouts,clockLeft:Math.round(G.clock),startClock:G.startClock,startTimeouts:G.startTimeouts,passAtt:G.att,passComp:G.comp,passYds:G.yds,passTd:G.td,passInt:G.ints});
+b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:G.level,accuracy:acc,correct:G.correct,total:n,avgTime:at,pressureResponse:pr,coverage:'Random',concept:threeD?'Random plays (3D)':'Random plays',result:G.result,style:QBFlag.style,timeoutsLeft:G.timeouts,clockLeft:Math.round(G.clock),startClock:G.startClock,startTimeouts:G.startTimeouts,passAtt:G.att,passComp:G.comp,passYds:G.yds,passTd:G.td,passInt:G.ints});
 localStorage.setItem('qbsense_twominute_results',JSON.stringify(b.slice(-100)));
 out.textContent='Saved to your Progress history.';
 }catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}
 $('dLink').textContent='Open Progress tab';$('dLink').href='index.html#progress';
 return}
-var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:player.coachEmail,playerId:player.id,date:date,drill:'Two-Minute Drill',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Two-Minute Drill, level '+G.level+', down '+G.deficit+', started with '+fmt(G.startClock)+' and '+G.startTimeouts+' timeouts, result '+G.result+', '+n+' plays, passing '+G.comp+'/'+G.att+' for '+G.yds+' yards, '+G.td+' TD, '+G.ints+' INT, passer rating '+(rat===null?'n/a':rat.toFixed(1))+', timeouts left '+G.timeouts+', clock left '+fmt(G.clock)};
+var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:player.coachEmail,playerId:player.id,date:date,drill:'Two-Minute Drill',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Two-Minute Drill, '+(QBFlag.on?'5v5 flag football, ':'')+'level '+G.level+', down '+G.deficit+', started with '+fmt(G.startClock)+' and '+G.startTimeouts+' timeouts, result '+G.result+', '+n+' plays, passing '+G.comp+'/'+G.att+' for '+G.yds+' yards, '+G.td+' TD, '+G.ints+' INT, passer rating '+(rat===null?'n/a':rat.toFixed(1))+', timeouts left '+G.timeouts+', clock left '+fmt(G.clock)};
 $('dLink').textContent='Open Players tab';$('dLink').href='index.html#players';
 out.textContent='Saving...';out.style.color='#5B6B7C';
 saveSession(rec).then(function(){out.textContent='Saved to '+player.name+' on the Players tab.';out.style.color='#14532D'}).catch(function(){out.textContent='Could not save to the Players tab.';out.style.color='#DC2626'});
@@ -802,6 +807,7 @@ $('start').addEventListener('click',function(){
   G={ball:75,down:1,toGo:10,clock:tc,timeouts:tn,running:false,plays:0,correct:0,times:[],sacks:0,ints:0,result:'',level:Number($('lvl').value),deficit:Number(dv),used:0,win:false,startClock:tc,startTimeouts:tn,att:0,comp:0,yds:0,td:0,forced:0,pressureAtt:0,pressureComp:0,spikes:0};
   // A realistic fourth-quarter score: the opponent leads by the drive's deficit.
   G.them=[17,20,21,24,27,28,31][Math.floor(Math.random()*7)];G.us=G.them-G.deficit;
+  if(window.flagStart)flagStart();
   clearTimeout(flagTimer);$('sbFlag').className='sb-flag';
   st.y=null;
   $('setup').classList.add('hidden');
@@ -821,6 +827,7 @@ showView();
 loadPlayers();
 tick();
 </script>
+<script src="flag-drive.js"></script>
 <script src="offensive-line.js"></script>
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>

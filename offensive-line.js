@@ -1,4 +1,6 @@
 (function(){
+// 5v5 flag football has no line and its own defense (flag-football.js, flag-drive.js).
+if(window.QBFlag&&QBFlag.on)return;
 var canvas=document.getElementById('c');
 if(!canvas||typeof window.draw!=='function')return;
 var ctx=canvas.getContext('2d');
@@ -38,6 +40,7 @@ var originalDraw=window.draw;
 window.draw=function(){var result=originalDraw.apply(this,arguments);drawOL();return result};
 })();
 (function(){
+if(window.QBFlag&&QBFlag.on)return;
 if(!/(?:twominute-sim|game-scenarios)\.html$/.test(location.pathname)||typeof nextPlay!=='function')return;
 // Representative coaching defaults, not universal coverage tells.
 var looks={
@@ -279,6 +282,7 @@ if(r.n==='Wheel')r.p=[[0,-8],[70,-18],[55,-150]];
 // The drill's covered/open draw still decides each receiver's result: the nearest defender closes on a
 // covered receiver, and nobody stands on an open one, so what you see matches the result.
 (function(){
+if(window.QBFlag&&QBFlag.on)return;
 if(!/(?:twominute-sim|game-scenarios)\.html$/.test(location.pathname)||typeof align!=='function'||typeof rpos!=='function')return;
 var SX=(SR-SL)/(160/3);
 function cl1(v){return v<0?0:v>1?1:v}
@@ -413,6 +417,7 @@ window.qbDefenseState=S;
 // nearest rusher. A blitzer nobody picks up is free (throw hot); if every blitzer is picked up the
 // quarterback gets about 0.4 s more.
 (function(){
+if(window.QBFlag&&QBFlag.on)return;
 if(!/(?:twominute-sim|game-scenarios)\.html$/.test(location.pathname)||typeof window.drawDefense!=='function')return;
 var SX=(SR-SL)/(160/3),ppf=(SR-SL)/160;
 var G=4*ppf,T=G+5*ppf,BASE=[-T,-G,0,G,T];
