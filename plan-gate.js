@@ -446,6 +446,7 @@ function firstTrial(uid) {
       left ? ['Pick your next drill', 'index.html#drills'] : ['See packages', 'index.html#pricing', 'packages_click_trial'],
       left ? null : ['Back to drills', 'index.html#drills']);
     if (left) cover.querySelector('.qb-lock-card').append(varsityTeaser('trial', uid));
+    else cover.querySelector('.qb-lock-card').append(...parentButton('trial_last'));
     // The cover stops play at once; the card shows a moment later, so the result can be seen.
     cover.style.opacity = '0';
     setTimeout(() => { cover.style.opacity = ''; }, 1500);
@@ -476,6 +477,44 @@ function firstTrial(uid) {
   window.addEventListener('qbseriesdone', end);
   const left = FREE_SESSIONS - sampleUsed(uid);
   sampleBubble(`First free drill: ${played} rep${played === 1 ? '' : 's'}. ${left} more drill${left === 1 ? '' : 's'} after this. `);
+}
+
+// End of a free drill: once a free player's result is saved (every drill saves it to localStorage under
+// qbsense_<drill>_results), a small card at the bottom with the Varsity price and "Show my parent". Once per
+// visit to the page; it can be closed. Not inside a drill's 3D frame (the drill's own page shows it).
+function endOfDrillCard(uid) {
+  if (EMBEDDED_3D || window.self !== window.top || !uid) return;
+  const setItem = Storage.prototype.setItem;
+  let shown = false;
+  Storage.prototype.setItem = function (key, value) {
+    setItem.call(this, key, value);
+    if (shown || this !== window.localStorage || !/^qbsense_[a-z0-9]+_results$/.test(key)) return;
+    if (performance.now() < 5000) return; // a fix-up of old results while the page loads is not the end of a drill
+    if (document.querySelector('.qb-lock')) return; // a card already covers the page (first free drill, lock)
+    shown = true;
+    setTimeout(() => showEndCard(uid), 1500);
+  };
+}
+function showEndCard(uid) {
+  if (document.querySelector('.qb-lock') || document.getElementById('qbEndCard')) return;
+  css();
+  const left = Math.max(0, FREE_SESSIONS - sampleUsed(uid));
+  const box = varsityTeaser('drill_end', uid);
+  box.id = 'qbEndCard';
+  box.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147482500;width:min(420px,calc(100vw - 24px));box-sizing:border-box;margin:0;box-shadow:0 12px 32px rgba(0,0,0,.45);font-family:system-ui,Arial,sans-serif';
+  const head = box.querySelector('.qb-teaser-head');
+  head.textContent = left ? `Nice work. ${left === 1 ? '1 free drill' : `${left} free drills`} left` : 'That was your last free drill';
+  const price = document.createElement('p');
+  price.textContent = 'Varsity is $30/month: every drill, 2D and 3D. Cancel anytime.';
+  box.querySelector('p').replaceWith(price);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'qb-teaser-close';
+  close.setAttribute('aria-label', 'Close');
+  close.textContent = '×';
+  close.addEventListener('click', () => { track('teaser_close', { from: 'drill_end' }); box.remove(); });
+  box.append(close);
+  document.body.append(box);
 }
 
 function sampleBubble(text) {
@@ -523,6 +562,7 @@ function drillLock(plan, uid, need) {
         ['Play Read & Throw', 'read-throw.html'], ['Back to drills', 'index.html#drills']);
       return;
     }
+    endOfDrillCard(uid);
     if (STYLE_SWITCH && used > 0) return;
     if (used < FREE_SESSIONS) {
       localStorage.setItem(sampleKey(uid), String(used + 1));
