@@ -1,5 +1,11 @@
 {
   "redirects": [
     { "source": "/", "destination": "/landing.html", "permanent": false }
-  ]
+  ],
+  "crons": [
+    { "path": "/api/reminder-email", "schedule": "0 17 * * *" }
+  ],
+  "functions": {
+    "api/reminder-email.js": { "maxDuration": 60 }
+  }
 }
