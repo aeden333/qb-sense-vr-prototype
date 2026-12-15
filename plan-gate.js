@@ -111,7 +111,15 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-offer-strip{display:block;box-sizing:border-box;width:100%;margin:0 0 14px;padding:12px 16px;border:0;border-radius:12px;background:#FACC15;color:#0A1628;font:700 15px/1.4 system-ui,Arial,sans-serif;text-align:center;cursor:pointer}
 .qb-offer-strip u{white-space:nowrap;text-underline-offset:3px}
 .qb-lock-card p.qb-offer{padding:10px 12px;border-radius:8px;background:#FACC15;color:#0A1628;font-weight:700}
-.price-card .qb-current{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#14532D;color:#fff;font-size:12px;font-weight:800}`;
+.price-card .qb-current{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#14532D;color:#fff;font-size:12px;font-weight:800}
+.qb-teaser{margin:14px 0 4px;padding:14px 14px 10px;border-radius:12px;background:#0A1628;color:#fff;text-align:center;position:relative}
+.qb-teaser b.qb-teaser-head{display:block;font-size:17px;color:#FACC15;margin-bottom:4px}
+.qb-teaser p{margin:0 0 10px!important;color:#CBD5E1!important;font-size:14px;line-height:1.4}
+.qb-teaser a.qb-teaser-go{display:inline-block;margin:2px 0 4px;padding:10px 18px;border-radius:7px;background:#FACC15!important;color:#0A1628!important;font-weight:900;text-decoration:none}
+.qb-teaser .qb-parent{margin-top:8px}
+.qb-teaser p.qb-parent-note{color:#94A3B8!important;font-size:12px}
+.qb-teaser-close{position:absolute;top:6px;right:8px;border:0;background:none;color:#94A3B8;font-size:20px;line-height:1;cursor:pointer;padding:4px}
+#home > .qb-teaser{margin:0 0 14px}`;
   document.head.appendChild(style);
 }
 
@@ -222,6 +230,63 @@ function openPricing() {
   const button = document.querySelector('#mainNav [data-page="pricing"]');
   if (button) button.click();
   else location.href = 'index.html#pricing';
+}
+
+// The Varsity teaser: what the 3D package costs, shown once the first free drill is played, so a free
+// player sees a price before the free drills run out. On the card after the first free drill
+// (Read & Throw) and at the top of the Home tab, where it can be closed. "from" is trial or home.
+const TEASER_CLOSED = (uid) => `qbsense_teaser_closed_${uid || 'guest'}`;
+const teaserSeen = new Set(); // teaser_view once per page, though Home redraws it
+function varsityTeaser(from, uid) {
+  css();
+  const box = document.createElement('div');
+  box.className = 'qb-teaser';
+  const head = document.createElement('b');
+  head.className = 'qb-teaser-head';
+  head.textContent = 'Varsity: $30/month';
+  const text = document.createElement('p');
+  text.textContent = 'Every drill, 2D and 3D, with no free-drill limit. Cancel anytime.';
+  const go = document.createElement('a');
+  go.className = 'qb-teaser-go';
+  go.href = 'index.html#pricing';
+  go.target = '_top';
+  go.textContent = 'See Varsity';
+  go.addEventListener('click', (event) => {
+    trackClick('packages_click_teaser', { from });
+    if (from === 'home') { event.preventDefault(); openPricing(); }
+  });
+  box.append(head, text, go, ...parentButton(`teaser_${from}`));
+  if (from === 'home') {
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'qb-teaser-close';
+    close.setAttribute('aria-label', 'Close');
+    close.textContent = '×';
+    close.addEventListener('click', () => {
+      try { localStorage.setItem(TEASER_CLOSED(uid), String(Date.now())); } catch (error) {}
+      track('teaser_close', { from });
+      box.remove();
+    });
+    box.append(close);
+  }
+  getOffer().then((offer) => {
+    if (!offer) return;
+    text.textContent = `${offer.percent}% off your first month: $${MONTHLY.pro * (100 - offer.percent) / 100}, then $30/month. Every drill, 2D and 3D. Cancel anytime.`;
+  });
+  track('teaser_view', { from });
+  return box;
+}
+// On Home: for a signed-in player with no package who has played at least one free drill, until closed.
+function homeTeaser(plan, uid) {
+  const old = document.getElementById('qbTeaser');
+  if (old) old.remove();
+  const home = document.getElementById('home');
+  let closed = null;
+  try { closed = localStorage.getItem(TEASER_CLOSED(uid)); } catch (error) {}
+  if (!home || plan !== 'none' || !uid || closed || sampleUsed(uid) < 1 || inFirst(uid)) return;
+  const box = varsityTeaser('home', uid);
+  box.id = 'qbTeaser';
+  home.prepend(box);
 }
 
 // The limited first-month offer (api/offer.js), for players with no package: null when there is none, it
@@ -350,7 +415,7 @@ function trialCard(icon, heading, message, main, quiet) {
   const text = document.createElement('p');
   text.textContent = message;
   card.append(top, title, text);
-  [main, quiet].forEach(([label, href, event], i) => {
+  [main, quiet].filter(Boolean).forEach(([label, href, event], i) => {
     const a = document.createElement('a');
     a.href = href;
     a.textContent = label;
@@ -379,7 +444,8 @@ function firstTrial(uid) {
     const cover = trialCard('🏈', `${good} of ${played} good reads`,
       left ? `That was your first free drill. You have ${left} more: pick any drill, 2D or 3D.` : 'That was your last free drill. Choose a package to keep training.',
       left ? ['Pick your next drill', 'index.html#drills'] : ['See packages', 'index.html#pricing', 'packages_click_trial'],
-      left ? ['See packages', 'index.html#pricing', 'packages_click_trial'] : ['Back to drills', 'index.html#drills']);
+      left ? null : ['Back to drills', 'index.html#drills']);
+    if (left) cover.querySelector('.qb-lock-card').append(varsityTeaser('trial', uid));
     // The cover stops play at once; the card shows a moment later, so the result can be seen.
     cover.style.opacity = '0';
     setTimeout(() => { cover.style.opacity = ''; }, 1500);
@@ -539,6 +605,7 @@ function homeGate(plan, uid) {
     drills.prepend(note);
     // Free-trial players see the drills in the same order as paying players (the order in index.html).
   }
+  homeTeaser(plan, uid);
   homeOffer(plan);
   pricingParent(plan === 'none' && Boolean(uid));
   // Pricing: show the current package.
