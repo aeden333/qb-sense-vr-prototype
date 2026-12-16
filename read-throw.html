@@ -143,6 +143,7 @@
 <script src="throw-sound.js"></script>
 <script src="realism.js"></script>
 <script src="smooth.js"></script>
+<script src="throw-camera.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
@@ -156,6 +157,7 @@
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
   <div class="setting" data-mouse-speed style="display:none"></div>
   <div class="setting" data-throw-help></div>
+  <div class="setting" data-throw-camera></div>
   <div class="setting" data-throw-sound></div>
   <div class="setting" data-graphics></div>
   <div id="answer" hidden></div>
@@ -832,6 +834,23 @@ let sit = null, topView = false, showLabels = true, yaw = 0, pitch = -0.08;
 const $ = (id) => document.getElementById(id);
 // The quarterback's arms, the trail and the eyes following the ball; set once the ball exists.
 let throwView = null;
+// After a throw the camera goes with the ball (throw-camera.js). Only in the rep itself: "flying" is off
+// in replays, which keep the quarterback's view.
+// "away" is how far it has left him, 0 to 1.
+let flying = false, away = 0;
+const flight = window.qbThrowCamera(THREE, () => refreshSoon());
+const inFlight = () => Boolean(flying && play && play.throw && !play.throw.away && !topView && time > play.throw.release && flight.enabled());
+function followThrow() {
+  const thrown = play.throw, hold = thrown.by && thrown.outcome !== 'deflected', last = thrown.path.at(thrown.at);
+  return flight.place(camera, {
+    eye: world(0, -5).setY(eyeHeight()), yaw, pitch, since: time - thrown.release, at: thrown.at, middle: fieldMesh.position.x,
+    ball: (s) => { const b = thrown.path.at(s); return world(b.x, b.d).setY(b.y); },
+    action: (s) => {
+      if (s < thrown.at || !hold) { const b = s < thrown.at ? thrown.path.at(s) : last; return world(b.x, b.d); }
+      return world(...spotsAt((thrown.release + s) / STEP)[thrown.by]);
+    },
+  });
+}
 
 // A play is one concept against one coverage. The four original situations keep their
 // hand-written routes, defenses and reads; every other pairing is built from the tables below.
@@ -916,8 +935,14 @@ function refresh() {
     camera.fov = Number($('fov').value) + (innerWidth < innerHeight ? 22 : 0);
     camera.up.set(0, 1, 0);
     camera.position.copy(world(0, -5)).setY(eyeHeight());
-    const eyes = throwView ? throwView.eyes() : [yaw, pitch];
-    camera.rotation.set(eyes[1], eyes[0], 0, 'YXZ');
+    away = 0;
+    if (inFlight()) away = followThrow();
+    else {
+      const eyes = throwView ? throwView.eyes() : [yaw, pitch];
+      camera.rotation.set(eyes[1], eyes[0], 0, 'YXZ');
+    }
+    // He is in the picture once the camera has left him.
+    if (away > 0.15) showQuarterback(true);
     scene.fog.near = 130;
     scene.fog.far = 340;
   }
@@ -927,7 +952,7 @@ function refresh() {
 }
 
 function look(dYaw, dPitch) {
-  if (followingLook()) return;
+  if (followingLook() || inFlight()) return;
   // Looking around by hand takes over from following the ball, from where the eyes are now.
   if (throwView && throwView.following()) { [yaw, pitch] = throwView.eyes(); throwView.free = true; }
   yaw = THREE.MathUtils.clamp(yaw + dYaw, -1.7, 1.7);
@@ -2818,6 +2843,7 @@ let drillReps = [], reel = null, reelTimer = null, endCard = null;
 let replaySession = null;
 
 function resetPlay() {
+  flying = false;
   playing = false;
   play = null;
   time = 0;
@@ -3062,6 +3088,7 @@ function placeBall() {
       if (topView || !play) return;
       // Far away the real ball is a few pixels wide: it is drawn a little larger in the air.
       if (s > 0 && s < thrown.at) football.scale.setScalar(1 + Math.min(1, football.position.distanceTo(camera.position) / 30) * ease(Math.min(1, (thrown.at - s) / 0.25)));
+      if (inFlight() && time > play.throw.release + 0.1) rig.visible = false;
       if (!rig.visible) return;
       rig.position.copy(camera.position);
       rig.rotation.set(camera.rotation.x * 0.5, camera.rotation.y, 0, 'YXZ');
@@ -3520,6 +3547,7 @@ function releaseThrow(type, distance, heading = yaw) {
     ({ heading, distance } = aimedThrow());
   }
   charge = null;
+  flying = true;
   play.before = copyFrames(play.frames);
   play.throw = resolve(trajectory(type, heading, distance), time);
   // How the ball was thrown, so a saved replay can rebuild its flight.
@@ -4218,6 +4246,7 @@ function tick(now) {
 }
 
 function run(nextPhase) {
+  flying = false;
   // "watch" from here is always a replay; the drive pauses its game clock meanwhile.
   if (DRIVE && nextPhase === 'watch') toDrive({ type: 'replay', on: true });
   phase = nextPhase;
@@ -4470,6 +4499,7 @@ window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myP
   current: () => sit,
   phase: () => phase,
   aim: (heading) => { yaw = heading; refresh(); },
+  camera,
   seek: (t) => { playing = false; show(t); },
   // Throws at a chosen moment, direction and distance, then jumps to the result.
   testThrow: (index, type, release, heading, distance) => {
