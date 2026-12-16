@@ -134,6 +134,7 @@ body:not(.reading) .call{display:none}
 <script src="stadium.js"></script>
 <script src="players3d.js"></script>
 <script src="smooth.js"></script>
+<script src="replay-player.js"></script>
 <script src="flag-rush.js"></script>
 <script src="replays.js"></script>
 <script>
@@ -455,10 +456,16 @@ document.getElementById('coach').addEventListener('click',()=>showCoach(review,t
 
 // ---------------------------------------------------------------- The result card
 function showCard(c){card=c;document.getElementById('resultTitle').textContent=c.title;document.getElementById('resultText').textContent=c.text;
-document.getElementById('replayBtn').textContent=c.replayLabel||'Replay (Space)';document.getElementById('replayBtn').hidden=!lastReplay;document.getElementById('nextBtn').textContent=c.next||'Next rep (Enter)';
+document.getElementById('replayBtn').textContent=c.replayLabel||'Replay (Space)';document.getElementById('replayBtn').hidden=!lastReplay;player.card(Boolean(lastReplay));document.getElementById('nextBtn').textContent=c.next||'Next rep (Enter)';
 document.getElementById('resultPanel').classList.remove('hidden');document.body.classList.add('result-on');document.getElementById('openTag').classList.add('hidden');showCoach(c.review||null);}
 function hideCard(){card=null;document.getElementById('resultPanel').classList.add('hidden');document.body.classList.remove('result-on');showCoach(null);}
-document.getElementById('replayBtn').addEventListener('click',e=>{e.currentTarget.blur();if(lastReplay&&!replay){const after=card&&(card.after||card);hideCard();startReplay(lastReplay,after);}});
+function openReplay(from,paused){if(!lastReplay||replay||!card)return;const after=card.after||card;hideCard();startReplay(lastReplay,after,from,paused);}
+document.getElementById('replayBtn').addEventListener('click',e=>{e.currentTarget.blur();openReplay(0,false);});
+// The controls under a replay (replay-player.js). "Analyze" opens the rep paused at the snap, with the defense as you called it.
+const otherView=()=>view==='qb'?'Behind view':'QB view';
+const player=qbReplayPlayer({replay:()=>replay,done:endReplay,view:()=>{toggleView();return otherView();},
+analyze:()=>{const D=lastReplay;if(D)openReplay(D.snapAt!==null&&D.snapAt!==undefined?D.snapAt:0,true);}});
+function endReplay(){const after=replay.after;replay=null;player.close();if(after)showCard(after);}
 document.getElementById('nextBtn').addEventListener('click',e=>{e.currentTarget.blur();if(REPLAY_ID){location.href='index.html#replays';return;}hideCard();start();});
 
 // ---------------------------------------------------------------- Replays
@@ -477,9 +484,9 @@ function applyFrame(D,t){const n=D.ids.length,f=Math.max(0,Math.min(D.count-1,t*
 D.ids.forEach((id,k)=>{const p=cast[id];if(!p)return;const a=(i*n+k)*3,b=(j*n+k)*3;const x=(D.data[a]+(D.data[b]-D.data[a])*u)/100,d=(D.data[a+1]+(D.data[b+1]-D.data[a+1])*u)/100;
 p.vx=(D.data[b]-D.data[a])/100*D.rate;p.vd=(D.data[b+1]-D.data[a+1])/100*D.rate;p.x=x;p.d=d;const q=D.data[a+2];const other=q?D.ids[q-1]:null;p.partner=other&&cast[other]?other:null;p.state=p.partner?'engaged':'moving';});
 if(D.look&&D.look.length>=2*(i+1)&&view==='qb'){yaw=D.look[2*i]/1000;pitch=D.look[2*i+1]/1000;}}
-function startReplay(D,after){playing=false;enableCalls(false);document.body.classList.add('result-on');replay={D,t:0,after,end:D.count/D.rate+.5};
+function startReplay(D,after,from=0,paused=false){playing=false;enableCalls(false);document.body.classList.add('result-on');replay={D,t:from,after,end:D.count/D.rate+.5};
 const L=LOOKS.find(l=>l.id===D.lookId)||LOOKS[0];
-rep={t:0,phase:'replay',look:L,thrown:D.thrown||null,sack:D.sack,snapAt:D.snapAt,replay:true,creep:{from:0,to:1}};for(const id of IDS)cast[id].run=0;applyFrame(D,0);
+rep={t:0,phase:'replay',look:L,thrown:D.thrown||null,sack:D.sack,snapAt:D.snapAt,replay:true,creep:{from:0,to:1}};for(const id of IDS)cast[id].run=0;applyFrame(D,from);player.open(paused,otherView());
 document.getElementById('msg').textContent='Replay: the view follows where you looked during the rep.';}
 const REPLAY_ID=new URLSearchParams(location.search).get('replay');
 async function loadSaved(id){let rec=null;try{rec=window.QBReplays?await window.QBReplays.get(id):null;}catch(e){rec=null;}
@@ -494,7 +501,7 @@ showCard({title:rec.name,text:`${rec.drill} · ${when}\n${rec.outcome}\n\nPress 
 const L=LOOKS.find(l=>l.id===P.lookId)||LOOKS[0];rep={t:0,phase:'replay',look:L,thrown:null,sack:null,snapAt:P.snapAt,replay:true,creep:{from:0,to:1}};applyFrame(lastReplay,0);return true;}
 
 // ---------------------------------------------------------------- Rep flow
-function reset(){enableCalls(false);rep=null;replay=null;yaw=0;pitch=-.08;placeEveryone(null);pose(0);
+function reset(){enableCalls(false);rep=null;replay=null;player.close();yaw=0;pitch=-.08;placeEveryone(null);pose(0);
 document.getElementById('time').textContent='–';document.getElementById('streak').textContent=String(streak);document.getElementById('best').textContent=String(best);
 document.getElementById('openTag').classList.add('hidden');
 document.getElementById('msg').textContent=touchUI?'Tap Start rep to come to the line.':'Press Space to come to the line.';}
@@ -530,8 +537,8 @@ document.getElementById('level').addEventListener('input',e=>document.getElement
 document.getElementById('start').addEventListener('click',start);
 
 function animate(){requestAnimationFrame(animate);const drawNow=performance.now();smooth.frame(drawNow-drawnAt);drawnAt=drawNow;const dt=Math.min(.05,clock.getDelta());
-if(replay){replay.t+=dt;rep.t=replay.t;rep.phase=rep.snapAt!==null&&replay.t<rep.snapAt?'replayRead':'replay';applyFrame(replay.D,replay.t);pose(dt);
-if(replay.t>=replay.end){const after=replay.after;replay=null;if(after)showCard(after);}}
+if(replay){const moved=player.frame(dt);rep.t=replay.t;rep.phase=rep.snapAt!==null&&replay.t<rep.snapAt?'replayRead':'replay';applyFrame(replay.D,replay.t);pose(moved);
+if(replay.over)endReplay();}
 else if(playing&&rep){
 const n=Math.ceil(dt/(1/120));for(let i=0;i<n;i++)step(dt/n);
 const R=rep,t=R.t;
