@@ -142,6 +142,7 @@
 <script src="throw-help.js"></script>
 <script src="throw-sound.js"></script>
 <script src="realism.js"></script>
+<script src="smooth.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
@@ -271,8 +272,9 @@ const SITUATIONS = [
     back: { CB1: [-19, 7], CB2: [19, 7], FS: [-6, 11], SS: [7, 8], Nickel: [-9, 2.8], LB1: [-2.8, 4.5], LB2: [2.8, 4.5] } },
 ];
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const smooth = window.qbSmooth(renderer);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 // The haze colour matches the sky at the horizon, so distant stands fade into it.
@@ -706,7 +708,9 @@ function helmet(body, head, kit, skin, visor) {
 }
 
 // Hundreds of small parts would slow phones down: inside each joint, the parts that never move
-// against each other become one mesh per material.
+// against each other become one mesh per material. Colours of the same kind of surface share one
+// material (realism.js says which): each part then carries its own colour.
+const PAINT = realism.shared;
 function weld(group, joints = []) {
   for (const child of [...group.children]) {
     if (!child.isGroup || joints.includes(child)) continue;
@@ -723,18 +727,25 @@ function weld(group, joints = []) {
     child.updateMatrix();
     const geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
     geometry.applyMatrix4(child.matrix);
-    if (!batches.has(child.material)) batches.set(child.material, []);
-    batches.get(child.material).push(geometry);
+    const shared = PAINT.get(child.material) || child.material;
+    if (shared !== child.material) {
+      const { r, g, b } = child.material.color, paint = new Float32Array(geometry.attributes.position.count * 3);
+      for (let i = 0; i < paint.length; i += 3) { paint[i] = r; paint[i + 1] = g; paint[i + 2] = b; }
+      geometry.setAttribute('color', new THREE.BufferAttribute(paint, 3));
+    geometry.setAttribute('soft', new THREE.BufferAttribute(new Float32Array(paint.length / 3).fill(realism.softness.get(child.material)), 1));
+    }
+    if (!batches.has(shared)) batches.set(shared, []);
+    batches.get(shared).push(geometry);
     child.geometry.dispose();
     group.remove(child);
   }
   for (const [mat, list] of batches) {
     const merged = new THREE.BufferGeometry();
-    for (const name of ['position', 'normal']) {
+    for (const name of mat.vertexColors ? ['position', 'normal', 'color', 'soft'] : ['position', 'normal']) {
       const data = new Float32Array(list.reduce((sum, g) => sum + g.attributes[name].array.length, 0));
       let offset = 0;
       for (const g of list) { data.set(g.attributes[name].array, offset); offset += g.attributes[name].array.length; }
-      merged.setAttribute(name, new THREE.BufferAttribute(data, 3));
+      merged.setAttribute(name, new THREE.BufferAttribute(data, name === 'soft' ? 1 : 3));
     }
     for (const g of list) g.dispose();
     group.add(new THREE.Mesh(merged, mat));
@@ -849,6 +860,7 @@ function setPlay(play) {
   $('reveal').classList.remove('on');
   drawRoutes(play);
   refresh();
+  workAhead();
 }
 const setSituation = (index) => setPlay(classicPlay(index));
 
@@ -856,9 +868,18 @@ const setSituation = (index) => setPlay(classicPlay(index));
 let hideNumber = true;
 // The top view's frame, in yards: half its width, half its depth, and its middle (past the line).
 const TOP_HALF_WIDTH = FIVE ? 15 : 29, TOP_HALF_DEPTH = FIVE ? 19 : 28, TOP_CENTER = FIVE ? 10 : 8;
+const setText = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+// Looking around moves the view at most once per picture: while a play runs its own next picture shows
+// it, and otherwise one is asked for. (A mouse can report hundreds of moves a second.)
+let lookAsked = false;
+function refreshSoon() {
+  if (playing || lookAsked) return;
+  lookAsked = true;
+  requestAnimationFrame(() => { lookAsked = false; if (!playing) refresh(); });
+}
 function refresh() {
   if (throwView && play && phase !== 'ready') placeBall();
-  if (sit) $('title').textContent = hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`;
+  if (sit) setText('title', hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`);
   $('view').classList.toggle('on', topView);
   $('labels').classList.toggle('on', showLabels);
   // The play diagram and the play card are only up before the snap.
@@ -911,7 +932,7 @@ function look(dYaw, dPitch) {
   if (throwView && throwView.following()) { [yaw, pitch] = throwView.eyes(); throwView.free = true; }
   yaw = THREE.MathUtils.clamp(yaw + dYaw, -1.7, 1.7);
   pitch = THREE.MathUtils.clamp(pitch + dPitch, -0.6, 0.35);
-  refresh();
+  refreshSoon();
 }
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
 // A new rep from the Play and Defense menus; "Random" picks a new one each time.
@@ -1011,7 +1032,7 @@ function aimAt(clientX, clientY) {
   const speed = window.qbMouseSpeed ? qbMouseSpeed() : 1;
   yaw = THREE.MathUtils.clamp((0.5 - u) * 2 * AIM_YAW * speed, -1.7, 1.7);
   pitch = THREE.MathUtils.clamp(-0.08 + (0.5 - v) * (v < 0.5 ? AIM_UP : AIM_DOWN) * 2 * speed, -0.6, 0.35);
-  refresh();
+  refreshSoon();
 }
 let drag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -2785,6 +2806,8 @@ scene.add(marker);
 // phase: ready (before the snap), live (can still throw), watch (ball gone, sack or replay), over.
 let phase = 'ready', play = null, time = 0, playing = false, slow = false, last = 0, startSpots = null;
 let charge = null, series = null, recorded = false;
+// The coming play, worked out before the snap (see workAhead).
+let worked = null, workAsked = 0;
 // lastRep: the most recent finished rep. resume: the rep to go back to after watching it again.
 let lastRep = null, resume = null, watchingLast = false;
 // Every play of the current drive (or 10-rep series), so all of them can be watched again at the
@@ -3266,11 +3289,38 @@ function brakePose(r, brake, armsFree) {
 const AWAY_TEXT = SEVEN ? 'No yards lost, only the down.' : 'No loss, and the clock stops.';
 const passClock = () => FLAG && Boolean(play) && !play.blitz;
 // Places every player and the ball for time t.
+// Positions are worked out sixty times a second. Between two of them the players are drawn on the way
+// from one to the next, so slow motion and fast screens move smoothly too.
+function spotsAt(index) {
+  const last = play.frames.length - 1, at = Math.max(0, Math.min(last, index)), low = Math.floor(at), part = at - low;
+  const a = play.frames[low];
+  if (!part) return a;
+  const b = play.frames[low + 1], spots = {};
+  for (const id in a) spots[id] = [a[id][0] + (b[id][0] - a[id][0]) * part, a[id][1] + (b[id][1] - a[id][1]) * part];
+  return spots;
+}
+// How far each player has run by each position, which is what moves his legs. Worked out again when the
+// throw changes the play.
+let travel = {};
+function ranBy(id, index) {
+  if (travel.frames !== play.frames || travel.thrown !== play.throw || travel.length !== play.frames.length) {
+    travel = { frames: play.frames, thrown: play.throw, length: play.frames.length, by: {} };
+    for (const key of Object.keys(play.frames[0])) {
+      const sums = travel.by[key] = new Float32Array(play.frames.length);
+      for (let i = 1; i < sums.length; i++) {
+        const a = play.frames[i - 1][key], b = play.frames[i][key];
+        sums[i] = sums[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]);
+      }
+    }
+  }
+  const sums = travel.by[id], low = Math.floor(index), high = Math.min(sums.length - 1, low + 1);
+  return sums[low] + (sums[high] - sums[low]) * (index - low);
+}
 function show(t) {
   // A run after the catch can make the play longer than the usual eight seconds.
   time = Math.max(0, Math.min(play.duration || DURATION, t));
-  const index = Math.min(play.frames.length - 1, Math.round(time / STEP));
-  const frame = play.frames[index], before = play.frames[Math.max(0, index - 6)];
+  const index = Math.min(play.frames.length - 1, time / STEP);
+  const frame = spotsAt(index), before = spotsAt(index - 6);
   for (const [id, spot] of Object.entries(frame)) {
     const group = everyone[id], r = runners[id];
     group.position.copy(world(...spot));
@@ -3303,11 +3353,7 @@ function show(t) {
     if (partner) r.body.rotation.y = Math.atan2(-(frame[partner][0] - spot[0]), frame[partner][1] - spot[1]);
     else if ((id === 'RB' && !(id in sit.routes)) || (lineman && speed < 1.5)) r.body.rotation.y = r.home;
     else r.body.rotation.y = speed < 1.5 || backpedal ? toQB : heading;
-    let distance = 0;
-    for (let i = 1; i <= index; i += 3) {
-      const a = play.frames[Math.max(0, i - 3)][id], b = play.frames[i][id];
-      distance += Math.hypot(b[0] - a[0], b[1] - a[1]);
-    }
+    const distance = ranBy(id, index);
     // Engaged players churn their feet even when they barely move.
     const swing = partner ? 0.35 : Math.min(0.85, speed * 0.13);
     const phaseOfRun = partner ? time * 11 + (id in MATCHUP ? 1.5 : 0) : distance * 2.2;
@@ -3353,7 +3399,7 @@ function show(t) {
   $('clock').hidden = false;
   $('clock').classList.toggle('late', sacked);
   const shown = play.throw ? Math.min(time, play.throw.release) : Math.min(time, play.sack);
-  $('clock').textContent = (sacked ? (passClock() ? (SEVEN ? 'Throw clock! ' : 'Pass clock! ') : SEVEN ? 'Touched! ' : FLAG ? 'Flag pulled! ' : 'Sack! ') : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`;
+  setText('clock', (sacked ? (passClock() ? (SEVEN ? 'Throw clock! ' : 'Pass clock! ') : SEVEN ? 'Touched! ' : FLAG ? 'Flag pulled! ' : 'Sack! ') : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`);
   const note = play.throw && !play.throw.away && play.throw.note, landed = note ? time - play.throw.release - play.throw.at : -1;
   $('callout').hidden = !(phase === 'watch' && landed >= 0 && landed < 1.8);
   if (note && $('callout').textContent !== note.text) $('callout').textContent = note.text;
@@ -4155,6 +4201,7 @@ function soundsSince(before) {
 function tick(now) {
   if (!playing) return;
   const before = time;
+  smooth.frame(now - last);
   show(time + Math.min(0.1, (now - last) / 1000) * (slow ? 0.35 : 1));
   soundsSince(before);
   realism.timed(now - last);
@@ -4183,6 +4230,13 @@ function run(nextPhase) {
   controls();
   requestAnimationFrame(tick);
 }
+// The play is worked out while the defense is being read, so that the snap itself is instant.
+// (Not in a drive: it can still change the spot of the ball.)
+function workAhead() {
+  worked = null;
+  clearTimeout(workAsked);
+  workAsked = setTimeout(() => { if (!DRIVE && !REPLAY_ID && phase === 'ready' && sit) worked = { sit, play: simulate(sit) }; }, 120);
+}
 // Starts a rep, or replays the finished one.
 function snap() {
   if (phase === 'ready') {
@@ -4191,7 +4245,8 @@ function snap() {
     // A saved replay can only be watched.
     if (REPLAY_ID) return;
     startSpots = Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, p.position.clone()]));
-    play = simulate(sit);
+    play = worked && worked.sit === sit && Object.entries(everyone).every(([id, p]) => gap(worked.play.frames[0][id], yards(p)) < 1e-6) ? worked.play : simulate(sit);
+    worked = null;
     play.end = DURATION;
     document.activeElement.blur();
     if (DRIVE) toDrive({ type: 'snapped' });
@@ -4396,6 +4451,21 @@ if (REPLAY_ID) {
 resize();
 toDrive({ type: 'ready' });
 // Used by automated checks.
+// Once the page is up, everything is drawn once, hidden things too, so that the graphics card already
+// has the running players and the throw when the ball is snapped. (Otherwise the first snap sticks.)
+setTimeout(() => {
+  window.qbThrowSound.prepare();
+  if (playing) return;
+  const hidden = [], culled = [];
+  scene.traverse((o) => {
+    if (!o.visible) { hidden.push(o); o.visible = true; }
+    if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+  });
+  renderer.render(scene, camera);
+  for (const o of hidden) o.visible = false;
+  for (const o of culled) o.frustumCulled = true;
+  refresh();
+}, 250);
 window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
   current: () => sit,
   phase: () => phase,

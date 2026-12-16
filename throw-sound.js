@@ -9,8 +9,9 @@
     if (on === null) { on = true; try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) {} }
     return on;
   }
-  // Browsers only let a page make sound after a key press or a tap.
-  function wake() {
+  // Starting the sound system takes a moment (over a tenth of a second), so a page does it early, with
+  // prepare(). Browsers only let it be heard after a key press or a tap: that is wake().
+  function prepare() {
     if (!enabled()) return;
     try {
       if (!context) {
@@ -24,8 +25,11 @@
         var data = noise.getChannelData(0);
         for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       }
-      if (context.state === 'suspended') context.resume();
     } catch (e) { context = null; }
+  }
+  function wake() {
+    prepare();
+    try { if (enabled() && context && context.state !== 'running') context.resume(); } catch (e) {}
   }
   function envelope(volume, start, attack, length) {
     var gain = context.createGain();
@@ -72,7 +76,7 @@
     if (!context || context.state !== 'running' || !SOUNDS[name]) return;
     try { SOUNDS[name](); } catch (e) {}
   }
-  window.qbThrowSound = { wake: wake, play: play, enabled: enabled, names: Object.keys(SOUNDS), state: function () { return context ? context.state : 'none'; } };
+  window.qbThrowSound = { prepare: prepare, wake: wake, play: play, enabled: enabled, names: Object.keys(SOUNDS), state: function () { return context ? context.state : 'none'; } };
 
   function mount() {
     var slot = document.querySelector('[data-throw-sound]');

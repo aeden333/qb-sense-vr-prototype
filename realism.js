@@ -55,7 +55,7 @@
     };
     look.castShadows = function (group) {
       if (!HIGH) return;
-      group.traverse(function (o) { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
+      group.traverse(function (o) { if (o.isMesh && !o.material.transparent) { o.castShadow = metals.indexOf(o.material) < 0; o.receiveShadow = true; } });
     };
 
     // ---- What shiny things mirror: the sky and the stadium, photographed once from the ball's spot.
@@ -88,30 +88,53 @@
       'mix(mix(clothHash(i+vec3(0,0,1)),clothHash(i+vec3(1,0,1)),f.x),mix(clothHash(i+vec3(0,1,1)),clothHash(i+vec3(1,1,1)),f.x),f.y),f.z);}'
     ].join('\n');
     // Creases across the limb or the trunk, then the weave, which only shows up close.
-    function weave(mat, folds) {
+    // "mixed": how cloth-like it is comes with each part (the "soft" attribute).
+    function weave(mat, folds, mixed) {
       mat.onBeforeCompile = function (shader) {
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCloth;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = position;');
-        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCloth;\n' + NOISE)
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCloth;\nvarying float vSoft;' + (mixed ? '\nattribute float soft;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = position;\nvSoft = ' + (mixed ? 'soft;' : '1.;'));
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCloth;\nvarying float vSoft;\n' + NOISE)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (mixed ? '\nroughnessFactor = mix(.6, .9, vSoft);' : ''))
           .replace('#include <color_fragment>', [
             '#include <color_fragment>',
             'float crease = clothNoise(vCloth * vec3(9., 26., 9.)) * .65 + clothNoise(vCloth * vec3(21., 48., 21.) + 7.) * .35;',
             'float near = 1. - smoothstep(.15, .6, length(fwidth(vCloth)) * 160.);',
             'float thread = sin(vCloth.x * 900.) * sin(vCloth.y * 900.) * sin(vCloth.z * 900. + 1.57);',
-            'diffuseColor.rgb *= (.86 + .28 * crease) * (1. + .12 * thread * near);'
+            'diffuseColor.rgb *= mix(1., (.86 + .28 * crease) * (1. + .12 * thread * near), step(.1, vSoft));'
           ].join('\n'))
           .replace('#include <normal_fragment_maps>', [
             '#include <normal_fragment_maps>',
             '{ vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);',
-            'float bump = crease * ' + folds.toFixed(4) + ';',
+            'float bump = crease * vSoft * ' + folds.toFixed(4) + ';',
             'vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);',
             'vec3 slope = sign(det) * (dFdx(bump) * r1 + dFdy(bump) * r2);',
             'normal = normalize(abs(det) * normal + slope); }'
           ].join('\n'));
       };
-      mat.customProgramCacheKey = function () { return 'qb-cloth-' + folds; };
+      mat.customProgramCacheKey = function () { return 'qb-cloth-' + folds + (mixed ? '-mixed' : ''); };
       return mat;
     }
+    // Colours of the same kind of surface share one material, so that a player's welded parts are drawn
+    // together (see weld in read-throw.html). shared: from a coloured material to the one it is drawn with.
+    look.shared = new Map();
+    // How cloth-like each part is, from 0 (skin, shoes) to 1 (jersey): they are all drawn with one material.
+    look.softness = new Map();
+    var families = {}, metals = [];
     look.surface = function (color, shine, kind) {
+      var mat = plainSurface(color, shine, kind), family = !kind || kind === 'cloth' ? 'body' : kind;
+      if (!families[family]) {
+        families[family] = family === 'body' ? bodySurface() : plainSurface(0xffffff, shine, kind);
+        families[family].vertexColors = true;
+        if (kind === 'metal') metals.push(families[family]);
+      }
+      look.shared.set(mat, families[family]);
+      look.softness.set(mat, kind !== 'cloth' ? 0 : shine > 20 ? 0.55 : 1);
+      return mat;
+    };
+    function bodySurface() {
+      return HIGH ? weave(new THREE.MeshStandardMaterial({ color: 0xffffff }), 0.011, true)
+        : new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 9, specular: 0x181818 });
+    }
+    function plainSurface(color, shine, kind) {
       if (!HIGH) {
         var plain = new THREE.MeshPhongMaterial({ color: color, shininess: kind === 'cloth' ? 5 : shine, specular: kind === 'cloth' ? 0x0c0c0c : 0x2a2a2a });
         if (kind === 'gloss' || kind === 'metal') Object.assign(plain, { envMap: look.environment, combine: THREE.MixOperation, reflectivity: kind === 'metal' ? 0.25 : 0.14, specular: new THREE.Color(0x999999) });
@@ -121,7 +144,7 @@
       if (kind === 'metal') return new THREE.MeshStandardMaterial({ color: color, roughness: 0.32, metalness: 0.75, envMapIntensity: 1.3 });
       if (kind === 'cloth') return weave(new THREE.MeshStandardMaterial({ color: color, roughness: shine > 20 ? 0.7 : 0.9 }), shine > 20 ? 0.006 : 0.011);
       return new THREE.MeshStandardMaterial({ color: color, roughness: Math.max(0.35, 0.78 - shine / 100) });
-    };
+    }
 
     // ---- Grass. The field's picture holds the lines, the mowing stripes and the wear; blades are a small
     // tile laid over it, which melts into an even tone far away.
@@ -213,14 +236,14 @@
       return mat;
     };
 
-    // ---- Keeping up: with Auto, a computer that stays under about 22 pictures a second for two plays in
+    // ---- Keeping up: with Auto, a computer that stays under about 28 pictures a second for two plays in
     // a row loses its shadows, and starts with Light next time. Only counted while the page is in use:
     // browsers slow down pages in the background.
     var frames = 0, spent = 0, slowPlays = 0;
     look.timed = function (ms) { if (HIGH && ms > 0 && ms < 250 && document.hasFocus()) { frames++; spent += ms; } };
     look.rest = function () {
       if (frames < 60 || choice() !== 'auto') { frames = spent = 0; return false; }
-      var slow = spent / frames > 45;
+      var slow = spent / frames > 36;
       frames = spent = 0;
       slowPlays = slow ? slowPlays + 1 : 0;
       if (slowPlays < 2) return false;

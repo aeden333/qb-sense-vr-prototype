@@ -14,6 +14,11 @@
     // True while a flag football player is being built: no pads, no helmet, two flags on the belt.
     let flagKit = false;
     const material = (color, shine = 8) => new THREE.MeshPhongMaterial({ color, shininess: shine, specular: 0x222222 });
+    // Welded parts (see weld) use one matte and one glossy material, whatever their colours: each part
+    // carries its own colour. Far fewer things to draw.
+    const MATTE = material(0xffffff, 14), GLOSSY = material(0xffffff, 90);
+    MATTE.vertexColors = GLOSSY.vertexColors = true;
+    const PAINT = { get: (mat) => (!mat.isMeshPhongMaterial || mat.side !== THREE.FrontSide ? null : mat.shininess >= 90 ? GLOSSY : MATTE) };
     const KIT = {
       offence: { jersey: material(0x1746a8), pants: material(0xd9dee6, 30), helmet: material(0x143a8c, 90), trim: material(0xffffff, 40), number: '#ffffff' },
       defence: { jersey: material(0xb91c1c), pants: material(0x232b36, 30), helmet: material(0x991b1b, 90), trim: material(0xf1f5f9, 40), number: '#ffffff' },
@@ -239,14 +244,20 @@
         child.updateMatrix();
         const geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
         geometry.applyMatrix4(child.matrix);
-        if (!batches.has(child.material)) batches.set(child.material, []);
-        batches.get(child.material).push(geometry);
+        const shared = PAINT.get(child.material) || child.material;
+        if (shared !== child.material) {
+          const { r, g, b } = child.material.color, paint = new Float32Array(geometry.attributes.position.count * 3);
+          for (let i = 0; i < paint.length; i += 3) { paint[i] = r; paint[i + 1] = g; paint[i + 2] = b; }
+          geometry.setAttribute('color', new THREE.BufferAttribute(paint, 3));
+        }
+        if (!batches.has(shared)) batches.set(shared, []);
+        batches.get(shared).push(geometry);
         child.geometry.dispose();
         group.remove(child);
       }
       for (const [mat, list] of batches) {
         const merged = new THREE.BufferGeometry();
-        for (const name of ['position', 'normal']) {
+        for (const name of mat.vertexColors ? ['position', 'normal', 'color'] : ['position', 'normal']) {
           const data = new Float32Array(list.reduce((sum, g) => sum + g.attributes[name].array.length, 0));
           let offset = 0;
           for (const g of list) { data.set(g.attributes[name].array, offset); offset += g.attributes[name].array.length; }

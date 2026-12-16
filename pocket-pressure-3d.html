@@ -125,6 +125,7 @@ body.result-on .pocket-joystick{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="stadium.js"></script>
 <script src="players3d.js"></script>
+<script src="smooth.js"></script>
 <script src="flag-rush.js"></script>
 <script src="replays.js"></script>
 <script>
@@ -132,6 +133,7 @@ const canvas=document.getElementById('scene');
 const mobileInput=window.matchMedia('(any-pointer:coarse)').matches;
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobileInput});
 renderer.setPixelRatio(mobileInput?1:Math.min(window.devicePixelRatio||1,2));
+const smooth=window.qbSmooth(renderer);let drawnAt=0;
 renderer.shadowMap.enabled=!mobileInput;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.setSize(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),false);
 const scene=new THREE.Scene();
@@ -563,7 +565,7 @@ document.getElementById('level').addEventListener('input',e=>document.getElement
 document.getElementById('start').addEventListener('click',start);
 document.getElementById('again').addEventListener('click',start);
 
-function animate(){requestAnimationFrame(animate);const dt=Math.min(.05,clock.getDelta());
+function animate(){requestAnimationFrame(animate);const drawNow=performance.now();smooth.frame(drawNow-drawnAt);drawnAt=drawNow;const dt=Math.min(.05,clock.getDelta());
 if(replay){replay.t+=dt;rep.t=replay.t;applyFrame(replay.D,replay.t);pose(dt);
 document.getElementById('time').textContent=Math.min(replay.t,(rep.thrown?rep.thrown.at:rep.sack?rep.sack.at:replay.t)).toFixed(1)+'s';
 if(replay.t>=replay.end){const after=replay.after;replay=null;if(after)showCard(after);}}

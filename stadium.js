@@ -242,6 +242,25 @@
         column.position.set(x, 32, 38);
         group.add(column);
       }
+      // Plain parts of the same material become one mesh: fewer things to draw.
+      for (const mat of [SEATS, CONCRETE, STEEL]) {
+        const parts = group.children.filter((child) => child.material === mat);
+        const pieces = parts.map((part) => {
+          part.updateMatrix();
+          const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
+          geometry.applyMatrix4(part.matrix);
+          group.remove(part);
+          return geometry;
+        });
+        const merged = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal']) {
+          const data = new Float32Array(pieces.reduce((sum, g) => sum + g.attributes[name].array.length, 0));
+          let offset = 0;
+          for (const g of pieces) { data.set(g.attributes[name].array, offset); offset += g.attributes[name].array.length; }
+          merged.setAttribute(name, new THREE.BufferAttribute(data, 3));
+        }
+        group.add(new THREE.Mesh(merged, mat));
+      }
       return group;
     }
 
