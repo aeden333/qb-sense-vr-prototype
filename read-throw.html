@@ -19,7 +19,7 @@
   /* Inside the Two-Minute Drill the drive picks the plays, so series, menus, slow motion and the answer are hidden. */
   .drive #series,.drive #random,.drive #slow,.drive #reveal,.drive #bar label,.drive #back{display:none}
   /* Watching a saved rep (read-throw.html?replay=<id>): only the controls for watching it. */
-  .replaying #throw,.replaying #lob,.replaying #away,.replaying #watch,.replaying #series,.replaying #random,.replaying #reveal,.replaying #bar label,.replaying #playcard,.replaying #answer{display:none}
+  .replaying #throw,.replaying #touchPass,.replaying #lob,.replaying #away,.replaying #watch,.replaying #series,.replaying #random,.replaying #reveal,.replaying #bar label,.replaying #playcard,.replaying #answer{display:none}
   .drive #info{max-width:300px;font-size:12px}
   /* Full-screen drive, kept sparse: the play call (with the look-around tip) sits next to the drive's
      Back button, the height and view sliders are hidden, and the button bar only appears while the
@@ -29,7 +29,7 @@
   .hud #info .setting{display:none}
   .hud #bar{left:50%;right:auto;transform:translateX(-50%);bottom:84px;display:none}
   .hud.live #bar{display:flex}
-  .hud #bar > :not(#throw):not(#lob):not(#away){display:none}
+  .hud #bar > :not(#throw):not(#touchPass):not(#lob):not(#away){display:none}
   .hud #result{top:108px;max-height:calc(100vh - 230px)}
   select{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:7px 6px;font:inherit;font-weight:700}
   .setting{display:flex;align-items:center;gap:6px;margin-top:6px}
@@ -52,7 +52,11 @@
   #power div{position:relative}
   #powerSpot{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff}
   /* Holding a throw button must not select its label or open the phone's long-press menu. */
-  #throw,#lob{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  #throw,#touchPass,#lob{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  /* How the throw went, shown as the ball arrives. */
+  #callout{left:50%;transform:translateX(-50%);top:16%;font-size:20px;font-weight:800;text-align:center;pointer-events:none;border-left:5px solid #facc15;width:max-content;max-width:80vw;box-sizing:border-box}
+  #callout.good{border-color:#22c55e}
+  #callout.bad{border-color:#ef4444}
   #result{left:50%;transform:translateX(-50%);top:70px;width:min(460px,86vw);text-align:center;z-index:2;max-height:calc(100vh - 190px);overflow:auto}
   #resultTitle{font-size:20px}
   #resultText{white-space:pre-line;margin:8px 0 10px;line-height:1.45;text-align:left}
@@ -85,11 +89,15 @@
   .touch #bar.open .extra{display:inline-block}
   .touch #bar.open label.extra{display:flex}
   .touch #snap{min-width:120px;font-size:16px}
-  .touch.live #bar > :not(#throw):not(#lob):not(#away){display:none}
-  .touch #throw,.touch #lob,.touch #away{min-height:58px;font-size:16px;flex:1 1 0;max-width:180px}
+  .touch.live #bar > :not(#throw):not(#touchPass):not(#lob):not(#away){display:none}
+  .touch #throw,.touch #touchPass,.touch #lob,.touch #away{min-height:58px;font-size:16px;flex:1 1 0;max-width:180px}
+  .touch.live #bar{flex-wrap:nowrap}
+  .touch #bar #away{font-size:14px;padding:6px}
+  .touch #touchPass{background:#0f766e;border-color:#2dd4bf}
   .touch #throw{background:#b45309;border-color:#f59e0b}
   .touch #lob{background:#1d4ed8;border-color:#60a5fa}
-  .touch:not(.live) #throw,.touch:not(.live) #lob,.touch:not(.live) #away{display:none}
+  .touch:not(.live) #throw,.touch:not(.live) #touchPass,.touch:not(.live) #lob,.touch:not(.live) #away{display:none}
+  .touch #callout{font-size:16px;top:22%}
   .touch #power{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 86px);width:min(260px,80vw)}
   .touch #result{top:calc(max(8px,env(safe-area-inset-top)) + 58px);width:92vw;max-height:calc(100dvh - 170px);font-size:14px;background:rgba(10,22,40,.96)}
   .touch:has(#result:not([hidden])) #info{visibility:hidden}
@@ -110,7 +118,8 @@
     .touch #bar{left:auto;right:max(8px,env(safe-area-inset-right));max-width:min(600px,72vw);padding:6px;gap:5px;justify-content:flex-end}
     .touch #bar button,.touch #bar select{min-height:40px;font-size:13px;padding:6px 10px}
     .touch #snap{min-width:100px;font-size:15px}
-    .touch #throw,.touch #lob,.touch #away{min-height:52px;flex:0 0 auto;min-width:108px;max-width:none}
+    .touch #throw,.touch #touchPass,.touch #lob,.touch #away{min-height:52px;flex:0 1 auto;min-width:84px;max-width:none}
+    .touch #callout{font-size:15px;top:36%}
     .touch #power{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
     .touch #result{top:max(8px,env(safe-area-inset-top));width:min(520px,62vw);max-height:calc(100dvh - 90px);font-size:13px}
     .touch.hud #info{top:max(8px,env(safe-area-inset-top));left:calc(max(8px,env(safe-area-inset-left)) + 140px)}
@@ -130,6 +139,7 @@
 <script src="fullscreen.js"></script>
 <script src="mouse-speed.js"></script>
 <script src="throw-help.js"></script>
+<script src="throw-sound.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
@@ -138,11 +148,12 @@
 <div id="info" class="panel">
   <b id="title"></b>
   <div class="tip-desktop">Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag.</div>
-  <div class="tip-touch">Drag to look around. After the snap, hold <b>Bullet</b> or <b>Lob</b> to set the power, then let go to throw: the ring turns green on your receiver's spot. <span class="rotate-tip">Turn your phone sideways for a wider view.</span> <button id="settingsToggle" type="button" style="padding:2px 8px;margin-top:4px">Settings</button></div>
+  <div class="tip-touch">Drag to look around. After the snap, hold <b>Bullet</b>, <b>Touch</b> or <b>Lob</b> to set the power, then let go to throw: the ring turns green on your receiver's spot. <span class="rotate-tip">Turn your phone sideways for a wider view.</span> <button id="settingsToggle" type="button" style="padding:2px 8px;margin-top:4px">Settings</button></div>
   <div class="setting">Your height: <input id="height" type="range" min="160" max="205" value="185"> <span id="heightText">185 cm</span></div>
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
   <div class="setting" data-mouse-speed style="display:none"></div>
   <div class="setting" data-throw-help></div>
+  <div class="setting" data-throw-sound></div>
   <div id="answer" hidden></div>
 </div>
 <div id="bar" class="panel">
@@ -150,6 +161,7 @@
   <button id="snap">Snap (Space)</button>
   <button id="watch" class="extra" disabled>Watch last rep (W)</button>
   <button id="throw">Bullet pass (hold Space)</button>
+  <button id="touchPass">Touch pass (hold F)</button>
   <button id="lob">Lob pass (hold L)</button>
   <button id="away" disabled>Throw away (T)</button>
   <button id="series" class="extra">10-rep series</button>
@@ -168,6 +180,7 @@
 <div id="playcard" class="panel" hidden><b id="pcTitle"></b><svg id="pcSvg" viewBox="0 0 240 170" role="img" aria-label="Overhead diagram of your play"></svg></div>
 <div id="cross" hidden></div>
 <div id="power" class="panel" hidden><span id="powerText">Power</span><div><span id="powerFill"></span><span id="powerSpot" hidden></span></div></div>
+<div id="callout" class="panel" role="status" hidden></div>
 <div id="result" class="panel" hidden>
   <b id="resultTitle"></b>
   <div id="resultText"></div>
@@ -212,7 +225,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, in
 const hint = (label) => (TOUCH ? label.replace(/ \((Enter|Space)\)$/, '') : label);
 if (TOUCH) {
   document.documentElement.classList.add('touch');
-  const plain = { throw: 'Bullet', lob: 'Lob', away: 'Throw away', watch: 'Watch last rep', slow: 'Slow motion', random: 'New situation', view: 'Top view', labels: 'Names', replay: 'Replay' };
+  const plain = { throw: 'Bullet', touchPass: 'Touch', lob: 'Lob', away: 'Throw away', watch: 'Watch last rep', slow: 'Slow motion', random: 'New situation', view: 'Top view', labels: 'Names', replay: 'Replay' };
   for (const [id, text] of Object.entries(plain)) { const b = document.getElementById(id); if (b) b.textContent = text; }
   document.getElementById('more').onclick = () => {
     const open = document.getElementById('bar').classList.toggle('open');
@@ -784,6 +797,8 @@ quarterback.position.copy(world(0, -5));
 const eyeHeight = () => ($('height').value - 17) / 100;
 let sit = null, topView = false, showLabels = true, yaw = 0, pitch = -0.08;
 const $ = (id) => document.getElementById(id);
+// The quarterback's arms, the trail and the eyes following the ball; set once the ball exists.
+let throwView = null;
 
 // A play is one concept against one coverage. The four original situations keep their
 // hand-written routes, defenses and reads; every other pairing is built from the tables below.
@@ -820,6 +835,7 @@ let hideNumber = true;
 // The top view's frame, in yards: half its width, half its depth, and its middle (past the line).
 const TOP_HALF_WIDTH = FIVE ? 15 : 29, TOP_HALF_DEPTH = FIVE ? 19 : 28, TOP_CENTER = FIVE ? 10 : 8;
 function refresh() {
+  if (throwView && play && phase !== 'ready') placeBall();
   if (sit) $('title').textContent = hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`;
   $('view').classList.toggle('on', topView);
   $('labels').classList.toggle('on', showLabels);
@@ -855,16 +871,20 @@ function refresh() {
     camera.fov = Number($('fov').value) + (innerWidth < innerHeight ? 22 : 0);
     camera.up.set(0, 1, 0);
     camera.position.copy(world(0, -5)).setY(eyeHeight());
-    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    const eyes = throwView ? throwView.eyes() : [yaw, pitch];
+    camera.rotation.set(eyes[1], eyes[0], 0, 'YXZ');
     scene.fog.near = 130;
     scene.fog.far = 340;
   }
+  if (throwView) throwView.place();
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
 }
 
 function look(dYaw, dPitch) {
   if (followingLook()) return;
+  // Looking around by hand takes over from following the ball, from where the eyes are now.
+  if (throwView && throwView.following()) { [yaw, pitch] = throwView.eyes(); throwView.free = true; }
   yaw = THREE.MathUtils.clamp(yaw + dYaw, -1.7, 1.7);
   pitch = THREE.MathUtils.clamp(pitch + dPitch, -0.6, 0.35);
   refresh();
@@ -960,7 +980,7 @@ $('reveal').onclick = () => { $('answer').hidden = !$('answer').hidden; $('revea
 // (far right), and up or down to look deeper or shorter. Touch and pen still drag to look.
 const AIM_YAW = 1.35, AIM_UP = 0.3, AIM_DOWN = 0.5;
 function aimAt(clientX, clientY) {
-  if (followingLook()) return;
+  if (followingLook() || (throwView && throwView.following())) return;
   const rect = renderer.domElement.getBoundingClientRect();
   const u = THREE.MathUtils.clamp((clientX - rect.left) / rect.width, 0, 1);
   const v = THREE.MathUtils.clamp((clientY - rect.top) / rect.height, 0, 1);
@@ -2282,9 +2302,32 @@ function runner(id, group) {
 }
 const runners = Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, runner(id, p)]));
 
-const football = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), material(0x7c3f1d, 20));
-football.scale.set(1, 1, 1.65);
+// The ball points along z. Its leather, seams and laces are on "spinner", which turns in flight.
+const football = new THREE.Group(), spinner = new THREE.Group();
+{
+  const HALF = 0.15, WIDE = 0.088, profile = [];
+  for (let i = 0; i <= 18; i++) { const u = i / 9 - 1; profile.push(new THREE.Vector2(Math.max(0.0005, WIDE * Math.cos(u * Math.PI / 2) ** 0.78), u * HALF)); }
+  const leather = canvasTexture(512, 256, (c) => {
+    c.fillStyle = '#8a4520';
+    c.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 5200; i++) { c.fillStyle = i % 2 ? 'rgba(50,20,6,.28)' : 'rgba(205,130,80,.2)'; c.fillRect((i * 97.13) % 512, (i * 61.7) % 256, 1.6, 1.6); }
+    // The white half rings near each end, on the two panels beside the laces.
+    c.fillStyle = '#f4f1ea';
+    for (const y of [52, 190]) c.fillRect(128, y, 256, 14);
+    c.fillStyle = 'rgba(35,14,4,.75)';
+    for (const x of [0, 127, 255, 383, 510]) c.fillRect(x, 0, 2, 256);
+  });
+  const skin = new THREE.LatheGeometry(profile, 24).rotateX(Math.PI / 2);
+  spinner.add(new THREE.Mesh(skin, new THREE.MeshPhongMaterial({ map: leather, shininess: 24, specular: 0x2a2a2a })));
+  const laces = new THREE.Group(), white = material(0xffffff, 30);
+  add(laces, new THREE.BoxGeometry(0.008, 0.006, 0.105), white, [0, WIDE - 0.001, 0]);
+  for (let i = -3; i <= 3; i++) add(laces, new THREE.BoxGeometry(0.036, 0.006, 0.006), white, [0, WIDE - 0.001, i * 0.015]);
+  weld(laces);
+  spinner.add(laces);
+  football.add(spinner);
+}
 scene.add(football);
+const SPIN = 6; // turns a second, slow enough to see the laces go round
 const BALL_START = world(0, 0.05).setY(0.1), BALL_HELD = world(0.15, -4.55).setY(1.15);
 
 // ---------------------------------------------------------------- Throwing
@@ -2298,19 +2341,21 @@ const seriesLength = () => (isGuest() || (window.qbAccount && window.qbAccount.f
 const FRONT_FOUR = Object.keys(FRONT);
 
 // A throw that comes down at catch height "distance" yards away, in the direction of "heading".
-// A bullet pass is fast and flat; a lob leaves at a high angle.
+// A bullet pass is fast and flat; a lob leaves at a high angle. A touch pass is halfway between the two
+// at every distance: over a linebacker, down in front of the safety.
+const LOB_ANGLE = 38 * Math.PI / 180;
 function trajectory(type, heading, distance) {
   const range = distance * YD, rise = CATCH_HEIGHT - RELEASE.y;
   let speed, angle;
-  if (type === 'lob') {
-    angle = 38 * Math.PI / 180;
-    speed = Math.sqrt(GRAVITY * range * range / (2 * Math.cos(angle) ** 2 * (range * Math.tan(angle) - rise)));
-  } else {
+  if (type === 'lob') angle = LOB_ANGLE;
+  else {
     speed = 22;
     let root;
     while ((root = speed ** 4 - GRAVITY * (GRAVITY * range * range + 2 * rise * speed * speed)) < 0) speed += 0.5;
     angle = Math.atan((speed * speed - Math.sqrt(root)) / (GRAVITY * range));
+    if (type === 'touch') angle = (angle + LOB_ANGLE) / 2;
   }
+  if (type !== 'bullet') speed = Math.sqrt(GRAVITY * range * range / (2 * Math.cos(angle) ** 2 * (range * Math.tan(angle) - rise)));
   const dir = [-Math.sin(heading), Math.cos(heading)];
   const flat = speed * Math.cos(angle), up = speed * Math.sin(angle);
   return {
@@ -2739,12 +2784,12 @@ function resetPlay() {
   startSpots = null;
   football.position.copy(BALL_START);
   marker.visible = false;
-  for (const id of ['clock', 'result', 'power', 'cross']) $(id).hidden = true;
+  for (const id of ['clock', 'result', 'power', 'cross', 'callout']) $(id).hidden = true;
   controls();
 }
 
 function controls() {
-  $('throw').disabled = $('lob').disabled = phase !== 'live';
+  $('throw').disabled = $('touchPass').disabled = $('lob').disabled = phase !== 'live';
   $('snap').textContent = phase === 'over' ? (TOUCH ? 'Replay' : 'Replay (Space)') : (TOUCH ? 'Snap' : 'Snap (Space)');
   $('snap').disabled = phase === 'live' || phase === 'watch';
   $('reveal').disabled = Boolean(series) && phase !== 'over';
@@ -2841,6 +2886,7 @@ function placeBall() {
   if (!thrown || time < thrown.release) {
     football.position.lerpVectors(BALL_START, BALL_HELD, Math.min(1, time / 0.35));
     football.rotation.set(0, 0, 0);
+    spinner.rotation.z = 0;
     return;
   }
   const s = time - thrown.release;
@@ -2854,6 +2900,7 @@ function placeBall() {
     football.position.copy(body.localToWorld(at));
     football.position.y = Math.max(0.12, football.position.y);
     football.rotation.set(0, body.rotation.y, 0);
+    spinner.rotation.z = 0;
     return;
   }
   const now = thrown.path.at(Math.min(s, thrown.at));
@@ -2861,6 +2908,136 @@ function placeBall() {
   const fall = s > thrown.at ? (s - thrown.at) * 4 : 0;
   football.position.copy(world(now.x, now.d)).setY(Math.max(0.1, now.y - fall));
   football.lookAt(world(next.x, next.d).setY(next.y));
+  // A tight spiral, until the ball is touched or hits the ground.
+  spinner.rotation.z = Math.min(s, thrown.at) * SPIN * Math.PI * 2;
+}
+
+// What the quarterback sees of his own throw. Arms and hands are measured from his eyes, in metres:
+// right, up, and back (so a negative third number is in front of him).
+{
+  const UPPER = 0.31, LOWER = 0.34, rig = new THREE.Group(), arms = [];
+  const number = NUMBERS.QB, skin = SKINS[number % SKINS.length], sleeved = number % 3 === 1;
+  for (const side of [-1, 1]) {
+    const upper = new THREE.Group(), lower = new THREE.Group();
+    upperArm(upper, [0, 0, 0], [0, -UPPER, 0], 0.92, KIT.offence, skin, sleeved);
+    forearm(lower, [0, 0, 0], [0, -LOWER, 0], 0.92, KIT.offence, skin, sleeved);
+    weld(upper);
+    weld(lower);
+    rig.add(upper, lower);
+    arms.push({ side, upper, lower, shoulder: new THREE.Vector3(side * 0.21, -0.27, 0.06) });
+  }
+  rig.visible = false;
+  scene.add(rig);
+  const V = (p) => new THREE.Vector3(...p);
+  // Points a limb from one joint to the next; "back" is the side its back is turned to.
+  function aimLimb(limb, from, to, back) {
+    const y = from.clone().sub(to).normalize(), z = back.clone().addScaledVector(y, -back.dot(y)).normalize();
+    limb.position.copy(from);
+    limb.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+  }
+  function reach(arm, hand) {
+    const to = hand.clone().sub(arm.shoulder), length = Math.min(UPPER + LOWER - 0.005, Math.max(0.12, to.length())), dir = to.normalize();
+    const along = (UPPER * UPPER - LOWER * LOWER + length * length) / (2 * length), out = Math.sqrt(Math.max(0, UPPER * UPPER - along * along));
+    // Elbows bend out and down.
+    const bend = new THREE.Vector3(arm.side * 0.8, -0.8, 0.15);
+    bend.addScaledVector(dir, -bend.dot(dir)).normalize();
+    const elbow = arm.shoulder.clone().addScaledVector(dir, along).addScaledVector(bend, out);
+    aimLimb(arm.upper, arm.shoulder, elbow, new THREE.Vector3(0, 0, 1));
+    aimLimb(arm.lower, elbow, arm.shoulder.clone().addScaledVector(dir, length), new THREE.Vector3(arm.side, -0.7, 0.2));
+  }
+  // Positions at given times, joined smoothly.
+  function path(keys, t) {
+    let i = 0;
+    while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const [t0, a] = keys[i], [t1, b] = keys[i + 1];
+    return V(a).lerp(V(b), ease(THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1)));
+  }
+  const HOLD = [[-0.06, 0, -0.5], [0.1, 0, -0.5]], COCKED = [[-0.17, -0.25, -0.5], [0.33, 0.2, 0.1]];
+  const THROW = [
+    [[0, COCKED[0]], [0.22, [-0.24, -0.45, -0.2]], [0.45, [-0.24, -0.6, -0.1]]],
+    [[0, COCKED[1]], [0.05, [0.27, 0.33, -0.2]], [0.13, [0.17, 0.1, -0.55]], [0.26, [-0.06, -0.22, -0.5]], [0.45, [-0.16, -0.6, -0.22]]],
+  ];
+  // The trail: a thin ribbon over the last part of the flight, turned to the camera.
+  const PARTS = 16, TRAIL = 0.32;
+  const spots = new Float32Array((PARTS + 1) * 6), shades = new Float32Array((PARTS + 1) * 8).fill(1), order = [];
+  for (let i = 0; i < PARTS; i++) order.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const ribbon = new THREE.BufferGeometry();
+  ribbon.setAttribute('position', new THREE.BufferAttribute(spots, 3));
+  ribbon.setAttribute('color', new THREE.BufferAttribute(shades, 4));
+  ribbon.setIndex(order);
+  const trail = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  trail.frustumCulled = false;
+  trail.visible = false;
+  scene.add(trail);
+  function placeTrail(thrown, s) {
+    trail.visible = s > 0.06 && s < thrown.at + TRAIL;
+    if (!trail.visible) return;
+    const at = (u) => { const b = thrown.path.at(u); return world(b.x, b.d).setY(b.y); };
+    for (let i = 0; i <= PARTS; i++) {
+      const u = THREE.MathUtils.clamp(s - i / PARTS * TRAIL, 0.05, thrown.at), here = at(u), to = here.clone().sub(camera.position), away = to.length();
+      const side = at(u + 0.01).sub(here).cross(to).normalize().multiplyScalar(0.05 * (1 - i / PARTS) * (1 + away / 18));
+      here.clone().add(side).toArray(spots, i * 6);
+      here.sub(side).toArray(spots, i * 6 + 3);
+      // Faint close to the eyes, so it never covers the view.
+      shades[i * 8 + 3] = shades[i * 8 + 7] = 0.5 * (1 - i / PARTS) * THREE.MathUtils.clamp((away - 1.5) / 5, 0, 1);
+    }
+    ribbon.attributes.position.needsUpdate = ribbon.attributes.color.needsUpdate = true;
+  }
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  throwView = {
+    free: false,
+    // True once the ball is in the air and the eyes go with it. (Not for a ball thrown away: that would
+    // swing the view to the sideline.)
+    following() {
+      const thrown = play && play.throw;
+      return Boolean(thrown && !thrown.away && !topView && !this.free && !calm.matches && (phase === 'watch' || phase === 'over') && time > thrown.release);
+    },
+    // Where the quarterback looks: his own choice until he throws, then between the ball and the spot it
+    // is going to, so both stay in view, then at the ball.
+    eyes() {
+      if (!this.following()) return [yaw, pitch];
+      const thrown = play.throw, s = time - thrown.release, eye = camera.position;
+      const toward = (p) => [Math.atan2(eye.x - p.x, eye.z - p.z), Math.atan2(p.y - eye.y, Math.hypot(p.x - eye.x, p.z - eye.z))];
+      const now = thrown.path.at(s), spot = thrown.path.target;
+      const ball = toward(s < thrown.at ? world(now.x, now.d).setY(now.y) : football.position), landing = toward(world(...spot).setY(CATCH_HEIGHT));
+      const onBall = 0.5 + 0.5 * ease(THREE.MathUtils.clamp((s - thrown.at) / 0.5, 0, 1)), turn = ease(Math.min(1, s / 0.35));
+      return [yaw, pitch].map((own, i) => own + (landing[i] + (ball[i] - landing[i]) * onBall - own) * turn);
+    },
+    place() {
+      const thrown = play && play.throw, s = thrown ? time - thrown.release : -1;
+      trail.visible = false;
+      football.scale.setScalar(1);
+      if (thrown && s > 0) placeTrail(thrown, s);
+      rig.visible = Boolean(play) && !topView && phase !== 'ready' && time > 0.12 && s < 0.45;
+      if (topView || !play) return;
+      // Far away the real ball is a few pixels wide: it is drawn a little larger in the air.
+      if (s > 0 && s < thrown.at) football.scale.setScalar(1 + Math.min(1, football.position.distanceTo(camera.position) / 30) * ease(Math.min(1, (thrown.at - s) / 0.25)));
+      if (!rig.visible) return;
+      rig.position.copy(camera.position);
+      rig.rotation.set(camera.rotation.x * 0.5, camera.rotation.y, 0, 'YXZ');
+      // The arm goes back while the throw is charged; in a replay, just before the ball leaves.
+      const back = thrown ? THREE.MathUtils.clamp(1 - (thrown.release - time) / 0.3, 0, 1) : charge ? Math.min(1, (performance.now() - charge.since) / 220) : 0;
+      const up = ease(THREE.MathUtils.clamp((time - 0.12) / 0.25, 0, 1)), sacked = !thrown && time > play.sack;
+      const hands = arms.map((arm, i) => {
+        // Held low, so that only the top of the ball shows over the buttons, whatever the field of view.
+        const low = V(HOLD[i]).setY(-0.5 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) - 0.1);
+        const hand = s > 0 ? path(THROW[i], s) : low.lerp(V(COCKED[i]), ease(back));
+        hand.y -= (1 - up) * 0.3 + (sacked ? Math.min(0.4, (time - play.sack) * 1.2) : 0);
+        reach(arm, hand);
+        return hand;
+      });
+      if (s > 0.1 || (s <= 0 && time < 0.35)) return;
+      // In the hands, then in the right one, then on its way: the ball leaves the hand within a tenth of a second.
+      rig.updateMatrixWorld();
+      const held = rig.localToWorld(hands[0].clone().lerp(hands[1], 0.5 + 0.5 * ease(back)).add(V([0, 0.06, -0.03])));
+      if (s > 0) football.position.lerpVectors(held, football.position, ease(s / 0.1));
+      else {
+        football.position.copy(held);
+        football.rotation.set(0.2, rig.rotation.y + 0.9 * (1 - back), 0, 'YXZ');
+      }
+    },
+  };
 }
 
 // Overrides the running pose around the moment the ball arrives.
@@ -3151,6 +3328,10 @@ function show(t) {
   $('clock').classList.toggle('late', sacked);
   const shown = play.throw ? Math.min(time, play.throw.release) : Math.min(time, play.sack);
   $('clock').textContent = (sacked ? (passClock() ? (SEVEN ? 'Throw clock! ' : 'Pass clock! ') : SEVEN ? 'Touched! ' : FLAG ? 'Flag pulled! ' : 'Sack! ') : play.throw && time >= play.throw.release ? 'Thrown at ' : '') + `${shown.toFixed(1)} s`;
+  const note = play.throw && !play.throw.away && play.throw.note, landed = note ? time - play.throw.release - play.throw.at : -1;
+  $('callout').hidden = !(phase === 'watch' && landed >= 0 && landed < 1.8);
+  if (note && $('callout').textContent !== note.text) $('callout').textContent = note.text;
+  if (note) { $('callout').classList.toggle('good', note.good); $('callout').classList.toggle('bad', note.bad); }
   followLook();
   updateAim();
   refresh();
@@ -3234,7 +3415,31 @@ function updateAim() {
 // finger: the pointer holding the button down, or null for the keyboard.
 function startCharge(type, finger = null) {
   if (phase !== 'live' || charge || time < 0.35) return;
+  window.qbThrowSound.wake();
   charge = { type, finger, since: performance.now() };
+}
+// One line on how the throw went, for the moment the ball arrives and the top of the result card. It is
+// judged like the accuracy: the spot thrown to against the spot the receiver was running to.
+function throwNote(thrown) {
+  const result = { complete: 'Caught', intercepted: 'Intercepted', deflected: 'Knocked away' }[thrown.outcome] || (thrown.drop ? 'Dropped' : 'Incomplete');
+  const good = thrown.outcome === 'complete', bad = thrown.outcome === 'intercepted';
+  if (!thrown.target) return { text: `${result}: no receiver near the ball`, good, bad };
+  if (thrown.miss <= 1) return { text: `${result}: throw on target`, good, bad };
+  const rec = thrown.arrival[thrown.target], aim = thrown.path.target, off = [aim[0] - rec[0], aim[1] - rec[1]];
+  // Along the throw (short or long) and across it, to the right.
+  const line = [rec[0] - RELEASE.x, rec[1] - RELEASE.d], far = Math.hypot(...line) || 1;
+  const long = (off[0] * line[0] + off[1] * line[1]) / far, right = (off[0] * line[1] - off[1] * line[0]) / far;
+  let where;
+  if (Math.abs(long) >= Math.abs(right)) where = long > 0 ? 'too long' : 'short';
+  else {
+    const frames = play.before, k = Math.min(frames.length - 1, Math.round((thrown.release + thrown.path.flight) / STEP));
+    const was = frames[Math.max(0, k - 12)][thrown.target], run = [rec[0] - was[0], rec[1] - was[1]];
+    const across = (run[0] * line[1] - run[1] * line[0]) / far;
+    // Running across at more than 2 yards a second, what counts is in front of him or behind him.
+    where = Math.abs(across) > 0.4 ? (across * right > 0 ? 'too far in front' : 'behind him') : right > 0 ? 'too far right' : 'too far left';
+  }
+  const fix = good ? '' : where === 'short' ? '. Hold a little longer' : where === 'too long' ? '. Let go a little sooner' : '';
+  return { text: `${result}: ${Math.round(thrown.miss)} yd ${where}${fix}`, good, bad };
 }
 function releaseThrow(type, distance, heading = yaw) {
   if (phase !== 'live') return;
@@ -3247,6 +3452,7 @@ function releaseThrow(type, distance, heading = yaw) {
   play.throw = resolve(trajectory(type, heading, distance), time);
   // How the ball was thrown, so a saved replay can rebuild its flight.
   play.throw.shot = { type, heading, distance };
+  play.throw.note = throwNote(play.throw);
   play.end = Math.min(DURATION, time + play.throw.at + 1.5);
   if (play.throw.outcome === 'complete') runToTackle(play.throw);
   phase = 'watch';
@@ -3517,7 +3723,7 @@ function coaching(thrown, grade) {
   }
   const by = thrown.by ? thrown.by.replace(/\d$/, '') : '';
   if (thrown.outcome === 'intercepted') tips.push(`The ${by} was sitting in the throwing lane. If nobody is open, throw it away rather than into coverage.`);
-  else if (thrown.outcome === 'deflected' && ['DE', 'DT'].includes(by)) tips.push('A lineman batted it at the line. Throw through a gap in the rush, or put air under it with a lob.');
+  else if (thrown.outcome === 'deflected' && ['DE', 'DT'].includes(by)) tips.push('A lineman batted it at the line. Throw through a gap in the rush, or put air under it with a touch pass.');
   else if (thrown.outcome === 'deflected') tips.push(`The ${by} got a hand on it. Lead the receiver away from the defender.`);
   if (thrown.drop) tips.push('Catchable ball, and he dropped it. That one is on the receiver.');
   else if (grade === 'good') tips.push('Right read, on time, and caught. Keep doing that.');
@@ -3650,7 +3856,7 @@ function coachReview(thrown, grade) {
   }
   if (target && thrown.miss > 1.5) better.push('Throw to where he is going: aim a yard or two in front of him, not at him.');
   if (thrown && thrown.outcome === 'intercepted' && thrown.shot && thrown.shot.type === 'bullet' && thrown.arrival && thrown.arrival[target] && thrown.arrival[target][1] > 12) {
-    better.push('Over an underneath defender, use a lob (hold L) to get the ball over him.');
+    better.push(TOUCH ? 'Over an underneath defender, use Touch to get the ball over him, or Lob if he drops deep.' : 'Over an underneath defender, use a touch pass (hold F) to get the ball over him, or a lob (hold L) if he drops deep.');
   }
   if (!thrown && !shot) better.push(`Nobody got open. Throw it away (T) before about ${number(Math.max(1, play.sack - 0.5))} s rather than ${passClock() ? `let the ${CLOCK_NAME} run out` : 'take the sack'}.`);
   if (!better.length) better.push('Same read, same timing next time.');
@@ -3692,6 +3898,7 @@ const noThrow = () => (passClock() ? 'passclock' : 'sack');
 function finish() {
   playing = false;
   phase = 'over';
+  $('callout').hidden = true;
   if (REPLAY_ID) { replayCard(true); return; }
   const thrown = play.throw, grade = grading(thrown);
   const fresh = !recorded;
@@ -3701,6 +3908,7 @@ function finish() {
   if (thrown) {
     if (thrown.away) lines.push(`Thrown away after ${number(thrown.release)} s.`);
     else {
+      if (thrown.note) lines.push(`${thrown.note.text}.`);
       lines.push(thrown.drop ? 'Pass dropped by the receiver.' : `Pass ${thrown.outcome}${thrown.by && thrown.outcome !== 'complete' ? ' by ' + thrown.by.replace(/\d$/, '') : ''}.`);
       lines.push(`Target: ${thrown.target ? receiverName(sit, thrown.target) : 'nobody'}. Thrown after ${number(thrown.release)} s.`);
       if (thrown.target) lines.push(`Accuracy: ${number(thrown.miss)} yd from the receiver. Closest defender: ${number(thrown.openness)} yd.`);
@@ -3749,7 +3957,7 @@ function finish() {
 // A guest sees one line about the rep and the best read; "More" opens the full card.
 function shortCard(thrown) {
   const full = $('resultText').textContent;
-  const what = thrown ? (thrown.away ? 'Thrown away.' : thrown.outcome === 'complete' ? `Complete to ${thrown.target ? receiverName(sit, thrown.target) : 'nobody'}.` : `Pass ${thrown.outcome}.`) : passClock() ? 'The pass clock ran out.' : `Sacked after ${number(play.sack)} s.`;
+  const what = thrown ? (thrown.away ? 'Thrown away.' : thrown.note ? `${thrown.note.text}${thrown.target ? ` (${receiverName(sit, thrown.target)})` : ''}.` : thrown.outcome === 'complete' ? `Complete to ${thrown.target ? receiverName(sit, thrown.target) : 'nobody'}.` : `Pass ${thrown.outcome}.`) : passClock() ? 'The pass clock ran out.' : `Sacked after ${number(play.sack)} s.`;
   const best = sit.best ? ` Best read: ${receiverName(sit, sit.best.id)} at about ${number(sit.best.when)} s.` : '';
   $('resultText').textContent = what + best;
   const more = document.createElement('button');
@@ -3778,7 +3986,7 @@ function saveReplay(grade) {
     for (const frame of play.frames) for (const id of ids) { const p = frame[id] || [0, 0]; data[k++] = Math.round(p[0] * 100); data[k++] = Math.round(p[1] * 100); }
     const t = play.throw;
     // Plain copies only: the saved record cannot hold functions.
-    const thrown = t ? JSON.parse(JSON.stringify({ shot: t.shot, release: t.release, at: t.at, by: t.by, outcome: t.outcome, away: t.away, actions: t.actions, tackle: t.tackle, moves: t.moves, flagPull: t.flagPull })) : null;
+    const thrown = t ? JSON.parse(JSON.stringify({ shot: t.shot, release: t.release, at: t.at, by: t.by, outcome: t.outcome, drop: t.drop, note: t.note, away: t.away, actions: t.actions, tackle: t.tackle, moves: t.moves, flagPull: t.flagPull })) : null;
     const outcome = !t ? (passClock() ? (SEVEN ? 'Throw clock expired' : 'Pass clock expired') : 'Sacked') : t.away ? 'Thrown away' : t.outcome === 'complete' ? (t.td ? 'Touchdown' : `Complete, ${t.gain} yd`) : t.outcome === 'intercepted' ? 'Intercepted' : 'Incomplete';
     if (!replaySession) replaySession = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     window.QBReplays.save({
@@ -3898,9 +4106,25 @@ function summary() {
   controls();
 }
 
+// The sounds of everything that happened between the last picture and this one.
+function soundsSince(before) {
+  const t = play.throw, passed = (at) => before < at && time >= at, sound = window.qbThrowSound.play;
+  if (!t) { if (passed(play.sack)) sound('hit'); return; }
+  if (before <= t.release && time > t.release) sound('throw');
+  const there = t.release + t.at;
+  if (passed(there)) {
+    if (t.outcome === 'complete') { sound('caught'); if (!t.note || !t.note.bad) sound('cheer'); }
+    else if (t.outcome === 'intercepted') sound('intercepted');
+    else if (t.outcome === 'deflected' || t.by || t.drop) sound('deflected');
+    else sound('ground');
+  }
+  if (t.tackle && passed(t.tackle.at)) sound('hit');
+}
 function tick(now) {
   if (!playing) return;
+  const before = time;
   show(time + Math.min(0.1, (now - last) / 1000) * (slow ? 0.35 : 1));
+  soundsSince(before);
   last = now;
   if (phase === 'live' && time >= play.sack) {
     charge = null;
@@ -3917,6 +4141,8 @@ function run(nextPhase) {
   // "watch" from here is always a replay; the drive pauses its game clock meanwhile.
   if (DRIVE && nextPhase === 'watch') toDrive({ type: 'replay', on: true });
   phase = nextPhase;
+  throwView.free = false;
+  window.qbThrowSound.wake();
   $('result').hidden = true;
   show(0);
   playing = true;
@@ -3990,7 +4216,7 @@ $('series').onclick = () => {
 };
 // Picking a situation by hand leaves the series.
 $('random').addEventListener('click', abortSeries);
-for (const [id, type] of [['throw', 'bullet'], ['lob', 'lob']]) {
+for (const [id, type] of [['throw', 'bullet'], ['touchPass', 'touch'], ['lob', 'lob']]) {
   $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); startCharge(type, e.pointerId); });
   $(id).addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -3998,11 +4224,12 @@ for (const [id, type] of [['throw', 'bullet'], ['lob', 'lob']]) {
 addEventListener('pointerup', (e) => { if (charge && charge.finger === e.pointerId) releaseThrow(charge.type); });
 addEventListener('pointercancel', (e) => { if (charge && charge.finger === e.pointerId) charge = null; });
 addEventListener('blur', () => { charge = null; });
+const THROW_KEYS = { Space: 'bullet', KeyF: 'touch', KeyL: 'lob' };
 addEventListener('keydown', (e) => {
-  if (e.code === 'Space' || e.code === 'KeyL') {
+  if (THROW_KEYS[e.code] && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     if (e.repeat) return;
-    if (phase === 'live') startCharge(e.code === 'Space' ? 'bullet' : 'lob');
+    if (phase === 'live') startCharge(THROW_KEYS[e.code]);
     // In a drive, Space after a play moves on to the next play (the Replay button still replays).
     // While watching every play, Space starts (or replays) the play on screen; Enter moves on.
     else if (e.code === 'Space') { if (DRIVE && phase === 'over' && !reel) next(); else snap(); }
@@ -4090,8 +4317,8 @@ addEventListener('message', (e) => {
 });
 addEventListener('keyup', (e) => {
   // Space would also press whichever button has the focus.
-  if (e.code === 'Space') { e.preventDefault(); releaseThrow('bullet'); }
-  else if (e.code === 'KeyL') releaseThrow('lob');
+  if (e.code === 'Space') e.preventDefault();
+  if (THROW_KEYS[e.code]) releaseThrow(THROW_KEYS[e.code]);
 });
 
 fillMenus();
