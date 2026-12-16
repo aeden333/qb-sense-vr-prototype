@@ -68,6 +68,22 @@
   #coachBox small{display:block;margin-top:8px;opacity:.7}
   #coach{background:#7c3aed;border-color:#7c3aed;color:#fff}
   #answer{margin-top:6px;color:#fde68a}
+  #player{left:50%;transform:translateX(-50%);bottom:12px;width:min(640px,calc(100vw - 16px));box-sizing:border-box;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;z-index:1}
+  #player[hidden]{display:none}
+  .reviewing #bar,.reviewing.hud #bar{display:none}
+  .reviewing #info > :not(#title):not(#answer){display:none !important}
+  .drive #playerSlow{display:none}
+  .hud #player{bottom:84px}
+  #player button{flex:1 1 auto;white-space:nowrap}
+  #pause{background:#b45309;border-color:#f59e0b;min-width:112px}
+  #seekRow{flex:1 1 100%;display:flex;align-items:center;gap:10px}
+  #seek{flex:1;min-width:0;height:24px;margin:0;accent-color:#f59e0b}
+  #seekTime{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+  .touch #player{padding:8px;bottom:max(8px,env(safe-area-inset-bottom))}
+  .touch.hud #player{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
+  .touch #player button{min-height:44px;font-size:14px;padding:6px 8px}
+  .touch #pause{min-width:72px}
+  .touch #seek{height:32px}
   #error{left:12px;right:12px;top:40%;display:none;text-align:center}
   /* Phones and tablets (html.touch, set below for touch screens and small windows): short touch
      instructions, a compact bar (Drills, Snap, More) with the other options behind More, and big
@@ -182,6 +198,16 @@
   <button id="fullscreen" class="extra touch-only" type="button">Full screen</button>
   <button id="more" class="touch-only" type="button" aria-expanded="false">More ⋯</button>
 </div>
+<!-- Under a replay: pause it and go through it step by step. -->
+<div id="player" class="panel" role="group" aria-label="Replay controls" hidden>
+  <div id="seekRow"><input id="seek" type="range" min="0" max="8" step="0.01" value="0" aria-label="Moment of the play"><span id="seekTime"></span></div>
+  <button id="stepBack" type="button" title="Half a second back (←)">◀◀ Back</button>
+  <button id="pause" type="button">Pause (Space)</button>
+  <button id="stepOn" type="button" title="Half a second forward (→)">Forward ▶▶</button>
+  <button id="playerSlow" type="button">Slow (S)</button>
+  <button id="playerView" type="button">Top view (V)</button>
+  <button id="playerDone" type="button">Done</button>
+</div>
 <div id="clock" class="panel" hidden></div>
 <div id="playcard" class="panel" hidden><b id="pcTitle"></b><svg id="pcSvg" viewBox="0 0 240 170" role="img" aria-label="Overhead diagram of your play"></svg></div>
 <div id="cross" hidden></div>
@@ -190,7 +216,7 @@
 <div id="result" class="panel" hidden>
   <b id="resultTitle"></b>
   <div id="resultText"></div>
-  <button id="replay">Replay (Space)</button> <button id="next"></button> <button id="reel" hidden></button>
+  <button id="replay">Replay (Space)</button> <button id="analyze" hidden>Analyze (A)</button> <button id="next"></button> <button id="reel" hidden></button>
   <button id="coach" hidden>Coach review</button>
   <div id="coachBox" hidden></div>
 </div>
@@ -231,7 +257,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, in
 const hint = (label) => (TOUCH ? label.replace(/ \((Enter|Space)\)$/, '') : label);
 if (TOUCH) {
   document.documentElement.classList.add('touch');
-  const plain = { throw: 'Bullet', touchPass: 'Touch', lob: 'Lob', away: 'Throw away', watch: 'Watch last rep', slow: 'Slow motion', random: 'New situation', view: 'Top view', labels: 'Names', replay: 'Replay' };
+  const plain = { throw: 'Bullet', touchPass: 'Touch', lob: 'Lob', away: 'Throw away', watch: 'Watch last rep', slow: 'Slow motion', random: 'New situation', view: 'Top view', playerView: 'Top view', playerSlow: 'Slow', labels: 'Names', replay: 'Replay', analyze: 'Analyze' };
   for (const [id, text] of Object.entries(plain)) { const b = document.getElementById(id); if (b) b.textContent = text; }
   document.getElementById('more').onclick = () => {
     const open = document.getElementById('bar').classList.toggle('open');
@@ -840,15 +866,18 @@ let throwView = null;
 let flying = false, away = 0;
 const flight = window.qbThrowCamera(THREE, () => refreshSoon());
 const inFlight = () => Boolean(flying && play && play.throw && !play.throw.away && !topView && time > play.throw.release && flight.enabled());
+// Where the play is (x, d, and the height of the ball), "s" seconds after the throw: the ball, then whoever has it.
+function actionAt(s) {
+  const thrown = play.throw;
+  if (s < thrown.at || !thrown.by || thrown.outcome === 'deflected') { const b = thrown.path.at(Math.min(s, thrown.at)); return [b.x, b.d, b.y]; }
+  return spotsAt(Math.min(play.frames.length - 1, (thrown.release + s) / STEP))[thrown.by];
+}
 function followThrow() {
-  const thrown = play.throw, hold = thrown.by && thrown.outcome !== 'deflected', last = thrown.path.at(thrown.at);
+  const thrown = play.throw;
   return flight.place(camera, {
     eye: world(0, -5).setY(eyeHeight()), yaw, pitch, since: time - thrown.release, at: thrown.at, middle: fieldMesh.position.x,
     ball: (s) => { const b = thrown.path.at(s); return world(b.x, b.d).setY(b.y); },
-    action: (s) => {
-      if (s < thrown.at || !hold) { const b = s < thrown.at ? thrown.path.at(s) : last; return world(b.x, b.d); }
-      return world(...spotsAt((thrown.release + s) / STEP)[thrown.by]);
-    },
+    action: (s) => { const [x, d] = actionAt(s); return world(x, d); },
   });
 }
 
@@ -887,6 +916,32 @@ const setSituation = (index) => setPlay(classicPlay(index));
 let hideNumber = true;
 // The top view's frame, in yards: half its width, half its depth, and its middle (past the line).
 const TOP_HALF_WIDTH = FIVE ? 15 : 29, TOP_HALF_DEPTH = FIVE ? 19 : 28, TOP_CENTER = FIVE ? 10 : 8;
+// After a throw the top view rises so that the ball, and whoever has it, stay in the frame. "reached" holds
+// how far the play has spread at every tenth of a second; the frame opens a little ahead of the ball and
+// never closes again, so it follows from the time alone (slow motion, pause and going back all agree).
+const TOP_LIMIT = 84; // the deepest frame, in yards: past it, the backfield is left behind
+let reached = null, ballSize = 1, covered = 0; // covered: how much of the bottom of the screen the replay player hides, 0 to 1
+function topFrame() {
+  const base = { low: TOP_CENTER - TOP_HALF_DEPTH, high: TOP_CENTER + TOP_HALF_DEPTH, wide: TOP_HALF_WIDTH };
+  const thrown = play && phase !== 'ready' && play.throw;
+  if (!thrown || time < thrown.release - 1) return base;
+  if (!reached || reached.thrown !== thrown || reached.end !== play.end) {
+    const list = [base];
+    for (let s = 0, now = base; s <= Math.max(0, play.end - thrown.release) + 0.1; s += 0.1) {
+      const [x, d, up = 0] = actionAt(s);
+      now = { low: Math.min(now.low, d - 12), high: Math.max(now.high, d + 8 + up * 0.5), wide: Math.max(now.wide, Math.abs(x) + 4 + up * 0.5) };
+      list.push(now);
+    }
+    reached = { thrown, end: play.end, list };
+  }
+  const frame = { low: 0, high: 0, wide: 0 }, list = reached.list, STEPS = 9;
+  for (let i = 0; i < STEPS; i++) {
+    const at = THREE.MathUtils.clamp((time - thrown.release) * 10 + 1 + i, 0, list.length - 1), a = list[Math.floor(at)], b = list[Math.ceil(at)];
+    for (const side in frame) frame[side] += (a[side] + (b[side] - a[side]) * (at % 1)) / STEPS;
+  }
+  if (frame.low >= base.low - 1e-6) frame.low = Math.max(frame.low, frame.high - TOP_LIMIT);
+  return frame;
+}
 const setText = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
 // Looking around moves the view at most once per picture: while a play runs its own next picture shows
 // it, and otherwise one is asked for. (A mouse can report hundreds of moves a second.)
@@ -915,9 +970,11 @@ function refresh() {
   // to 36 yards past it, so deep routes and deep safeties stay in view, whatever the window shape.
   // Names grow with the camera height, so they look the same size as in the earlier, closer view.
   const half = Math.tan(THREE.MathUtils.degToRad(25));
-  const height = Math.max(TOP_HALF_WIDTH * YD / (half * camera.aspect), TOP_HALF_DEPTH * YD / half);
+  const frame = topView ? topFrame() : null;
+  const height = frame ? Math.max(frame.wide * YD / (half * camera.aspect), (frame.high - frame.low) / (1 - covered) / 2 * YD / half) : 0;
   const before = Math.max(23 * YD / (half * camera.aspect), 17 * YD / half); // the earlier, closer frame
   const grow = topView ? height / before : 1;
+  ballSize = topView ? 2 * grow : 1;
   for (const p of [...offence, ...Object.values(defence), quarterback]) {
     p.userData.tag.scale.set(...(topView ? [1.7 * grow, 0.64 * grow, 1] : [1.1, 0.41, 1]));
   }
@@ -925,7 +982,7 @@ function refresh() {
     camera.fov = 50;
     camera.up.set(0, 0, -1);
     // A tall window (a phone held upright) sees more depth than needed: the extra goes downfield.
-    const centre = TOP_CENTER + Math.max(0, height * half / YD - TOP_HALF_DEPTH);
+    const centre = frame.low + height * half / YD * (1 - 2 * covered);
     camera.position.copy(world(0, centre)).setY(height);
     camera.lookAt(world(0, centre));
     scene.fog.near = height + 40;
@@ -1014,7 +1071,7 @@ function scissorsPlay(coverage, options = {}, asked = '') {
   return (look !== '2x2' && customPlay(scissorsTrips(look), coverage, options)) || makePlay('Scissors', coverage, options);
 }
 const randomSituation = pickPlay;
-const toggleView = () => { topView = !topView; refresh(); };
+const toggleView = () => { topView = !topView; refresh(); updatePlayer(); };
 const toggleLabels = () => { showLabels = !showLabels; refresh(); };
 
 // Called once at the end of the script, after the concept and coverage tables exist.
@@ -1082,7 +1139,8 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 addEventListener('keydown', (e) => {
   const turns = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.06], ArrowDown: [0, -0.06] };
   if (e.target.tagName === 'INPUT') return;
-  if (turns[e.key]) { e.preventDefault(); if (!topView) look(...turns[e.key]); }
+  if (reviewing() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepReview(e.key === 'ArrowLeft' ? -1 : 1); }
+  else if (turns[e.key]) { e.preventDefault(); if (!topView) look(...turns[e.key]); }
   else if (e.key.toLowerCase() === 'r' && !DRIVE) randomSituation();
   else if (e.key.toLowerCase() === 'v') toggleView();
   else if (e.key.toLowerCase() === 'n') toggleLabels();
@@ -1091,6 +1149,7 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   refresh();
+  updatePlayer();
 }
 addEventListener('resize', resize);
 
@@ -2873,6 +2932,7 @@ function controls() {
   $('watch').disabled = !lastRep || phase === 'live' || phase === 'watch';
   $('away').disabled = phase !== 'live';
   document.documentElement.classList.toggle('live', phase === 'live');
+  updatePlayer();
   if (DRIVE && driveOver) $('snap').disabled = true;
   reelButton();
 }
@@ -3082,7 +3142,7 @@ function placeBall() {
     place() {
       const thrown = play && play.throw, s = thrown ? time - thrown.release : -1;
       trail.visible = false;
-      football.scale.setScalar(1);
+      football.scale.setScalar(ballSize);
       if (thrown && s > 0) placeTrail(thrown, s);
       rig.visible = Boolean(play) && !topView && phase !== 'ready' && time > 0.12 && s < 0.45;
       if (topView || !play) return;
@@ -3434,6 +3494,7 @@ function show(t) {
   followLook();
   updateAim();
   refresh();
+  if (reviewing()) updateSeek();
 }
 
 // The quarterback's eyes. During a new rep, where the player looks (mouse, drag or arrow keys) is
@@ -4242,10 +4303,18 @@ function tick(now) {
     controls();
   }
   if (time >= play.end) finish();
-  else requestAnimationFrame(tick);
+  else ticking = requestAnimationFrame(tick);
+}
+// Starts the clock, with only one loop running however often a replay is paused and started.
+let ticking = 0;
+function startClock() {
+  playing = true;
+  last = performance.now();
+  cancelAnimationFrame(ticking);
+  ticking = requestAnimationFrame(tick);
 }
 
-function run(nextPhase) {
+function run(nextPhase, from = 0, go = true) {
   flying = false;
   // "watch" from here is always a replay; the drive pauses its game clock meanwhile.
   if (DRIVE && nextPhase === 'watch') toDrive({ type: 'replay', on: true });
@@ -4253,12 +4322,78 @@ function run(nextPhase) {
   throwView.free = false;
   window.qbThrowSound.wake();
   $('result').hidden = true;
-  show(0);
-  playing = true;
-  last = performance.now();
+  show(from);
+  if (go) startClock();
+  else playing = false;
   controls();
-  requestAnimationFrame(tick);
 }
+
+// ---------------------------------------------------------------- Pausing and stepping through a replay
+// While a replay runs, the player under it pauses it (Space), goes half a second back or forward
+// (← →) or to any moment (the slider). "Analyze" on the result card opens the rep paused at the throw.
+const REVIEW_STEP = 0.5;
+function reviewing() { return phase === 'watch' && recorded && Boolean(play); }
+function pauseReview(stop = playing) {
+  if (!reviewing()) return;
+  if (stop) playing = false;
+  else {
+    if (time >= play.end - 0.02) show(0);
+    startClock();
+  }
+  updatePlayer();
+}
+function seekReview(t) { if (reviewing()) show(Math.max(0, Math.min(play.end, t))); }
+function stepReview(way) {
+  // Going to the last moment by hand stops there, instead of bringing the result card up.
+  if (way > 0 && time + REVIEW_STEP >= play.end) pauseReview(true);
+  seekReview(time + way * REVIEW_STEP);
+}
+function analyze() {
+  if (phase !== 'over' || $('analyze').hidden) return;
+  if (reel) reel.waiting = false;
+  document.activeElement.blur();
+  run('watch', play.throw ? play.throw.release : Math.max(0, Math.min(play.sack, play.end) - 1), false);
+}
+function updateSeek() {
+  const seek = $('seek');
+  seek.max = play.end;
+  seek.value = time;
+  setText('seekTime', `${number(Math.min(time, play.end))} / ${number(play.end)} s`);
+  seek.setAttribute('aria-valuetext', `${number(time)} seconds`);
+}
+function updatePlayer() {
+  const on = reviewing();
+  $('player').hidden = !on;
+  $('analyze').hidden = !(phase === 'over' && play && !$('replay').hidden);
+  // The player takes the place of the other buttons, which do nothing during a replay.
+  document.documentElement.classList.toggle('reviewing', on);
+  const was = covered;
+  covered = on ? Math.min(0.4, (innerHeight - $('player').getBoundingClientRect().top + 6) / innerHeight) : 0;
+  if (topView && covered !== was) refreshSoon();
+  if (!on) return;
+  setText('pause', playing ? (TOUCH ? 'Pause' : 'Pause (Space)') : (TOUCH ? 'Play' : 'Play (Space)'));
+  $('playerView').classList.toggle('on', topView);
+  $('playerSlow').classList.toggle('on', slow);
+  updateSeek();
+}
+$('pause').onclick = () => pauseReview();
+$('stepBack').onclick = () => stepReview(-1);
+$('stepOn').onclick = () => stepReview(1);
+$('analyze').onclick = analyze;
+$('playerView').onclick = () => toggleView();
+$('playerDone').onclick = () => { if (reviewing()) finish(); };
+let wasPlaying = null;
+$('seek').addEventListener('input', () => {
+  if (wasPlaying === null) wasPlaying = playing;
+  const t = Number($('seek').value);
+  pauseReview(true);
+  seekReview(t);
+});
+$('seek').addEventListener('change', () => {
+  if (wasPlaying && time < play.end) pauseReview(false);
+  wasPlaying = null;
+  $('seek').blur();
+});
 // The play is worked out while the defense is being read, so that the snap itself is instant.
 // (Not in a drive: it can still change the spot of the ball.)
 function workAhead() {
@@ -4320,7 +4455,7 @@ function abortSeries() {
 $('snap').onclick = snap;
 $('watch').onclick = watchLast;
 $('away').onclick = throwAway;
-$('slow').onclick = () => { slow = !slow; $('slow').classList.toggle('on', slow); };
+$('slow').onclick = $('playerSlow').onclick = () => { slow = !slow; for (const id of ['slow', 'playerSlow']) $(id).classList.toggle('on', slow); };
 $('replay').onclick = snap;
 $('next').onclick = next;
 $('reel').onclick = () => { if (reel) stopReel(); else startReel(); };
@@ -4347,12 +4482,14 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (e.repeat) return;
     if (phase === 'live') startCharge(THROW_KEYS[e.code]);
+    else if (e.code === 'Space' && reviewing()) pauseReview();
     // In a drive, Space after a play moves on to the next play (the Replay button still replays).
     // While watching every play, Space starts (or replays) the play on screen; Enter moves on.
     else if (e.code === 'Space') { if (DRIVE && phase === 'over' && !reel) next(); else snap(); }
   } else if (e.key === 'Enter' && phase === 'over') { e.preventDefault(); next(); }
   else if (e.key.toLowerCase() === 's' && !DRIVE) $('slow').click();
   else if (e.key.toLowerCase() === 'w') watchLast();
+  else if (e.key.toLowerCase() === 'a') analyze();
   else if (e.key.toLowerCase() === 't') throwAway();
   else if (e.key.toLowerCase() === 'r') abortSeries();
   // Timeout, spike and field goal belong to the drive.
@@ -4408,6 +4545,8 @@ function nextSpot(thrown) {
 addEventListener('message', (e) => {
   if (!DRIVE || e.source !== parent || e.origin !== location.origin || !e.data || e.data.source !== 'qb-drive') return;
   const m = e.data;
+  // The drill moves on while a replay is being looked through: the replay ends first.
+  if (reviewing() && ['setup', 'snap', 'reel', 'end'].includes(m.type)) finish();
   if (m.type === 'setup') {
     // The first play of a new drive: the replays of the last drive are dropped.
     // In the Replays tab a drive is one drill, but every Red-Zone set of one visit stays on one card.
