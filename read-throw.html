@@ -47,6 +47,12 @@
   #power{left:50%;transform:translateX(-50%);bottom:110px;width:220px;text-align:center;pointer-events:none}
   #power div{height:10px;margin-top:4px;background:#334155;border-radius:5px;overflow:hidden}
   #powerFill{display:block;height:100%;background:#f59e0b}
+  #power.on #powerFill{background:#22c55e}
+  /* Where the bar has to stop for the receiver being looked at (throw-help.js). */
+  #power div{position:relative}
+  #powerSpot{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff}
+  /* Holding a throw button must not select its label or open the phone's long-press menu. */
+  #throw,#lob{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   #result{left:50%;transform:translateX(-50%);top:70px;width:min(460px,86vw);text-align:center;z-index:2;max-height:calc(100vh - 190px);overflow:auto}
   #resultTitle{font-size:20px}
   #resultText{white-space:pre-line;margin:8px 0 10px;line-height:1.45;text-align:left}
@@ -123,6 +129,7 @@
 <meta name="apple-mobile-web-app-title" content="QB Sense">
 <script src="fullscreen.js"></script>
 <script src="mouse-speed.js"></script>
+<script src="throw-help.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
@@ -131,10 +138,11 @@
 <div id="info" class="panel">
   <b id="title"></b>
   <div class="tip-desktop">Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag.</div>
-  <div class="tip-touch">Drag to look around. After the snap, hold <b>Bullet</b> or <b>Lob</b> to set the power, then let go to throw. <span class="rotate-tip">Turn your phone sideways for a wider view.</span> <button id="settingsToggle" type="button" style="padding:2px 8px;margin-top:4px">Settings</button></div>
+  <div class="tip-touch">Drag to look around. After the snap, hold <b>Bullet</b> or <b>Lob</b> to set the power, then let go to throw: the ring turns green on your receiver's spot. <span class="rotate-tip">Turn your phone sideways for a wider view.</span> <button id="settingsToggle" type="button" style="padding:2px 8px;margin-top:4px">Settings</button></div>
   <div class="setting">Your height: <input id="height" type="range" min="160" max="205" value="185"> <span id="heightText">185 cm</span></div>
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
   <div class="setting" data-mouse-speed style="display:none"></div>
+  <div class="setting" data-throw-help></div>
   <div id="answer" hidden></div>
 </div>
 <div id="bar" class="panel">
@@ -159,7 +167,7 @@
 <div id="clock" class="panel" hidden></div>
 <div id="playcard" class="panel" hidden><b id="pcTitle"></b><svg id="pcSvg" viewBox="0 0 240 170" role="img" aria-label="Overhead diagram of your play"></svg></div>
 <div id="cross" hidden></div>
-<div id="power" class="panel" hidden>Power<div><span id="powerFill"></span></div></div>
+<div id="power" class="panel" hidden><span id="powerText">Power</span><div><span id="powerFill"></span><span id="powerSpot" hidden></span></div></div>
 <div id="result" class="panel" hidden>
   <b id="resultTitle"></b>
   <div id="resultText"></div>
@@ -2282,9 +2290,9 @@ const BALL_START = world(0, 0.05).setY(0.1), BALL_HELD = world(0.15, -4.55).setY
 // ---------------------------------------------------------------- Throwing
 // The ball leaves the quarterback's hand over the top, about 2.2 m up, as for a 6'2" passer.
 const GRAVITY = 9.81, RELEASE = { x: 0.3, d: -4.8, y: 2.2 }, CATCH_HEIGHT = 1.3;
-// The longest throw (60 yd from the quarterback, so it reaches a 55-yard route) charges at the same
-// yards per second as before: 1.5 s used to reach 45 yd.
-const MIN_YARDS = 5, MAX_YARDS = 60, CHARGE_SECONDS = 1.5 * (60 - 5) / (45 - 5), BASE_SERIES = 10;
+// The longest throw is 60 yd from the quarterback, so it reaches a 55-yard route. How long it takes to
+// charge depends on the throw help (throw-help.js).
+const MIN_YARDS = 5, MAX_YARDS = 60, BASE_SERIES = 10;
 // 5 reps for a guest, and for a new player's first free drill (plan-gate.js).
 const seriesLength = () => (isGuest() || (window.qbAccount && window.qbAccount.firstTrial) ? GUEST_SERIES : BASE_SERIES);
 const FRONT_FOUR = Object.keys(FRONT);
@@ -3182,27 +3190,57 @@ function lookAtTime(look, t) {
 // The landing spot while the throw is being charged.
 function aimedDistance() {
   const held = (performance.now() - charge.since) / 1000;
-  return Math.min(MAX_YARDS, MIN_YARDS + (MAX_YARDS - MIN_YARDS) * held / CHARGE_SECONDS);
+  return Math.min(MAX_YARDS, MIN_YARDS + (MAX_YARDS - MIN_YARDS) * held / window.qbThrowHelp.seconds());
 }
+// For the throw help: the throw that reaches each receiver if the ball leaves now, on the route he is
+// running, and the direction he is in now. Spots off the field are left out.
+function receiverSpots(type) {
+  const direction = (p) => Math.atan2(-(p[0] - RELEASE.x), p[1] - RELEASE.d);
+  const now = frameAt(time), spots = [];
+  for (const id of ELIGIBLE) {
+    if (!now[id]) continue;
+    let distance = gap(now[id], [RELEASE.x, RELEASE.d]), spot = now[id];
+    // The flight time depends on the distance and the distance on the flight time: a few rounds settle it.
+    for (let i = 0; i < 5; i++) {
+      spot = frameAt(time + trajectory(type, 0, Math.max(MIN_YARDS, Math.min(MAX_YARDS, distance))).flight)[id];
+      distance = gap(spot, [RELEASE.x, RELEASE.d]);
+    }
+    if (distance > MAX_YARDS || Math.abs(spot[0] + ballX(sit)) > WIDTH / 2 || spot[1] > endLine) continue;
+    spots.push({ id, heading: direction(spot), distance: Math.max(MIN_YARDS, distance), look: direction(now[id]) });
+  }
+  return spots;
+}
+// The throw that leaves if the button is let go now: what the ring shows is what is thrown.
+const aimedThrow = () => window.qbThrowHelp.assist(yaw, aimedDistance(), receiverSpots(charge.type));
 function updateAim() {
   $('cross').hidden = phase !== 'live' || topView;
   marker.visible = Boolean(charge);
   $('power').hidden = !charge;
   if (!charge) return;
-  const distance = aimedDistance();
-  marker.position.copy(world(...trajectory(charge.type, yaw, distance).target)).setY(0.06);
-  $('powerFill').style.width = `${(distance - MIN_YARDS) / (MAX_YARDS - MIN_YARDS) * 100}%`;
+  const aim = aimedThrow(), share = (distance) => `${(distance - MIN_YARDS) / (MAX_YARDS - MIN_YARDS) * 100}%`;
+  const target = trajectory(charge.type, aim.heading, aim.distance).target;
+  // Green when the ball would come down within a yard and a half of the receiver's spot.
+  const spot = aim.id && frameAt(time + trajectory(charge.type, aim.heading, aim.distance).flight)[aim.id];
+  const on = Boolean(spot) && gap(spot, target) < 1.5;
+  marker.position.copy(world(...target)).setY(0.06);
+  marker.material.color.set(on ? 0x22c55e : 0xfacc15);
+  $('power').classList.toggle('on', on);
+  $('powerText').textContent = on ? 'On target' : 'Power';
+  $('powerFill').style.width = share(aim.distance);
+  $('powerSpot').hidden = aim.ideal === null;
+  if (aim.ideal !== null) $('powerSpot').style.left = share(aim.ideal);
 }
 
-function startCharge(type) {
+// finger: the pointer holding the button down, or null for the keyboard.
+function startCharge(type, finger = null) {
   if (phase !== 'live' || charge || time < 0.35) return;
-  charge = { type, since: performance.now() };
+  charge = { type, finger, since: performance.now() };
 }
 function releaseThrow(type, distance, heading = yaw) {
   if (phase !== 'live') return;
   if (distance === undefined) {
     if (!charge || charge.type !== type) return;
-    distance = aimedDistance();
+    ({ heading, distance } = aimedThrow());
   }
   charge = null;
   play.before = copyFrames(play.frames);
@@ -3953,10 +3991,12 @@ $('series').onclick = () => {
 // Picking a situation by hand leaves the series.
 $('random').addEventListener('click', abortSeries);
 for (const [id, type] of [['throw', 'bullet'], ['lob', 'lob']]) {
-  $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); startCharge(type); });
-  addEventListener('pointerup', () => releaseThrow(type));
+  $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); startCharge(type, e.pointerId); });
+  $(id).addEventListener('contextmenu', (e) => e.preventDefault());
 }
-addEventListener('pointercancel', () => { charge = null; });
+// Only the finger on the throw button throws: the other one can be lifted after looking around.
+addEventListener('pointerup', (e) => { if (charge && charge.finger === e.pointerId) releaseThrow(charge.type); });
+addEventListener('pointercancel', (e) => { if (charge && charge.finger === e.pointerId) charge = null; });
 addEventListener('blur', () => { charge = null; });
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'KeyL') {
@@ -4109,7 +4149,7 @@ window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myP
     return { outcome: thrown.outcome, by: thrown.by, target: thrown.target, miss: +thrown.miss.toFixed(1), title: $('resultTitle').textContent,
       touched: +(thrown.release + thrown.at).toFixed(2), lands: +(thrown.release + thrown.path.flight).toFixed(2) };
   },
-  frames: (index) => simulate(index, 0.5).frames, trajectory, lastPlay: () => play, nextSpot: () => nextSpot(play && play.throw),
+  frames: (index) => simulate(index, 0.5).frames, trajectory, receiverSpots, lastPlay: () => play, nextSpot: () => nextSpot(play && play.throw),
   actions: () => (play && play.throw ? Object.fromEntries(Object.entries(play.throw.actions).map(([id, a]) => [id, a.kind])) : {}), count: offence.length + 1 + Object.keys(defence).length };
 </script>
 <!-- ?v=… makes phones load the current guest-mode code instead of a copy they already have. -->
