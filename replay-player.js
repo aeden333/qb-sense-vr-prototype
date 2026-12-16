@@ -3,10 +3,12 @@
 // Done. "Analyze" (A) on the result card opens the rep paused at its key moment. While a replay runs the
 // controls take the place of the button bar (#bar).
 //
-//   const player = qbReplayPlayer({ replay, analyze, view, done });
+//   const player = qbReplayPlayer({ replay, analyze, view, eyes, done });
 //     replay(): the replay on screen ({ t, end }) or null; analyze(): opens the rep paused
 //     view(): changes the view, returns the name of the other one; done(): ends the replay
+//     eyes(): goes back to where the player looked during the rep
 //   player.open(paused); player.close();
+//   player.head(true): the player turned his head himself, so "My eyes" shows
 //   player.frame(dt): once per picture, moves replay.t and returns by how much (negative when going back)
 (function () {
   'use strict';
@@ -15,6 +17,8 @@
     '#player[hidden],body.reviewing #bar,body.reviewing .setup{display:none !important}' +
     '#player button{flex:1 1 auto;white-space:nowrap;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:8px 10px;font:inherit;font-weight:700;cursor:pointer}' +
     '#player #pause{background:#b45309;border-color:#f59e0b;min-width:112px}#player button.on{background:#166534;border-color:#22c55e}' +
+    '#lookHint{flex:1 1 100%;text-align:center;font-size:12px;opacity:.85}#player #myEyes{flex:1 1 100%;background:#1d4ed8;border-color:#60a5fa;padding:4px 10px}' +
+    '#lookHint[hidden],#player #myEyes[hidden]{display:none}body.reviewing canvas{cursor:grab}body.reviewing canvas:active{cursor:grabbing}' +
     '#seekRow{flex:1 1 100%;display:flex;align-items:center;gap:10px}#seek{flex:1;min-width:0;height:24px;margin:0;accent-color:#f59e0b}' +
     '#seekTime{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}' +
     '.touch #player{padding:8px;bottom:max(8px,env(safe-area-inset-bottom))}.touch #player button{min-height:44px;font-size:14px;padding:6px 8px}.touch #player #pause{min-width:72px}.touch #seek{height:32px}';
@@ -30,6 +34,7 @@
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', 'Replay controls');
     box.innerHTML = '<div id="seekRow"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Moment of the rep"><span id="seekTime"></span></div>' +
+      '<span id="lookHint">Drag the field to look around</span><button id="myEyes" type="button" title="Look where you looked during the rep" hidden>My eyes<span class="desk"> (E)</span></button>' +
       '<button id="stepBack" type="button" title="Half a second back (←)">◀◀ Back</button>' +
       '<button id="pause" type="button"><span id="pauseText">Pause</span><span class="desk"> (Space)</span></button>' +
       '<button id="stepOn" type="button" title="Half a second forward (→)">Forward ▶▶</button>' +
@@ -70,13 +75,18 @@
       go(r.t + way * STEP);
     }
     function setSlow() { slow = !slow; $('playerSlow').classList.toggle('on', slow); }
-    function changeView() { $('viewText').textContent = drill.view(); }
+    var behind = false, turned = false;
+    function head(on) { turned = on; $('lookHint').hidden = behind || turned; $('myEyes').hidden = behind || !turned; }
+    function named(other) { $('viewText').textContent = other; behind = other === 'QB view'; head(turned); }
+    function changeView() { named(drill.view()); }
+    function myEyes() { if (turned && !behind) { drill.eyes(); head(false); } }
     function press(id, act) { $(id).addEventListener('click', function (e) { e.currentTarget.blur(); act(); }); }
     press('pause', function () { pause(!paused); });
     press('stepBack', function () { step(-1); });
     press('stepOn', function () { step(1); });
     press('playerSlow', setSlow);
     press('playerView', changeView);
+    press('myEyes', myEyes);
     press('playerDone', function () { if (drill.replay()) drill.done(); });
     press('analyze', function () { drill.analyze(); });
     $('seek').addEventListener('input', function () {
@@ -97,7 +107,7 @@
       var k = e.key.toLowerCase(), card = !$('resultPanel').classList.contains('hidden') && !analyzeButton.hidden, act = null;
       if (drill.replay()) {
         if (e.target === $('seek') && k.indexOf('arrow') === 0) return;
-        act = { ' ': function () { pause(!paused); }, arrowleft: function () { step(-1); }, arrowright: function () { step(1); }, s: setSlow, v: changeView }[k];
+        act = { ' ': function () { pause(!paused); }, arrowleft: function () { step(-1); }, arrowright: function () { step(1); }, s: setSlow, v: changeView, e: myEyes }[k];
         if (act && e.repeat && k.indexOf('arrow') !== 0) act = function () {};
       } else if (card && k === 'a' && !e.repeat && !(e.target.matches && e.target.matches('input,select,textarea'))) act = function () { drill.analyze(); };
       if (!act) return;
@@ -113,12 +123,14 @@
         paused = Boolean(stop);
         resume = null;
         shown = drill.replay().t;
-        $('viewText').textContent = viewName;
+        turned = false;
+        named(viewName);
         box.hidden = false;
         document.body.classList.add('reviewing');
         paint();
       },
       close: function () { box.hidden = true; document.body.classList.remove('reviewing'); },
+      head: head,
       // "Analyze" is there whenever "Replay" is.
       card: function (has) { analyzeButton.hidden = !has; },
       frame: function (dt) {

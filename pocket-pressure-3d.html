@@ -216,9 +216,14 @@ shadowSetting.addEventListener('change',()=>{renderer.shadowMap.enabled=shadowSe
 const lookable=()=>view==='qb'&&!replay;
 function aimAt(cx,cy){if(!lookable())return;const r=canvas.getBoundingClientRect();const u=Math.min(1,Math.max(0,(cx-r.left)/r.width)),v=Math.min(1,Math.max(0,(cy-r.top)/r.height));const s=window.qbMouseSpeed?qbMouseSpeed():1;yaw=Math.max(-1.7,Math.min(1.7,(.5-u)*2*AIM_YAW*s));pitch=Math.max(-.6,Math.min(.35,-.08+(.5-v)*(v<.5?AIM_UP:AIM_DOWN)*2*s));}
 let drag=null;
-canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){aimAt(e.clientX,e.clientY);return;}
+// In a replay you can turn your head yourself, all the way round, by dragging the field (mouse or finger).
+// The view then stops following where you looked during the rep, until "My eyes".
+let freeHead=false;
+function turnHead(dx,dy){if(view!=='qb')return;if(!freeHead){freeHead=true;player.head(true);}yaw+=dx*.006;pitch=Math.max(-.9,Math.min(.6,pitch+dy*.004));}
+canvas.addEventListener('pointermove',e=>{if(replay){if(drag&&drag.id===e.pointerId){turnHead(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;}return;}
+if(e.pointerType==='mouse'){aimAt(e.clientX,e.clientY);return;}
 if(drag&&drag.id===e.pointerId&&lookable()){yaw=Math.max(-1.7,Math.min(1.7,yaw+(e.clientX-drag.x)*.006));pitch=Math.max(-.6,Math.min(.35,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;}});
-canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch(err){}});
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!(replay&&e.button===0))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch(err){}});
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>canvas.addEventListener(n,()=>{drag=null;}));
 
 // ---------------------------------------------------------------- Input
@@ -489,7 +494,7 @@ function openReplay(from,paused){if(!lastReplay||replay||!card)return;const afte
 document.getElementById('replayBtn').addEventListener('click',e=>{e.currentTarget.blur();openReplay(0,false);});
 // The controls under a replay (replay-player.js). "Analyze" opens the rep paused as the ball comes out, or just before the sack.
 const otherView=()=>view==='qb'?'Behind view':'QB view';
-const player=qbReplayPlayer({replay:()=>replay,done:endReplay,view:()=>{toggleView();return otherView();},
+const player=qbReplayPlayer({eyes:()=>{freeHead=false;yaw=0;pitch=-.08;},replay:()=>replay,done:endReplay,view:()=>{toggleView();return otherView();},
 analyze:()=>{const D=lastReplay;if(D)openReplay(D.thrown?D.thrown.at:D.sack?Math.max(0,D.sack.at-.5):0,true);}});
 function endReplay(){const after=replay.after;replay=null;player.close();if(after)showCard(after);}
 document.getElementById('nextBtn').addEventListener('click',e=>{e.currentTarget.blur();if(REPLAY_ID){location.href='index.html#replays';return;}hideCard();start();});
@@ -511,8 +516,8 @@ grade,title:c.title,outcome,text:c.text,review:c.review||null,play:data}).catch(
 function applyFrame(D,t){const n=D.ids.length,f=Math.max(0,Math.min(D.count-1,t*D.rate)),i=Math.floor(f),j=Math.min(D.count-1,i+1),u=f-i;
 D.ids.forEach((id,k)=>{const p=cast[id];if(!p)return;const a=(i*n+k)*3,b=(j*n+k)*3;const x=(D.data[a]+(D.data[b]-D.data[a])*u)/100,d=(D.data[a+1]+(D.data[b+1]-D.data[a+1])*u)/100;
 p.vx=(D.data[b]-D.data[a])/100*D.rate;p.vd=(D.data[b+1]-D.data[a+1])/100*D.rate;p.x=x;p.d=d;const q=D.data[a+2];const other=q?D.ids[q-1]:null;p.partner=other&&cast[other]?other:null;p.state=p.partner?'engaged':'moving';});
-if(D.look&&D.look.length>=2*(i+1)&&view==='qb'){yaw=D.look[2*i]/1000;pitch=D.look[2*i+1]/1000;}}
-function startReplay(D,after,from=0,paused=false){playing=false;enableMovement(false);document.body.classList.add('result-on');replay={D,t:from,after,end:D.count/D.rate+.5};
+if(D.look&&D.look.length>=2*(i+1)&&view==='qb'&&!freeHead){yaw=D.look[2*i]/1000;pitch=D.look[2*i+1]/1000;}}
+function startReplay(D,after,from=0,paused=false){freeHead=false;yaw=0;pitch=-.08;playing=false;enableMovement(false);document.body.classList.add('result-on');replay={D,t:from,after,end:D.count/D.rate+.5};
 rep={t:0,thrown:D.thrown||null,sack:D.sack,ballOut:D.ballOut,hot:D.hot,replay:true};for(const id of IDS)cast[id].run=0;applyFrame(D,from);player.open(paused,otherView());
 document.getElementById('msg').textContent='Replay: the view follows where you looked during the rep.';}
 const REPLAY_ID=new URLSearchParams(location.search).get('replay');
@@ -528,7 +533,7 @@ showCard({title:rec.name,text:`${rec.drill} · ${when}\n${rec.outcome}\n\nPress 
 rep={t:0,thrown:null,sack:null,ballOut:P.ballOut,hot:P.hot,replay:true};applyFrame(lastReplay,0);return true;}
 
 // ---------------------------------------------------------------- Rep flow
-function reset(){enableMovement(false);rep=null;replay=null;player.close();yaw=0;pitch=-.08;placeEveryone();pose(0);
+function reset(){enableMovement(false);rep=null;replay=null;player.close();freeHead=false;yaw=0;pitch=-.08;placeEveryone();pose(0);
 document.getElementById('time').textContent='0.0s';document.getElementById('pressure').textContent='0%';document.getElementById('best').textContent=Math.round(best)+'%';
 document.getElementById('openTag').classList.add('hidden');
 document.getElementById('msg').textContent=touchUI?'Tap Start rep to snap the ball.':'Press Space to snap the ball.';}
