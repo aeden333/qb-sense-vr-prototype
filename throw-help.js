@@ -2,11 +2,14 @@
 // chooses the receiver, the moment and the kind of pass; the help only steadies the hand. It draws the
 // landing spot toward the place where the receiver being aimed at will be when the ball comes down, and
 // says nothing about whether he is open. With the help off, throws work as they did before it existed.
-// Saved in this browser, so it is the same in every drill that uses the 3D view.
+// Every time a drill with the 3D view loads, it starts on Strong. A player can change it in the menu; the
+// change holds for that visit (a whole drive in Red-Zone, Two-Minute or Game Situations) and is not
+// saved, so the next drill starts on Strong again.
 // A page adds <script src="throw-help.js"></script> and an empty element with data-throw-help where the
 // menu goes.
 (function () {
-  var KEY = 'qbsense_throw_help';
+  // The choice used to be saved under this key; it is no longer read, so clear it.
+  try { localStorage.removeItem('qbsense_throw_help'); } catch (e) {}
   // seconds: a full charge, from the shortest throw to the longest. reach: how close the landing spot
   // has to be to the receiver's, in yards, for the help to act. hold: how much of the distance error it
   // takes away there. steer: the same for the direction. full / none: how far off the receiver the player
@@ -16,17 +19,11 @@
     normal: { label: 'Normal', seconds: 1.4, reach: 8.5, hold: 0.78, steer: 0.7, full: 2.5, none: 7 },
     off: { label: 'Off (expert)', seconds: 1.5 * (60 - 5) / (45 - 5), reach: 0, hold: 0, steer: 0, full: 0, none: 0 }
   };
-  var level = null;
-  function get() {
-    if (level) return level;
-    try { level = localStorage.getItem(KEY); } catch (e) {}
-    if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) level = 'normal';
-    return level;
-  }
+  var level = 'strong';
+  function get() { return level; }
   function set(v) {
     if (!Object.prototype.hasOwnProperty.call(LEVELS, v)) return;
     level = v;
-    try { localStorage.setItem(KEY, v); } catch (e) {}
   }
   var clamp01 = function (v) { return Math.max(0, Math.min(1, v)); };
 
