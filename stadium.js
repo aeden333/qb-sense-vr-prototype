@@ -297,7 +297,7 @@
     videoBoard.position.set(0, 45, -END - 30);
     stadium.add(videoBoard);
 
-    return { stadium, sky, haze: HAZE };
+    return { stadium, sky, apron, haze: HAZE };
   }
   window.qbStadium = qbStadium;
 })();

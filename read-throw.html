@@ -140,6 +140,7 @@
 <script src="mouse-speed.js"></script>
 <script src="throw-help.js"></script>
 <script src="throw-sound.js"></script>
+<script src="realism.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
@@ -154,6 +155,7 @@
   <div class="setting" data-mouse-speed style="display:none"></div>
   <div class="setting" data-throw-help></div>
   <div class="setting" data-throw-sound></div>
+  <div class="setting" data-graphics></div>
   <div id="answer" hidden></div>
 </div>
 <div id="bar" class="panel">
@@ -276,10 +278,9 @@ const scene = new THREE.Scene();
 const HAZE = 0xb4cde6;
 scene.background = new THREE.Color(HAZE);
 scene.fog = new THREE.Fog(HAZE, 130, 340);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x335533, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-sun.position.set(20, 40, 10);
-scene.add(sun);
+// Sun, surfaces, grass and shadows: see realism.js.
+const realism = window.qbRealism(THREE, renderer);
+realism.lights(scene);
 const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 900);
 
 function canvasTexture(width, height, draw) {
@@ -299,13 +300,15 @@ function canvasTexture(width, height, draw) {
 // 7v7 is played on one half of a full football field.
 const WIDTH = FIVE ? 25 : 160 / 3, LENGTH = FIVE ? 70 : 120, LOS_FROM_BACK = FIVE ? 15 : 40;
 
-const field = FIVE ? canvasTexture(896, 2508, (c, w, h) => {
+// Drawn twice as sharp where the graphics card is up to it; the drawing keeps the same coordinates.
+const fieldTexture = (width, height, draw) => {
+  const sharp = realism.high && renderer.capabilities.maxTextureSize >= 8192 ? 2 : 1;
+  return canvasTexture(width * sharp, height * sharp, (c) => { c.scale(sharp, sharp); draw(c, width, height); realism.wear(c, width, height, LENGTH); });
+};
+const field = FIVE ? fieldTexture(896, 2508, (c, w, h) => {
   const px = w / WIDTH, py = h / LENGTH;
-  for (let i = 0; i < 14; i++) {
-    c.fillStyle = i % 2 ? '#2f7d3a' : '#2a7234';
-    c.fillRect(0, i * 5 * py, w, 5 * py + 1);
-  }
-  c.fillStyle = '#14532d';
+  realism.mow(c, w, h, LENGTH);
+  c.fillStyle = 'rgba(16,82,40,.6)';
   c.fillRect(0, 0, w, 10 * py);
   c.fillRect(0, 60 * py, w, 10 * py);
   // The no-run zones: the last 5 yards before each goal line.
@@ -327,13 +330,10 @@ const field = FIVE ? canvasTexture(896, 2508, (c, w, h) => {
   c.font = 'bold 34px Arial';
   c.fillStyle = 'rgba(255,255,255,.75)';
   for (const [y, turn] of [[12.5, 0], [57.5, Math.PI]]) { c.save(); c.translate(w / 2, y * py); c.rotate(turn); c.fillText('NO-RUN ZONE', 0, 0); c.restore(); }
-}) : canvasTexture(1024, 2304, (c, w, h) => {
+}) : fieldTexture(1024, 2304, (c, w, h) => {
   const px = w / WIDTH, py = h / 120;
-  for (let i = 0; i < 24; i++) {
-    c.fillStyle = i % 2 ? '#2f7d3a' : '#2a7234';
-    c.fillRect(0, i * 5 * py, w, 5 * py + 1);
-  }
-  c.fillStyle = '#14532d';
+  realism.mow(c, w, h, LENGTH);
+  c.fillStyle = 'rgba(16,82,40,.6)';
   c.fillRect(0, 0, w, 10 * py);
   c.fillRect(0, 110 * py, w, 10 * py);
   c.fillStyle = '#fff';
@@ -359,9 +359,10 @@ function flat(width, length, material, x, d, y) {
 }
 flat(300, 300, new THREE.MeshLambertMaterial({ color: 0x24502c }), 0, 20, -0.05);
 // By default the back end line is 40 yards behind the ball (own 30). In a drive, setField moves it.
-const fieldMesh = flat(WIDTH, LENGTH, new THREE.MeshLambertMaterial({ map: field }), 0, LENGTH / 2 - LOS_FROM_BACK, 0);
-const scrimmageLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0x2563eb }), 0, 0, 0.015);
-const firstDownLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), 0, FIVE ? 20 : 10, 0.015);
+const fieldMesh = flat(WIDTH, LENGTH, realism.turf({ map: field }), 0, LENGTH / 2 - LOS_FROM_BACK, 0);
+fieldMesh.receiveShadow = true;
+const scrimmageLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0x2563eb, toneMapped: false }), 0, 0, 0.015);
+const firstDownLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0xfacc15, toneMapped: false }), 0, FIVE ? 20 : 10, 0.015);
 
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // The stadium, sky and crowd come from stadium.js, shared with the other 3D drills.
@@ -370,6 +371,11 @@ const stadium = park.stadium;
 scene.add(park.sky, stadium);
 // The stadium is built around the middle of the field.
 stadium.position.copy(world(0, LENGTH / 2 - LOS_FROM_BACK));
+park.apron.material = realism.turf({ color: 0x3d6b36 });
+park.apron.receiveShadow = true;
+// The sky keeps its painted blue.
+park.sky.material.toneMapped = false;
+realism.mirror(scene, park);
 // Flag football has no goal posts (and no kicking).
 const goalPosts = (FIVE ? [] : [-LOS_FROM_BACK, 120 - LOS_FROM_BACK]).map((d) => {
   const posts = new THREE.Group();
@@ -421,7 +427,7 @@ function label(text, color) {
     c.textBaseline = 'middle';
     c.fillText(text, w / 2, h / 2 + 2);
   });
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, toneMapped: false }));
   sprite.scale.set(1.1, 0.41, 1);
   sprite.position.y = 2.35;
   return sprite;
@@ -457,13 +463,15 @@ function stanceFor(name) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-const material = (color, shine = 8) => new THREE.MeshPhongMaterial({ color, shininess: shine, specular: 0x222222 });
+const material = (color, shine = 8, kind) => realism.surface(color, shine, kind);
+// The 7v7 soft-shell cap is padded cloth, not a polished shell.
+const SHELL = FLAG ? 'cloth' : 'gloss';
 const KIT = {
-  offence: { jersey: material(0x1746a8), pants: material(0xd9dee6, 30), helmet: material(0x143a8c, 90), trim: material(0xffffff, 40), number: '#ffffff' },
-  defence: { jersey: material(0xb91c1c), pants: material(0x232b36, 30), helmet: material(0x991b1b, 90), trim: material(0xf1f5f9, 40), number: '#ffffff' },
+  offence: { jersey: material(0x1746a8, 8, 'cloth'), pants: material(0xc9ced6, 30, 'cloth'), helmet: material(0x143a8c, 90, SHELL), trim: material(0xffffff, 40), number: '#ffffff' },
+  defence: { jersey: material(0xb91c1c, 8, 'cloth'), pants: material(0x232b36, 30, 'cloth'), helmet: material(0x991b1b, 90, SHELL), trim: material(0xf1f5f9, 40), number: '#ffffff' },
 };
 const SKINS = [0xc68e6a, 0x9a6444, 0x6f442d, 0xe0ac86].map((color) => material(color));
-const DARK = material(0x14161a, 20), MASK = material(0xaab2bd, 90), SOCK = material(0xf4f4f5);
+const DARK = material(0x14161a, 20), MASK = material(0xaab2bd, 90, 'metal'), SOCK = material(0xf4f4f5, 8, 'cloth');
 const NUMBERS = { LT: 74, LG: 66, C: 55, RG: 63, RT: 78, TE: 87, X: 11, Slot: 3, Z: 80, RB: 22, QB: 12,
   DE1: 91, DT1: 95, DT2: 99, DE2: 94, CB1: 21, CB2: 24, FS: 32, SS: 36, Nickel: 29, LB1: 52, LB2: 54, ...(SEVEN ? { H: 3, Y: 7 } : FIVE ? { Y: 7, C: 15, S1: 32, S2: 36, LB: 5 } : {}) };
 // Flag players wear no pads or helmet, and two flags on a belt that come off when they are pulled.
@@ -603,7 +611,7 @@ function printNumber(text, colour, width, height, rx, rz, front) {
     at.setZ(i, (front ? -1 : 1) * (rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) + 0.007));
   }
   geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, transparent: true, color: 0xe8e8e8 }));
+  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map, transparent: true }));
 }
 
 // Pants seat, belt, jersey tapering from the shoulders to the waist, and shoulder pads. "heavy"
@@ -739,7 +747,8 @@ const shadowMap = canvasTexture(128, 128, (c) => {
   c.fillStyle = fade;
   c.fillRect(0, 0, 128, 128);
 });
-const shadowMaterial = new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false });
+// With real shadows it only darkens the grass right under him.
+const shadowMaterial = new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: realism.high ? 0.55 : 1 });
 
 function player(name, offence, id = name) {
   const kit = offence ? KIT.offence : KIT.defence;
@@ -778,6 +787,7 @@ function player(name, offence, id = name) {
   tag.position.y = head[1] + 0.55;
   group.add(tag);
   group.userData = { name, tag, blocker: !FLAG && ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name) };
+  realism.castShadows(group);
   scene.add(group);
   return group;
 }
@@ -792,6 +802,17 @@ const defence = Object.fromEntries(defenceNames.map((name) => [name, player(name
 // The quarterback is the camera; his body only appears in the top view.
 const quarterback = player('QB', true);
 quarterback.position.copy(world(0, -5));
+// In his own view he is not drawn, but his shadow is.
+const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const quarterbackParts = [];
+quarterback.traverse((o) => { if (o.isMesh) quarterbackParts.push([o, o.material]); });
+function showQuarterback(seen) {
+  quarterback.visible = seen || realism.high;
+  for (const [mesh, real] of quarterbackParts) {
+    if (real.transparent) mesh.visible = seen;
+    else mesh.material = seen ? real : ghost;
+  }
+}
 
 // Eyes are about 12 cm below the top of the head; a shotgun stance loses about 5 cm more.
 const eyeHeight = () => ($('height').value - 17) / 100;
@@ -842,10 +863,12 @@ function refresh() {
   // The play diagram and the play card are only up before the snap.
   routeGroup.visible = phase === 'ready';
   $('playcard').hidden = phase !== 'ready' || !sit;
-  quarterback.visible = topView;
+  showQuarterback(topView);
+  // The shadows follow the play downfield.
+  if (throwView) realism.shadowsAround(Math.min(world(0, 20).z, football.position.z + 8));
   for (const p of [...offence, ...Object.values(defence), quarterback]) {
     // Line names would hide the secondary, so they only show in the top view.
-    p.userData.tag.visible = showLabels && (topView || !(p.userData.blocker || p.userData.name === 'RB'));
+    p.userData.tag.visible = showLabels && (p !== quarterback || topView) && (topView || !(p.userData.blocker || p.userData.name === 'RB'));
   }
   // The top view shows the whole width of the field (both sidelines) and from 20 yards behind the line
   // to 36 yards past it, so deep routes and deep safeties stay in view, whatever the window shape.
@@ -2301,6 +2324,7 @@ function runner(id, group) {
   return { body, stance, legs, arms, low, flags, pulled, home: stance.rotation.y };
 }
 const runners = Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, runner(id, p)]));
+Object.values(everyone).forEach(realism.castShadows);
 
 // The ball points along z. Its leather, seams and laces are on "spinner", which turns in flight.
 const football = new THREE.Group(), spinner = new THREE.Group();
@@ -2318,7 +2342,7 @@ const football = new THREE.Group(), spinner = new THREE.Group();
     for (const x of [0, 127, 255, 383, 510]) c.fillRect(x, 0, 2, 256);
   });
   const skin = new THREE.LatheGeometry(profile, 24).rotateX(Math.PI / 2);
-  spinner.add(new THREE.Mesh(skin, new THREE.MeshPhongMaterial({ map: leather, shininess: 24, specular: 0x2a2a2a })));
+  spinner.add(new THREE.Mesh(skin, realism.high ? new THREE.MeshStandardMaterial({ map: leather, roughness: 0.55 }) : new THREE.MeshPhongMaterial({ map: leather, shininess: 24, specular: 0x2a2a2a })));
   const laces = new THREE.Group(), white = material(0xffffff, 30);
   add(laces, new THREE.BoxGeometry(0.008, 0.006, 0.105), white, [0, WIDE - 0.001, 0]);
   for (let i = -3; i <= 3; i++) add(laces, new THREE.BoxGeometry(0.036, 0.006, 0.006), white, [0, WIDE - 0.001, i * 0.015]);
@@ -2326,6 +2350,7 @@ const football = new THREE.Group(), spinner = new THREE.Group();
   spinner.add(laces);
   football.add(spinner);
 }
+realism.castShadows(football);
 scene.add(football);
 const SPIN = 6; // turns a second, slow enough to see the laces go round
 const BALL_START = world(0, 0.05).setY(0.1), BALL_HELD = world(0.15, -4.55).setY(1.15);
@@ -2743,7 +2768,7 @@ function decision(thrown) {
   return thrown.openness >= 2 ? 'acceptable' : 'bad';
 }
 
-const marker = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false, transparent: true, side: THREE.DoubleSide }));
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
 marker.rotation.x = -Math.PI / 2;
 marker.renderOrder = 10;
 // A vertical post so the landing spot can be seen from far away.
@@ -3895,10 +3920,16 @@ $('coach').addEventListener('click', () => showCoach(review, true));
 
 // How a play without a throw ended, for the drills and the saved results.
 const noThrow = () => (passClock() ? 'passclock' : 'sack');
+// This computer cannot keep up: no real shadows from here on, the round ones come back in full.
+function lighten() {
+  realism.sun.castShadow = false;
+  shadowMaterial.opacity = 1;
+}
 function finish() {
   playing = false;
   phase = 'over';
   $('callout').hidden = true;
+  if (realism.rest()) lighten();
   if (REPLAY_ID) { replayCard(true); return; }
   const thrown = play.throw, grade = grading(thrown);
   const fresh = !recorded;
@@ -4125,6 +4156,7 @@ function tick(now) {
   const before = time;
   show(time + Math.min(0.1, (now - last) / 1000) * (slow ? 0.35 : 1));
   soundsSince(before);
+  realism.timed(now - last);
   last = now;
   if (phase === 'live' && time >= play.sack) {
     charge = null;
