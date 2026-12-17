@@ -16,6 +16,17 @@
   if (!/(?:twominute-sim|game-scenarios)\.html$/.test(location.pathname)) return;
   if (typeof nextPlay !== 'function' || typeof rpos !== 'function' || typeof pts !== 'function' || typeof window.drawDefense !== 'function') return;
   var SX = (SR - SL) / (160 / 3), FPS = 60, OPEN = 3;
+
+  // ---------------------------------------------------------------- The 3D drills' other concepts
+  // Slant-Flat, Snag, Bunch Rub, Y-Option and Fade-Out are in the 3D drills and in the play calls (play-calls.js)
+  // but were missing here, so a call for one of them got a random concept instead. Their routes and read orders
+  // are in route-layout.js; the back does what he does in 3D (blocks, checks down, or runs to the flat).
+  if (typeof CONCEPTS !== 'undefined' && Array.isArray(CONCEPTS)) {
+    var PRO = { n: 'Pass Pro', p: [[0, 0]], c: 'BLOCK' }, FLAT = { n: 'Flat', p: [[0, -20], [90, -40]], c: 'Q' }, CHECK = { n: 'Checkdown', p: [[0, -10], [-3, -30]], c: 'Q' };
+    [['Slant-Flat', [PRO]], ['Snag', [CHECK, PRO]], ['Bunch Rub', [CHECK, PRO]], ['Y-Option', [CHECK, PRO]], ['Fade-Out', [FLAT, PRO]]].forEach(function (c) {
+      if (!CONCEPTS.some(function (k) { return k.name === c[0]; })) CONCEPTS.push({ name: c[0], rb: c[1] });
+    });
+  }
   var WR_SPEED = 7.6, START = 0.35, REACT = 0.05;
   function cl1(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function seconds() { return st.dur * 0.75 / 1000; }
@@ -110,6 +121,11 @@
   var baseNext = nextPlay;
   nextPlay = function () {
     var out = baseNext.apply(this, arguments);
+    // Cover 0 brings six, as in the 3D drills: two blitzers on top of the front four, and less time to throw.
+    if (st.cvg === 'Cover 0' && st.extra < 2) {
+      st.extra = 2;
+      st.press = Math.max(1500, 2400 + (10 - (G.level || 1)) * 150);
+    }
     if (!threeD && st.play && st.play.r && st.play.r.length) playOut();
     return out;
   };

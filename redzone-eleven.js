@@ -41,8 +41,22 @@
     // Cover 6: quarters to the strong side, Cover 2 (corner in the flat, safety deep half) to the weak side.
     'Cover 6': { zones: { CB1: ['deep', -18, 13, 6.5], FS: ['deep', -6, 14, 6], SS: ['deep', 10, 14, 12], CB2: ['under', 18, 4, 6], Nickel: ['under', -15, 6, 6], LB1: ['under', -3, 8, 5], LB2: ['under', 5, 8, 5] } },
     // Simulated pressure: one linebacker rushes, the other drops; four deep behind three under.
-    'Simulated Blitz': { rush: ['LB1'], zones: { CB1: ['deep', -18, 13, 7], FS: ['deep', -7, 14, 7], SS: ['deep', 7, 14, 7], CB2: ['deep', 18, 13, 7], Nickel: ['under', -13, 6, 7], LB2: ['under', 4, 7, 6] } }
+    'Simulated Blitz': { rush: ['LB1'], zones: { CB1: ['deep', -18, 13, 7], FS: ['deep', -7, 14, 7], SS: ['deep', 7, 14, 7], CB2: ['deep', 18, 13, 7], Nickel: ['under', -13, 6, 7], LB2: ['under', 4, 7, 6] } },
+    // Cover 3 Rotate: two safeties deep before the snap; at the snap one spins down to a curl zone and the other
+    // takes the deep middle, as in the 3D drills.
+    'Cover 3 Rotate': { start: { FS: [-9, 13], SS: [9, 13] }, zones: { CB1: ['deep', -16, 14, 9], CB2: ['deep', 16, 14, 9], FS: ['deep', 0, 15, 8], SS: ['under', 8, 8, 5], Nickel: ['under', -17, 5, 6], LB1: ['under', -4, 8, 5], LB2: ['under', 3, 8, 4.5] } },
+    // Corner Blitz: the strong-side corner comes off the edge (five rush) and the safety on his side takes his deep third.
+    'Corner Blitz': { rush: ['CB1'], rushAt: { CB1: [-14, 3] }, zones: { SS: ['deep', -16, 14, 9], FS: ['deep', 0, 15, 8], CB2: ['deep', 16, 14, 9], Nickel: ['under', -15, 6, 6], LB1: ['under', -4, 8, 5], LB2: ['under', 6, 8, 6] } }
   };
+  // The 3D drills' other two red-zone coverages, in the menu and in "Random" (Prevent is not played inside the 20).
+  function addCoverages() {
+    // The drill's own setup still looks the coverage up in its old chance table before the rep is played out here.
+    if (typeof PROB !== 'undefined') { PROB['Cover 3 Rotate'] = PROB['Cover 3 Rotate'] || PROB['Cover 3']; PROB['Corner Blitz'] = PROB['Corner Blitz'] || PROB['Fire Zone'] || PROB['Cover 3']; }
+    if (typeof ALLCOV !== 'undefined') ['Cover 3 Rotate', 'Corner Blitz'].forEach(function (name) { if (ALLCOV.indexOf(name) < 0) ALLCOV.push(name); }); }
+  ['Cover 3 Rotate', 'Corner Blitz'].forEach(function (name) {
+    var menu = document.getElementById('cov');
+    if (menu && ![].some.call(menu.options, function (o) { return o.text === name; })) { var o = document.createElement('option'); o.textContent = name; menu.appendChild(o); }
+  });
 
   // The receivers in yards: x right of the ball, d past the line (a back is behind it).
   function receivers() { return cfg.sx.map(function (x, i) { return { id: 'R' + i, x: (x - X0) / SXY, d: -cfg.sy[i] / PX }; }); }
@@ -75,7 +89,12 @@
       jobs[id] = z[0] === 'deep' ? deep(x, d, z[3]) : under(x, d, z[3], z[4]);
       back[id] = [x * 0.85, z[0] === 'deep' ? Math.min(d - 2, floor) : Math.max(3, d - 3)];
     });
-    (c.rush || []).forEach(function (id, k) { var x = (k ? 2.5 : -2.5) * s; jobs[id] = rush(x); back[id] = [x, 4]; });
+    (c.rush || []).forEach(function (id, k) {
+      var at = (c.rushAt || {})[id], x = at ? at[0] * s : (k ? 2.5 : -2.5) * s;
+      jobs[id] = rush(x); back[id] = at ? [x, at[1]] : [x, 4];
+    });
+    // Where a disguise lines up before the snap (strong side to the left).
+    Object.keys(c.start || {}).forEach(function (id) { back[id] = [c.start[id][0] * s, Math.min(c.start[id][1], floor)]; });
     IDS.forEach(function (id) { if (!jobs[id]) { jobs[id] = under(0, 7, 6); back[id] = [0, 6]; } });
     // Nobody lines up on top of a teammate.
     var ids = Object.keys(back);
@@ -88,6 +107,8 @@
   // ---------------------------------------------------------------- The rep
   var baseStart = startRep;
   startRep = function () {
+    // Another script sets the list after this file loads, so the two are added again before each rep.
+    addCoverages();
     var out = baseStart.apply(this, arguments);
     if (threeD || !st.on) return out;
     st.built11 = build();

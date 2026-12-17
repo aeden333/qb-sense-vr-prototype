@@ -16,8 +16,11 @@ var FORMATIONS=[
 {name:'Stack Left',wr4:[{x:140},{x:148,y:12},{x:450},{x:550}]}];
 // Route shapes: [in, depth] in yards from the receiver's spot; "in" is toward the middle of the field.
 // Shallow and drag stay at 1.5 yards (the site's rule for those routes, as in playbook.js).
-var YARD_SHAPES={Slant:[[0,2.5],[10,12]],Flat:[[-2,0.8],[-7,2.5],[-13,3],[-14.5,3]],Hitch:[[-0.6,3],[-0.6,6],[-0.6,5]],Go:[[-0.5,6],[-1,40]],Clear:[[-0.5,6],[-1,40]],Seam:[[0.5,6],[1,40]],Post:[[0,12],[6,18],[12,35]],Corner:[[0,11],[-6,17],[-9,24]],Dig:[[0,12],[24,12.5]],Out:[[0,10],[-9,9.6]],Curl:[[0,12],[1.5,10.5]],Sit:[[0,9],[0.5,8.5]],Stick:[[0,5.5],[1,5]],Sail:[[0,10],[-6,16],[-10,19]],Drag:[[1,1.5],[8,1.5],[35,1.5]],Shallow:[[1,1.5],[8,1.5],[30,1.5]],Cross:[[0,4],[6,9],[20,14],[35,15]],China:[[0,3],[-4,5.5],[8,6.5],[16,7]],Wheel:[[-3,1.5],[-8,3.5],[-11.5,7],[-12,40]]};
-var ROUTE_KIND={Slant:'Q',Flat:'Q',Hitch:'Q',Go:'D',Clear:'D',Seam:'D',Post:'D',Corner:'D',Dig:'M',Out:'Q',Curl:'M',Sit:'M',Stick:'Q',Sail:'M',Drag:'Q',Shallow:'Q',Cross:'M',China:'M',Wheel:'D'};
+var YARD_SHAPES={Slant:[[0,2.5],[10,12]],Flat:[[-2,0.8],[-7,2.5],[-13,3],[-14.5,3]],Hitch:[[-0.6,3],[-0.6,6],[-0.6,5]],Go:[[-0.5,6],[-1,40]],Clear:[[-0.5,6],[-1,40]],Seam:[[0.5,6],[1,40]],Post:[[0,12],[6,18],[12,35]],Corner:[[0,11],[-6,17],[-9,24]],Dig:[[0,12],[24,12.5]],Out:[[0,10],[-9,9.6]],Curl:[[0,12],[1.5,10.5]],Sit:[[0,9],[0.5,8.5]],Stick:[[0,5.5],[1,5]],Sail:[[0,10],[-6,16],[-10,19]],Drag:[[1,1.5],[8,1.5],[35,1.5]],Shallow:[[1,1.5],[8,1.5],[30,1.5]],Cross:[[0,4],[6,9],[20,14],[35,15]],China:[[0,3],[-4,5.5],[8,6.5],[16,7]],Wheel:[[-3,1.5],[-8,3.5],[-11.5,7],[-12,40]],
+// The red-zone and quick-game routes of the 3D drills: comeback, snag (settles inside at 5-6 yards), whip (in, then
+// back out), fade (outside release, up the sideline) and option (stem to 7 yards, then break away from the defender).
+Comeback:[[0,14],[-2.5,12]],Snag:[[0,4],[2.5,6],[3,6]],Whip:[[1.5,3.5],[1,5],[-6,5]],Fade:[[-1,4],[-3,12],[-4,40]],Option:[[0,7],[1.5,7.5],[1,7]]};
+var ROUTE_KIND={Comeback:'M',Snag:'Q',Whip:'Q',Fade:'D',Option:'M',Slant:'Q',Flat:'Q',Hitch:'Q',Go:'D',Clear:'D',Seam:'D',Post:'D',Corner:'D',Dig:'M',Out:'Q',Curl:'M',Sit:'M',Stick:'Q',Sail:'M',Drag:'Q',Shallow:'Q',Cross:'M',China:'M',Wheel:'D'};
 var ROUTE_SHAPES={};Object.keys(YARD_SHAPES).forEach(function(k){ROUTE_SHAPES[k]={p:YARD_SHAPES[k].map(function(pt){return [pt[0]*5,-pt[1]*5]}),c:ROUTE_KIND[k],oob:k==='Out'}});
 // Running back routes from his spot beside the quarterback, in yards [toward his side, upfield] (the 3D
 // drills' RB shapes), times five pixels.
@@ -51,10 +54,20 @@ var LAYOUT={
 'Post-Wheel':{strong:['Post','Wheel','Drag'],solo:'Dig',out:'Dig',in:'Drag'},
 // Post-Dig (Mills): the outside man runs a post and the next man a dig under it; a third man (trips)
 // drags underneath, and the backside runs a curl (and a drag).
-'Post-Dig':{strong:['Post','Dig','Drag'],solo:'Curl',out:'Curl',in:'Drag'}
+'Post-Dig':{strong:['Post','Dig','Drag'],solo:'Curl',out:'Curl',in:'Drag'},
+// The other concepts of the 3D drills. Slant-Flat: a slant over the flat (and a stick from trips), a comeback and a
+// hitch on the backside. Snag (trips) and Bunch Rub (bunch): the triangle and the rub. Y-Option: fades outside, the
+// option over the middle, the flat. Fade-Out: a high-low on the corner (the out under the fade), the stick inside.
+'Slant-Flat':{strong:['Slant','Flat','Stick'],solo:'Comeback',out:'Comeback',in:'Hitch'},
+'Snag':{strong:['Snag','Corner','Flat'],solo:'Slant',out:'Slant',in:'Slant'},
+'Bunch Rub':{strong:['Whip','Corner','Flat'],solo:'Slant',out:'Slant',in:'Slant'},
+'Y-Option':{strong:['Fade','Flat','Option'],solo:'Fade',out:'Fade',in:'Option'},
+'Fade-Out':{strong:['Fade','Out','Stick'],solo:'Fade',out:'Fade',in:'Stick'}
 };
 // Concepts that are only called from some formations (every other concept uses all of them).
-var CONCEPT_FORMATIONS={'Scissors':['2x2','Trips Right','Trips Left']};
+var CONCEPT_FORMATIONS={'Scissors':['2x2','Trips Right','Trips Left'],'Snag':['Trips Right','Trips Left'],'Bunch Rub':['Bunch Right','Bunch Left'],
+// As in the 3D drills: Y-Option and Fade-Out from a 2x2 look, Slant-Flat from 2x2, trips and stacks.
+'Y-Option':['2x2','Spread'],'Fade-Out':['2x2','Spread'],'Slant-Flat':['2x2','Spread','Trips Right','Trips Left','Stack Right','Stack Left']};
 // The stacks are only for the concepts whose two routes on that side split high and low or in and out.
 var STACK_CONCEPTS=['Smash','Curl-Flat','Post-Wheel','Drive','Dagger','Post-Dig'];
 function formationFor(conceptName){var ok=CONCEPT_FORMATIONS[conceptName];var pool=ok?FORMATIONS.filter(function(f){return ok.indexOf(f.name)>=0}):FORMATIONS.filter(function(f){return !/^Stack/.test(f.name)||STACK_CONCEPTS.indexOf(conceptName)>=0});return pool[Math.floor(Math.random()*pool.length)]}
@@ -83,7 +96,16 @@ var READS={
 // Wheel first (it beats a flat defender who sinks with the post), then the post, then the backside.
 'Post-Wheel':['s2','s1','wsolo','wout','s3','win','rb'],
 // The post first (if the deep defender jumps the dig), then the dig, then the backside.
-'Post-Dig':['s1','s2','wsolo','wout','s3','win','rb']
+'Post-Dig':['s1','s2','wsolo','wout','s3','win','rb'],
+'Slant-Flat':['s1','s2','wsolo','wout','s3','win','rb'],
+// Snag: the corner behind the flat defender, the snag in the window, the flat in front.
+'Snag':['s2','s1','s3','wsolo','rb'],
+// Bunch Rub: the flat under the rub first, then the corner, then the whip back outside.
+'Bunch Rub':['s3','s2','s1','wsolo','rb'],
+// Y-Option: the option first, then the flat, then the fades.
+'Y-Option':['s3','win','s2','s1','wout','wsolo','rb'],
+// Fade-Out: the out under the fade first, then the fade, then the stick.
+'Fade-Out':['s2','s1','s3','win','wout','wsolo','rb']
 };
 function shapeRoute(name,slot,role){var x=slot.x,t=ROUTE_SHAPES[name]||ROUTE_SHAPES.Slant,inward=x<320?1:-1,k=typeof ROUTE_SIDE_SCALE==='number'?ROUTE_SIDE_SCALE:1;return {n:name,x:x,y:slot.y||0,p:t.p.map(function(pt){return [Math.max((40-x)/k,Math.min((600-x)/k,pt[0]*inward)),pt[1]]}),c:t.c,oob:!!t.oob,role:role}}
 // The receivers of a formation with their routes and roles.
