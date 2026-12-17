@@ -100,7 +100,9 @@
     st.cov = cov;
     var has = cov.indexOf(false) >= 0;
     st.ans = has ? cov.indexOf(false) : n;
-    st._rec = { play: st.play, S: S, frames: frames, prev: saved };
+    var labels = {};
+    [].concat.apply([], (function (r) { return [r.cd || [], r.sf || [], r.lb || []]; })(align(true))).forEach(function (d) { labels[d.id] = labelOf(d); });
+    st._rec = { play: st.play, S: S, frames: frames, prev: saved, labels: labels };
     st._def = S;
   }
 
@@ -111,6 +113,25 @@
     if (!threeD && st.play && st.play.r && st.play.r.length) playOut();
     return out;
   };
+
+  // ---------------------------------------------------------------- Position labels
+  // CB, S, LB on each defender, as in the other drills. A man defender is named by where he lines up: wide is a
+  // corner, in the slot the nickel (N), inside a linebacker.
+  function labelOf(d) {
+    var r = d.role;
+    if (r === 'CB' || r === 'S' || r === 'LB') return r;
+    if (r === 'MAN') { var ax = Math.abs(d.x - QBX) / SX; return ax > 14 ? 'CB' : ax > 6 ? 'N' : 'LB'; }
+    return '';
+  }
+  var lastLine = [], baseAlign = align;
+  align = function () { var r = baseAlign.apply(this, arguments); lastLine = [].concat(r.cd || [], r.sf || [], r.lb || []); return r; };
+  if (typeof dot === 'function') {
+    var baseDot = dot;
+    dot = function (x, y, l) {
+      if (!l) { var d = lastLine.filter(function (o) { return o.x === x && o.y === y; })[0]; if (d) l = labelOf(d); }
+      return baseDot(x, y, l);
+    };
+  }
 
   // ---------------------------------------------------------------- Drawing the read
   // The defenders are drawn where they were in the rep that was played out, so the picture is the result.
@@ -123,7 +144,8 @@
     S.defs.forEach(function (d) {
       var rush = d.job.type === 'rush';
       g.fillStyle = rush ? '#7F1D1D' : '#DC2626'; g.beginPath(); g.arc(d.x, d.y, rush ? 12 : 11, 0, 7); g.fill();
-      if (rush) { g.fillStyle = '#fff'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('R', d.x, d.y + 4); }
+      var label = rush ? 'R' : R.labels[d.id] || '';
+      if (label) { g.fillStyle = '#fff'; g.font = 'bold ' + (label.length > 1 ? 10 : 11) + 'px sans-serif'; g.textAlign = 'center'; g.fillText(label, d.x, d.y + 4); }
     });
   };
   // After the catch the nearest real defender chases, not a made-up one.
