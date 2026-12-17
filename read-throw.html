@@ -1599,7 +1599,9 @@ const COVERAGES = {
   'Fire Zone': { note: 'Fire zone: five rush, three deep, three under. Get rid of it fast, hot to where the blitz came from.',
     back: SITUATIONS[3].back, plan: () => classicAssignments(3) },
   'Simulated Blitz': { note: 'Simulated blitz: both linebackers show pressure, but one drops and the right end drops. Read the real rush, not the look.',
-    back: { CB1: [-19, 7], CB2: [19, 7], FS: [-8, 13], SS: [8, 13], Nickel: [-10, 3], LB1: [-2, 1.5], LB2: [2, 1.5] },
+    // The linebackers walk up into the A gaps, two yards off the ball: close enough to show pressure,
+    // but not inside the tackles' bodies (at 1.5 yards they overlapped them).
+    back: { CB1: [-19, 7], CB2: [19, 7], FS: [-8, 13], SS: [8, 13], Nickel: [-10, 3], LB1: [-2, 2], LB2: [2, 2] },
     plan: () => ({ LB1: rush([-2.4, -0.5]), LB2: zone(4, 8, 5.5, 0.35), DE2: zone(7, 5, 5, 0.3), Nickel: zone(-13, 7),
       CB1: zone(-19, 20), CB2: zone(19, 20), FS: zone(-8, 21), SS: zone(8, 21) }) },
   // Disguises: these show two deep safeties before the snap, then rotate.
@@ -1985,13 +1987,22 @@ function bestRead(play) {
   // With nobody rushing (5v5) there is time for a later window, but a quarterback does not want to need it.
   const latest = SEVEN ? 3.2 : FLAG && !blitz ? 3.4 : 2.8;
   let best = null, most = null;
+  // Space around a receiver at a moment, and when a bullet pass released at "t" reaches him (the ball
+  // covers about 23 yards a second from the quarterback's hand, so a deep throw takes much longer than a
+  // short one). Until 2026-12-17 space was measured a fixed half second after the release, so a receiver
+  // a trailing man defender caught up with during a long throw still counted as open.
+  const frameOf = (t) => frames[Math.min(frames.length - 1, Math.round(t / STEP))];
+  const spaceAt = (t, id) => { const frame = frameOf(t); return Math.min(...Object.keys(defence).map((k) => gap(frame[k], frame[id]))); };
+  const hand = [0.3, -4.8];
+  const arrival = (t, id) => { let tc = t + 0.3; for (let i = 0; i < 4; i++) tc = t + Math.max(0.25, gap(frameOf(tc)[id], hand) / 23); return tc; };
   for (const id of play.order) {
     let top = 0, when = 0;
-    // "when" is the release time; space is measured about half a second later, as the ball arrives.
+    // "when" is the release time; space is measured as the ball arrives, and half a second after the
+    // release if that comes first, so he has to be open on the way and at the catch.
     // Not before he is out on his route (a back checking for blitzers releases late).
     for (let t = Math.max(0.8, ((play.delays || {})[id] || 0) + 0.5); t <= Math.min(latest, sack - 0.3) + 1e-6; t += 0.1) {
-      const frame = frames[Math.round((t + 0.5) / STEP)];
-      const space = Math.min(...Object.keys(defence).map((k) => gap(frame[k], frame[id])));
+      const tc = arrival(t, id);
+      const space = Math.min(spaceAt(Math.min(t + 0.5, tc), id), spaceAt(tc, id));
       if (space > top) { top = space; when = t; }
     }
     const read = { id, top, when };
