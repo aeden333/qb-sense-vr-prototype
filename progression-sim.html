@@ -44,6 +44,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
+<label>Style <select id="stylePick" title="11v11 football, 7v7 football or 5v5 flag football"><option value="11v11">11v11</option><option value="7v7">7v7</option><option value="5v5">5v5</option></select></label>
 <label>Concept <select id="mode">
 <optgroup label="3 receivers"><option value="p3">3-receiver progression</option></optgroup>
 <optgroup label="4 receivers"><option value="fv">Four Verticals</option><option value="yankee">Yankee (post + dig + cross)</option><option value="dagger">Dagger (dig + curl + go)</option><option value="levels">Levels (dig + shallow in)</option><option value="snag">Snag (arrow + snag + corner)</option></optgroup>
@@ -366,6 +367,9 @@ setMode('p3');
 loadPlayers();
 tick();
 </script>
+<script src="seven-football.js"></script>
+<script src="flag-football.js"></script>
+<script src="progression-flag.js"></script>
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>
