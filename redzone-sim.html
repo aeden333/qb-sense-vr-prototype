@@ -499,6 +499,7 @@ if(window.qbFullscreen){qbFullscreen.autoTarget=function(){return $('game').clas
 ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){if(!document.fullscreenElement&&!document.webkitFullscreenElement&&$('game').classList.contains('fs'))leaveFull()})});
 showView();
 </script>
+<script src="eleven-cover.js"></script>
 <script src="redzone-eleven.js"></script>
 <script src="back-button.js"></script>
 <script type="module" src="auth-guard.js"></script>
