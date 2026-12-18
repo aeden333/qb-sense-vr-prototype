@@ -537,6 +537,45 @@ function drillPageGate(plan, uid) {
   }
   drillLock(plan, uid, need);
 }
+// Free drills are counted when the player starts one: the first tap or key on the drill (not on a link, so
+// "← Drills" costs nothing, and not on one of these cards), or a snap in the drill's 3D view, which is a
+// frame and sends 'snapped'. Opening the page, a reload, or a quick look uses nothing. A started drill is
+// noted with the time in qbsense_free_open_<uid>, so the same drill stays open for 12 hours.
+const OPEN_KEY = (uid) => `qbsense_free_open_${uid || 'guest'}`;
+const OPEN_FOR = 12 * 3600 * 1000;
+function openedMap(uid) {
+  try { const map = JSON.parse(localStorage.getItem(OPEN_KEY(uid)) || '{}'); return map && typeof map === 'object' ? map : {}; } catch (error) { return {}; }
+}
+const openedRecently = (uid) => Date.now() - Number(openedMap(uid)[page] || 0) < OPEN_FOR;
+function countOnFirstPlay(uid) {
+  let counted = false;
+  const count = () => {
+    if (counted) return;
+    counted = true;
+    ['pointerdown', 'keydown'].forEach((type) => window.removeEventListener(type, onInput, true));
+    window.removeEventListener('message', onFrame);
+    if (openedRecently(uid)) return;
+    const used = Math.min(FREE_SESSIONS, sampleUsed(uid) + 1);
+    try {
+      localStorage.setItem(sampleKey(uid), String(used));
+      const map = openedMap(uid);
+      map[page] = Date.now();
+      localStorage.setItem(OPEN_KEY(uid), JSON.stringify(map));
+    } catch (error) {}
+    track('free_drill_start', { drill_name: page.replace(/\.html$/, ''), free_used: used });
+  };
+  const onInput = (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('a, .qb-lock, .qb-home, .qb-rotate, .qb-plan-banner, .qb-teaser')) return;
+    if (event.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(event.key)) return;
+    count();
+  };
+  const onFrame = (event) => {
+    if (event.origin === location.origin && event.data && event.data.source === 'qb3d' && event.data.type === 'snapped') count();
+  };
+  ['pointerdown', 'keydown'].forEach((type) => window.addEventListener(type, onInput, true));
+  window.addEventListener('message', onFrame);
+}
 function drillLock(plan, uid, need) {
   if (LEVEL[plan] >= LEVEL[need]) {
     // Varsity and up get the 3D view of Red-Zone, Two-Minute and Game Situations; Rookie gets the 2D diagram.
@@ -564,9 +603,12 @@ function drillLock(plan, uid, need) {
     }
     endOfDrillCard(uid);
     if (STYLE_SWITCH && used > 0) return;
+    // A drill already started in the last 12 hours stays open: a reload, or coming back to it, is free.
+    if (openedRecently(uid)) return;
     if (used < FREE_SESSIONS) {
-      localStorage.setItem(sampleKey(uid), String(used + 1));
-      sampleBubble(`Free sample: ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS} sessions left. `);
+      // The free drill is used when the player starts playing, not when the page opens (see countOnFirstPlay).
+      countOnFirstPlay(uid);
+      sampleBubble(`Free drill: starting this one leaves ${FREE_SESSIONS - used - 1} of ${FREE_SESSIONS}. `);
       return;
     }
   }
