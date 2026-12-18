@@ -152,7 +152,7 @@ Existing subscriptions and the webhook are not affected.
 All-Pro is shown as "Coming soon" and cannot be bought: its Choose button is disabled, the checkout menu
 lists it as unavailable, and `pricing-checkout.js` refuses it (`comingSoon: true` on the `team` plan).
 Keep its Stripe payment link deactivated as well. When VR training and the headset rental launch, remove
-`comingSoon` from the `team` plan, reactivate the All-Pro payment link, and add the headset fee (see the
+`comingSoon` from the `team` plan, reactivate the All-Pro payment link, and add the refundable headset deposit ($250, $150 per vest; see the
 rental rules in `terms.html#vr-rental`).
 
 ## 14-day refunds
