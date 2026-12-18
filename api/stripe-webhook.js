@@ -117,6 +117,17 @@ async function labelSubscription(id, uid, plan) {
   if (!result.ok) throw new Error(`Labelling the subscription failed (${result.status})`);
 }
 
+// The package of a subscription, from its price (for a checkout that cost $0 because of a free trial).
+async function subscriptionPlan(id) {
+  const result = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` },
+  });
+  if (!result.ok) throw new Error(`Reading the subscription failed (${result.status})`);
+  const sub = await result.json();
+  const price = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price;
+  return PLAN_BY_AMOUNT[price && price.unit_amount] || null;
+}
+
 // Firebase account ids are letters and digits.
 const validUid = (uid) => typeof uid === 'string' && /^[A-Za-z0-9]{1,128}$/.test(uid);
 
@@ -190,7 +201,9 @@ export default async function handler(request, response) {
     if (event.type === 'checkout.session.completed') {
       // The checkout link carries the player's account id as client_reference_id.
       const uid = item.client_reference_id;
-      const plan = PLAN_BY_AMOUNT[item.amount_subtotal];
+      // A Varsity checkout starts with a 3-day free trial (since 2026-12-18), where the checkout's amount
+      // can be $0: then the package is read from the subscription's price.
+      const plan = PLAN_BY_AMOUNT[item.amount_subtotal] || (item.subscription ? await subscriptionPlan(item.subscription) : null);
       if (item.mode === 'subscription' && item.subscription && validUid(uid) && plan) {
         await labelSubscription(item.subscription, uid, plan);
         await savePlan(uid, plan, item.subscription);
@@ -208,6 +221,12 @@ export default async function handler(request, response) {
       }
     } else if (event.type === 'invoice.paid' && item.metadata && item.metadata.kind === 'team') {
       await teamInvoicePaid(item);
+    } else if (event.type === 'invoice.paid' && item.amount_paid > 0) {
+      // The first real payment after a free trial: invite rewards were not given at the $0 checkout, so
+      // they are given now (referralPurchase never gives one twice, so later renewals change nothing).
+      const sub = (item.parent && item.parent.subscription_details) || item.subscription_details || {};
+      const uid = sub.metadata && sub.metadata.uid;
+      if (validUid(uid)) await referralPurchase(uid, await firebaseToken());
     }
     // Other events are acknowledged and ignored.
     return response.status(200).json({ received: true });
