@@ -25,7 +25,7 @@ label{display:block;margin:0 0 12px}
 <h1>3-day trial email</h1>
 <div class="card"><h2>1. Who gets it</h2><div id="count" role="status">Checking…</div></div>
 <div class="card"><h2 id="subject">The email</h2><div id="html" style="border:1px solid #E2E8F0;border-radius:8px;padding:14px"></div></div>
-<div class="card"><h2>2. Test it on yourself</h2><button id="test" disabled>Send me a test</button><p class="say" id="testSay" role="status"></p></div>
+<div class="card"><h2>2. Test it on yourself</h2><label>Send the test to (empty: your admin address)<br><input id="testTo" type="email" style="font:inherit;padding:8px;width:100%;box-sizing:border-box"></label><button id="test" disabled>Send me a test</button><p class="say" id="testSay" role="status"></p></div>
 <div class="card"><h2>3. Send to players</h2>
 <label><input type="checkbox" id="ok" disabled> I got the test and it looks right</label>
 <button id="send" disabled>Send</button><p class="say" id="sendSay" role="status"></p></div>
@@ -60,7 +60,7 @@ async function load() {
 $('ok').addEventListener('change', buttons);
 $('test').addEventListener('click', async () => {
   $('test').disabled = true; $('testSay').textContent = 'Sending…';
-  try { const data = await ask({ action: 'test' }); $('testSay').textContent = `Sent to ${data.to}. Check your inbox and spam folder.`; $('ok').disabled = false; }
+  try { const data = await ask({ action: 'test', to: $('testTo').value.trim() }); $('testSay').textContent = `Sent to ${data.to}. Check your inbox and spam folder.`; $('ok').disabled = false; }
   catch (error) { $('testSay').textContent = error.message; }
   $('test').disabled = false;
 });

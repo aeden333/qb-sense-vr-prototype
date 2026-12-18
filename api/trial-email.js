@@ -96,9 +96,11 @@ export default async function handler(request, response) {
   try {
     const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
     if (body.action === 'test') {
-      if (!admin.email) return response.status(400).json({ error: 'Your account has no email address.' });
-      const result = await send(admin.email, `[Test] ${SUBJECT}`, `trial-test-${admin.uid}-${Date.now()}`);
-      return result.ok ? response.status(200).json({ ok: true, to: admin.email }) : response.status(502).json({ error: `The email service refused it (${result.reason}).` });
+      // A test goes to the admin's own address, or to one address the admin types in (one at a time).
+      const to = typeof body.to === 'string' && /^[^\s@<>,;]{1,64}@[^\s@<>,;]{1,190}\.[a-z]{2,}$/i.test(body.to.trim()) ? body.to.trim() : admin.email;
+      if (!to) return response.status(400).json({ error: 'Your account has no email address.' });
+      const result = await send(to, `[Test] ${SUBJECT}`, `trial-test-${admin.uid}-${Date.now()}`);
+      return result.ok ? response.status(200).json({ ok: true, to }) : response.status(502).json({ error: `The email service refused it (${result.reason}).` });
     }
     const token = await googleToken();
     const { left, sent, refused, unclear } = await progress(token);
