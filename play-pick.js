@@ -37,7 +37,10 @@
       + '@keyframes qbPickIn{from{opacity:0}to{opacity:1}}@keyframes qbPickUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'
       + '@media (prefers-reduced-motion:reduce){.qb-pick-in,.qb-pick button{animation:none;transition:none}}'
       + '@media (max-width:560px){.qb-pick{overflow-y:auto;place-items:start center;padding:14px}.qb-pick h2{font-size:24px}.qb-pick p.qb-pick-sub{margin-bottom:14px;font-size:14px}.qb-pick-row{grid-template-columns:1fr;gap:10px}'
-      + '.qb-pick button{display:grid;grid-template-columns:148px 1fr;align-items:center;gap:12px;padding:8px;text-align:left;border-radius:14px}.qb-pick button:hover{transform:none}.qb-pick button b{width:22px;height:22px;font-size:12px}.qb-pick button svg{border-radius:9px}.qb-pick button span{margin:0;justify-content:flex-start;font-size:17px}.qb-pick-tag{top:12px;right:12px;left:auto}.qb-pick p.qb-pick-note{display:none}}';
+      + '.qb-pick button{display:grid;grid-template-columns:148px 1fr;align-items:center;gap:12px;padding:8px;text-align:left;border-radius:14px}.qb-pick button:hover{transform:none}.qb-pick button b{width:22px;height:22px;font-size:12px}.qb-pick button svg{border-radius:9px}.qb-pick button span{margin:0;justify-content:flex-start;font-size:17px}.qb-pick-tag{top:12px;right:12px;left:auto}.qb-pick p.qb-pick-note{display:none}}'
+      // A phone held sideways (rotate-hint.js asks for it): a short header, so the three cards fit.
+      + '@media (orientation:landscape) and (max-height:460px){.qb-pick{overflow-y:auto;padding:10px 14px}.qb-pick-eye{display:none}.qb-pick h2{font-size:22px;margin-bottom:2px}'
+      + '.qb-pick p.qb-pick-sub{margin-bottom:10px;font-size:13px}.qb-pick p.qb-pick-last{margin-bottom:10px;padding:6px 12px;font-size:13px}.qb-pick-row{gap:10px}.qb-pick button{padding:8px 8px 10px}.qb-pick button span{margin-top:8px;font-size:16px}.qb-pick p.qb-pick-note{display:none}}';
     document.head.appendChild(style);
   }
 
