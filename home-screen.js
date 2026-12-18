@@ -2,7 +2,7 @@
 // the browser's bars (site.webmanifest, display "standalone").
 // The message covers the page and stays until the player taps the button: there is no X and no timer.
 // The answer is kept in this browser, so it is asked once. Never shown on computers, when the site is
-// already opened from the home screen, or in a drill shown inside another page.
+// already opened from the home screen, or in a drill shown inside another page, nor to guests or on the sign-in screen.
 (function () {
   'use strict';
   var KEY = 'qbsense_home_screen_ok';
@@ -12,6 +12,10 @@
   var android = /Android/.test(ua);
   var installed = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   if ((!apple && !android) || installed || window !== window.top) return;
+  // Not for guests trying the free drill (read-throw.html?guest=1): the home screen icon opens the
+  // sign-in page, an iPhone home screen app keeps its own storage (the guest's reps would be lost), and
+  // Instagram's browser has no "Add to Home Screen". They are asked once they have an account.
+  if (/guest=/.test(location.search)) return;
   try { if (localStorage.getItem(KEY)) return; } catch (error) { /* storage is off: ask again each time */ }
 
   var SHARE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-5px"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
@@ -74,5 +78,17 @@
     document.body.appendChild(cover);
     button.focus({ preventScroll: true });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  // On the main page, wait until the player is signed in: while the sign-in screen (#authOverlay) is
+  // showing, the message would cover the sign-up form a guest has just been sent to.
+  function signInShowing() {
+    var overlay = document.getElementById('authOverlay');
+    return !!overlay && getComputedStyle(overlay).display !== 'none';
+  }
+  function start() {
+    if (!signInShowing()) { show(); return; }
+    var timer = setInterval(function () {
+      if (!signInShowing()) { clearInterval(timer); show(); }
+    }, 700);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
