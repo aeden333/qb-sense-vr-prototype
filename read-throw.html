@@ -239,6 +239,7 @@
 </script>
 <script src="stadium.js"></script>
 <script src="replays.js"></script>
+<script src="play-pick.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
@@ -1052,13 +1053,40 @@ function look(dYaw, dPitch) {
 }
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
 // A new rep from the Play and Defense menus; "Random" picks a new one each time.
+// Call the play (play-pick.js): in a series with Play on Random, three boxes come up before each rep, each
+// with a different concept, and the rep runs the one the player taps. The coverage is drawn first and the
+// boxes cover the field, so the pick cannot depend on the defense. Not in a frame, a drive, a replay, or
+// when the page was asked for a concept.
+// Each box's play is built once ("make"), drawn on the box like the play card in the corner, and is the play
+// that runs ("run") if it is tapped, so the drawing and the snap always match.
+function callThePlay(concepts, make, run) {
+  if (!window.QBPick || !series || window.self !== window.top || DRIVE || REPLAY_ID || askedConcept) return false;
+  const last = sit && sit.concept;
+  const list = window.QBPick.three(() => randomOf(concepts.filter((n) => n !== last)), concepts);
+  const plays = {}, draw = {};
+  for (const name of list) {
+    try {
+      const p = plays[name] = make(name);
+      // Yards across and downfield; the card wants y back from the line, so downfield is negative.
+      draw[name] = Object.keys(p.routes).map((id) => (p.classic !== null ? p.routes[id] : [alignOf(p, id), ...p.routes[id]]).map(([x, d]) => [x, -d]));
+    } catch (error) {}
+  }
+  window.QBPick.choose({ options: list, draw, ball: 0 }, (name) => { run(plays[name] || make(name)); refresh(); });
+  return true;
+}
 function pickPlay() {
-  if (isGuest() && series) { guestPlay(); return; }
+  if (isGuest() && series) {
+    const concepts = Object.keys(CONCEPTS).filter((name) => !/^Scissors\b/.test(name));
+    const guest = guestRep();
+    if (!callThePlay(concepts, guest.make, guestRun)) guestRun(guest.make(randomOf(concepts)));
+    return;
+  }
   const c = $('conceptPick').value, v = $('coveragePick').value;
   const coverage = v === 'random' ? randomOf(Object.keys(COVERAGES)) : v;
   hideNumber = v === 'random';
   yaw = 0;
   pitch = -0.08;
+  if (c === 'random' && callThePlay(Object.keys(CONCEPTS), (name) => playFor(name, coverage), setPlay)) return;
   if (FLAG) {
     const own = c === 'mine' ? window.QBFlag.randomMine(sit && sit.concept) : c;
     setPlay(makePlay(c === 'random' || !own ? randomOf(Object.keys(CONCEPTS)) : own, coverage));
@@ -1070,20 +1098,25 @@ function pickPlay() {
     const custom = mine[index] && customPlay(mine[index], coverage);
     if (custom) { setPlay(custom); return; }
   }
-  const concept = c === 'random' || c.startsWith('mine') ? randomOf(Object.keys(CONCEPTS)) : c;
-  if (concept === 'Slant-Flat' && CLASSIC_FOR[coverage]) setPlay(classicPlay(randomOf(CLASSIC_FOR[coverage])));
-  else if (concept === 'Scissors') setPlay(scissorsPlay(coverage));
-  else setPlay(makePlay(concept, coverage));
+  setPlay(playFor(c === 'random' || c.startsWith('mine') ? randomOf(Object.keys(CONCEPTS)) : c, coverage));
+}
+function playFor(concept, coverage) {
+  if (FLAG) return makePlay(concept, coverage);
+  if (concept === 'Slant-Flat' && CLASSIC_FOR[coverage]) return classicPlay(randomOf(CLASSIC_FOR[coverage]));
+  if (concept === 'Scissors') return scissorsPlay(coverage);
+  return makePlay(concept, coverage);
 }
 // A guest's rep: the first few against a four-man rush in a two- or three-deep shell with a little more
 // time, then any coverage. The view starts turned towards the best read, so a first-timer sees where to look.
-function guestPlay() {
+// guestRep() draws the rep's coverage; its make(concept) builds that concept against it.
+function guestRep() {
   const easy = series.reps.length < GUEST_EASY_REPS;
   const coverage = easy ? randomOf(GUEST_EASY) : randomOf(Object.keys(COVERAGES));
-  const concepts = Object.keys(CONCEPTS).filter((name) => !/^Scissors\b/.test(name));
+  return { make: (concept) => makePlay(concept, coverage, { sackBonus: easy ? 0.8 : 0.3 }) };
+}
+function guestRun(p) {
   hideNumber = true;
   pitch = -0.08;
-  const p = makePlay(randomOf(concepts), coverage, { sackBonus: easy ? 0.8 : 0.3 });
   setPlay(p);
   const [x, d] = p.best ? alignOf(p, p.best.id) : [0, 10];
   yaw = THREE.MathUtils.clamp(Math.atan2(-x, d + 5) * 0.8, -1.2, 1.2);
