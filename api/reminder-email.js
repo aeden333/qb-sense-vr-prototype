@@ -46,9 +46,12 @@ function email(played) {
     "You're getting this one-time reminder because you signed up for QB Sense. Questions? Just reply.",
   ];
   const text = paragraphs.join('\n\n');
+  // The button link carries a campaign tag, so Google Analytics counts the visits this email brings back
+  // (Acquisition > Traffic acquisition, session campaign "day_after_reminder"). The address shown stays plain.
+  const tagged = `${link}?utm_source=reminder_email&utm_medium=email&utm_campaign=day_after_reminder&utm_content=${first ? 'read_throw' : pick}`;
   const html = `<div style="font:16px/1.5 Arial,sans-serif;color:#111827;max-width:560px">${paragraphs.map((p, i) => {
     const last = i === paragraphs.length - 1;
-    const body = esc(p).replace(/\n/g, '<br>').replace(esc(link), `<a href="${link}">${esc(link)}</a>`);
+    const body = esc(p).replace(/\n/g, '<br>').replace(esc(link), `<a href="${esc(tagged)}">${esc(link)}</a>`);
     return `<p style="margin:0 0 16px${last ? ';font-size:13px;color:#64748B' : ''}">${body}</p>`;
   }).join('')}</div>`;
   return { subject, text, html };
