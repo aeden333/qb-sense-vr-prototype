@@ -133,12 +133,8 @@
       var drill = url.pathname.split('/').pop();
       if (url.origin === location.origin && /^(blitz-sim|blitz-3d|pocket-pressure-3d|redzone-sim|twominute-sim|twominute-fix|game-scenarios|progression-sim|read-throw)\.html$/.test(drill)) event('drill_open', {drill_name: drill.replace('.html', '')});
     }
-    var checkout = e.target.closest('#checkoutButton');
-    if (checkout && !checkout.disabled) {
-      var select = document.getElementById('checkoutPlan');
-      var plan = select ? select.value : '';
-      if (/^(starter|pro|team)$/.test(plan)) event('checkout_click', {plan_name: plan, checkout_environment: 'live',transport_type: 'beacon'});
-    }
+    // checkout_click is sent by pricing-checkout.js (and parents.html) only when the player is really sent to
+    // Stripe (since 2026-12-18); a press that stops first is checkout_blocked {reason}.
   }, true);
 })();
 /* Load the local replay adapter from this existing deferred page bootstrap. */

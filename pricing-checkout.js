@@ -89,14 +89,16 @@ plan.addEventListener('change',update);billing.addEventListener('change',update)
 // The checkout carries the player's account id, so the webhook (api/stripe-webhook.js) can put the
 // package on the right account. A player who already has a package changes or cancels it in the
 // Stripe customer portal instead of starting a second subscription.
+// Analytics (analytics.js): checkout_click only when the player is sent to Stripe, checkout_blocked {reason} when a press stops first.
+function track(name,extra){try{if(window.qbTrack)window.qbTrack(name,Object.assign({plan_name:plan.value,transport_type:'beacon'},extra||{}));}catch(e){}}
 button.addEventListener('click',async function(){
 var selected=plans[plan.value];if(!selected||!selected.link||selected.comingSoon)return;
-if(!PAYMENTS_ON){status.textContent=PAUSED_TEXT;return;}
+if(!PAYMENTS_ON){status.textContent=PAUSED_TEXT;track('checkout_blocked',{reason:'paused'});return;}
 var account=window.qbAccount;
-if(!account||!account.uid){status.textContent='Sign in before choosing a package.';return;}
-if(account.admin){status.textContent=ADMIN_TEXT;return;}
+if(!account||!account.uid){status.textContent='Sign in before choosing a package.';track('checkout_blocked',{reason:'signed_out'});return;}
+if(account.admin){status.textContent=ADMIN_TEXT;track('checkout_blocked',{reason:'admin'});return;}
 if(account.plan&&account.plan!=='none'){
-status.textContent='You already have a package. To change or cancel it, use Manage subscription.';
+status.textContent='You already have a package. To change or cancel it, use Manage subscription.';track('checkout_blocked',{reason:'has_package'});
 if(PORTAL_LINK)window.location.assign(PORTAL_LINK);
 return;
 }
@@ -104,7 +106,7 @@ return;
 if(choice(selected).first!=null){
 button.disabled=true;status.textContent='Opening checkout…';
 await loadOffer();
-if(!offer){status.textContent='The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.';return;}
+if(!offer){track('checkout_blocked',{reason:'offer_gone'});status.textContent='The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.';return;}
 }
 try{
 var url=new URL(choice(selected).link);
@@ -114,6 +116,7 @@ if(account.email)url.searchParams.set('prefilled_email',account.email);
 if(choice(selected).first!=null)url.searchParams.set('prefilled_promo_code',offer.code);
 // Remembered for the purchase event that plan-gate.js sends once the payment is confirmed.
 try{var pick=choice(selected);localStorage.setItem('qbsense_checkout',JSON.stringify({plan:plan.value,name:selected.name,price:pick.first!=null?pick.first:pick.price,period:pick.period,at:Date.now()}));}catch(e){}
+track('checkout_click',{checkout_environment:'live',billing_period:choice(selected).period});
 window.location.assign(url.href);
 }catch(error){status.textContent='The checkout link is invalid.';}
 });
