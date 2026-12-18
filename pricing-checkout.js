@@ -13,7 +13,7 @@ var ADMIN_TEXT='Admin account: you have full access to everything (All-Pro). No 
 function inject(){
 var pricing=document.getElementById('pricing');
 if(!pricing||document.getElementById('checkoutCard'))return;
-var plans={starter:{name:'Rookie',price:20,link:'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03',yearPrice:200,yearLink:'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04'},pro:{name:'Varsity',trial:3,price:30,link:'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05',yearPrice:300,yearLink:'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06'},team:{name:'All-Pro',price:75,link:'',comingSoon:true}};
+var plans={starter:{name:'Rookie',price:20,link:'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03',yearPrice:200,yearLink:'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04'},pro:{name:'Varsity',price:30,link:'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05',yearPrice:300,yearLink:'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06'},team:{name:'All-Pro',price:75,link:'',comingSoon:true}};
 // Packages that cannot be bought yet. All-Pro includes VR headset training and rental, which have not
 // launched: it stays visible with "Coming soon" and no way to buy it. Remove comingSoon when VR launches
 // (and reactivate its Stripe payment link, which stays deactivated until then).
@@ -23,7 +23,7 @@ card.innerHTML='<h2>Start your subscription</h2><p>Select your plan below or use
 pricing.appendChild(card);
 var billing=card.querySelector('#checkoutBilling');
 // The price and Stripe payment link for the chosen billing period (yearly when the plan has one).
-function choice(selected){var yearly=billing.value==='annual'&&selected.yearLink;return yearly?{price:selected.yearPrice,link:selected.yearLink,period:'year',note:' (2 months free)',trial:selected.trial}:{price:selected.price,link:selected.link,period:'month',note:'',trial:selected.trial,first:offer?selected.price*(100-offer.percent)/100:null};}
+function choice(selected){var yearly=billing.value==='annual'&&selected.yearLink;return yearly?{price:selected.yearPrice,link:selected.yearLink,period:'year',note:' (2 months free)'}:{price:selected.price,link:selected.link,period:'month',note:'',first:offer?selected.price*(100-offer.percent)/100:null};}
 // The limited offer (api/offer.js): a share off the first month for the first buyers, monthly packages
 // only. Null when there is none, it is used up, or the server cannot say.
 var offer=null;
@@ -80,10 +80,10 @@ var offers=source.querySelector('.price-total');
 if(offers){var label=document.createElement('p');label.textContent='Pricing information from your plan card (reference only; hardware is coming soon):';details.appendChild(label);details.appendChild(offers.cloneNode(true));}
 }
 var pick=choice(selected);
-total.textContent=selected.name+' — '+(pick.trial?pick.trial+' days free, then ':'')+(pick.first!=null?'$'+pick.first+' for your first month, then ':'')+'$'+pick.price+'/'+pick.period+pick.note+', software only. No headset or vest included.';
+total.textContent=selected.name+' — '+(pick.first!=null?'$'+pick.first+' for your first month, then ':'')+'$'+pick.price+'/'+pick.period+pick.note+', software only. No headset or vest included.';
 if(!PAYMENTS_ON){button.disabled=true;status.textContent=PAUSED_TEXT;return;}
 button.disabled=!pick.link;
-status.textContent=pick.link?(pick.trial?'You will go to Stripe’s secure checkout. Nothing is charged today: the first payment is after '+pick.trial+' days, and you can cancel before then.':'You will go to Stripe’s secure checkout to pay.'):'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
+status.textContent=pick.link?'You will go to Stripe’s secure checkout to pay.':'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
 }
 plan.addEventListener('change',update);billing.addEventListener('change',update);
 // The checkout carries the player's account id, so the webhook (api/stripe-webhook.js) can put the
@@ -115,8 +115,8 @@ url.searchParams.set('client_reference_id',account.uid);
 if(account.email)url.searchParams.set('prefilled_email',account.email);
 if(choice(selected).first!=null)url.searchParams.set('prefilled_promo_code',offer.code);
 // Remembered for the purchase event that plan-gate.js sends once the payment is confirmed.
-try{var pick=choice(selected);localStorage.setItem('qbsense_checkout',JSON.stringify({plan:plan.value,name:selected.name,price:pick.first!=null?pick.first:pick.price,period:pick.period,trial:pick.trial||0,at:Date.now()}));}catch(e){}
-track('checkout_click',{checkout_environment:'live',billing_period:choice(selected).period,trial_days:choice(selected).trial||0});
+try{var pick=choice(selected);localStorage.setItem('qbsense_checkout',JSON.stringify({plan:plan.value,name:selected.name,price:pick.first!=null?pick.first:pick.price,period:pick.period,at:Date.now()}));}catch(e){}
+track('checkout_click',{checkout_environment:'live',billing_period:choice(selected).period});
 window.location.assign(url.href);
 }catch(error){status.textContent='The checkout link is invalid.';}
 });
