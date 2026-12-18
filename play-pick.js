@@ -80,6 +80,8 @@
   function close() {
     if (!open) return;
     window.removeEventListener('keydown', open.keys, true);
+    document.removeEventListener('fullscreenchange', open.place);
+    document.removeEventListener('webkitfullscreenchange', open.place);
     open.cover.remove();
     open = null;
   }
@@ -132,9 +134,19 @@
     }
     inner.append(title, sub, row, note);
     cover.append(inner);
-    // In full screen only the full-screen element is shown, so the boxes go inside it.
-    var fs = document.fullscreenElement || document.webkitFullscreenElement;
-    (fs && fs.tagName !== 'IFRAME' ? fs : document.body).append(cover);
+    // In full screen only the full-screen element is shown, so the boxes go inside it, and move with it when
+    // the drill goes in or out of full screen while they are up (a 3D drive goes full screen as it starts).
+    var place = function () {
+      var fs = document.fullscreenElement || document.webkitFullscreenElement;
+      var target = fs && fs.tagName !== 'IFRAME' ? fs : document.body;
+      if (cover.parentNode !== target) {
+        target.append(cover);
+        try { cover.focus({ preventScroll: true }); } catch (error) {}
+      }
+    };
+    place();
+    document.addEventListener('fullscreenchange', place);
+    document.addEventListener('webkitfullscreenchange', place);
     // While the boxes are up the drill takes no keys (Space would snap the play underneath).
     var keys = function (event) {
       if (document.querySelector('.qb-lock')) return; // a plan-gate card is on top and has the keys
@@ -149,7 +161,7 @@
       event.stopImmediatePropagation();
     };
     window.addEventListener('keydown', keys, true);
-    open = { cover: cover, keys: keys };
+    open = { cover: cover, keys: keys, place: place };
     // Take the focus back from a 3D frame, so its keys cannot snap the play underneath.
     // The focus goes on the cover, not a box, so no key can press a box by accident.
     cover.tabIndex = -1;
@@ -266,17 +278,29 @@
       owner.pick = function (sit) { if (!forced && window.st) window.st.lastSit = sit; return picker.apply(this, arguments); };
       owner.pick.qbPick = picker.qbPick;
     });
+    // In 3D the last play's result card stays up in the 3D view until the player clicks Next play there; the
+    // view then tells this page ("nextplay", also once the first play of a drive is loaded), and only then do
+    // the boxes come up. In 2D the next play comes straight away, so the boxes do too, with the result on them.
+    var waiting = null;
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.origin !== location.origin || !d || d.source !== 'qb3d' || d.type !== 'nextplay' || !waiting) return;
+      var openNow = waiting;
+      waiting = null;
+      setTimeout(openNow, 0);
+    });
     var baseNext = window.nextPlay;
     window.nextPlay = function () {
       var out = baseNext.apply(this, arguments);
       if (forced) return out;
-      setTimeout(function () {
+      var openBoxes = function () {
         var st = window.st, game = document.getElementById('game');
         if (window.phase !== 'pre' || !st || !st.call || (game && game.classList.contains('hidden')) || ownPlay()) return;
         var call = Object.assign({}, st.call);
         var msg = document.getElementById('msg');
         var names = options(call), card = cards(names, call);
-        QBPick.choose({ options: names, draw: card.draw, ball: flagOn() ? 0 : 320, sub: situation(), last: msg && window.G && window.G.plays ? 'Last play: ' + msg.textContent : '' }, function (concept) {
+        var last = !window.threeD && msg && window.G && window.G.plays ? 'Last play: ' + msg.textContent : '';
+        QBPick.choose({ options: names, draw: card.draw, ball: flagOn() ? 0 : 320, sub: situation(), last: last }, function (concept) {
           if (window.phase !== 'pre') return; // the drive moved on while the boxes were up
           if (concept !== call.concept) {
             forced = { call: call, concept: concept, built: card.built[concept] };
@@ -286,7 +310,9 @@
           }
           if (typeof window.focus3d === 'function') window.focus3d();
         });
-      }, 0);
+      };
+      if (window.threeD) waiting = openBoxes;
+      else { waiting = null; setTimeout(openBoxes, 0); }
       return out;
     };
     // The game clock stops while the boxes are up: Timeout and Spike are under them, so the call must not cost
@@ -302,7 +328,7 @@
     }
     // A drive that ends takes the boxes with it.
     var baseEnd = window.endDrive;
-    if (typeof baseEnd === 'function') window.endDrive = function () { QBPick.close(); return baseEnd.apply(this, arguments); };
+    if (typeof baseEnd === 'function') window.endDrive = function () { waiting = null; QBPick.close(); return baseEnd.apply(this, arguments); };
     // Snap waits for the call.
     var baseSnap = window.snap;
     if (typeof baseSnap === 'function') window.snap = function () { if (QBPick.isOpen()) return; return baseSnap.apply(this, arguments); };
