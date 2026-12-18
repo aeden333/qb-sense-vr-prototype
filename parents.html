@@ -124,8 +124,9 @@ details p { margin-top:7px; }
       <header><h3>Rookie</h3></header>
       <p class="price">$20 <small>/ month</small></p>
       <p class="cut" data-price="20" hidden></p>
+      <p><b>The first 3 days are free</b> here too.</p>
       <p>All the 2D drills, playbook uploads and progress tracking.</p>
-      <button class="month" type="button" data-plan="starter" data-period="month" disabled>Get Rookie</button>
+      <button class="month" type="button" data-plan="starter" data-period="month" disabled>Start 3 free days</button>
       <button class="year" type="button" data-plan="starter" data-period="year" disabled>Or pay yearly: $200 (2 months free)</button>
     </article>
     <p class="fine"><b>Renews automatically</b> every month or year at the normal price until you cancel. <span id="offerFine" hidden>The 50% off is for monthly packages, while spots last. </span>You pay on Stripe’s secure checkout. QB Sense never sees your full card number. Only an adult can buy.</p>
@@ -171,7 +172,7 @@ details p { margin-top:7px; }
   // The same Stripe payment links and pause switch as pricing-checkout.js: change both together.
   var PAYMENTS_ON = true;
   var PLANS = {
-    starter: { name: 'Rookie', month: { price: 20, link: 'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03' }, year: { price: 200, link: 'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04' } },
+    starter: { name: 'Rookie', month: { price: 20, trial: 3, link: 'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03' }, year: { price: 200, trial: 3, link: 'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04' } },
     pro: { name: 'Varsity', month: { price: 30, trial: 3, link: 'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05' }, year: { price: 300, trial: 3, link: 'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06' } }
   };
   var NAMES = { starter: 'Rookie', pro: 'Varsity', team: 'All-Pro' };

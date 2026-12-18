@@ -141,7 +141,7 @@ function lockCard(feature, need, plan, inSection) {
     title.textContent = `You’ve used your ${FREE_SESSIONS} free drills`;
     text.textContent = need === 'pro'
       ? 'Try Varsity free for 3 days: every drill, 2D and 3D. Your results so far are saved.'
-      : 'Keep training with Rookie: all the 2D drills, playbook uploads and progress tracking. Want 3D too? That’s Varsity.';
+      : 'Try Rookie free for 3 days: all the 2D drills, playbook uploads and progress tracking. Want 3D too? That’s Varsity, also free for 3 days.';
   }
   const upgrade = document.createElement('a');
   upgrade.href = 'index.html#pricing';
