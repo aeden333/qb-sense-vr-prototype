@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<!-- One-time tool (December 2026) for the two admin accounts: the 3-day free trial email. The server
+     (api/trial-email.js) checks the admin account on every request. Remove both files after sending. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Send email | QB Sense</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+body{margin:0;background:#F4F6F8;color:#111827;font:16px/1.5 system-ui,Arial,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:24px;margin:0 0 16px}h2{font-size:17px;margin:0 0 8px}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:18px;margin:0 0 14px}
+pre{white-space:pre-wrap;font:inherit;margin:0;overflow-wrap:anywhere}
+button{font:700 16px system-ui,Arial,sans-serif;padding:12px 18px;border:0;border-radius:8px;background:#14532D;color:#fff;cursor:pointer}
+button:disabled{background:#94A3B8;cursor:default}
+label{display:block;margin:0 0 12px}
+.say{margin:10px 0 0;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>3-day trial email</h1>
+<div class="card"><h2>1. Who gets it</h2><div id="count" role="status">Checking…</div></div>
+<div class="card"><h2 id="subject">The email</h2><div id="html" style="border:1px solid #E2E8F0;border-radius:8px;padding:14px"></div></div>
+<div class="card"><h2>2. Test it on yourself</h2><button id="test" disabled>Send me a test</button><p class="say" id="testSay" role="status"></p></div>
+<div class="card"><h2>3. Send to players</h2>
+<label><input type="checkbox" id="ok" disabled> I got the test and it looks right</label>
+<button id="send" disabled>Send</button><p class="say" id="sendSay" role="status"></p></div>
+</main>
+<script type="module" src="auth-guard.js"></script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+let left = 0, busy = false;
+async function ask(body) {
+  const token = await window.qbGetIdToken();
+  const result = await fetch('/api/trial-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  const data = await result.json().catch(() => ({}));
+  if (!result.ok) throw new Error(data.error || `The server answered ${result.status}.`);
+  return data;
+}
+const players = (n) => `${n} player${n === 1 ? '' : 's'}`;
+function buttons() {
+  $('send').disabled = busy || !$('ok').checked || !left;
+  $('send').textContent = left ? `Send to ${players(left)}` : 'Nobody left to send to';
+}
+async function load() {
+  const data = await ask({ action: 'status' });
+  left = data.left;
+  $('count').textContent = `${players(left)} without a package still to send to. ${data.sent} already sent.`
+    + (data.refused ? ` ${data.refused} skipped: not a working address.` : '')
+    + (data.unclear ? ` ${data.unclear} unclear: the server stopped while sending, so they are not tried again.` : '');
+  $('subject').textContent = data.subject;
+  $('html').innerHTML = data.html;
+  $('test').disabled = false;
+  buttons();
+}
+$('ok').addEventListener('change', buttons);
+$('test').addEventListener('click', async () => {
+  $('test').disabled = true; $('testSay').textContent = 'Sending…';
+  try { const data = await ask({ action: 'test' }); $('testSay').textContent = `Sent to ${data.to}. Check your inbox and spam folder.`; $('ok').disabled = false; }
+  catch (error) { $('testSay').textContent = error.message; }
+  $('test').disabled = false;
+});
+$('send').addEventListener('click', async () => {
+  if (busy || !$('ok').checked || !left) return;
+  busy = true; buttons();
+  let total = 0;
+  try {
+    while (left > 0) {
+      $('sendSay').textContent = `Sending… ${total} sent, ${left} to go. Keep this page open.`;
+      const data = await ask({ action: 'send', confirm: true });
+      total += data.sentNow; left = data.left;
+      if (data.failed) throw new Error(`Stopped: the email service refused one (${data.stopped}). Nothing is lost, you can press Send again later.`);
+      if (!data.sentNow && !data.skipped) break;
+    }
+    $('sendSay').textContent = `Done. ${players(total)} emailed.`;
+  } catch (error) { $('sendSay').textContent = `${total} sent. ${error.message}`; }
+  busy = false;
+  try { await load(); } catch (error) { left = 0; buttons(); }
+});
+(async () => {
+  while (!window.qbGetIdToken) await new Promise((resolve) => setTimeout(resolve, 50));
+  try { await load(); } catch (error) { $('count').textContent = error.message; $('send').disabled = true; }
+})();
+</script>
+</body>
+</html>
