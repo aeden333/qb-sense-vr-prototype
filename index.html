@@ -526,8 +526,8 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
         <div style="position:absolute;top:0;left:22px;right:22px;height:5px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,#14532D,#F59E0B);"></div>
         <div id="authForms">
           <div style="text-align:center;margin-bottom:20px;">
-            <h2 style="margin:0;font-size:26px;font-weight:900;letter-spacing:-.03em;color:#0A1628;">Welcome back</h2>
-            <p style="margin:6px 0 0;color:#5B6B7C;font-size:14px;">Sign in to access your QB Sense training dashboard.</p>
+            <h2 id="authTitle" style="margin:0;font-size:26px;font-weight:900;letter-spacing:-.03em;color:#0A1628;">Create your free account</h2>
+            <p id="authSub" style="margin:6px 0 0;color:#5B6B7C;font-size:14px;">3 free drills, 3D included. No card needed.</p>
           </div>
 
           <div style="display:flex;background:#EEF2F7;border-radius:12px;padding:5px;margin-bottom:18px;">
@@ -535,8 +535,8 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
             <button id="showLogin" type="button" style="flex:1;border:0;background:transparent;color:#5B6B7C;padding:11px;border-radius:9px;font-weight:900;font-size:12px;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;">Log in</button>
           </div>
 
-          <label style="display:block;font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#5B6B7C;margin-bottom:7px;">Your name</label>
-<input id="signupName" class="auth-input" type="text" placeholder="Enter your name" required style="width:100%;padding:14px 15px;margin-bottom:14px;border:1px solid #D9E1E9;border-radius:12px;font-size:16px;background:#fff;box-sizing:border-box;">
+          <div id="signupNameWrap"><label style="display:block;font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#5B6B7C;margin-bottom:7px;">Your name</label>
+<input id="signupName" class="auth-input" type="text" placeholder="Enter your name" required style="width:100%;padding:14px 15px;margin-bottom:14px;border:1px solid #D9E1E9;border-radius:12px;font-size:16px;background:#fff;box-sizing:border-box;"></div>
           <form id="signupForm" style="display:block;">
             <label style="display:block;font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#5B6B7C;margin-bottom:7px;">Email address</label>
             <input id="signupEmail" class="auth-input" type="email" placeholder="you@example.com" required style="width:100%;padding:14px 15px;margin-bottom:14px;border:1px solid #D9E1E9;border-radius:12px;font-size:16px;background:#fff;box-sizing:border-box;">
@@ -554,7 +554,7 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
             <button type="submit" style="width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(135deg,#14532D,#166534);color:#fff;font-size:15px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;">Log in</button>
           </form>
 
-          <div style="display:flex;align-items:center;gap:12px;margin:18px 0;">
+          <div id="authOr" style="display:flex;align-items:center;gap:12px;margin:18px 0;">
             <div style="flex:1;height:1px;background:#E2E8F0;"></div>
             <span style="font-size:11px;color:#7B8794;font-weight:800;letter-spacing:.08em;text-transform:uppercase;">Or</span>
             <div style="flex:1;height:1px;background:#E2E8F0;"></div>
@@ -582,7 +582,35 @@ function showSignupTab(){signupFormCard.style.display="block";loginFormCard.styl
 function showLoginTab(){signupFormCard.style.display="none";loginFormCard.style.display="block";showLoginButton.style.background="#fff";showLoginButton.style.color="#0A1628";showLoginButton.style.boxShadow="0 2px 6px rgba(0,0,0,.08)";showSignupButton.style.background="transparent";showSignupButton.style.color="#5B6B7C";showSignupButton.style.boxShadow="none";document.getElementById("authMessage").textContent="";}
 showSignupButton.addEventListener("click",showSignupTab);
 showLoginButton.addEventListener("click",showLoginTab);
-if(location.hash==='#login'){showLoginTab();}
+// The heading and the name field follow the tab: a new player is not greeted with "Welcome back", and
+// logging in does not ask for a name.
+(function(){
+  const title=document.getElementById("authTitle"),sub=document.getElementById("authSub"),nameWrap=document.getElementById("signupNameWrap");
+  let guest=false;try{guest=!!localStorage.getItem("qbsense_guest_done");}catch(e){}
+  const signupText=()=>{title.textContent="Create your free account";sub.textContent=guest?"Your guest reps are saved to it, plus 2 more free drills, 3D included. No card needed.":"3 free drills, 3D included. No card needed.";nameWrap.style.display="";};
+  const loginText=()=>{title.textContent="Welcome back";sub.textContent="Log in to keep training.";nameWrap.style.display="none";};
+  showSignupButton.addEventListener("click",signupText);
+  showLoginButton.addEventListener("click",loginText);
+  window.qbAuthTab=(tab)=>{if(tab==="login"){showLoginTab();loginText();}else{showSignupTab();signupText();}};
+  signupText();
+})();
+if(location.hash==='#login'){qbAuthTab("login");}
+// From "Create a free account" (guest cards, landing page): straight to the form, which on a phone sits
+// below the welcome text.
+if(location.hash==='#signup'){qbAuthTab("signup");requestAnimationFrame(()=>{const card=document.querySelector("#authOverlay .auth-card");if(card)card.scrollIntoView({block:"start"});});}
+// Inside Instagram's, Facebook's, TikTok's or Snapchat's own browser, Google does not allow its sign-in
+// window, so the Google button would fail: email sign-up is offered instead, with a way out.
+(function(){
+  if(!/Instagram|FBAN|FBAV|FB_IAB|musical_ly|TikTok|Bytedance|Snapchat|Line\//i.test(navigator.userAgent))return;
+  const google=document.getElementById("googleSignIn"),or=document.getElementById("authOr");
+  if(google)google.style.display="none";
+  if(or)or.style.display="none";
+  const note=document.createElement("p");
+  note.id="inAppNote";
+  note.style.cssText="margin:16px 0 0;padding:10px 12px;border-radius:10px;background:#FEF3C7;color:#78350F;font-size:13px;line-height:1.45;text-align:center;";
+  note.textContent="Use email here. Google sign-in only works in Safari or Chrome: tap ••• at the top, then Open in browser.";
+  (or||google).before(note);
+})();
 </script>
 
 <header>
@@ -1662,6 +1690,24 @@ function showLogin(){authOverlay.style.display="flex";localStorage.removeItem("q
 function setMessage(text,color){authMessage.textContent=text;authMessage.style.color=color||"#DC2626";}
 // A new account is noted for analytics.js, which sends the sign_up event (here, or on the next page).
 function noteSignup(method){try{localStorage.setItem("qbsense_signup",method);}catch(e){}if(window.qbSendPending)window.qbSendPending();}
+// Firebase's own messages ("Firebase: Error (auth/email-already-in-use).") in plain words.
+const AUTH_ERRORS={
+  "auth/email-already-in-use":"There's already an account with this email. Log in below.",
+  "auth/invalid-email":"That email address doesn't look right. Check it for typos.",
+  "auth/missing-email":"Enter your email address.",
+  "auth/weak-password":"Choose a password with at least 6 characters.",
+  "auth/missing-password":"Enter a password.",
+  "auth/network-request-failed":"No connection. Check your internet and try again.",
+  "auth/too-many-requests":"Too many tries. Wait a minute, then try again.",
+  "auth/popup-closed-by-user":"The Google window was closed. Try again, or sign up with email.",
+  "auth/cancelled-popup-request":"The Google window was closed. Try again, or sign up with email.",
+  "auth/popup-blocked":"Your browser blocked the Google window. Allow pop-ups, or sign up with email.",
+  "auth/web-storage-unsupported":"This browser blocks sign-in. Open the page in Safari or Chrome, or sign up with email.",
+  "auth/operation-not-supported-in-this-environment":"Google sign-in doesn't work in this browser. Open the page in Safari or Chrome, or sign up with email.",
+  "auth/user-not-found":"There's no account with this email. Check it, or sign up.",
+  "auth/user-disabled":"This account is switched off. Email hello@qbsense.com for help."
+};
+function authError(error){return AUTH_ERRORS[error&&error.code]||"Something went wrong. Try again, or email hello@qbsense.com.";}
 
 document.getElementById("signupForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Creating account...");try{
   const userCredential = await createUserWithEmailAndPassword(
@@ -1681,11 +1727,12 @@ document.getElementById("signupForm").addEventListener("submit",async e=>{e.prev
 
   setMessage("Account created successfully!", "#14532D");
 } catch(error) {
-  setMessage(error.message);
+  if (error && error.code === "auth/email-already-in-use" && window.qbAuthTab) { window.qbAuthTab("login"); document.getElementById("loginEmail").value = document.getElementById("signupEmail").value.trim(); }
+  setMessage(authError(error));
 }});
-document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Logging in...");try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);setMessage("Logged in successfully!","#14532D");}catch(error){setMessage("Incorrect email or password.");}});
-document.getElementById("googleSignIn").addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#14532D");try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(error.message);}});
-document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#14532D");try{await sendPasswordResetEmail(auth,email);setMessage("Password reset email sent. Check your inbox.","#14532D");}catch(error){setMessage(error.message);}});
+document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Logging in...");try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);setMessage("Logged in successfully!","#14532D");}catch(error){const code=error&&error.code;setMessage(["auth/network-request-failed","auth/too-many-requests","auth/user-disabled","auth/invalid-email"].includes(code)?authError(error):"Incorrect email or password.");}});
+document.getElementById("googleSignIn").addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#14532D");try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}});
+document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#14532D");try{await sendPasswordResetEmail(auth,email);setMessage("Password reset email sent. Check your inbox.","#14532D");}catch(error){setMessage(authError(error));}});
 onAuthStateChanged(auth,user=>{if(user){showApp(user);}else{showLogin();}});
 window.logoutQB=async function(){await signOut(auth);};
 </script>

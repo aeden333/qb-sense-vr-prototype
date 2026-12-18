@@ -731,7 +731,7 @@ function guestCard(heading) {
   const text = document.createElement('p');
   text.textContent = `Create a free account to save your results and play ${FREE_SESSIONS - 1} more free drills of your choice, 3D included. No card needed.`;
   const join = document.createElement('a');
-  join.href = 'index.html';
+  join.href = 'index.html#signup';
   join.textContent = 'Create a free account';
   join.addEventListener('click', () => track('guest_signup_click', { from: 'end' }));
   const back = document.createElement('a');
@@ -763,7 +763,7 @@ function nudgeCard(heading, from, leaveHref) {
   const text = document.createElement('p');
   text.textContent = 'Save your progress with a free account and get 3 free drills, 3D included. No card needed.';
   const join = document.createElement('a');
-  join.href = 'index.html';
+  join.href = 'index.html#signup';
   join.textContent = 'Create a free account';
   join.addEventListener('click', () => track('guest_signup_click', { from }));
   const stay = document.createElement('a');
@@ -821,7 +821,7 @@ function guestMode() {
   bar.style.bottom = 'auto';
   bar.textContent = 'Guest mode: one free 5-rep series. ';
   const join = document.createElement('a');
-  join.href = 'index.html';
+  join.href = 'index.html#signup';
   join.textContent = 'Create a free account';
   join.addEventListener('click', () => track('guest_signup_click', { from: 'banner' }));
   bar.append(join);
