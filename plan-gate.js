@@ -140,7 +140,7 @@ function lockCard(feature, need, plan, inSection) {
     icon.textContent = '🏈';
     title.textContent = `You’ve used your ${FREE_SESSIONS} free drills`;
     text.textContent = need === 'pro'
-      ? 'Keep training with Varsity: every drill, 2D and 3D. Your results so far are saved.'
+      ? 'Try Varsity free for 3 days: every drill, 2D and 3D. Your results so far are saved.'
       : 'Keep training with Rookie: all the 2D drills, playbook uploads and progress tracking. Want 3D too? That’s Varsity.';
   }
   const upgrade = document.createElement('a');
@@ -243,14 +243,14 @@ function varsityTeaser(from, uid) {
   box.className = 'qb-teaser';
   const head = document.createElement('b');
   head.className = 'qb-teaser-head';
-  head.textContent = 'Varsity: $30/month';
+  head.textContent = 'Varsity: 3 days free';
   const text = document.createElement('p');
-  text.textContent = 'Every drill, 2D and 3D, with no free-drill limit. Cancel anytime.';
+  text.textContent = 'Every drill, 2D and 3D, with no free-drill limit. Then $30/month, cancel anytime.';
   const go = document.createElement('a');
   go.className = 'qb-teaser-go';
   go.href = 'index.html#pricing';
   go.target = '_top';
-  go.textContent = 'See Varsity';
+  go.textContent = 'Try it free';
   go.addEventListener('click', (event) => {
     trackClick('packages_click_teaser', { from });
     if (from === 'home') { event.preventDefault(); openPricing(); }
@@ -505,7 +505,7 @@ function showEndCard(uid) {
   const head = box.querySelector('.qb-teaser-head');
   head.textContent = left ? `Nice work. ${left === 1 ? '1 free drill' : `${left} free drills`} left` : 'That was your last free drill';
   const price = document.createElement('p');
-  price.textContent = 'Varsity is $30/month: every drill, 2D and 3D. Cancel anytime.';
+  price.textContent = 'Try Varsity free for 3 days: every drill, 2D and 3D. Then $30/month, cancel anytime.';
   box.querySelector('p').replaceWith(price);
   const close = document.createElement('button');
   close.type = 'button';
@@ -888,6 +888,12 @@ function trackPurchase(plan, user) {
   } catch (error) {}
   if (!picked || picked.plan !== plan || Date.now() - picked.at > 24 * 3600 * 1000) picked = null;
   if (!window.qbTrack) return;
+  // A Varsity checkout starts a free trial (since 2026-12-18): nothing is paid yet, so it is trial_start,
+  // not a purchase. The payment after the trial shows in Stripe.
+  if (picked && picked.trial) {
+    window.qbTrack('trial_start', { plan_name: plan, billing_period: picked.period, trial_days: picked.trial });
+    return;
+  }
   const value = picked ? Number(picked.price) : undefined;
   window.qbTrack('purchase', {
     transaction_id: `${user.uid}-${picked ? picked.at : Date.now()}`,

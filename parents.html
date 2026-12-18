@@ -115,8 +115,9 @@ details p { margin-top:7px; }
       <header><h3>Varsity</h3><span class="tag">Every drill, 2D + 3D</span></header>
       <p class="price">$30 <small>/ month</small></p>
       <p class="cut" data-price="30" hidden></p>
+      <p><b>The first 3 days are free.</b> Nothing is charged today, and you can cancel before the 3 days end.</p>
       <p>All the 2D and 3D drills, playbook uploads and progress tracking.</p>
-      <button class="month" type="button" data-plan="pro" data-period="month" disabled>Get Varsity</button>
+      <button class="month" type="button" data-plan="pro" data-period="month" disabled>Start 3 free days</button>
       <button class="year" type="button" data-plan="pro" data-period="year" disabled>Or pay yearly: $300 (2 months free)</button>
     </article>
     <article class="plan">
@@ -171,7 +172,7 @@ details p { margin-top:7px; }
   var PAYMENTS_ON = true;
   var PLANS = {
     starter: { name: 'Rookie', month: { price: 20, link: 'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03' }, year: { price: 200, link: 'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04' } },
-    pro: { name: 'Varsity', month: { price: 30, link: 'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05' }, year: { price: 300, link: 'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06' } }
+    pro: { name: 'Varsity', month: { price: 30, trial: 3, link: 'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05' }, year: { price: 300, trial: 3, link: 'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06' } }
   };
   var NAMES = { starter: 'Rookie', pro: 'Varsity', team: 'All-Pro' };
   var PAID_KEY = 'qbsense_parent_checkout'; // read by plan-gate.js when Stripe comes back to index.html
@@ -236,8 +237,8 @@ details p { margin-top:7px; }
       var url = new URL(pick.link);
       url.searchParams.set('client_reference_id', player); // the webhook puts the package on this account
       if (first !== null) url.searchParams.set('prefilled_promo_code', offer.code);
-      try { localStorage.setItem(PAID_KEY, JSON.stringify({ player: player, plan: plan, price: first !== null ? first : pick.price, period: period, at: Date.now() })); } catch (error) {}
-      track('checkout_click', { plan_name: plan, checkout_environment: 'live', from: 'parent', transport_type: 'beacon' });
+      try { localStorage.setItem(PAID_KEY, JSON.stringify({ player: player, plan: plan, price: first !== null ? first : pick.price, period: period, trial: pick.trial || 0, at: Date.now() })); } catch (error) {}
+      track('checkout_click', { plan_name: plan, checkout_environment: 'live', from: 'parent', trial_days: pick.trial || 0, transport_type: 'beacon' });
       window.location.assign(url.href);
     }).catch(function () { allow(true); say('We couldn’t check the account just now. Please try again in a minute.'); });
   }
@@ -257,7 +258,8 @@ details p { margin-top:7px; }
         if (result.plan && result.plan !== 'none') {
           $('paidTitle').textContent = 'Thank you! They’re on ' + (NAMES[result.plan] || 'their package') + '.';
           $('paidText').textContent = 'Tell your player to open QB Sense again: their drills are unlocked.';
-          track('purchase', { transaction_id: bought.player.slice(0, 6) + '-' + bought.at, currency: 'USD', value: Number(bought.price), billing_period: bought.period, from: 'parent', items: [{ item_id: bought.plan, item_name: NAMES[bought.plan], price: Number(bought.price), quantity: 1 }] });
+          if (bought.trial) { $('paidText').textContent = 'Tell your player to open QB Sense again: their drills are unlocked. The first ' + bought.trial + ' days are free; the first payment is after that, and you can cancel before then.'; track('trial_start', { plan_name: bought.plan, billing_period: bought.period, trial_days: bought.trial, from: 'parent' }); }
+          else track('purchase', { transaction_id: bought.player.slice(0, 6) + '-' + bought.at, currency: 'USD', value: Number(bought.price), billing_period: bought.period, from: 'parent', items: [{ item_id: bought.plan, item_name: NAMES[bought.plan], price: Number(bought.price), quantity: 1 }] });
           try { localStorage.removeItem(PAID_KEY); } catch (error) {}
           return;
         }
