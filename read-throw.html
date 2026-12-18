@@ -1053,14 +1053,15 @@ function look(dYaw, dPitch) {
 }
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
 // A new rep from the Play and Defense menus; "Random" picks a new one each time.
-// Call the play (play-pick.js): in a series with Play on Random, three boxes come up before each rep, each
+// Call the play (play-pick.js): with Play on Random, three boxes come up before every play (the first one
+// when the page opens, Random situation, and each rep of a series), each
 // with a different concept, and the rep runs the one the player taps. The coverage is drawn first and the
 // boxes cover the field, so the pick cannot depend on the defense. Not in a frame, a drive, a replay, or
 // when the page was asked for a concept.
 // Each box's play is built once ("make"), drawn on the box like the play card in the corner, and is the play
 // that runs ("run") if it is tapped, so the drawing and the snap always match.
 function callThePlay(concepts, make, run) {
-  if (!window.QBPick || !series || window.self !== window.top || DRIVE || REPLAY_ID || askedConcept) return false;
+  if (!window.QBPick || window.self !== window.top || DRIVE || REPLAY_ID || askedConcept) return false;
   const last = sit && sit.concept;
   const list = window.QBPick.three(() => randomOf(concepts.filter((n) => n !== last)), concepts);
   const plays = {}, draw = {};
@@ -1071,7 +1072,10 @@ function callThePlay(concepts, make, run) {
       draw[name] = Object.keys(p.routes).map((id) => (p.classic !== null ? p.routes[id] : [alignOf(p, id), ...p.routes[id]]).map(([x, d]) => [x, -d]));
     } catch (error) {}
   }
-  window.QBPick.choose({ options: list, draw, ball: 0 }, (name) => { run(plays[name] || make(name)); refresh(); });
+  // When the page opens there is no play yet, and the 3D scene needs one: the first box's play goes in under
+  // the cover (which hides the field) until the player picks.
+  if (!sit && plays[list[0]]) run(plays[list[0]]);
+  window.QBPick.choose({ options: list, draw, ball: 0 },(name) => { run(plays[name] || make(name)); refresh(); });
   return true;
 }
 function pickPlay() {
