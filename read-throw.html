@@ -1063,8 +1063,19 @@ const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
 // that runs ("run") if it is tapped, so the drawing and the snap always match.
 // With "Random play from my playbook" the boxes are the player's own plays ("fill": built-in concepts make up
 // the three when there are fewer than three of them; "labels": the names shown).
+// A guest's very first rep (read-throw.html?guest=1, nothing played yet) starts with no boxes, so a new
+// visitor gets straight to football; the boxes come in from rep 2. The URL is checked because plan-gate.js
+// marks the guest only after the page has opened. plan-gate.js keeps the guest's rep count in
+// qbsense_guest_reps, so a reload after rep 1 shows the boxes.
+function guestFirstRep() {
+  if (!new URLSearchParams(location.search).has('guest')) return false;
+  if (window.qbAccount && !window.qbAccount.guest) return false;
+  if (series && series.reps.length) return false;
+  try { const count = JSON.parse(localStorage.getItem('qbsense_guest_reps') || 'null'); if (count && count.reps > 0) return false; } catch (error) {}
+  return true;
+}
 function callThePlay(concepts, make, run, { fill = [], labels = null } = {}) {
-  if (!window.QBPick || window.self !== window.top || DRIVE || REPLAY_ID || askedConcept) return false;
+  if (!window.QBPick || window.self !== window.top || DRIVE || REPLAY_ID || askedConcept || guestFirstRep()) return false;
   const last = sit && sit.concept;
   const fresh = concepts.length > 3 ? concepts.filter((n) => n !== last) : concepts;
   // A built-in concept named like one of the player's plays is not used to fill in, and theirs are tagged.
