@@ -15,19 +15,28 @@
     var style = document.createElement('style');
     style.id = 'qbPickStyle';
     // Below plan-gate.js's covers (.qb-lock, z-index 2147483000), so a lock or trial card stays on top.
-    style.textContent = '.qb-pick{position:fixed;inset:0;z-index:2147482900;display:grid;place-items:center;padding:16px;background:#0A1628;font-family:system-ui,Arial,sans-serif;color:#fff}'
-      + '.qb-pick-in{width:min(760px,100%);text-align:center}'
-      + '.qb-pick h2{margin:0 0 4px;font-size:24px;color:#FACC15;text-transform:none;letter-spacing:0}'
-      + '.qb-pick p.qb-pick-sub{margin:0 0 18px;color:#CBD5E1;font-size:15px}'
-      + '.qb-pick-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}'
-      + '.qb-pick button{position:relative;min-height:120px;padding:18px 12px 14px;border:2px solid #334155;border-radius:14px;background:#13233d;color:#fff;font:800 19px/1.25 system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}'
-      + '.qb-pick button:hover,.qb-pick button:focus-visible{border-color:#FACC15;background:#1b3155;outline:none}'
-      + '.qb-pick button b{position:absolute;top:8px;left:10px;font-size:13px;color:#FACC15}'
-      + '.qb-pick button svg{display:block;width:100%;height:auto;margin:6px 0 8px;border-radius:8px}'
-      + '.qb-pick button span{display:block}'
-      + '.qb-pick p.qb-pick-last{margin:0 auto 16px;max-width:620px;padding:10px 14px;border-radius:10px;background:#13233d;color:#E2E8F0;font-size:15px;line-height:1.4}'
-      + '.qb-pick p.qb-pick-note{margin:14px 0 0;color:#94A3B8;font-size:13px}'
-      + '@media (max-width:560px){.qb-pick{overflow-y:auto;place-items:start center}.qb-pick-row{grid-template-columns:1fr;gap:8px}.qb-pick button{min-height:64px;padding:8px 10px 8px;font-size:17px;display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;text-align:left}.qb-pick button svg{margin:0}.qb-pick h2{font-size:21px}.qb-pick p.qb-pick-sub{margin-bottom:12px}}';
+    style.textContent = '.qb-pick{position:fixed;inset:0;z-index:2147482900;display:grid;place-items:center;padding:20px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;'
+      + 'background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(250,204,21,.10),transparent 60%),radial-gradient(ellipse 70% 50% at 50% 100%,rgba(56,189,248,.08),transparent 60%),linear-gradient(180deg,#0B1A30 0%,#070F1E 100%)}'
+      + '.qb-pick-in{width:min(820px,100%);text-align:center;animation:qbPickIn .28s ease-out both}'
+      + '.qb-pick-eye{display:inline-block;margin:0 0 10px;padding:4px 10px;border:1px solid rgba(250,204,21,.35);border-radius:999px;color:#FACC15;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;background:rgba(250,204,21,.06)}'
+      + '.qb-pick h2{margin:0 0 6px;font-size:30px;font-weight:800;letter-spacing:-.01em;text-transform:none;color:#fff}'
+      + '.qb-pick p.qb-pick-sub{margin:0 0 22px;color:#94A3B8;font-size:15px}'
+      + '.qb-pick-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}'
+      + '.qb-pick button{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:10px 10px 14px;border:1px solid rgba(148,163,184,.18);border-radius:18px;cursor:pointer;color:#fff;text-transform:none;letter-spacing:0;font:inherit;'
+      + 'background:linear-gradient(180deg,rgba(30,48,80,.9),rgba(15,27,48,.95));box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;animation:qbPickUp .34s ease-out both}'
+      + '.qb-pick button:nth-child(2){animation-delay:.06s}.qb-pick button:nth-child(3){animation-delay:.12s}'
+      + '.qb-pick button:hover,.qb-pick button:focus-visible{transform:translateY(-4px);border-color:rgba(250,204,21,.8);outline:none;box-shadow:0 16px 40px rgba(0,0,0,.45),0 0 0 3px rgba(250,204,21,.18),inset 0 1px 0 rgba(255,255,255,.08)}'
+      + '.qb-pick button:active{transform:translateY(-1px) scale(.99)}'
+      + '.qb-pick button b{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin-right:9px;vertical-align:middle;border-radius:50%;background:#FACC15;color:#0A1628;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.4)}'
+      + '.qb-pick button svg{display:block;width:100%;height:auto;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}'
+      + '.qb-pick button span{display:flex;align-items:center;justify-content:center;margin-top:12px;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:.01em}'
+      + '.qb-pick p.qb-pick-last{display:block;width:fit-content;margin:0 auto 18px;max-width:640px;padding:9px 16px;border:1px solid rgba(148,163,184,.18);border-radius:12px;background:rgba(19,35,61,.7);color:#E2E8F0;font-size:14px;line-height:1.45}'
+      + '.qb-pick p.qb-pick-note{margin:18px 0 0;color:#64748B;font-size:13px}'
+      + '.qb-pick kbd{display:inline-block;min-width:18px;margin:0 2px;padding:1px 6px;border:1px solid #334155;border-bottom-width:2px;border-radius:6px;background:#0F1B30;color:#CBD5E1;font:600 12px/1.5 system-ui,Arial,sans-serif}'
+      + '@keyframes qbPickIn{from{opacity:0}to{opacity:1}}@keyframes qbPickUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'
+      + '@media (prefers-reduced-motion:reduce){.qb-pick-in,.qb-pick button{animation:none;transition:none}}'
+      + '@media (max-width:560px){.qb-pick{overflow-y:auto;place-items:start center;padding:14px}.qb-pick h2{font-size:24px}.qb-pick p.qb-pick-sub{margin-bottom:14px;font-size:14px}.qb-pick-row{grid-template-columns:1fr;gap:10px}'
+      + '.qb-pick button{display:grid;grid-template-columns:148px 1fr;align-items:center;gap:12px;padding:8px;text-align:left;border-radius:14px}.qb-pick button:hover{transform:none}.qb-pick button b{width:22px;height:22px;font-size:12px}.qb-pick button svg{border-radius:9px}.qb-pick button span{margin:0;justify-content:flex-start;font-size:17px}.qb-pick p.qb-pick-note{display:none}}';
     document.head.appendChild(style);
   }
 
@@ -51,13 +60,22 @@
     var Y = function (y) { return Math.max(6, Math.min(H - 6, LOS + y * t)).toFixed(1); };
     var id = 'qbpk' + (++drawn), svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><defs>';
     COLOURS.forEach(function (c, i) { svg += '<marker id="' + id + 'm' + i + '" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="' + c + '"/></marker>'; });
-    svg += '</defs><rect width="' + W + '" height="' + H + '" fill="#14532d"/>';
-    svg += '<line x1="0" x2="' + W + '" y1="' + LOS + '" y2="' + LOS + '" stroke="#60a5fa" stroke-width="2"/>';
-    svg += '<circle cx="' + X(typeof ball === 'number' && ball >= lo && ball <= hi ? ball : mid) + '" cy="' + Math.min(H - 5, LOS + 11).toFixed(1) + '" r="4.5" fill="#f59e0b"/>';
+    // Turf with mowed stripes, faint yard lines with hash marks, and a soft glow on the routes.
+    svg += '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a5c34"/><stop offset="1" stop-color="#0f3d22"/></linearGradient>';
+    svg += '<filter id="' + id + 'f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+    svg += '</defs><rect width="' + W + '" height="' + H + '" fill="url(#' + id + 'g)"/>';
+    for (var k = 0; k < W; k += 40) svg += '<rect x="' + k + '" width="20" height="' + H + '" fill="#fff" opacity=".025"/>';
+    for (var yl = LOS - 22; yl > 0; yl -= 22) {
+      svg += '<line x1="0" x2="' + W + '" y1="' + yl.toFixed(1) + '" y2="' + yl.toFixed(1) + '" stroke="#fff" stroke-opacity=".12" stroke-width="1"/>';
+      [W * 0.38, W * 0.62].forEach(function (hx) { svg += '<line x1="' + (hx - 3).toFixed(1) + '" x2="' + (hx + 3).toFixed(1) + '" y1="' + yl.toFixed(1) + '" y2="' + yl.toFixed(1) + '" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>'; });
+    }
+    svg += '<line x1="0" x2="' + W + '" y1="' + LOS + '" y2="' + LOS + '" stroke="#93c5fd" stroke-opacity=".85" stroke-width="1.6"/>';
+    var bx = X(typeof ball === 'number' && ball >= lo && ball <= hi ? ball : mid), by = Math.min(H - 6, LOS + 11).toFixed(1);
+    svg += '<ellipse cx="' + bx + '" cy="' + by + '" rx="5" ry="3.4" fill="#a0522d" stroke="#fde68a" stroke-width=".8"/>';
     lines.forEach(function (l, i) {
       var c = i % COLOURS.length;
-      if (l.length > 1) svg += '<polyline points="' + l.map(function (p) { return X(p[0]) + ',' + Y(p[1]); }).join(' ') + '" fill="none" stroke="' + COLOURS[c] + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#' + id + 'm' + c + ')"/>';
-      svg += '<circle cx="' + X(l[0][0]) + '" cy="' + Y(l[0][1]) + '" r="4.5" fill="#fff" stroke="' + COLOURS[c] + '" stroke-width="2"/>';
+      if (l.length > 1) svg += '<polyline points="' + l.map(function (p) { return X(p[0]) + ',' + Y(p[1]); }).join(' ') + '" fill="none" stroke="' + COLOURS[c] + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" filter="url(#' + id + 'f)" marker-end="url(#' + id + 'm' + c + ')"/>';
+      svg += '<circle cx="' + X(l[0][0]) + '" cy="' + Y(l[0][1]) + '" r="4.2" fill="#0B1A30" stroke="' + COLOURS[c] + '" stroke-width="2.2"/>';
     });
     return svg + '</svg>';
   }
@@ -97,6 +115,9 @@
     cover.setAttribute('aria-label', 'Call the play');
     var inner = document.createElement('div');
     inner.className = 'qb-pick-in';
+    var eye = document.createElement('div');
+    eye.className = 'qb-pick-eye';
+    eye.textContent = 'Pre-snap';
     var title = document.createElement('h2');
     title.textContent = 'Call the play';
     var sub = document.createElement('p');
@@ -114,25 +135,27 @@
       b.type = 'button';
       var n = document.createElement('b');
       n.textContent = String(i + 1);
-      b.append(n);
+      // The number goes before the name (added below).
       var lines = o.draw && o.draw[name];
       if (lines && lines.length) b.insertAdjacentHTML('beforeend', diagram(lines, o.ball));
       var text = document.createElement('span');
       text.textContent = (o.labels && o.labels[name]) || name;
+      text.prepend(n);
       b.append(text);
       b.addEventListener('click', function () { pick(name); });
       row.append(b);
     });
     var note = document.createElement('p');
     note.className = 'qb-pick-note';
-    note.textContent = 'Tap a play, or press 1, 2 or 3.';
+    note.append('Tap a play, or press ');
+    ['1', '2', '3'].forEach(function (k) { var kb = document.createElement('kbd'); kb.textContent = k; note.append(kb); });
     if (o.last) {
       var last = document.createElement('p');
       last.className = 'qb-pick-last';
       last.textContent = o.last;
       inner.append(last);
     }
-    inner.append(title, sub, row, note);
+    inner.append(eye, title, sub, row, note);
     cover.append(inner);
     // In full screen only the full-screen element is shown, so the boxes go inside it, and move with it when
     // the drill goes in or out of full screen while they are up (a 3D drive goes full screen as it starts).
