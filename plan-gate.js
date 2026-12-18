@@ -517,12 +517,26 @@ function showEndCard(uid) {
   document.body.append(box);
 }
 
+// A drill's how-to box (#info, top left in Read & Throw) must stay readable on the first rep: a banner at
+// the top goes just under it, lined up with it, instead of over it.
+function clearOfTips(bar) {
+  const info = document.getElementById('info');
+  if (!info || !bar) return;
+  const box = info.getBoundingClientRect();
+  if (!box.height || getComputedStyle(info).visibility === 'hidden') return;
+  bar.style.top = `${Math.round(box.bottom + 8)}px`;
+  bar.style.left = `${Math.round(box.left)}px`;
+  bar.style.transform = 'none';
+  bar.style.maxWidth = `${Math.round(Math.max(box.width, 240))}px`;
+  bar.style.borderRadius = '14px';
+}
 function sampleBubble(text) {
   banner(text, 'Choose a package');
   // At the top and for a few seconds only, as for guests: on a phone it covered the Snap button.
   const bar = document.querySelector('.qb-plan-banner');
   bar.style.top = '14px';
   bar.style.bottom = 'auto';
+  clearOfTips(bar);
   setTimeout(() => bar.remove(), 8000);
 }
 
@@ -826,6 +840,7 @@ function guestMode() {
   join.addEventListener('click', () => track('guest_signup_click', { from: 'banner' }));
   bar.append(join);
   document.body.append(bar);
+  clearOfTips(bar);
   // On a phone it covers the drill's instructions, so it goes away after a few seconds.
   setTimeout(() => bar.remove(), 8000);
   // Counted once per browser, so a reload is not a second start.
@@ -876,7 +891,9 @@ function guestMode() {
     track('guest_series_done', { drill_name: 'read-throw', good_reads: good });
     bar.remove();
     // Stop play now; the card follows a moment later, so the 10th rep's result can be seen.
-    const heading = `Nice work: ${good} of ${reps} good reads`;
+    // The heading fits the score: a first-timer with 0 or 1 good reads is not told "Nice work".
+    const score = `${good} of ${reps} good reads`;
+    const heading = good >= 4 ? `Great reads: ${score}` : good >= 2 ? `Nice work: ${score}` : `Good start: ${score}`;
     block(heading);
     const card = document.querySelector('.qb-lock');
     if (card) { card.style.visibility = 'hidden'; setTimeout(() => { card.style.visibility = ''; }, 1000); }

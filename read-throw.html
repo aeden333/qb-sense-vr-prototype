@@ -3039,7 +3039,8 @@ function resetPlay() {
 
 function controls() {
   $('throw').disabled = $('touchPass').disabled = $('lob').disabled = phase !== 'live';
-  $('snap').textContent = phase === 'over' ? (TOUCH ? 'Replay' : 'Replay (Space)') : (TOUCH ? 'Snap' : 'Snap (Space)');
+  // After a rep the big button moves on (Next); Replay stays in the result card and on the Space key.
+  $('snap').textContent = nextIsMain() ? (TOUCH ? 'Next' : 'Next (Enter)') : phase === 'over' ? (TOUCH ? 'Replay' : 'Replay (Space)') : (TOUCH ? 'Snap' : 'Snap (Space)');
   $('snap').disabled = phase === 'live' || phase === 'watch';
   $('reveal').disabled = Boolean(series) && phase !== 'over';
   $('series').textContent = series ? `Rep ${Math.min(series.reps.length + (recorded ? 0 : 1), seriesLength())} / ${seriesLength()}` : '10-rep series';
@@ -4153,7 +4154,8 @@ function coachItem(tag, text) { const e = document.createElement(tag); e.textCon
 function showCoach(r, open = false) {
   review = r;
   const box = $('coachBox');
-  $('coach').hidden = !r || open;
+  // Guests get the result and Next: the full coach review comes with an account.
+  $('coach').hidden = !r || open || isGuest();
   box.hidden = !r || !open;
   box.replaceChildren();
   if (!r || !open) return;
@@ -4572,7 +4574,9 @@ function abortSeries() {
   controls();
 }
 
-$('snap').onclick = snap;
+// Not in a drive's 3D view (the drill page moves on), a saved replay, or watching every play.
+function nextIsMain() { return phase === 'over' && !DRIVE && !REPLAY_ID && !reel; }
+$('snap').onclick = () => (nextIsMain() ? next() : snap());
 $('watch').onclick = watchLast;
 $('away').onclick = throwAway;
 $('slow').onclick = $('playerSlow').onclick = () => { slow = !slow; for (const id of ['slow', 'playerSlow']) $(id).classList.toggle('on', slow); };
