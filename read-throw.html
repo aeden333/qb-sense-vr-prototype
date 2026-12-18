@@ -1060,10 +1060,17 @@ const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
 // when the page was asked for a concept.
 // Each box's play is built once ("make"), drawn on the box like the play card in the corner, and is the play
 // that runs ("run") if it is tapped, so the drawing and the snap always match.
-function callThePlay(concepts, make, run) {
+// With "Random play from my playbook" the boxes are the player's own plays ("fill": built-in concepts make up
+// the three when there are fewer than three of them; "labels": the names shown).
+function callThePlay(concepts, make, run, { fill = [], labels = null } = {}) {
   if (!window.QBPick || window.self !== window.top || DRIVE || REPLAY_ID || askedConcept) return false;
   const last = sit && sit.concept;
-  const list = window.QBPick.three(() => randomOf(concepts.filter((n) => n !== last)), concepts);
+  const fresh = concepts.length > 3 ? concepts.filter((n) => n !== last) : concepts;
+  // A built-in concept named like one of the player's plays is not used to fill in, and theirs are tagged.
+  const named = (n) => String((labels && labels[n]) || n).trim().toLowerCase();
+  const theirs = concepts.map(named);
+  const list = window.QBPick.three(() => randomOf(fresh), fill.length ? fill.filter((n) => !theirs.includes(named(n))) : concepts);
+  const mine = fill.length ? Object.fromEntries(concepts.map((n) => [n, true])) : null;
   const plays = {}, draw = {};
   for (const name of list) {
     try {
@@ -1075,7 +1082,7 @@ function callThePlay(concepts, make, run) {
   // When the page opens there is no play yet, and the 3D scene needs one: the first box's play goes in under
   // the cover (which hides the field) until the player picks.
   if (!sit && plays[list[0]]) run(plays[list[0]]);
-  window.QBPick.choose({ options: list, draw, ball: 0 },(name) => { run(plays[name] || make(name)); refresh(); });
+  window.QBPick.choose({ options: list, draw, labels, mine, ball: 0 },(name) => { run(plays[name] || make(name)); refresh(); });
   return true;
 }
 function pickPlay() {
@@ -1091,6 +1098,17 @@ function pickPlay() {
   yaw = 0;
   pitch = -0.08;
   if (c === 'random' && callThePlay(Object.keys(CONCEPTS), (name) => playFor(name, coverage), setPlay)) return;
+  if (c === 'mine' && FLAG) {
+    const keys = window.QBFlag.myKeys(), labels = {};
+    keys.forEach((k) => { labels[k] = k.replace(/ \(my play( \d+)?\)$/, '$1'); });
+    if (keys.length && callThePlay(keys, (name) => makePlay(name, coverage), setPlay, { fill: Object.keys(CONCEPTS), labels })) return;
+  }
+  if (c === 'mine' && !FLAG) {
+    const mine = myPlaybook(), ids = mine.map((p, k) => `mine:${k}`), labels = {};
+    mine.forEach((p, k) => { labels[`mine:${k}`] = String(p.name || `Play ${k + 1}`); });
+    const make = (id) => (id.startsWith('mine:') ? customPlay(mine[Number(id.slice(5))], coverage) : null) || playFor(id.startsWith('mine:') ? randomOf(Object.keys(CONCEPTS)) : id, coverage);
+    if (ids.length && callThePlay(ids, make, setPlay, { fill: Object.keys(CONCEPTS), labels })) return;
+  }
   if (FLAG) {
     const own = c === 'mine' ? window.QBFlag.randomMine(sit && sit.concept) : c;
     setPlay(makePlay(c === 'random' || !own ? randomOf(Object.keys(CONCEPTS)) : own, coverage));

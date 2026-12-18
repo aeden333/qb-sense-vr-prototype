@@ -30,13 +30,14 @@
       + '.qb-pick button b{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin-right:9px;vertical-align:middle;border-radius:50%;background:#FACC15;color:#0A1628;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.4)}'
       + '.qb-pick button svg{display:block;width:100%;height:auto;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}'
       + '.qb-pick button span{display:flex;align-items:center;justify-content:center;margin-top:12px;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:.01em}'
+      + '.qb-pick-tag{position:absolute;top:16px;right:16px;padding:2px 7px;border:1px solid rgba(125,211,252,.5);border-radius:999px;background:rgba(8,20,38,.82);font-style:normal;color:#7DD3FC;font:700 10px/1.4 system-ui,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}'
       + '.qb-pick p.qb-pick-last{display:block;width:fit-content;margin:0 auto 18px;max-width:640px;padding:9px 16px;border:1px solid rgba(148,163,184,.18);border-radius:12px;background:rgba(19,35,61,.7);color:#E2E8F0;font-size:14px;line-height:1.45}'
       + '.qb-pick p.qb-pick-note{margin:18px 0 0;color:#64748B;font-size:13px}'
       + '.qb-pick kbd{display:inline-block;min-width:18px;margin:0 2px;padding:1px 6px;border:1px solid #334155;border-bottom-width:2px;border-radius:6px;background:#0F1B30;color:#CBD5E1;font:600 12px/1.5 system-ui,Arial,sans-serif}'
       + '@keyframes qbPickIn{from{opacity:0}to{opacity:1}}@keyframes qbPickUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'
       + '@media (prefers-reduced-motion:reduce){.qb-pick-in,.qb-pick button{animation:none;transition:none}}'
       + '@media (max-width:560px){.qb-pick{overflow-y:auto;place-items:start center;padding:14px}.qb-pick h2{font-size:24px}.qb-pick p.qb-pick-sub{margin-bottom:14px;font-size:14px}.qb-pick-row{grid-template-columns:1fr;gap:10px}'
-      + '.qb-pick button{display:grid;grid-template-columns:148px 1fr;align-items:center;gap:12px;padding:8px;text-align:left;border-radius:14px}.qb-pick button:hover{transform:none}.qb-pick button b{width:22px;height:22px;font-size:12px}.qb-pick button svg{border-radius:9px}.qb-pick button span{margin:0;justify-content:flex-start;font-size:17px}.qb-pick p.qb-pick-note{display:none}}';
+      + '.qb-pick button{display:grid;grid-template-columns:148px 1fr;align-items:center;gap:12px;padding:8px;text-align:left;border-radius:14px}.qb-pick button:hover{transform:none}.qb-pick button b{width:22px;height:22px;font-size:12px}.qb-pick button svg{border-radius:9px}.qb-pick button span{margin:0;justify-content:flex-start;font-size:17px}.qb-pick-tag{top:12px;right:12px;left:auto}.qb-pick p.qb-pick-note{display:none}}';
     document.head.appendChild(style);
   }
 
@@ -141,6 +142,8 @@
       var text = document.createElement('span');
       text.textContent = (o.labels && o.labels[name]) || name;
       text.prepend(n);
+      // The user's own plays are tagged, so one named like a built-in concept is told apart.
+      if (o.mine && o.mine[name]) { var tag = document.createElement('i'); tag.className = 'qb-pick-tag'; tag.textContent = 'My play'; text.append(tag); }
       b.append(text);
       b.addEventListener('click', function () { pick(name); });
       row.append(b);
@@ -259,6 +262,41 @@
       var k = scale();
       return linesOf2d(play).map(function (l) { var x = l[0][0]; return l.map(function (p) { return [x + (p[0] - x) * k, p[1]]; }); });
     };
+    // The user's own plays (drawn or uploaded on the Playbook page): when the drive is running them, the boxes are
+    // three of them, and built-in concepts fill in when there are fewer than three.
+    // 5v5 and 7v7 keep them in flag-football.js under keys like "Bunch go (my play)"; 11v11 in the team playbook.
+    var ownBoxes = function (call) {
+      var st = window.st, G = window.G || {}, out = { options: [], labels: {}, draw: {}, built: {}, team: {} };
+      var low = function (s) { return String(s || '').replace(/ \(my play( \d+)?\)$/, '').trim().toLowerCase(); };
+      out.mine = {};
+      var ownNames = flagOn() ? window.QBFlag.myKeys().map(low) : ((typeof window.getTeamPlaybook === 'function' && window.getTeamPlaybook()) || { plays: [] }).plays.map(function (p) { return low(p && p.name); });
+      var fill = options(call).filter(function (n) { return n !== call.concept && ownNames.indexOf(low(n)) < 0; });
+      if (flagOn()) {
+        var keys = window.QBFlag.myKeys();
+        out.options = three(function () { return keys[Math.floor(Math.random() * keys.length)]; }, fill, call.concept);
+        out.options.forEach(function (name) {
+          if (window.QBFlag.isMine(name)) { out.labels[name] = name.replace(/ \(my play( \d+)?\)$/, '$1'); out.mine[name] = true; }
+        });
+        var c2 = cards(out.options, call);
+        out.draw = c2.draw; out.built = c2.built;
+        return out;
+      }
+      var team = typeof window.getTeamPlaybook === 'function' ? window.getTeamPlaybook() : null;
+      var plays = (team && Array.isArray(team.plays) ? team.plays : []).filter(function (p) {
+        return p && Array.isArray(p.r) && p.r.some(function (r) { return Array.isArray(r.p) && r.p.length && r.assignment !== 'block'; });
+      });
+      var nowName = String((st.play && st.play.name) || 'My play');
+      out.labels['own:now'] = nowName;
+      out.draw['own:now'] = sides(st.play);
+      var others = plays.filter(function (p) { return p.name !== st.play.name; });
+      var ids = others.map(function (p, i) { return 'own:' + i; });
+      others.forEach(function (p, i) { out.team['own:' + i] = p; out.labels['own:' + i] = String(p.name || 'My play ' + (i + 1)); out.draw['own:' + i] = sides(p); });
+      out.options = three(function () { return ids[Math.floor(Math.random() * ids.length)]; }, fill, 'own:now');
+      out.options.forEach(function (n) { if (n.indexOf('own:') === 0) out.mine[n] = true; });
+      var c3 = cards(out.options.filter(function (n) { return n.indexOf('own:') !== 0; }), call);
+      Object.keys(c3.draw).forEach(function (n) { out.draw[n] = c3.draw[n]; out.built[n] = c3.built[n]; });
+      return out;
+    };
     var cards = function (names, call) {
       var out = { draw: {}, built: {} }, st = window.st, G = window.G || {};
       names.forEach(function (name) {
@@ -285,6 +323,21 @@
         if (forced && forced.built && concept && concept.name === forced.concept) return forced.built;
         return baseBuild.apply(this, arguments);
       };
+    }
+    // While a pick is set up again: 11v11 sees only the chosen own play in the team playbook (or none, for a
+    // built-in concept), and 5v5 and 7v7 get the chosen play as "one of your plays".
+    if (typeof window.getTeamPlaybook === 'function') {
+      var baseTeam = window.getTeamPlaybook;
+      window.getTeamPlaybook = function () {
+        var team = baseTeam.apply(this, arguments);
+        if (!forced || !forced.ownMode) return team;
+        if (!forced.team) return null;
+        return Object.assign({}, team || {}, { plays: [forced.team] });
+      };
+    }
+    if (window.QBFlag && typeof window.QBFlag.randomMine === 'function') {
+      var baseMine = window.QBFlag.randomMine;
+      window.QBFlag.randomMine = function () { return forced && forced.ownMode ? forced.concept : baseMine.apply(this, arguments); };
     }
     if (window.QBFlag && typeof window.QBFlag.build === 'function') {
       var flagBuild = window.QBFlag.build;
@@ -318,15 +371,24 @@
       if (forced) return out;
       var openBoxes = function () {
         var st = window.st, game = document.getElementById('game');
-        if (window.phase !== 'pre' || !st || !st.call || (game && game.classList.contains('hidden')) || ownPlay()) return;
-        var call = Object.assign({}, st.call);
+        if (window.phase !== 'pre' || !st || !st.call || (game && game.classList.contains('hidden'))) return;
+        var call = Object.assign({}, st.call), mine = ownPlay();
         var msg = document.getElementById('msg');
-        var names = options(call), card = cards(names, call);
+        var names, card, labels = null, keep = call.concept;
+        if (mine) {
+          var own = ownBoxes(call);
+          names = own.options; labels = own.labels; card = own;
+          if (!flagOn()) keep = 'own:now';
+        } else {
+          names = options(call); card = cards(names, call);
+        }
         var last = !window.threeD && msg && window.G && window.G.plays ? 'Last play: ' + msg.textContent : '';
-        QBPick.choose({ options: names, draw: card.draw, ball: flagOn() ? 0 : 320, sub: situation(), last: last }, function (concept) {
+        QBPick.choose({ options: names, labels: labels, mine: mine ? card.mine : null, draw: card.draw, ball: flagOn() ? 0 : 320, sub: situation(), last: last }, function (concept) {
           if (window.phase !== 'pre') return; // the drive moved on while the boxes were up
-          if (concept !== call.concept) {
-            forced = { call: call, concept: concept, built: card.built[concept] };
+          if (concept !== keep) {
+            // An own 11v11 play keeps the drill's call (its defense); the play comes from the team playbook.
+            var team = mine && card.team ? card.team[concept] : null;
+            forced = { call: call, concept: team ? call.concept : concept, built: card.built[concept], ownMode: Boolean(mine), team: team };
             try { window.nextPlay(); } finally { forced = null; }
             if (window.threeD && typeof window.setup3d === 'function') window.setup3d(false);
             if (typeof window.draw === 'function' && !window.threeD) window.draw();
@@ -379,6 +441,7 @@
     }
     window.startRep = function () {
       var S = window.S, self = this, args = arguments;
+      if (S && S.mine && mode) return ownRep(S, self, args);
       if (!S || !S.rand || S.mine || !mode) return baseStart.apply(self, args);
       var labels = {}, pool = [];
       Array.prototype.forEach.call(mode.options, function (op) {
@@ -416,6 +479,57 @@
         S.mode = id;
         S.rand = false;
         try { baseStart.apply(self, args); } finally { S.rand = true; }
+        if (typeof window.focus3d === 'function') window.focus3d();
+      });
+    };
+    // "My playbook" (Red-Zone): the boxes are three of the user's own plays, and built-in concepts fill in when
+    // there are fewer than three. The rep is set up as the drill does for an own play, with only the chosen
+    // one offered (5v5/7v7: flag-football.js's randomMine; 11v11: savedPlays); a built-in one as "Call the play".
+    var ownRep = function (S, self, args) {
+      var flag = Boolean(window.QBFlag && window.QBFlag.on);
+      var plays = flag ? window.QBFlag.myKeys() : (typeof window.savedPlays === 'function' ? window.savedPlays() : []);
+      if (!plays.length) return baseStart.apply(self, args);
+      var ids = plays.map(function (p, i) { return flag ? p : 'own:' + i; });
+      var labels = {}, draw = {}, fill = [];
+      Array.prototype.forEach.call(mode.options, function (op) {
+        if (op.value === 'rand' || op.value === 'p3' || op.disabled) return;
+        fill.push(op.value);
+        labels[op.value] = op.textContent.replace(/\s*\([^)]*\)\s*$/, '').trim() || op.textContent;
+      });
+      ids.forEach(function (id, i) {
+        labels[id] = flag ? id.replace(/ \(my play( \d+)?\)$/, '$1') : String(plays[i].name || 'My play ' + (i + 1));
+      });
+      var lastOwn = flag ? S.mode : S.lastOwn;
+      var fresh = ids.length > 3 ? ids.filter(function (id, i) { return flag ? id !== lastOwn : plays[i].name !== lastOwn; }) : ids;
+      var ownLow = ids.map(function (id) { return String(labels[id]).trim().toLowerCase(); });
+      fill = fill.filter(function (v) { return ownLow.indexOf(String(labels[v]).trim().toLowerCase()) < 0; });
+      var list = three(function () { return fresh[Math.floor(Math.random() * fresh.length)]; }, fill);
+      var mineMap = {};
+      list.forEach(function (id) { if (ids.indexOf(id) >= 0) mineMap[id] = true; });
+      list.forEach(function (id) {
+        try {
+          var i = ids.indexOf(id);
+          if (flag) { var made = linesOfFlag(id, null, 12); if (made) draw[id] = made.lines; return; }
+          if (i >= 0) { draw[id] = linesOf2d(plays[i]); return; }
+          var cfg = (window.CON || {})[id], routes = cfg && (cfg.routes || cfg.fixed);
+          if (cfg && routes) draw[id] = routes.map(function (r, k) { var x = cfg.sx[k], y = cfg.sy[k] || 0; return [[x, y]].concat(r.map(function (q) { return [x + q[0], y + q[1]]; })); });
+        } catch (error) {}
+      });
+      var go = document.getElementById('go');
+      if (go) go.disabled = true;
+      QBPick.choose({ options: list, labels: labels, mine: mineMap, draw: draw, ball: flag ? 0 : 320 }, function (id) {
+        var i = ids.indexOf(id);
+        if (i >= 0) {
+          // One of theirs: the drill picks "at random" from just this one.
+          var mineFn = flag ? window.QBFlag.randomMine : window.savedPlays;
+          if (flag) window.QBFlag.randomMine = function () { return id; };
+          else window.savedPlays = function () { return [plays[i]]; };
+          try { baseStart.apply(self, args); } finally { if (flag) window.QBFlag.randomMine = mineFn; else window.savedPlays = mineFn; }
+        } else {
+          var rand = S.rand;
+          S.mode = id; S.mine = false; S.rand = false;
+          try { baseStart.apply(self, args); } finally { S.mine = true; S.rand = rand; }
+        }
         if (typeof window.focus3d === 'function') window.focus3d();
       });
     };
