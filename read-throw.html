@@ -151,6 +151,17 @@
     .touch.hud #info{top:max(8px,env(safe-area-inset-top));left:calc(max(8px,env(safe-area-inset-left)) + 140px)}
     .touch.hud #bar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px)}
     .touch.drive.hud #info{max-width:calc(100vw - min(30vw,210px) - 170px)}
+    /* In a drive the page's Snap/Timeout/Spike row and scoreboard sit over the bottom of this view, so the
+       result card ends above them: its text scrolls and its buttons stay in view. */
+    .touch.drive.hud #result:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:6px;overflow:hidden;max-height:calc(100dvh - 122px)}
+    .touch.drive.hud #result > #resultTitle,.touch.drive.hud #result > #resultText,.touch.drive.hud #result > #coachBox{flex:0 0 100%}
+    .touch.drive.hud #resultText{margin:2px 0;overflow:auto;max-height:calc(100dvh - 232px)}
+    .touch.drive.hud #result button{min-height:40px;padding:6px 12px}
+    .touch.drive.hud #result > *{order:3}
+    .touch.drive.hud #result > #resultTitle{order:1}
+    .touch.drive.hud #result > #resultText,.touch.drive.hud #result > #coachBox{order:2}
+    .touch.drive.hud #coachBox{overflow:auto;max-height:calc(100dvh - 232px);text-align:left}
+    .touch.drive.hud #result:has(#coachBox:not([hidden])) #resultText{display:none}
   }
 </style>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
