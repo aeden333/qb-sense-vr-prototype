@@ -445,7 +445,14 @@
         keepBtn.type = 'button';
         keepBtn.className = 'qb-aud-keep';
         keepBtn.textContent = 'Keep ' + audible.label(plan, plan.called);
-        keepBtn.addEventListener('click', function () { audible.hide(); if (typeof window.snap === 'function') window.snap(); });
+        // Keep only closes the bar: the ball is snapped with Snap or Space, as always (user's request). The call
+        // is still judged at the snap.
+        keepBtn.addEventListener('click', function () {
+          audible.hide();
+          var msg = document.getElementById('msg');
+          if (msg && !window.threeD) msg.textContent = 'Keeping ' + audible.label(plan, plan.called) + '. Snap when ready.';
+          if (typeof window.focus3d === 'function') window.focus3d();
+        });
         bar.append(keepBtn);
         var off = document.createElement('button');
         off.type = 'button';
