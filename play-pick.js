@@ -368,7 +368,8 @@
       waiting = null;
       setTimeout(openNow, 0);
     });
-    // ---- Audibles (sample, off unless ?audible=1 or localStorage qbsense_audible = '1'; never for guests).
+    // ---- Audibles: on for signed-in players, never for guests. The bar's Off button (or ?audible=0) turns them
+    // off in this browser (localStorage qbsense_audible = '0'); ?audible=1 turns them back on (auth-guard.js).
     // After the call the defense lines up and a bar offers the other two plays. One switch per snap; in the
     // Two-Minute Drill the clock keeps running at the line and a switch costs AUDIBLE_COST seconds more.
     // The verdict uses the drill's own odds (PROB[coverage][route type], as openP does), so it matches what the
@@ -377,9 +378,9 @@
     var audible = {
       bar: null, plan: null, note: '',
       on: function () {
-        if (/[?&]guest=/.test(location.search) || (window.qbAccount && window.qbAccount.guest)) return false;
-        if (/[?&]audible=1/.test(location.search)) return true;
-        try { return localStorage.getItem('qbsense_audible') === '1'; } catch (e) { return false; }
+        if (/[?&]guest=/.test(location.search) || !window.qbAccount || window.qbAccount.guest || !window.qbAccount.uid) return false;
+        if (/[?&]audible=0/.test(location.search)) return false;
+        try { return localStorage.getItem('qbsense_audible') !== '0'; } catch (e) { return true; }
       },
       odds: function (play, cov) {
         var P = window.PROB && window.PROB[cov];
@@ -402,6 +403,7 @@
           + '.qb-aud button:hover,.qb-aud button:focus-visible{border-color:#FACC15;outline:none}'
           + '.qb-aud .qb-aud-keep{background:#FACC15;color:#0A1628;border-color:#FACC15}'
           + '.qb-aud small{color:#94A3B8;font-weight:500}'
+          + '.qb-aud button.qb-aud-off{padding:4px 9px;background:transparent;border-color:transparent;color:#94A3B8;font-weight:600;font-size:12px}.qb-aud button.qb-aud-off:hover{color:#fff;border-color:rgba(148,163,184,.35)}'
           + '@media (orientation:landscape) and (max-height:460px){.qb-aud{top:6px;padding:5px 8px;gap:6px;font-size:12px}.qb-aud button{padding:4px 9px;font-size:12px}.qb-aud small,.qb-aud>span{display:none}}';
         document.head.append(s);
       },
@@ -434,6 +436,20 @@
         keepBtn.textContent = 'Keep ' + audible.label(plan, plan.called);
         keepBtn.addEventListener('click', function () { audible.hide(); if (typeof window.snap === 'function') window.snap(); });
         bar.append(keepBtn);
+        var off = document.createElement('button');
+        off.type = 'button';
+        off.className = 'qb-aud-off';
+        off.textContent = 'Off';
+        off.title = 'Turn audibles off. A drill link ending in ?audible=1 turns them back on.';
+        off.setAttribute('aria-label', 'Turn audibles off');
+        off.addEventListener('click', function () {
+          try { localStorage.setItem('qbsense_audible', '0'); } catch (e) {}
+          audible.plan = null;
+          audible.hide();
+          if (typeof window.qbTrack === 'function') window.qbTrack('audible_off', { drill_name: page });
+          if (typeof window.focus3d === 'function') window.focus3d();
+        });
+        bar.append(off);
         if (window.G && window.G.running && page === 'twominute-sim') {
           var cost = document.createElement('small');
           cost.textContent = 'Clock is running. An audible costs ' + AUDIBLE_COST + ' s.';
