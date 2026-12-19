@@ -410,6 +410,15 @@
         document.head.append(s);
       },
       hide: function () { if (audible.bar) { audible.bar.remove(); audible.bar = null; } },
+      // In full screen (the drill on a computer) only the full-screen element is drawn, so the bar goes inside
+      // it, as the boxes do, and moves when the drill goes in or out of full screen.
+      place: function () {
+        var bar = audible.bar;
+        if (!bar) return;
+        var fs = document.fullscreenElement || document.webkitFullscreenElement;
+        var target = fs && fs.tagName !== 'IFRAME' ? fs : document.body;
+        if (bar.parentNode !== target) target.append(bar);
+      },
       label: function (plan, n) { return (plan.labels && plan.labels[n]) || n; },
       show: function (plan) {
         audible.hide();
@@ -457,8 +466,8 @@
           cost.textContent = 'Clock is running. An audible costs ' + AUDIBLE_COST + ' s.';
           bar.append(cost);
         }
-        document.body.append(bar);
         audible.bar = bar;
+        audible.place();
         if (typeof window.qbTrack === 'function') window.qbTrack('audible_shown', { drill_name: page });
       },
       switchTo: function (name) {
@@ -517,6 +526,8 @@
       var d = e.data;
       if (e.origin === location.origin && d && d.source === 'qb3d' && d.type === 'snapped' && audible.plan) audible.judge();
     });
+    document.addEventListener('fullscreenchange', function () { audible.place(); });
+    document.addEventListener('webkitfullscreenchange', function () { audible.place(); });
     var baseNext = window.nextPlay;
     window.nextPlay = function () {
       if (!forced) { audible.hide(); audible.plan = null; }
