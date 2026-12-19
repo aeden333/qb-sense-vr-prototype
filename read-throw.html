@@ -33,6 +33,8 @@
   .hud #result{top:108px;max-height:calc(100vh - 230px)}
   select{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:7px 6px;font:inherit;font-weight:700}
   .setting{display:flex;align-items:center;gap:6px;margin-top:6px}
+  /* Settings live on the home screen now (settings-panel.js); the rows stay, hidden, for the code that reads them. */
+  #info .setting,.touch #info.open .setting{display:none !important}
   .setting input{width:110px}
   #clock{right:12px;top:12px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
   #clock.late{background:#b91c1c}
@@ -190,7 +192,7 @@
 <div id="info" class="panel">
   <b id="title"></b>
   <div class="tip-desktop">Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag. <span class="tt-computer">After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob) to set the power, then let go to throw. <b>T</b> throws it away.</span></div>
-  <div class="tip-touch"><span class="tt-phone">Drag to look around. After the snap, hold <b>Bullet</b>, <b>Touch</b> or <b>Lob</b> to set the power, then let go to throw: the ring turns green on your receiver's spot.</span><span class="tt-computer">Move the mouse to look around. After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob), then let go to throw. <b>T</b> throws it away.</span> <span class="rotate-tip">Turn your phone sideways for a wider view.</span> <button id="settingsToggle" type="button" style="padding:2px 8px;margin-top:4px">Settings</button></div>
+  <div class="tip-touch"><span class="tt-phone">Drag to look around. After the snap, hold <b>Bullet</b>, <b>Touch</b> or <b>Lob</b> to set the power, then let go to throw: the ring turns green on your receiver's spot.</span><span class="tt-computer">Move the mouse to look around. After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob), then let go to throw. <b>T</b> throws it away.</span> <span class="rotate-tip">Turn your phone sideways for a wider view.</span></div>
   <div class="setting">Your height: <input id="height" type="range" min="160" max="205" value="185"> <span id="heightText">185 cm</span></div>
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
   <div class="setting" data-mouse-speed style="display:none"></div>
@@ -200,6 +202,15 @@
   <div class="setting" data-graphics></div>
   <div id="answer" hidden></div>
 </div>
+<script>
+  // Height and field of view from Settings on the home screen (settings-panel.js).
+  (function () {
+    function saved(key, min, max) { try { var v = parseFloat(localStorage.getItem(key)); return v >= min && v <= max ? v : null; } catch (e) { return null; } }
+    var h = saved('qbsense_height', 160, 205), f = saved('qbsense_fov', 40, 75);
+    if (h !== null) { document.getElementById('height').value = h; document.getElementById('heightText').textContent = h + ' cm'; }
+    if (f !== null) { document.getElementById('fov').value = f; document.getElementById('fovText').textContent = f < 50 ? 'zoomed' : f > 62 ? 'wide' : 'natural'; }
+  })();
+</script>
 <div id="bar" class="panel">
   <a id="back" href="index.html#drills">← Drills</a>
   <button id="snap">Snap (Space)</button>
@@ -293,7 +304,7 @@ if (TOUCH) {
     document.getElementById('more').setAttribute('aria-expanded', String(open));
     document.getElementById('more').textContent = open ? 'Less ▴' : 'More ⋯';
   };
-  document.getElementById('settingsToggle').onclick = () => document.getElementById('info').classList.toggle('open');
+  // The settings box is gone (settings-panel.js on the home screen holds them all).
   // Full screen on phones: the first Snap goes full screen (a tap is needed to allow it), and More has
   // a button to go in or out. Inside another drill, that drill's own full-screen mode is used instead.
   const fsButton = document.getElementById('fullscreen');

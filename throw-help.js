@@ -2,9 +2,8 @@
 // chooses the receiver, the moment and the kind of pass; the help only steadies the hand. It draws the
 // landing spot toward the place where the receiver being aimed at will be when the ball comes down, and
 // says nothing about whether he is open. With the help off, throws work as they did before it existed.
-// Every time a drill with the 3D view loads, it starts on Strong. A player can change it in the menu; the
-// change holds for that visit (a whole drive in Red-Zone, Two-Minute or Game Situations) and is not
-// saved, so the next drill starts on Strong again.
+// It starts on Strong; a player changes it in Settings on the home screen (settings-panel.js), which saves
+// it in this browser (qbsense_throw_help_level). The drills have no menu for it any more.
 // A page adds <script src="throw-help.js"></script> and an empty element with data-throw-help where the
 // menu goes.
 (function () {
@@ -19,7 +18,9 @@
     normal: { label: 'Normal', seconds: 1.4, reach: 8.5, hold: 0.78, steer: 0.7, full: 2.5, none: 7 },
     off: { label: 'Off (expert)', seconds: 1.5 * (60 - 5) / (45 - 5), reach: 0, hold: 0, steer: 0, full: 0, none: 0 }
   };
+  // Set in Settings on the home screen (settings-panel.js) since 2026-12-19; Strong until the player picks.
   var level = 'strong';
+  try { var saved = localStorage.getItem('qbsense_throw_help_level'); if (saved === 'normal' || saved === 'off') level = saved; } catch (e) {}
   function get() { return level; }
   function set(v) {
     if (!Object.prototype.hasOwnProperty.call(LEVELS, v)) return;
