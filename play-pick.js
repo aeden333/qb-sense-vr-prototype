@@ -385,13 +385,15 @@
       odds: function (play, cov) {
         var P = window.PROB && window.PROB[cov];
         if (!P || !play || !Array.isArray(play.r)) return null;
-        var extra = (window.st && window.st.extra) || 0, none = 1;
+        var extra = (window.st && window.st.extra) || 0, none = 1, any = false;
         play.r.forEach(function (r) {
           var p = P[r.c];
           if (typeof p !== 'number' || r.c === 'BLOCK') return;
+          any = true;
           none *= 1 - Math.max(0.05, Math.min(0.85, p + 0.04 * extra));
         });
-        return 1 - none;
+        // No route types to go by (5v5/7v7 plays, some own plays): no verdict rather than a made-up one.
+        return any ? 1 - none : null;
       },
       css: function () {
         if (document.getElementById('qbAudStyle')) return;
@@ -465,7 +467,11 @@
         plan.used = true;
         plan.from = plan.called;
         plan.called = name;
-        forced = { call: plan.call, concept: name, built: plan.card.built[name], ownMode: false, team: null };
+        // Same set-up as a pick from the boxes: an own 11v11 play keeps the drill's call and comes from the team
+        // playbook ('own:now' is the play the drill dealt); 5v5/7v7 and built-in plays go by name.
+        var team = null;
+        if (plan.mine && !flagOn()) team = name === 'own:now' ? plan.orig : (plan.card.team && plan.card.team[name]) || null;
+        forced = { call: plan.call, concept: team ? plan.call.concept : name, built: plan.card.built && plan.card.built[name], ownMode: Boolean(plan.mine), team: team };
         try { window.nextPlay(); } finally { forced = null; }
         if (window.threeD && typeof window.setup3d === 'function') window.setup3d(false);
         if (typeof window.draw === 'function' && !window.threeD) window.draw();
@@ -483,7 +489,11 @@
         audible.hide();
         if (!plan) return;
         var cov = (window.st && window.st.cvg) || (plan.call && plan.call.coverage);
-        var built = function (n) { return plan.card.built[n] || (n === plan.called ? window.st && window.st.play : null); };
+        var built = function (n) {
+          if (n === plan.called && window.st && window.st.play) return window.st.play;
+          if (n === 'own:now') return plan.orig;
+          return (plan.card.built && plan.card.built[n]) || (plan.card.team && plan.card.team[n]) || null;
+        };
         var score = {};
         plan.names.forEach(function (n) { score[n] = audible.odds(built(n), cov); });
         var now = score[plan.called];
@@ -494,10 +504,11 @@
           var before = score[plan.from];
           if (before != null && now - before > GAP) audible.note = 'Good audible: ' + L(plan.called) + ' was a better answer than ' + L(plan.from) + ' against ' + cov + '.';
           else if (before != null && before - now > GAP) audible.note = 'That audible hurt: ' + L(plan.from) + ' was the better call against ' + cov + '.';
-          else audible.note = 'Audible to ' + L(plan.called) + ': either play works against ' + cov + '.';
+          else if (before != null) audible.note = 'Audible to ' + L(plan.called) + ': either play works against ' + cov + '.';
+          else audible.note = 'You audibled to ' + L(plan.called) + ' against ' + cov + '.';
         } else if (best !== plan.called && score[best] - now > GAP + 0.02) {
           audible.note = 'Missed audible: ' + L(best) + ' was the better call against ' + cov + '.';
-        } else {
+        } else if (plan.names.some(function (n) { return n !== plan.called && score[n] != null; })) {
           audible.note = 'Good keep: ' + L(plan.called) + ' already fit ' + cov + '.';
         }
       }
@@ -514,7 +525,7 @@
       var openBoxes = function () {
         var st = window.st, game = document.getElementById('game');
         if (window.phase !== 'pre' || !st || !st.call || (game && game.classList.contains('hidden'))) return;
-        var call = Object.assign({}, st.call), mine = ownPlay();
+        var call = Object.assign({}, st.call), mine = ownPlay(), origPlay = st.play;
         var msg = document.getElementById('msg');
         var names, card, labels = null, keep = call.concept;
         if (mine) {
@@ -539,8 +550,8 @@
             if (typeof window.draw === 'function' && !window.threeD) window.draw();
           }
           if (typeof window.focus3d === 'function') window.focus3d();
-          // Built-in 11v11 plays only for now: own plays and 5v5/7v7 snap as before.
-          if (audible.on() && !mine && !flagOn()) audible.show({ call: call, names: names, card: card, labels: labels, called: concept });
+          // Every style and playbook: built-in 11v11, own plays, 5v5 and 7v7 (verdicts only where odds exist).
+          if (audible.on()) audible.show({ call: call, names: names, card: card, labels: labels, called: concept, mine: mine, orig: origPlay });
         });
       };
       if (window.threeD) waiting = openBoxes;
