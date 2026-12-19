@@ -368,8 +368,9 @@
       waiting = null;
       setTimeout(openNow, 0);
     });
-    // ---- Audibles: on for signed-in players, never for guests. The bar's Off button (or ?audible=0) turns them
-    // off in this browser (localStorage qbsense_audible = '0'); ?audible=1 turns them back on (auth-guard.js).
+    // ---- Audibles: on automatically for signed-in players, never for guests. The bar's Off button (or ?audible=0)
+    // turns them off for this visit only: they are back on the next time a drill is opened (user's request).
+    try { localStorage.removeItem('qbsense_audible'); } catch (e) {} // an Off saved by the 12-19 version
     // After the call the defense lines up and a bar offers the other two plays. One switch per snap; in the
     // Two-Minute Drill the clock keeps running at the line and a switch costs AUDIBLE_COST seconds more.
     // The verdict uses the drill's own odds (PROB[coverage][route type], as openP does), so it matches what the
@@ -379,8 +380,7 @@
       bar: null, plan: null, note: '',
       on: function () {
         if (/[?&]guest=/.test(location.search) || !window.qbAccount || window.qbAccount.guest || !window.qbAccount.uid) return false;
-        if (/[?&]audible=0/.test(location.search)) return false;
-        try { return localStorage.getItem('qbsense_audible') !== '0'; } catch (e) { return true; }
+        return !audible.offNow && !/[?&]audible=0/.test(location.search);
       },
       odds: function (play, cov) {
         var P = window.PROB && window.PROB[cov];
@@ -442,10 +442,10 @@
         off.type = 'button';
         off.className = 'qb-aud-off';
         off.textContent = 'Off';
-        off.title = 'Turn audibles off. A drill link ending in ?audible=1 turns them back on.';
+        off.title = 'Turn audibles off for this drive. They are back on the next time you open a drill.';
         off.setAttribute('aria-label', 'Turn audibles off');
         off.addEventListener('click', function () {
-          try { localStorage.setItem('qbsense_audible', '0'); } catch (e) {}
+          audible.offNow = true;
           audible.plan = null;
           audible.hide();
           if (typeof window.qbTrack === 'function') window.qbTrack('audible_off', { drill_name: page });
