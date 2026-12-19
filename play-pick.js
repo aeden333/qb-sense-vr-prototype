@@ -399,27 +399,63 @@
         if (document.getElementById('qbAudStyle')) return;
         var s = document.createElement('style');
         s.id = 'qbAudStyle';
-        s.textContent = '.qb-aud{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147482800;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:94vw;padding:8px 10px;border:1px solid rgba(250,204,21,.45);border-radius:14px;background:rgba(7,15,30,.92);color:#fff;font:600 13px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)}'
-          + '.qb-aud em{font-style:normal;color:#FACC15;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:11px}'
-          + '.qb-aud button{padding:6px 11px;border:1px solid rgba(148,163,184,.35);border-radius:999px;background:#13233D;color:#fff;font:700 13px system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}'
-          + '.qb-aud button:hover,.qb-aud button:focus-visible{border-color:#FACC15;outline:none}'
-          + '.qb-aud .qb-aud-keep{background:#FACC15;color:#0A1628;border-color:#FACC15}'
-          + '.qb-aud small{color:#94A3B8;font-weight:500}'
-          + '.qb-aud button.qb-aud-off{padding:4px 9px;background:transparent;border-color:transparent;color:#94A3B8;font-weight:600;font-size:12px}.qb-aud button.qb-aud-off:hover{color:#fff;border-color:rgba(148,163,184,.35)}'
-          + '@media (orientation:landscape) and (max-height:460px){.qb-aud{top:6px;padding:5px 8px;gap:6px;font-size:12px}.qb-aud button{padding:4px 9px;font-size:12px}.qb-aud small,.qb-aud>span{display:none}}';
+        // A row of small play cards right above Snap (over the linemen's backs, the least useful part of the
+        // view before the snap), styled like the Call the play boxes.
+        s.textContent = '.qb-aud{position:relative;display:flex;align-items:stretch;gap:8px;width:max-content;max-width:calc(100vw - 16px);margin:0 auto 8px;padding:8px 30px 8px 10px;border:1px solid rgba(250,204,21,.38);border-radius:16px;'
+          + 'background:linear-gradient(180deg,rgba(17,34,61,.94),rgba(7,15,30,.95));box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);color:#fff;font:600 13px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;text-transform:none;letter-spacing:0;animation:qbAudIn .22s ease-out both;box-sizing:border-box}'
+          + '.qb-aud.qb-aud-float{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147482800;margin:0}'
+          + '.qb-aud-head{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 4px;min-width:74px}'
+          + '.qb-aud-head em{font-style:normal;color:#FACC15;font-weight:800;font-size:10px;letter-spacing:.16em;text-transform:uppercase}'
+          + '.qb-aud-head b{font-size:16px;line-height:1.1;font-weight:800}'
+          + '.qb-aud-head i{font-style:normal;align-self:flex-start;padding:1px 7px;border-radius:999px;background:rgba(220,38,38,.18);border:1px solid rgba(248,113,113,.45);color:#FCA5A5;font-size:11px;font-weight:700}'
+          + '.qb-aud-card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;width:104px;padding:5px 5px 6px;border:1px solid rgba(148,163,184,.22);border-radius:12px;background:linear-gradient(180deg,rgba(30,48,80,.92),rgba(15,27,48,.96));color:#fff;cursor:pointer;font:inherit;text-transform:none;letter-spacing:0;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}'
+          + '.qb-aud-card:hover,.qb-aud-card:focus-visible{transform:translateY(-3px);border-color:rgba(250,204,21,.85);box-shadow:0 0 0 3px rgba(250,204,21,.18);outline:none}'
+          + '.qb-aud-card svg{display:block;width:100%;height:auto;border-radius:8px}'
+          + '.qb-aud-card span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;font-weight:800;line-height:1.15;text-align:center;overflow-wrap:anywhere}'
+          + '.qb-aud-card small{position:absolute;top:8px;left:8px;padding:1px 6px;border-radius:999px;background:rgba(8,20,38,.85);color:#7DD3FC;border:1px solid rgba(125,211,252,.5);font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}'
+          + '.qb-aud-card.qb-aud-keep{border:2px solid #FACC15;background:linear-gradient(180deg,rgba(66,56,14,.55),rgba(15,27,48,.96))}'
+          + '.qb-aud-card.qb-aud-keep small{color:#0A1628;background:#FACC15;border-color:#FACC15}'
+          + '.qb-aud-x{position:absolute;top:5px;right:5px;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;color:#94A3B8;font:700 15px/22px system-ui,Arial,sans-serif;cursor:pointer}'
+          + '.qb-aud-x:hover,.qb-aud-x:focus-visible{background:rgba(148,163,184,.18);color:#fff;outline:none}'
+          + '@keyframes qbAudIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'
+          + '.qb-aud.qb-aud-float{animation:none}'
+          + '@media (prefers-reduced-motion:reduce){.qb-aud{animation:none}.qb-aud-card{transition:none}}'
+          + '@media (max-width:560px){.qb-aud{gap:6px;padding:6px 26px 6px 8px}.qb-aud-head{min-width:0}.qb-aud-head em{display:none}.qb-aud-head b{font-size:13px}.qb-aud-card{width:84px}}'
+          + '@media (orientation:landscape) and (max-height:460px){.qb-aud{gap:6px;padding:5px 26px 5px 8px;margin-bottom:6px;border-radius:12px}.qb-aud-head em{display:none}.qb-aud-head b{font-size:13px}.qb-aud-card{width:78px;padding:3px 3px 4px;gap:2px}.qb-aud-card span{font-size:11px}.qb-aud-card small{top:5px;left:5px;font-size:8px}}';
         document.head.append(s);
       },
       hide: function () { if (audible.bar) { audible.bar.remove(); audible.bar = null; } },
-      // In full screen (the drill on a computer) only the full-screen element is drawn, so the bar goes inside
-      // it, as the boxes do, and moves when the drill goes in or out of full screen.
+      // Right above the Snap row (in 3D it sits in the drill's bottom bar, in 2D under the field). Without that
+      // row it floats at the bottom, inside the full-screen element when there is one (only it is drawn then).
       place: function () {
         var bar = audible.bar;
         if (!bar) return;
+        var row = document.getElementById('actsRow');
+        if (row && row.parentNode) {
+          bar.classList.remove('qb-aud-float');
+          if (bar.nextSibling !== row) row.before(bar);
+          return;
+        }
+        bar.classList.add('qb-aud-float');
         var fs = document.fullscreenElement || document.webkitFullscreenElement;
         var target = fs && fs.tagName !== 'IFRAME' ? fs : document.body;
         if (bar.parentNode !== target) target.append(bar);
       },
       label: function (plan, n) { return (plan.labels && plan.labels[n]) || n; },
+      card: function (plan, n, keep) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'qb-aud-card' + (keep ? ' qb-aud-keep' : '');
+        var lines = plan.card && plan.card.draw && plan.card.draw[n];
+        if (lines && lines.length) { try { b.insertAdjacentHTML('beforeend', diagram(lines, flagOn() ? 0 : 320)); } catch (e) {} }
+        var tag = document.createElement('small');
+        tag.textContent = keep ? 'Keep' : 'Audible';
+        var name = document.createElement('span');
+        name.textContent = audible.label(plan, n);
+        b.append(tag, name);
+        b.title = (keep ? 'Keep ' : 'Audible to ') + audible.label(plan, n) + (keep ? '. Snap with Snap or Space.' : '');
+        return b;
+      },
       show: function (plan) {
         audible.hide();
         audible.css();
@@ -429,22 +465,18 @@
         bar.className = 'qb-aud';
         bar.setAttribute('role', 'group');
         bar.setAttribute('aria-label', 'Audible at the line');
-        var head = document.createElement('em');
-        head.textContent = 'At the line';
-        var text = document.createElement('span');
-        text.textContent = 'Read the defense. Audible to:';
-        bar.append(head, text);
-        plan.names.filter(function (n) { return n !== plan.called; }).forEach(function (n) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.textContent = audible.label(plan, n);
-          b.addEventListener('click', function () { audible.switchTo(n); });
-          bar.append(b);
-        });
-        var keepBtn = document.createElement('button');
-        keepBtn.type = 'button';
-        keepBtn.className = 'qb-aud-keep';
-        keepBtn.textContent = 'Keep ' + audible.label(plan, plan.called);
+        var head = document.createElement('div');
+        head.className = 'qb-aud-head';
+        head.innerHTML = '<em>At the line</em><b>Audible?</b>';
+        if (window.G && window.G.running && page === 'twominute-sim') {
+          var cost = document.createElement('i');
+          cost.textContent = '−' + AUDIBLE_COST + ' s';
+          cost.title = 'The clock is running. An audible costs ' + AUDIBLE_COST + ' seconds.';
+          head.append(cost);
+        }
+        bar.append(head);
+        // Keep first, in yellow, then the other two plays.
+        var keepBtn = audible.card(plan, plan.called, true);
         // Keep only closes the bar: the ball is snapped with Snap or Space, as always (user's request). The call
         // is still judged at the snap.
         keepBtn.addEventListener('click', function () {
@@ -454,12 +486,17 @@
           if (typeof window.focus3d === 'function') window.focus3d();
         });
         bar.append(keepBtn);
+        plan.names.filter(function (n) { return n !== plan.called; }).forEach(function (n) {
+          var b = audible.card(plan, n, false);
+          b.addEventListener('click', function () { audible.switchTo(n); });
+          bar.append(b);
+        });
         var off = document.createElement('button');
         off.type = 'button';
-        off.className = 'qb-aud-off';
-        off.textContent = 'Off';
+        off.className = 'qb-aud-x';
+        off.textContent = '×';
         off.title = 'Turn audibles off for this drive. They are back on the next time you open a drill.';
-        off.setAttribute('aria-label', 'Turn audibles off');
+        off.setAttribute('aria-label', 'Turn audibles off for this drive');
         off.addEventListener('click', function () {
           audible.offNow = true;
           audible.plan = null;
@@ -468,11 +505,6 @@
           if (typeof window.focus3d === 'function') window.focus3d();
         });
         bar.append(off);
-        if (window.G && window.G.running && page === 'twominute-sim') {
-          var cost = document.createElement('small');
-          cost.textContent = 'Clock is running. An audible costs ' + AUDIBLE_COST + ' s.';
-          bar.append(cost);
-        }
         audible.bar = bar;
         audible.place();
         if (typeof window.qbTrack === 'function') window.qbTrack('audible_shown', { drill_name: page });
