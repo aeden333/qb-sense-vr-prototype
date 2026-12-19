@@ -22,6 +22,14 @@ window.qbGetIdToken = async () => {
 const page = (location.pathname.split('/').pop() || '').toLowerCase();
 window.qbGuestAllowed = page === 'read-throw.html' && new URLSearchParams(location.search).has('guest');
 
+// Audibles (hidden sample, play-pick.js): a link with ?audible=1 turns them on for this browser and ?audible=0
+// turns them off, remembered here before any sign-in redirect drops the link's ending.
+try {
+  const audible = new URLSearchParams(location.search).get('audible');
+  if (audible === '1') localStorage.setItem('qbsense_audible', '1');
+  if (audible === '0') localStorage.removeItem('qbsense_audible');
+} catch (error) {}
+
 onAuthStateChanged(auth, (user) => {
   if (!user && !window.qbGuestAllowed) window.location.replace('index.html');
 });
