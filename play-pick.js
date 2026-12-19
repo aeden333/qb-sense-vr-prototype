@@ -368,8 +368,131 @@
       waiting = null;
       setTimeout(openNow, 0);
     });
+    // ---- Audibles (sample, off unless ?audible=1 or localStorage qbsense_audible = '1'; never for guests).
+    // After the call the defense lines up and a bar offers the other two plays. One switch per snap; in the
+    // Two-Minute Drill the clock keeps running at the line and a switch costs AUDIBLE_COST seconds more.
+    // The verdict uses the drill's own odds (PROB[coverage][route type], as openP does), so it matches what the
+    // rep can produce: the chance that at least one route comes open against this coverage.
+    var AUDIBLE_COST = 3;
+    var audible = {
+      bar: null, plan: null, note: '',
+      on: function () {
+        if (/[?&]guest=/.test(location.search) || (window.qbAccount && window.qbAccount.guest)) return false;
+        if (/[?&]audible=1/.test(location.search)) return true;
+        try { return localStorage.getItem('qbsense_audible') === '1'; } catch (e) { return false; }
+      },
+      odds: function (play, cov) {
+        var P = window.PROB && window.PROB[cov];
+        if (!P || !play || !Array.isArray(play.r)) return null;
+        var extra = (window.st && window.st.extra) || 0, none = 1;
+        play.r.forEach(function (r) {
+          var p = P[r.c];
+          if (typeof p !== 'number' || r.c === 'BLOCK') return;
+          none *= 1 - Math.max(0.05, Math.min(0.85, p + 0.04 * extra));
+        });
+        return 1 - none;
+      },
+      css: function () {
+        if (document.getElementById('qbAudStyle')) return;
+        var s = document.createElement('style');
+        s.id = 'qbAudStyle';
+        s.textContent = '.qb-aud{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147482800;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:94vw;padding:8px 10px;border:1px solid rgba(250,204,21,.45);border-radius:14px;background:rgba(7,15,30,.92);color:#fff;font:600 13px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)}'
+          + '.qb-aud em{font-style:normal;color:#FACC15;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:11px}'
+          + '.qb-aud button{padding:6px 11px;border:1px solid rgba(148,163,184,.35);border-radius:999px;background:#13233D;color:#fff;font:700 13px system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}'
+          + '.qb-aud button:hover,.qb-aud button:focus-visible{border-color:#FACC15;outline:none}'
+          + '.qb-aud .qb-aud-keep{background:#FACC15;color:#0A1628;border-color:#FACC15}'
+          + '.qb-aud small{color:#94A3B8;font-weight:500}'
+          + '@media (orientation:landscape) and (max-height:460px){.qb-aud{top:6px;padding:5px 8px;gap:6px;font-size:12px}.qb-aud button{padding:4px 9px;font-size:12px}.qb-aud small,.qb-aud>span{display:none}}';
+        document.head.append(s);
+      },
+      hide: function () { if (audible.bar) { audible.bar.remove(); audible.bar = null; } },
+      label: function (plan, n) { return (plan.labels && plan.labels[n]) || n; },
+      show: function (plan) {
+        audible.hide();
+        audible.css();
+        plan.used = false;
+        audible.plan = plan;
+        var bar = document.createElement('div');
+        bar.className = 'qb-aud';
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', 'Audible at the line');
+        var head = document.createElement('em');
+        head.textContent = 'At the line';
+        var text = document.createElement('span');
+        text.textContent = 'Read the defense. Audible to:';
+        bar.append(head, text);
+        plan.names.filter(function (n) { return n !== plan.called; }).forEach(function (n) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = audible.label(plan, n);
+          b.addEventListener('click', function () { audible.switchTo(n); });
+          bar.append(b);
+        });
+        var keepBtn = document.createElement('button');
+        keepBtn.type = 'button';
+        keepBtn.className = 'qb-aud-keep';
+        keepBtn.textContent = 'Keep ' + audible.label(plan, plan.called);
+        keepBtn.addEventListener('click', function () { audible.hide(); if (typeof window.snap === 'function') window.snap(); });
+        bar.append(keepBtn);
+        if (window.G && window.G.running && page === 'twominute-sim') {
+          var cost = document.createElement('small');
+          cost.textContent = 'Clock is running. An audible costs ' + AUDIBLE_COST + ' s.';
+          bar.append(cost);
+        }
+        document.body.append(bar);
+        audible.bar = bar;
+        if (typeof window.qbTrack === 'function') window.qbTrack('audible_shown', { drill_name: page });
+      },
+      switchTo: function (name) {
+        var plan = audible.plan;
+        if (!plan || plan.used || window.phase !== 'pre') return;
+        plan.used = true;
+        plan.from = plan.called;
+        plan.called = name;
+        forced = { call: plan.call, concept: name, built: plan.card.built[name], ownMode: false, team: null };
+        try { window.nextPlay(); } finally { forced = null; }
+        if (window.threeD && typeof window.setup3d === 'function') window.setup3d(false);
+        if (typeof window.draw === 'function' && !window.threeD) window.draw();
+        if (page === 'twominute-sim' && window.G && window.G.running) window.G.clock = Math.max(0, window.G.clock - AUDIBLE_COST);
+        if (typeof window.focus3d === 'function') window.focus3d();
+        audible.hide();
+        var msg = document.getElementById('msg');
+        if (msg && !window.threeD) msg.textContent = 'Audible: ' + audible.label(plan, plan.from) + ' to ' + audible.label(plan, name) + '. Snap when ready.';
+        if (typeof window.qbTrack === 'function') window.qbTrack('audible_used', { drill_name: page });
+      },
+      // At the snap: judge the decision against the coverage that is really there, shown before the next call.
+      judge: function () {
+        var plan = audible.plan;
+        audible.plan = null;
+        audible.hide();
+        if (!plan) return;
+        var cov = (window.st && window.st.cvg) || (plan.call && plan.call.coverage);
+        var built = function (n) { return plan.card.built[n] || (n === plan.called ? window.st && window.st.play : null); };
+        var score = {};
+        plan.names.forEach(function (n) { score[n] = audible.odds(built(n), cov); });
+        var now = score[plan.called];
+        if (now == null) return;
+        var best = plan.names.reduce(function (a, n) { return score[n] != null && score[n] > score[a] ? n : a; }, plan.called);
+        var L = function (n) { return audible.label(plan, n); }, GAP = 0.06;
+        if (plan.used) {
+          var before = score[plan.from];
+          if (before != null && now - before > GAP) audible.note = 'Good audible: ' + L(plan.called) + ' was a better answer than ' + L(plan.from) + ' against ' + cov + '.';
+          else if (before != null && before - now > GAP) audible.note = 'That audible hurt: ' + L(plan.from) + ' was the better call against ' + cov + '.';
+          else audible.note = 'Audible to ' + L(plan.called) + ': either play works against ' + cov + '.';
+        } else if (best !== plan.called && score[best] - now > GAP + 0.02) {
+          audible.note = 'Missed audible: ' + L(best) + ' was the better call against ' + cov + '.';
+        } else {
+          audible.note = 'Good keep: ' + L(plan.called) + ' already fit ' + cov + '.';
+        }
+      }
+    };
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.origin === location.origin && d && d.source === 'qb3d' && d.type === 'snapped' && audible.plan) audible.judge();
+    });
     var baseNext = window.nextPlay;
     window.nextPlay = function () {
+      if (!forced) { audible.hide(); audible.plan = null; }
       var out = baseNext.apply(this, arguments);
       if (forced) return out;
       var openBoxes = function () {
@@ -384,8 +507,11 @@
           if (!flagOn()) keep = 'own:now';
         } else {
           names = options(call); card = cards(names, call);
+          // The drill's own play for its call, so an audible can be judged against it (and switched back to).
+          if (!card.built[call.concept] && st.play && st.play.r) card.built[call.concept] = st.play;
         }
         var last = !window.threeD && msg && window.G && window.G.plays ? 'Last play: ' + msg.textContent : '';
+        if (audible.note) { last = audible.note + (last ? ' ' + last : ''); audible.note = ''; }
         QBPick.choose({ options: names, labels: labels, mine: mine ? card.mine : null, draw: card.draw, ball: flagOn() ? 0 : 320, sub: situation(), last: last }, function (concept) {
           if (window.phase !== 'pre') return; // the drive moved on while the boxes were up
           if (concept !== keep) {
@@ -397,6 +523,8 @@
             if (typeof window.draw === 'function' && !window.threeD) window.draw();
           }
           if (typeof window.focus3d === 'function') window.focus3d();
+          // Built-in 11v11 plays only for now: own plays and 5v5/7v7 snap as before.
+          if (audible.on() && !mine && !flagOn()) audible.show({ call: call, names: names, card: card, labels: labels, called: concept });
         });
       };
       if (window.threeD) waiting = openBoxes;
@@ -416,10 +544,16 @@
     }
     // A drive that ends takes the boxes with it.
     var baseEnd = window.endDrive;
-    if (typeof baseEnd === 'function') window.endDrive = function () { waiting = null; QBPick.close(); return baseEnd.apply(this, arguments); };
-    // Snap waits for the call.
+    if (typeof baseEnd === 'function') window.endDrive = function () { waiting = null; QBPick.close(); audible.hide(); audible.plan = null; return baseEnd.apply(this, arguments); };
+    // Snap waits for the call. In 2D the snap is judged here; in 3D when the view reports "snapped".
     var baseSnap = window.snap;
-    if (typeof baseSnap === 'function') window.snap = function () { if (QBPick.isOpen()) return; return baseSnap.apply(this, arguments); };
+    if (typeof baseSnap === 'function') window.snap = function () {
+      if (QBPick.isOpen()) return;
+      var out = baseSnap.apply(this, arguments);
+      if (!window.threeD && audible.plan && window.phase !== 'pre') audible.judge();
+      else audible.hide();
+      return out;
+    };
   }
 
   // Red-Zone and Progression Reads: with "Random concept each rep", the boxes come up before each rep and the
