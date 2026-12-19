@@ -412,7 +412,7 @@ renderSB();
 if(!threeD){
 if(phase==='read'){
 var el=Date.now()-st.t0;
-$('clk').style.width=(Math.max(0,1-el/st.dur)*100)+'%';
+$('clk').style.width=(Math.max(0,1-el/(st.press||st.dur))*100)+'%';
 if(el>=st.press)sack();
 }else if(phase==='yac'){
 stepYac();

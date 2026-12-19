@@ -54,7 +54,10 @@
     return { x: P.a[0][0], y: P.a[0][1] };
   };
   // When he gets to the end of his route (or the end of the read, whichever is first).
-  function routeDone(i) { var L = path(i).L, t = REACT; while (ran(t) < L && t < seconds()) t += 0.02; return t; }
+  // Who is open is judged in the first JUDGE seconds, around each route's break (the read the open/covered
+  // rates were tuned on); the receivers keep running after that until the rush gets home.
+  var JUDGE = 2.25;
+  function routeDone(i) { var L = path(i).L, t = REACT; while (ran(t) < L && t < JUDGE) t += 0.02; return t; }
 
   // ---------------------------------------------------------------- The defenders' speeds
   function tune(S) {
@@ -95,7 +98,7 @@
     // Who is open: measured around the moment each receiver finishes his route (a deep route that is still
     // running at the end of the read, over its last stretch), and only before the rush gets there.
     var cover = S.defs.filter(function (d) { return d.job.type !== 'rush'; }).map(function (d) { return d.id; });
-    var stop = Math.min(st.press / 1000 - 0.15, seconds());
+    var stop = Math.min(st.press / 1000 - 0.15, JUDGE);
     var cov = st.play.r.map(function (r, i) {
       if (r.c === 'BLOCK') return true;
       var done = routeDone(i), from = Math.max(0.8, Math.min(done, stop) - 0.45), to = Math.min(done + 0.45, stop);
@@ -126,6 +129,10 @@
       st.extra = 2;
       st.press = Math.max(1500, 2400 + (10 - (G.level || 1)) * 150);
     }
+    // The read's timeline (st.dur * 0.75) was a fixed 2.25 s while the rep lasts until the rush gets home
+    // (st.press, up to about 5 s), so the receivers stopped halfway up their routes and stood still while the
+    // defenders kept moving. It now runs to just past the rush, so every route is run in full.
+    if (!threeD && st.press) st.dur = Math.max(3000, Math.round((st.press + 600) / 0.75));
     if (!threeD && st.play && st.play.r && st.play.r.length) playOut();
     return out;
   };
