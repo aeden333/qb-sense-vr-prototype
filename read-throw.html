@@ -376,12 +376,41 @@ const fieldTexture = (width, height, draw) => {
   const sharp = realism.high && renderer.capabilities.maxTextureSize >= 8192 ? 2 : 1;
   return canvasTexture(width * sharp, height * sharp, (c) => { c.scale(sharp, sharp); draw(c, width, height); realism.wear(c, width, height, LENGTH); });
 };
+// An end zone painted in the QB Sense colours: navy over the grass with thin diagonal stripes, a gold
+// border inside the lines, and QB SENSE across it. The far end zone (top of the picture) reads from the
+// quarterback's side; the near one (turn = Math.PI) from the other side, like a real field.
+function paintEndZone(c, w, top, bottom, turn) {
+  const h = bottom - top;
+  c.save();
+  c.beginPath(); c.rect(0, top, w, h); c.clip();
+  c.fillStyle = 'rgba(10,22,52,.86)'; c.fillRect(0, top, w, h);
+  // Diagonal stripes.
+  c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = h / 9;
+  for (let x = -h; x < w + h; x += h / 3.2) { c.beginPath(); c.moveTo(x, bottom); c.lineTo(x + h, top); c.stroke(); }
+  // A gold frame a little inside the lines.
+  const inset = h * 0.09;
+  c.strokeStyle = 'rgba(250,204,21,.85)'; c.lineWidth = Math.max(4, h * 0.022);
+  c.strokeRect(inset, top + inset, w - inset * 2, h - inset * 2);
+  // QB SENSE, as wide as the zone allows.
+  c.translate(w / 2, top + h / 2); c.rotate(turn);
+  let size = h * 0.5;
+  c.font = `900 ${size}px Arial Black, Arial, sans-serif`;
+  const gap = size * 0.35, qbW = c.measureText('QB').width, senseW = c.measureText('SENSE').width;
+  const fit = Math.min(1, (w - inset * 4) / (qbW + gap + senseW));
+  size *= fit; c.font = `900 ${size}px Arial Black, Arial, sans-serif`;
+  const a = qbW * fit, b = senseW * fit, start = -(a + gap * fit + b) / 2;
+  c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
+  c.lineWidth = size * 0.09; c.strokeStyle = 'rgba(10,22,40,.95)';
+  c.strokeText('QB', start, size * 0.04); c.fillStyle = '#fff'; c.fillText('QB', start, size * 0.04);
+  c.strokeText('SENSE', start + a + gap * fit, size * 0.04);
+  c.fillStyle = '#FACC15'; c.fillText('SENSE', start + a + gap * fit, size * 0.04);
+  c.restore();
+}
 const field = FIVE ? fieldTexture(896, 2508, (c, w, h) => {
   const px = w / WIDTH, py = h / LENGTH;
   realism.mow(c, w, h, LENGTH);
-  c.fillStyle = 'rgba(16,82,40,.6)';
-  c.fillRect(0, 0, w, 10 * py);
-  c.fillRect(0, 60 * py, w, 10 * py);
+  paintEndZone(c, w, 0, 10 * py, 0);
+  paintEndZone(c, w, 60 * py, 70 * py, Math.PI);
   // The no-run zones: the last 5 yards before each goal line.
   c.fillStyle = 'rgba(250,204,21,.2)';
   c.fillRect(0, 10 * py, w, 5 * py);
@@ -404,9 +433,8 @@ const field = FIVE ? fieldTexture(896, 2508, (c, w, h) => {
 }) : fieldTexture(1024, 2304, (c, w, h) => {
   const px = w / WIDTH, py = h / 120;
   realism.mow(c, w, h, LENGTH);
-  c.fillStyle = 'rgba(16,82,40,.6)';
-  c.fillRect(0, 0, w, 10 * py);
-  c.fillRect(0, 110 * py, w, 10 * py);
+  paintEndZone(c, w, 0, 10 * py, 0);
+  paintEndZone(c, w, 110 * py, 120 * py, Math.PI);
   c.fillStyle = '#fff';
   for (let y = 10; y <= 110; y += 5) c.fillRect(0, y * py - 2, w, 4);
   // College hash marks are 20 yards from each sideline.
@@ -432,6 +460,17 @@ flat(300, 300, new THREE.MeshLambertMaterial({ color: 0x24502c }), 0, 20, -0.05)
 // By default the back end line is 40 yards behind the ball (own 30). In a drive, setField moves it.
 const fieldMesh = flat(WIDTH, LENGTH, realism.turf({ map: field }), 0, LENGTH / 2 - LOS_FROM_BACK, 0);
 fieldMesh.receiveShadow = true;
+// Orange pylons at the four corners of each end zone. They sit on the field, so they move with it.
+{
+  const pylon = new THREE.MeshLambertMaterial({ color: 0xff6b1a });
+  const geo = new THREE.BoxGeometry(0.1, 0.1, 0.45);
+  for (const end of [LENGTH / 2, LENGTH / 2 - 10, -LENGTH / 2 + 10, -LENGTH / 2]) for (const side of [-1, 1]) {
+    const p = new THREE.Mesh(geo, pylon);
+    p.position.set(side * (WIDTH / 2 * YD + 0.05), end * YD, 0.225);
+    p.castShadow = true;
+    fieldMesh.add(p);
+  }
+}
 const scrimmageLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0x2563eb, toneMapped: false }), 0, 0, 0.015);
 const firstDownLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0xfacc15, toneMapped: false }), 0, FIVE ? 20 : 10, 0.015);
 
