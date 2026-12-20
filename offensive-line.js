@@ -370,24 +370,37 @@ if(!vertical&&depthYd(r.y)<8)d.state='zone';
 if(d.state==='match'&&r){var inside=r.x<QBX?1:-1;return t<.45?{x:d.sx,y:d.sy-.5*PX}:{x:r.x+inside*.8*SX,y:r.y-2*PX}}
 return zoneAim({job:{lx:d.job.lx,ld:d.job.ld,half:d.job.half,deep:true},sx:d.sx,sy:d.sy},recv,t);
 }
-function banjo(S,recv){
-// Two man defenders on receivers lined up within 5 yards of each other (bunch or stack): the inside
-// defender takes whichever receiver breaks inside, the outside defender the one who breaks out.
-var men=S.defs.filter(function(d){return d.job.type==='man'});
-for(var a=0;a<men.length;a++)for(var b=a+1;b<men.length;b++){
-var A=men[a],B=men[b],ra=st.play.r[A.job.target],rb=st.play.r[B.job.target];
-if(!ra||!rb||(ra.y||0)>20||(rb.y||0)>20||(ra.x<QBX)!==(rb.x<QBX)||Math.abs(ra.x-rb.x)/SX>5)continue;
-var insideDef=Math.abs(A.sx-QBX)<Math.abs(B.sx-QBX)?A:B,outsideDef=insideDef===A?B:A;
-var r1=recv[A.job.target],r2=recv[B.job.target];
-var inward=function(r,i){return Math.abs(st.play.r[i].x-QBX)-Math.abs(r.x-QBX)};var inRec=inward(r1,A.job.target)>inward(r2,B.job.target)?A.job.target:B.job.target,outRec=inRec===A.job.target?B.job.target:A.job.target;
-insideDef.job.target=inRec;outsideDef.job.target=outRec;
-}
+function banjo(S,recv,t){
+// Man defenders on receivers on the same side lined up within 3.5 yards of the next one (a stack, a bunch, a
+// tight split; at most three) switch once the routes declare: when one of them is 4.5 yards upfield or 2.5
+// yards across (at the earliest 0.6 s, at the latest 1.3 s): receivers who cross are switched, the rest keep their man.
+// Crossers that start apart (mesh, drive) are not switched; their defenders trail them.
+if(t<.6)return false;
+var men=S.defs.filter(function(d){var r=st.play.r[d.job.target];return d.job.type==='man'&&r&&(r.y||0)<=20});
+var groups=[];[-1,1].forEach(function(side){
+var mine=men.filter(function(d){return (st.play.r[d.job.target].x<QBX?-1:1)===side}).sort(function(a,b){return Math.abs(st.play.r[a.job.target].x-QBX)-Math.abs(st.play.r[b.job.target].x-QBX)});
+var g=[];mine.forEach(function(d){if(g.length&&Math.abs(st.play.r[d.job.target].x-st.play.r[g[g.length-1].job.target].x)/SX>3.5||g.length===3){if(g.length>1)groups.push(g);g=[]}g.push(d)});
+if(g.length>1)groups.push(g)});
+if(!groups.length)return true;
+var start=function(i){return rpos(i,0)};
+var ready=t>=1.3||groups.some(function(g){return g.some(function(d){var i=d.job.target,s=start(i),r=recv[i];return (s.y-r.y)/PX>=4.5||Math.abs(r.x-s.x)/SX>=2.5})});
+if(!ready)return false;
+// Each group takes whoever comes to it: of all the ways to pair its defenders with its receivers, the one with
+// the shortest total distance (in yards) to where the receivers will be 0.4 s later. It switches only if that
+// beats keeping the men they have by half a yard or more.
+var cost=function(g,recs){return g.reduce(function(sum,d,k){var r=recv[recs[k]];return sum+Math.hypot((r.x+r.vx*.4-d.x)/SX,(r.y+r.vy*.4-d.y)/PX)},0)};
+var orders=function(list){return list.length<2?[list]:list.reduce(function(all,x,i){return all.concat(orders(list.slice(0,i).concat(list.slice(i+1))).map(function(rest){return [x].concat(rest)}))},[])};
+groups.forEach(function(g){
+var kept=g.map(function(d){return d.job.target}),best=kept,low=cost(g,kept)-.5;
+orders(kept).forEach(function(recs){var c=cost(g,recs);if(c<low){low=c;best=recs}});
+g.forEach(function(d,k){d.job.target=best[k]})});
+return true;
 }
 window.drawDefense=function(el,p){
 if(!st._def||st._def.play!==st.play||st._def.cvg!==st.cvg||el<st._def.last)st._def=setup();
 var S=st._def,dt=Math.min(1,Math.max(0,(el-S.last)/1000)),t=el/1000,seconds=st.dur*.75/1000;S.last=el;
 var recv=st.play.r.map(function(r,i){var now=rpos(i,p),prev=rpos(i,Math.max(0,p-.03));return{i:i,x:now.x,y:now.y,vx:(now.x-prev.x)/(.03*seconds),vy:(now.y-prev.y)/(.03*seconds),back:(r.y||0)>20,block:r.c==='BLOCK'}});
-if(!S.banjo&&t>.8){banjo(S,recv);S.banjo=true}
+if(!S.banjo)S.banjo=banjo(S,recv,t);
 S.defs.forEach(function(d){
 var j=d.job,aim;
 // A blitzer the line or the back picked up (see pass protection below) is stopped at his blocker.

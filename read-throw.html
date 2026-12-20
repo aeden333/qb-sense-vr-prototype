@@ -1780,11 +1780,12 @@ const COVERAGES = {
     plan: () => ({ CB1: rush([-8, -1.5]), FS: zone(-17, 17, 6.6), SS: zone(0, 19, 6.2), CB2: zone(19, 17), Nickel: zone(-17, 5, 6.6, 0.2),
       LB1: zone(-4, 8), LB2: zone(4, 8) }) },
 };
-// Three-man fronts ("drop 8"): on these coverages the defense sometimes rushes only three, with the
-// nose over the center and the other tackle standing up and dropping into the middle hook.
+// Three-man fronts ("drop 8"): on these coverages the defense sometimes (about one snap in eight, as a
+// change-up) rushes only three, with the nose over the center and the other tackle standing up and
+// dropping into the middle hook.
 for (const name of ['Cover 2', 'Tampa 2', 'Cover 3', 'Cover 3 Cloud', 'Cover 4', 'Cover 6', 'Cover 4 Palms']) COVERAGES[name].drop8 = true;
 function applyFront(play, cover, options) {
-  const front = options.front || (cover.drop8 && Math.random() < 0.35 ? 'three' : 'four');
+  const front = options.front || (cover.drop8 && Math.random() < 0.12 ? 'three' : 'four');
   play.front = front;
   if (front !== 'three') return play;
   const plan = play.plan;
@@ -2157,12 +2158,27 @@ function bestRead(play) {
   const spaceAt = (t, id) => { const frame = frameOf(t); return Math.min(...Object.keys(defence).map((k) => gap(frame[k], frame[id]))); };
   const hand = [0.3, -4.8];
   const arrival = (t, id) => { let tc = t + 0.3; for (let i = 0; i < 4; i++) tc = t + Math.max(0.25, gap(frameOf(tc)[id], hand) / 23); return tc; };
+  // When a route breaks: the first moment after the stem that he turns more than 30 degrees off it or pulls
+  // up. A breaking route is thrown on rhythm with the break (up to 0.5 s before it, a timing throw), not on the
+  // stem: a corner route open at 6 yards before it breaks is not a corner route. Straight routes (go,
+  // seam) have no break. Against a blitz the ball comes out hot, before the break if need be. The four
+  // original situations and the 5v5 and 7v7 styles (tuned on their early windows) keep their old timing.
+  const breakAt = (id) => {
+    const at = (t) => frameOf(t)[id], stem = [at(0.5)[0] - at(0.2)[0], at(0.5)[1] - at(0.2)[1]], len = Math.hypot(...stem);
+    if (len < 0.5) return 0;
+    for (let t = 0.6; t <= 2.6; t += 0.05) {
+      const step = [at(t)[0] - at(t - 0.15)[0], at(t)[1] - at(t - 0.15)[1]], sl = Math.hypot(...step);
+      if (sl < 0.35 || (step[0] * stem[0] + step[1] * stem[1]) / (sl * len) < Math.cos(Math.PI / 6)) return t;
+    }
+    return 0;
+  };
   for (const id of play.order) {
     let top = 0, when = 0;
     // "when" is the release time; space is measured as the ball arrives, and half a second after the
     // release if that comes first, so he has to be open on the way and at the catch.
     // Not before he is out on his route (a back checking for blitzers releases late).
-    for (let t = Math.max(0.8, ((play.delays || {})[id] || 0) + 0.5); t <= Math.min(latest, sack - 0.3) + 1e-6; t += 0.1) {
+    const onBreak = play.classic == null && !blitz && !FLAG ? breakAt(id) - 0.5 : 0;
+    for (let t = Math.max(0.8, onBreak, ((play.delays || {})[id] || 0) + 0.5); t <= Math.min(latest, sack - 0.3) + 1e-6; t += 0.1) {
       const tc = arrival(t, id);
       const space = Math.min(spaceAt(Math.min(t + 0.5, tc), id), spaceAt(tc, id));
       if (space > top) { top = space; when = t; }
@@ -2314,23 +2330,41 @@ function zoneAim(id, job, previous, older, setup, t, plan) {
   if (FLAG) return flagZone(id, job, previous, older, setup, t, plan);
   // 5v5 zones carry their own size, since the field is half as wide.
   const deep = job.deep ?? job.d >= 15;
-  const half = job.half ?? (deep ? (Math.abs(job.x) < 4 ? 11 : 10) : 7);
-  const below = job.reach ?? (deep ? 10 : 7), above = job.reach ?? 6;
+  // A deep middle third runs between the numbers, about 13 yards to each side.
+  const half = job.half ?? (deep ? (Math.abs(job.x) < 4 ? 13 : 10) : 7);
+  // A deep third (landmark 18 yards or less) reads receivers from 5 yards deep, halves and quarters from 10 yards below theirs.
+  // Underneath zones see a receiver from 4 yards behind the line up, so a back releasing to the flat is in the area.
+  const below = job.reach ?? (deep ? (job.d <= 18 ? job.d - 5 : 10) : Math.max(7, job.d + 4)), above = job.reach ?? 6;
+  // A curl-flat defender (underneath, outside the hashes) walls the inside man, but a shallow receiver
+  // outside him, or one releasing outward fast toward the flat (a flat or a swing), comes first: the flat is his.
+  const curlFlat = !deep && Math.abs(job.x) >= 7.5;
   let threat = null;
   for (const rid of Object.keys(setup.routes)) {
     const r = previous[rid];
-    if (!r || Math.abs(r[0] - job.x) > half) continue;
+    if (!r || Math.abs(r[0] - job.x) > (curlFlat ? Math.max(half, 9) : half)) continue;
     if (deep ? r[1] < job.d - below : r[1] < job.d - below || r[1] > job.d + above) continue;
-    // Deep: the deepest receiver is the threat. Underneath: the closest one.
-    const score = deep ? r[1] : -gap(r, [job.x, job.d]);
+    // A receiver who has stopped or broken flat short of 12 yards is no deep threat: a deep defender's eyes
+    // move on to the next man coming vertical.
+    if (deep && r[1] < 12 && older[rid] && r[1] - older[rid][1] < 2 * 6 * STEP) continue;
+    // Deep: the deepest receiver is the threat, favouring the one nearest his landmark across the field (an
+    // outside third keeps the go route rather than drifting onto a seam half a yard deeper; the middle safety
+    // barely minds). Underneath: the closest one.
+    const score = deep ? r[1] - (Math.abs(job.x) < 4 ? 0.15 : 0.4) * Math.abs(r[0] - job.x)
+      : -gap(r, [job.x, job.d]) + (curlFlat && r[1] < 5 && Math.sign(r[0]) === Math.sign(job.x) && (Math.abs(r[0]) > Math.abs(job.x) - 3
+        || (older[rid] && (Math.abs(r[0]) - Math.abs(older[rid][0])) / (6 * STEP) > 3)) ? 6 : 0);
     if (!threat || score > threat.score) threat = { r, score, id: rid };
   }
   if (threat) {
-    const [rx, rd] = threat.r, inside = rx < 0 ? 1 : -1;
+    // Leverage: inside, except a defender with an outside deep third, who stays over the top and outside
+    // so a corner route breaking to the sideline runs into him.
+    const [rx, rd] = threat.r, inside = (rx < 0 ? 1 : -1) * (deep && Math.abs(job.x) >= 15 && job.d <= 18 ? -1 : 1);
     // The defender matches the receiver's speed as well as his spot.
     const was = older[threat.id] || threat.r, lead = [(rx - was[0]) / (6 * STEP), (rd - was[1]) / (6 * STEP)];
-    // Deep: stay inside and over the top, keeping a bigger cushion while he is still far below.
-    if (deep) return { at: [rx + inside * 0.8, Math.max(rd + 2.5, Math.min(job.d, rd + 6))], speed: Math.max(job.speed, 7.6), lead };
+    // Deep: stay over the top (leverage above). The cushion is 6 yards while he is 7 yards downfield and closes to
+    // 2.5 by 13 yards, so a corner or a post breaking into a deep third at 12 yards is squeezed, not
+    // watched from the landmark. Deeper landmarks (halves, quarters, prevent) keep the defender up to
+    // 4 yards short of his landmark, so they still keep their bigger cushion.
+    if (deep) return { at: [rx + inside * 0.8, Math.max(11, rd + Math.min(6, Math.max(2.5, 6 - (rd - 7) * 0.6)), Math.min(job.d - 4, rd + 6))], speed: Math.max(job.speed, 7.6), lead };
     return { at: [rx + inside * 1.0, rd - 1.2], speed: Math.max(job.speed, 6.8), lead };
   }
   // Nobody to cover: keep moving around the landmark, reading the quarterback.
@@ -2430,26 +2464,50 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const pickup = classic
     ? (rbStaysIn && rushers.length ? rushers.reduce((a, b) => (gap(curve(start[a], plan[a].via, QB_SPOT, 0.5), BLOCKS.RB) < gap(curve(start[b], plan[b].via, QB_SPOT, 0.5), BLOCKS.RB) ? a : b)) : null)
     : Object.keys(blockedBy).find((b) => blockedBy[b] === 'RB') || null;
-  // Who each man defender is covering. Banjo: two man defenders on receivers lined up within 5 yards
-  // of each other (bunch or stack) switch at about 0.8 s, once the routes declare, so the inside defender takes whichever
-  // receiver breaks inside and the outside defender the one who breaks out.
+  // Who each man defender is covering. Banjo: man defenders on receivers lined up within 3.5 yards of each
+  // other (bunch or stack) switch once the routes declare (see banjoGroups below). Crossers that start
+  // apart (mesh, drive) are not switched: their defenders trail them through the traffic.
   const manOn = Object.fromEntries(Object.entries(plan).filter(([, job]) => job.type === 'man').map(([id, job]) => [id, job.target]));
   // Match defenders carry their man ("man") until he breaks short, then play their zone ("zone").
   const matchState = Object.fromEntries(Object.entries(plan).filter(([, job]) => job.type === 'match').map(([id, job]) => [id, job.target in setup.routes ? 'man' : 'zone']));
-  let banjoDone = false;
-  const banjo = (now) => {
+  // The man defenders in each group: receivers on the same side lined up within 3.5 yards of the next one (5 on
+  // the narrow 5v5 field)
+  // (a stack, a bunch, a tight split), each with his own man defender; at most three in a group. A group
+  // is handled together when the routes declare (see banjo below): receivers who cross are switched,
+  // receivers who do not keep their man, so a plain vertical stem never trades defenders.
+  const banjoGroups = (() => {
     const men = Object.keys(manOn).filter((id) => manOn[id] in setup.routes && start[manOn[id]][1] > -2.5);
-    for (let a = 0; a < men.length; a++) {
-      for (let b = a + 1; b < men.length; b++) {
-        const A = men[a], B = men[b], ta = manOn[A], tb = manOn[B];
-        if (Math.sign(start[ta][0]) !== Math.sign(start[tb][0]) || Math.abs(start[ta][0] - start[tb][0]) > 5) continue;
-        const insideDef = Math.abs(start[A][0]) < Math.abs(start[B][0]) ? A : B, outsideDef = insideDef === A ? B : A;
-        // The receiver who has moved more toward the middle since the snap is the one breaking inside.
-        const inward = (id) => Math.abs(start[id][0]) - Math.abs(now[id][0]);
-        const inRec = inward(ta) > inward(tb) ? ta : tb;
-        manOn[insideDef] = inRec;
-        manOn[outsideDef] = inRec === ta ? tb : ta;
+    const groups = [];
+    for (const side of [-1, 1]) {
+      const mine = men.filter((id) => Math.sign(start[manOn[id]][0]) === side).sort((a, b) => Math.abs(start[manOn[a]][0]) - Math.abs(start[manOn[b]][0]));
+      let group = [];
+      for (const id of mine) {
+        if (group.length && Math.abs(start[manOn[id]][0] - start[manOn[group[group.length - 1]]][0]) > (FIVE ? 5 : 3.5) || group.length === 3) { if (group.length > 1) groups.push(group); group = []; }
+        group.push(id);
       }
+      if (group.length > 1) groups.push(group);
+    }
+    return groups;
+  })();
+  let banjoDone = !banjoGroups.length;
+  // The switch is made once the routes declare: when one of the receivers is 4.5 yards upfield or has
+  // moved 2.5 yards across (at the earliest 0.6 s, at the latest 1.3 s). A whip or pivot that fakes in
+  // and breaks back out after that point beats it, as it does against a real banjo.
+  const declared = (now, t) => t >= 1.3 || (t >= 0.6 && banjoGroups.some((g) => g.some((d) => {
+    const r = manOn[d]; return now[r][1] - start[r][1] >= 4.5 || Math.abs(now[r][0] - start[r][0]) >= 2.5;
+  })));
+  // Each group takes whoever comes to it: of all the ways to pair its defenders with its receivers, the one
+  // with the shortest total distance to where the receivers will be 0.4 s later (from how they move now).
+  // It switches only if that beats keeping the men they have by half a yard or more.
+  const orders = (list) => list.length < 2 ? [list] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest]));
+  const banjo = (now, before, span) => {
+    const soon = (r) => [now[r][0] + (now[r][0] - before[r][0]) / span * 0.4, now[r][1] + (now[r][1] - before[r][1]) / span * 0.4];
+    const cost = (group, recs) => group.reduce((sum, d, k) => { const q = soon(recs[k]); return sum + Math.hypot(now[d][0] - q[0], now[d][1] - q[1]); }, 0);
+    for (const group of banjoGroups) {
+      const kept = group.map((d) => manOn[d]);
+      let best = kept, low = cost(group, kept) - 0.5;
+      for (const recs of orders(kept)) { const c = cost(group, recs); if (c < low) { low = c; best = recs; } }
+      group.forEach((d, k) => { manOn[d] = best[k]; });
     }
   };
   for (let t = STEP; t <= DURATION + 1e-6; t += STEP) {
@@ -2513,7 +2571,7 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
         }
       }
     });
-    if (!banjoDone && t >= 0.8) { banjo(previous); banjoDone = true; }
+    if (!banjoDone && declared(previous, t)) { banjo(previous, older, Math.max(1, frames.length - 1 - Math.max(0, frames.length - 6)) * STEP); banjoDone = true; }
     for (const [planned, job0] of Object.entries(plan)) {
       const id = planned;
       let job = job0;

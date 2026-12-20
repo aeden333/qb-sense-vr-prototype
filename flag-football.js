@@ -566,6 +566,21 @@
     var b = o.built, v = o.view, ids = Object.keys(b.back), dt = ROUTE_TIME / FRAMES, path = [];
     for (var f = 0; f <= FRAMES; f++) path.push(o.recvAt(f / FRAMES).map(function (r) { return { id: r.id, x: (r.x - v.x0) / v.sx, d: (o.los - r.y) / v.py }; }));
     for (f = 0; f <= FRAMES; f++) path[f].forEach(function (r, i) { var was = path[Math.max(0, f - 3)][i]; r.vd = f ? (r.d - was.d) / (Math.min(3, f) * dt) : 0; r.vx = f ? (r.x - was.x) / (Math.min(3, f) * dt) : 0; });
+    // Banjo, as in the 3D drills: man defenders on receivers on the same side lined up within 3.5 yards (5 in 5v5) of
+    // the next one (a stack, a bunch, a tight split; at most three) switch once the routes declare (4.5 yards
+    // upfield or 2.5 across, between 0.6 and 1.3 s; see banjo below). Crossers that start apart are trailed.
+    var startOf = function (rid) { return path[0].filter(function (r) { return r.id === rid; })[0]; };
+    var groups = [];
+    [-1, 1].forEach(function (side) {
+      var men = ids.filter(function (id) { var j = b.jobs[id], s = j.type === 'man' && startOf(j.target); return s && (s.x < 0 ? -1 : 1) === side; })
+        .sort(function (a, c) { return Math.abs(startOf(b.jobs[a].target).x) - Math.abs(startOf(b.jobs[c].target).x); });
+      var g = [];
+      men.forEach(function (id) {
+        if (g.length && Math.abs(startOf(b.jobs[id].target).x - startOf(b.jobs[g[g.length - 1]].target).x) > (on && !SEVEN ? 5 : 3.5) || g.length === 3) { if (g.length > 1) groups.push(g); g = []; }
+        g.push(id);
+      });
+      if (g.length > 1) groups.push(g);
+    });
     var best = null;
     for (var tries = 0; tries < 40; tries++) {
       var rep = once();
@@ -576,17 +591,37 @@
     }
     return { built: b, frames: best.frames, cov: best.cov };
 
+    // Each group takes whoever comes to it: of all the ways to pair its defenders with its receivers, the
+    // one with the shortest total distance to where the receivers will be 0.4 s later. It switches only if
+    // that beats keeping the men they have by half a yard or more, so a plain vertical stem keeps its man.
+    function banjo(target, n, t, pos) {
+      if (t < 0.6) return false;
+      var at = function (rid) { return path[n].filter(function (r) { return r.id === rid; })[0]; };
+      var ready = t >= 1.3 || groups.some(function (g) { return g.some(function (id) { var s = startOf(target[id]), r = at(target[id]); return r.d - s.d >= 4.5 || Math.abs(r.x - s.x) >= 2.5; }); });
+      if (!ready) return false;
+      var soon = function (rid) { var r = at(rid); return [r.x + r.vx * 0.4, r.d + r.vd * 0.4]; };
+      var cost = function (g, recs) { return g.reduce(function (sum, id, k) { var q = soon(recs[k]); return sum + Math.hypot(pos[id][0] - q[0], pos[id][1] - q[1]); }, 0); };
+      var orders = function (list) { return list.length < 2 ? [list] : list.reduce(function (all, x, i) {
+        return all.concat(orders(list.slice(0, i).concat(list.slice(i + 1))).map(function (rest) { return [x].concat(rest); })); }, []); };
+      groups.forEach(function (g) {
+        var now = g.map(function (id) { return target[id]; }), best = now, low = cost(g, now) - 0.5;
+        orders(now).forEach(function (recs) { var c = cost(g, recs); if (c < low) { low = c; best = recs; } });
+        g.forEach(function (id, k) { target[id] = best[k]; });
+      });
+      return true;
+    }
     function once() {
-      var good = {}, frames = [], pos = {};
-      ids.forEach(function (id) { good[id] = Math.random() < (o.sharp === undefined ? 0.6 : o.sharp); pos[id] = b.back[id].slice(); });
+      var good = {}, frames = [], pos = {}, target = {}, switched = !groups.length;
+      ids.forEach(function (id) { good[id] = Math.random() < (o.sharp === undefined ? 0.6 : o.sharp); pos[id] = b.back[id].slice(); target[id] = b.jobs[id].target; });
       frames.push(copy(pos));
       for (var n = 1; n <= FRAMES; n++) {
         var t = n * dt, now = path[n];
+        if (!switched) switched = banjo(target, n - 1, t, pos);
         ids.forEach(function (id) {
           var job = b.jobs[id], me = pos[id], aim, speed;
           if (job.type === 'rush') return;
           if (job.type === 'man') {
-            var i = now.findIndex(function (r) { return r.id === job.target; }), r = now[i];
+            var i = now.findIndex(function (r) { return r.id === target[id]; }), r = now[i];
             if (good[id] || t < 0.7) {
               var seen = path[Math.max(0, n - 3)][i];
               aim = [seen.x + (seen.x < 0 ? 0.8 : -0.8), seen.d + Math.max(0.7, 3 - t * 1.8)]; speed = 9.2;
