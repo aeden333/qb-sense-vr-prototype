@@ -262,7 +262,7 @@
     }
     // A flat defender (underneath, out wide) walls the inside man, but a shallow receiver outside him, or one
     // releasing outward fast toward his side (a flat or a swing), comes first: the flat is his.
-    if (Math.abs(job.x) >= RULES.width * 0.24) {
+    if (Math.abs(job.x) >= (on ? RULES.width : 160 / 3) * 0.24) {  // 11v11 pages: the full 53.3-yard field
       // He sees a back heading his way before the back gets to his zone: where the back will be 0.8 s later counts.
       var flat = recv.filter(function (r) {
         var soon = r.x + clamp((r.vx || 0) * 0.8, -6, 6), out = (r.vx || 0) * Math.sign(job.x);
