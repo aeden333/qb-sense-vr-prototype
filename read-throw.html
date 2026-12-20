@@ -1493,6 +1493,10 @@ const ROUTE_SHAPES = {
   shallow: [[1, 3], [8, 4], [30, 4]],
   'shallow in': [[0, 4], [2, 4.5], [12, 4.5]],
   cross: [[0, 4], [6, 9], [20, 14], [35, 15]],
+  // Deep cross: the inside trips man (#3) crosses the whole field at 18 to 20 yards, behind the linebackers.
+  'deep cross': [[0, 5], [3, 10], [12, 16], [26, 18.5], [42, 19.5]],
+  // Bender: a seam that bends toward the middle at 13 yards, into the open space between the safeties.
+  bender: [[0.5, 6], [1, 13], [4, 18], [8, 35]],
   china: [[0, 3], [-4, 5.5], [8, 6.5], [16, 7]],
   // A receiver's wheel: out toward the sideline like a flat, then turn up it.
   wheel: [[-3, 1.5], [-8, 3.5], [-11.5, 7], [-12, 40]],
@@ -1587,9 +1591,10 @@ const LOOKS = {
   Levels: {
     trips: { routes: { X: 'dig', Slot: 'shallow in', TE: 'seam', Z: 'go', RB: 'checkdown' }, order: ['X', 'Slot', 'TE', 'Z', 'RB'] },
     empty: { routes: { X: 'dig', Slot: 'shallow in', TE: 'seam', RB: 'out', Z: 'go' }, order: ['X', 'Slot', 'TE', 'RB', 'Z'] } },
-  // From trips and quads the inside man bends across the middle (a post) instead of a straight seam.
+  // From trips the outside man (#1) keeps his go, the slot (#2) runs a bender and the inside man (#3) a
+  // deep cross. From quads the inside man bends across the middle (a post) instead of a straight seam.
   'Four Verticals': {
-    trips: { routes: { X: 'go', Slot: 'seam', TE: 'post', Z: 'go', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
+    trips: { routes: { X: 'go', Slot: 'bender', TE: 'deep cross', Z: 'go', RB: 'checkdown' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
     quads: { routes: { X: 'go', Slot: 'seam', TE: 'post', RB: 'stick', Z: 'go' }, order: ['Slot', 'TE', 'X', 'Z', 'RB'] },
     empty: { routes: { X: 'go', Slot: 'seam', TE: 'stick', RB: 'seam', Z: 'go' }, order: ['Slot', 'RB', 'X', 'Z', 'TE'] } },
   Mesh: {
@@ -1988,7 +1993,7 @@ function playbookX(px) {
 const isBlocker = (r) => r.assignment === 'block' || /^(B|BLOCK)$/i.test(String(r.c || '')) || /pass pro|block/i.test(String(r.n || ''));
 // Route shapes for route names, including common names the Playbook menus do not list.
 const NAME_TO_SHAPE = [[/wheel/, 'wheel'], [/\b(go|fly|streak|vertical|clear|fade|9)\b/, 'go'], [/seam/, 'seam'], [/post/, 'post'], [/corner|flag/, 'corner'],
-  [/comeback/, 'comeback'], [/sail|deep out/, 'sail'], [/shallow/, 'shallow'], [/drag/, 'drag'], [/cross|over/, 'cross'], [/china/, 'china'],
+  [/comeback/, 'comeback'], [/sail|deep out/, 'sail'], [/shallow/, 'shallow'], [/drag/, 'drag'], [/deep cross/, 'deep cross'], [/bender|\bbend/, 'bender'], [/cross|over/, 'cross'], [/china/, 'china'],
   [/dig|square in|\bin\b/, 'dig'], [/slant/, 'slant'], [/out/, 'out'], [/curl|hook/, 'curl'], [/hitch|stop/, 'hitch'], [/stick|whip/, 'stick'],
   [/sit/, 'sit'], [/flat|screen|bubble|arrow/, 'flat']];
 const RB_NAME_TO_SHAPE = [[/swing/, 'swing'], [/wheel/, 'wheel'], [/angle|option/, 'angle'], [/check|dump|sit/, 'checkdown'], [/flat|screen|arrow/, 'flat']];
