@@ -28,6 +28,39 @@
     } else {
       location.href = url.replace(/^https?:\/\//, 'x-safari-https://');
     }
+    // Some apps (and older iPhones) block the jump. If the page is still showing a moment later, the
+    // screen switches to step-by-step help with an arrow at the app's menu and a Copy link button.
+    setTimeout(function () { if (!document.hidden) showSteps(); }, 1200);
+  }
+  function showSteps() {
+    if (!cover || cover.querySelector('.qb-rotate-steps')) return;
+    track('rotate_open_blocked', { app: appName });
+    var steps = document.createElement('div');
+    steps.className = 'qb-rotate-steps';
+    steps.innerHTML =
+      '<div class="qb-rotate-arrow" aria-hidden="true">↗</div>' +
+      '<b>' + appName + ' blocked the button. Do this instead:</b>' +
+      '<ol><li>Tap <span class="qb-key">' + (android ? '⋮' : '•••') + '</span> at the top right</li>' +
+      '<li>Tap <span class="qb-key">' + (android ? 'Open in Chrome' : 'Open in external browser') + '</span></li></ol>' +
+      '<span class="qb-rotate-or">or copy the link and paste it into ' + (android ? 'Chrome' : 'Safari') + '</span>' +
+      '<button type="button" class="qb-rotate-copy">Copy link</button>';
+    var open = cover.querySelector('.qb-rotate-open'), small = cover.querySelector('small');
+    if (small) small.remove();
+    open.replaceWith(steps);
+    var copy = steps.querySelector('.qb-rotate-copy');
+    copy.addEventListener('click', function () {
+      var url = location.href;
+      function done() { copy.textContent = 'Link copied ✓'; track('rotate_copy_link'); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback);
+      else fallback();
+      function fallback() {
+        var box = document.createElement('textarea');
+        box.value = url; box.setAttribute('readonly', ''); box.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(box); box.select();
+        try { document.execCommand('copy'); done(); } catch (error) { copy.textContent = url; }
+        box.remove();
+      }
+    });
   }
   var upright = matchMedia('(orientation: portrait)');
   var cover = null, shown = false;
@@ -47,7 +80,15 @@
       '.qb-rotate p{margin:0;max-width:320px;color:#E2E8F0}' +
       '.qb-rotate small{display:block;max-width:320px;color:#94A3B8;font-size:14px}' +
       '.qb-rotate button{margin-top:6px;padding:10px 18px;border:1px solid #334155;border-radius:12px;background:transparent;color:#CBD5E1;font:600 15px system-ui,Arial,sans-serif}' +
-      '.qb-rotate .qb-rotate-open{padding:14px 26px;border:0;border-radius:14px;background:#FACC15;color:#0A1628;font:800 17px system-ui,Arial,sans-serif}';
+      '.qb-rotate .qb-rotate-open{padding:14px 26px;border:0;border-radius:14px;background:#FACC15;color:#0A1628;font:800 17px system-ui,Arial,sans-serif}' +
+      '.qb-rotate-steps{max-width:330px;padding:16px 18px;border:2px solid #FACC15;border-radius:16px;background:rgba(250,204,21,.08);font-size:16px;text-align:left}' +
+      '.qb-rotate-steps b{display:block;color:#FACC15;margin-bottom:6px}' +
+      '.qb-rotate-steps ol{margin:0 0 10px;padding-left:22px}.qb-rotate-steps li{margin:4px 0}' +
+      '.qb-rotate .qb-key{display:inline-block;padding:1px 8px;border-radius:6px;background:#fff;color:#0A1628;font-weight:800}' +
+      '.qb-rotate-or{display:block;color:#94A3B8;font-size:14px}' +
+      '.qb-rotate .qb-rotate-copy{width:100%;margin-top:8px;background:#FACC15;color:#0A1628;border:0;font-weight:800}' +
+      '.qb-rotate-arrow{position:fixed;top:6px;right:14px;color:#FACC15;font:900 44px/1 system-ui,Arial,sans-serif;animation:qbPoint 1s ease-in-out infinite}' +
+      '@keyframes qbPoint{50%{transform:translate(5px,-5px)}}';
     document.head.appendChild(css);
     cover = document.createElement('div');
     cover.className = 'qb-rotate';
