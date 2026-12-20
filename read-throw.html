@@ -998,12 +998,39 @@ function setPlay(play) {
     if (ELIGIBLE.includes(id)) p.position.copy(world(...alignOf(play, id)));
   }
   teStance(play);
+  creepBlitz(play);
   $('answer').hidden = true;
   $('answer').textContent = play.answer;
   $('reveal').classList.remove('on');
   drawRoutes(play);
   refresh();
   workAhead();
+}
+// Two-Minute Drill and Game Situations in 3D (11v11): a blitzer (a linebacker, the nickel, a corner, a safety)
+// does not stand at his blitz spot from the start. He lines up at a normal depth for his position, and on
+// about two snaps in three he creeps up toward the line as the snap comes, the clue a quarterback looks for;
+// otherwise he stays disguised and blitzes from depth. The rep starts from wherever he is at the snap.
+let creepRun = 0;
+function creepBlitz(play) {
+  cancelAnimationFrame(creepRun);
+  // Simulated pressure already shows both linebackers at the line; creeping only the real rusher would give it away.
+  if (!DRIVE || FLAG || (play.classic !== null && play.classic !== undefined) || play.coverage === 'Simulated Blitz') return;
+  const plan = play.plan();
+  const ids = Object.keys(plan).filter((id) => plan[id].type === 'rush' && !(id in FRONT) && defence[id] && play.back[id]);
+  if (!ids.length) return;
+  const normal = (id, [x, d]) => [x, Math.max(d, /^LB/.test(id) ? 4.5 : id === 'Nickel' ? 5 : /^CB/.test(id) ? 7 : 11)];
+  const from = {}, to = {};
+  for (const id of ids) { to[id] = yards(defence[id]); from[id] = normal(id, to[id]); defence[id].position.copy(world(...from[id])); }
+  if (Math.random() >= 0.65) return;
+  const start = performance.now() + 900 + Math.random() * 1200, walk = 2200;
+  const step = (now) => {
+    if (sit !== play || phase !== 'ready') return;
+    const w = Math.max(0, Math.min(1, (now - start) / walk)), e = w * w * (3 - 2 * w);
+    for (const id of ids) defence[id].position.copy(world(from[id][0] + (to[id][0] - from[id][0]) * e, from[id][1] + (to[id][1] - from[id][1]) * e));
+    refresh();
+    if (w < 1) creepRun = requestAnimationFrame(step);
+  };
+  creepRun = requestAnimationFrame(step);
 }
 // The tight end's stance for this play: down in a three-point stance when he lines up next to the tackle
 // (inline, about 5 yards from the ball), up in a receiver's stance when he is split out (trips, bunch,
