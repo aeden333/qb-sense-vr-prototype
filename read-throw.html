@@ -437,6 +437,8 @@ const field = FIVE ? fieldTexture(896, 2508, (c, w, h) => {
   paintEndZone(c, w, 110 * py, 120 * py, Math.PI);
   c.fillStyle = '#fff';
   for (let y = 10; y <= 110; y += 5) c.fillRect(0, y * py - 2, w, 4);
+  // Sidelines and end lines: a solid white border around the whole field.
+  c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h); c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12);
   // College hash marks are 20 yards from each sideline.
   for (let y = 11; y < 110; y++) for (const x of [0.5, 20, WIDTH - 20, WIDTH - 0.5]) c.fillRect(x * px - 8, y * py - 1, 16, 3);
   c.font = 'bold 44px Arial';
