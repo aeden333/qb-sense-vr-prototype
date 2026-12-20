@@ -877,9 +877,11 @@ function player(name, offence, id = name) {
   // Linemen are bigger than backs and receivers.
   const bulk = FLAG ? 0.95 : ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name) ? 1.18 : ['TE', 'LB'].includes(name) ? 1.07 : 0.95;
   const group = new THREE.Group();
+  const sleeved = number % 3 === 1;
+  const { head } = pose;
+  const stanceBody = (pose) => {
   const body = new THREE.Group();
   const { hip, chest, head } = pose;
-  const sleeved = number % 3 === 1;
   for (const [i, side] of [[0, -1], [1, 1]]) {
     const hipJoint = [side * 0.12 * bulk, hip[1], hip[2]];
     const knee = pose.knees[i], foot = pose.feet[i];
@@ -899,13 +901,21 @@ function player(name, offence, id = name) {
   weld(body);
   // The offence faces downfield, the defence faces the offence.
   body.rotation.y = offence ? 0 : Math.PI;
+  return body;
+  };
+  // The first child is the stance the runner code shows before the snap.
+  const body = stanceBody(pose);
   group.add(body);
+  // A tight end split out wide stands like a receiver: a second body in the receiver stance, shown by
+  // teStance() when he lines up away from the tackle.
+  let split = null;
+  if (name === 'TE') { split = stanceBody(STANCES.ready); split.visible = false; group.add(split); }
   const shadow = add(group, new THREE.PlaneGeometry(1.3, 1.3), shadowMaterial, [0, 0.025, 0]);
   shadow.rotation.x = -Math.PI / 2;
   const tag = label(name, offence ? '#1e3a8a' : '#7f1d1d');
   tag.position.y = head[1] + 0.55;
   group.add(tag);
-  group.userData = { name, tag, blocker: !FLAG && ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name) };
+  group.userData = { name, tag, blocker: !FLAG && ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name), inline: body, split };
   realism.castShadows(group);
   scene.add(group);
   return group;
@@ -985,12 +995,29 @@ function setPlay(play) {
     const id = p.userData.name;
     if (ELIGIBLE.includes(id)) p.position.copy(world(...alignOf(play, id)));
   }
+  teStance(play);
   $('answer').hidden = true;
   $('answer').textContent = play.answer;
   $('reveal').classList.remove('on');
   drawRoutes(play);
   refresh();
   workAhead();
+}
+// The tight end's stance for this play: down in a three-point stance when he lines up next to the tackle
+// (inline, about 5 yards from the ball), up in a receiver's stance when he is split out (trips, bunch,
+// empty, a custom formation), more than 5.7 yards from the ball.
+function teStance(play) {
+  const te = offence.find((p) => p.userData.name === 'TE');
+  if (!te || !te.userData.split) return;
+  const splitOut = Math.abs(alignOf(play, 'TE')[0]) > 5.7;
+  const { inline, split } = te.userData;
+  const chosen = splitOut ? split : inline, other = splitOut ? inline : split;
+  let r = null;
+  try { r = runners.TE; } catch (error) { /* runners are built a little later on the first play */ }
+  const shown = r ? r.stance.visible : true;
+  if (r) r.stance = chosen;
+  other.visible = false;
+  chosen.visible = shown;
 }
 const setSituation = (index) => setPlay(classicPlay(index));
 
@@ -2597,7 +2624,8 @@ function runner(id, group) {
   // Turn first, then lean.
   body.rotation.order = 'YXZ';
   group.add(body);
-  const stance = group.children[0];
+  // A split-out tight end (teStance) stands in his second, receiver-stance body.
+  const stance = group.userData.split && group.userData.split.visible ? group.userData.split : group.children[0];
   // The flag he pulled, in his hand.
   let pulled = null;
   if (FIVE) {
