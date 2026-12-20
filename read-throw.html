@@ -4130,7 +4130,7 @@ function runToTackle(thrown) {
   play.end = play.duration;
 }
 
-const TITLES = { good: '✅ Good read', acceptable: '🟡 Acceptable read', nocatch: '🟡 Right idea, but no catch', bad: '❌ Bad read', sack: '❌ Sack',
+const TITLES = { good: '✅ Good read', open: '✅ Completion: open receiver', acceptable: '🟡 Acceptable read', nocatch: '🟡 Right idea, but no catch', bad: '❌ Bad read', sack: '❌ Sack',
   away: '↗ Thrown away' };
 const number = (v) => v.toFixed(1);
 const titleOf = (grade) => (grade === 'sack' && passClock() ? (SEVEN ? '❌ Throw clock expired' : '❌ Pass clock expired') : grade === 'sack' && FLAG ? (SEVEN ? '❌ Touched by the blitz' : '❌ Flag pulled (sack)') : TITLES[grade]);
@@ -4138,7 +4138,14 @@ const titleOf = (grade) => (grade === 'sack' && passClock() ? (SEVEN ? '❌ Thro
 // "Good read" and "Acceptable read" now need the receiver to catch the ball; a sound
 // decision that ends incomplete, deflected or dropped is "Right idea, but no catch".
 function grading(thrown) {
-  const grade = decision(thrown);
+  let grade = decision(thrown);
+  // A caught ball is never a bad read. A catch by an open receiver (3+ yd) who was not the first open one in
+  // the progression is a good rep, "Completion: open receiver", coached toward the first read; a catch in a
+  // tight window or into coverage is acceptable.
+  if (thrown && !thrown.away && thrown.outcome === 'complete' && !thrown.drop) {
+    if (grade === 'acceptable' && thrown.openness >= OPEN_YARDS) grade = 'open';
+    else if (grade === 'bad') grade = 'acceptable';
+  }
   // A dropped, well placed ball still counts as the read it was.
   return (grade === 'good' || grade === 'acceptable') && thrown.outcome !== 'complete' && !thrown.drop ? 'nocatch' : grade;
 }
@@ -4187,6 +4194,9 @@ function coaching(thrown, grade) {
   else if (thrown.outcome === 'deflected') tips.push(`The ${by} got a hand on it. Lead the receiver away from the defender.`);
   if (thrown.drop) tips.push('Catchable ball, and he dropped it. That one is on the receiver.');
   else if (grade === 'good') tips.push('Right read, on time, and caught. Keep doing that.');
+  else if (grade === 'open' && thrown.target !== best && sit.best && sit.best.top >= OPEN_YARDS) tips.push(`Nice completion to an open receiver. Next level: ${receiverName(sit, best)} was open first in your progression, at about ${number(sit.best.when)} s. Look there first.`);
+  else if (grade === 'open') tips.push('Nice completion to an open receiver.');
+  else if (grade === 'acceptable' && thrown.outcome === 'complete' && thrown.openness < 2) tips.push('Caught, but into a tight window. An open man is the safer throw.');
   else if (grade === 'acceptable' && thrown.target !== best && sit.best && sit.best.top >= OPEN_YARDS) {
     tips.push(`Caught, but ${receiverName(sit, best)} was the first open receiver in your progression, open at about ${number(sit.best.when)} s. Throw to the first open man.`);
   }
@@ -4298,7 +4308,8 @@ function coachReview(thrown, grade) {
     wrong.push('The ball did not go near any receiver.');
   } else {
     const space = thrown.openness;
-    if (target !== best && (grade === 'bad' || grade === 'acceptable') && bestOpen) wrong.push(`You threw to ${name(target)}${space < OPEN_YARDS ? ` with only ${number(space)} yd of space` : ''}; ${bestName} was the better read.`);
+    if (target !== best && grade === 'open' && bestOpen) wrong.push(`Not wrong: ${name(target)} was open and caught it. ${bestName} was open first in the progression, so that is the throw to look for next.`);
+    else if (target !== best && (grade === 'bad' || grade === 'acceptable') && bestOpen) wrong.push(`You threw to ${name(target)}${space < OPEN_YARDS ? ` with only ${number(space)} yd of space` : ''}; ${bestName} was the better read.`);
     else if (space < 2) wrong.push(`Too tight a window: ${name(target)} had ${number(space)} yd between him and the nearest defender.`);
     if (target === best && openAt && thrown.release > openAt + 0.6) wrong.push(`Late: he was open at about ${number(openAt)} s and the ball came out at ${number(thrown.release)} s.`);
     if (thrown.miss > 1.5) wrong.push(`The throw was ${number(thrown.miss)} yd ${missedBy(thrown)}.`);
@@ -4396,7 +4407,7 @@ function finish() {
       series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, outcome: thrown ? thrown.outcome : noThrow(), release: thrown ? thrown.release : null });
     }
     // Guest mode (plan-gate.js) counts reps played outside a series.
-    window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: grade === 'good' } }));
+    window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: grade === 'good' || grade === 'open' } }));
   }
   const done = series && series.reps.length >= seriesLength();
   $('resultTitle').textContent = (watchingLast ? 'Last rep: ' : '') + titleOf(grade);
@@ -4530,7 +4541,7 @@ const only = (list) => (new Set(list).size === 1 ? list[0] : 'Mixed');
 function summary() {
   const reps = series.reps;
   // Only good reads count: an acceptable read (not the first open receiver) is not a correct decision.
-  const good = (list) => list.filter((r) => r.grade === 'good').length;
+  const good = (list) => list.filter((r) => r.grade === 'good' || r.grade === 'open').length;
   const thrown = reps.filter((r) => r.release !== null);
   const average = thrown.length ? thrown.reduce((sum, r) => sum + r.release, 0) / thrown.length : null;
   const withBlitz = reps.filter((r) => r.blitz), without = reps.filter((r) => !r.blitz);
@@ -4835,7 +4846,7 @@ function reportToDrive(thrown, grade) {
     time: thrown ? thrown.release : play.sack, grade, title: titleOf(grade),
     // A correct decision: a caught good read (the first open receiver), or throwing it away when nobody got open.
     // An acceptable read is not correct.
-    correct: grade === 'good' || (grade === 'away' && nobodyOpen),
+    correct: grade === 'good' || grade === 'open' || (grade === 'away' && nobodyOpen),
     by: thrown && thrown.by ? thrown.by.replace(/\d$/, '') : '', concept: sit.concept, coverage: sit.coverage, note: sit.note || '', blitz: play.blitz,
     nextX: nextSpot(thrown) });
 }

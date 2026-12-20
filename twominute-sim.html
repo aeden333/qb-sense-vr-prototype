@@ -441,13 +441,13 @@ setPhase('read')
 }
 function throwTo(i){
 if(phase!=='read'||threeD)return;
-var el=Date.now()-st.t0,dec=el/1000,ok=(i===st.ans),p=cl(el/(st.dur*0.75)),R=st.play.r[i],m=$('msg');
+var el=Date.now()-st.t0,dec=el/1000,ok=(i===st.ans||st.cov[i]===false),first=(i===st.ans),p=cl(el/(st.dur*0.75)),R=st.play.r[i],m=$('msg');
 G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;if(st.extra>0)G.pressureAtt++;
 st.dec=dec;$('rt').textContent=dec.toFixed(1)+'s';
 if(!st.cov[i]){
 if(st.extra>0)G.pressureComp++;
-m.style.color=ok?'#14532D':'#B45309';
-m.textContent=(ok?'Right read. ':'Open, but '+nameOf(st.ans)+' was first. ')+'Caught on the '+R.n+'. He runs until a defender touches him.';
+m.style.color='#14532D';
+m.textContent=(first?'Right read. ':'Completion to an open receiver. Next level: '+nameOf(st.ans)+' was open first. ')+'Caught on the '+R.n+'. He runs until a defender touches him.';
 startYac(i,p)
 }else if(Math.random()<0.35){
 G.ints++;G.forced++;m.style.color='#DC2626';m.textContent='Forced into coverage and intercepted.';
@@ -462,7 +462,7 @@ if(phase!=='read')return;
 if(threeD){to3d({type:'throwaway'});focus3d();return}
 var dec=(Date.now()-st.t0)/1000,ok=(st.ans===st.play.r.length),m=$('msg');
 G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;if(st.extra>0){G.pressureAtt++;if(ok)G.pressureComp++}st.dec=dec;$('rt').textContent=dec.toFixed(1)+'s';
-m.style.color=ok?'#14532D':'#B45309';
+m.style.color='#14532D';
 m.textContent=ok?'Smart. Nobody was open, so you threw it away. The clock stops.':'You threw it away, but '+nameOf(st.ans)+' was open.';
 after({t:'inc',dec:dec})
 }

@@ -259,6 +259,7 @@ if(p===-1){S.sacks++}else{S.times.push(el/1000)}
 if(p===st.ans){S.correct++;m.textContent='Correct! #'+(st.ans+1)+' ('+st.rn[st.ans]+') was the first open receiver ('+rt+'s).';m.style.color='#14532D'}
 else if(p===-1){m.textContent='Sacked! The rush got home. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#DC2626'}
 else if(p===-2){m.textContent='Read timeout. No rush, but you ran out of time. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#B45309'}
+else if(p>=0&&st.cov[p]===false){S.correct++;m.textContent='Completion to an open receiver: #'+(p+1)+' ('+st.rn[p]+'). Next level: #'+(st.ans+1)+' ('+st.rn[st.ans]+') was open first.';m.style.color='#14532D'}
 else{m.textContent='Missed. #'+(p+1)+' was '+(st.cov[p]?'covered':'open but not first')+'. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#DC2626'}
 $('covNote').textContent=COVNOTE[st.cvg]||'';
 $('okN').textContent=S.correct;$('rt').textContent=p===-1?'-':rt+'s';
