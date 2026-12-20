@@ -83,4 +83,44 @@
   // so the touch counts even when the drill stops it from going further.
   ['pointerup', 'touchend'].forEach(function (ev) { document.addEventListener(ev, onTouch, true); });
   window.qbFullscreen = api;
+
+  // iPhone Safari has no full screen for pages, so turning sideways there shows a small tip instead:
+  // Share, then Add to Home Screen (the home screen icon opens without browser bars). It hides when the
+  // phone is turned upright again, and × closes it for good in this browser. Not inside Instagram's or
+  // another app's browser (no Add to Home Screen there; rotate-hint.js handles those), not in a frame.
+  var ua = navigator.userAgent;
+  var iphone = /iPhone|iPod/.test(ua) && !/Instagram|FBAN|FBAV|FB_IAB|musical_ly|TikTok|Bytedance|Snapchat|Line\/|CriOS|FxiOS|EdgiOS/i.test(ua);
+  var TIP_KEY = 'qbsense_iphone_fs_tip_closed';
+  var tip = null;
+  function tipClosed() { try { return localStorage.getItem(TIP_KEY) === '1'; } catch (error) { return false; } }
+  function hideTip() { if (tip) { tip.remove(); tip = null; } }
+  function showTip() {
+    if (tip || tipClosed()) return;
+    tip = document.createElement('div');
+    tip.setAttribute('role', 'status');
+    tip.style.cssText = 'position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147482990;' +
+      'display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 8px 8px 16px;border-radius:999px;' +
+      'background:rgba(10,22,40,.92);border:1px solid #FACC15;color:#fff;font:600 14px/1.3 system-ui,-apple-system,Arial,sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.35)';
+    var share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FACC15" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+    tip.innerHTML = '<span><b style="color:#FACC15">Full screen:</b> tap Share ' + share + ', then <b>Add to Home Screen</b>, and open QB Sense from there.</span>' +
+      '<button type="button" aria-label="Close tip" style="flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font:700 18px/1 system-ui,Arial,sans-serif;cursor:pointer">×</button>';
+    tip.querySelector('button').addEventListener('click', function (event) {
+      event.stopPropagation();
+      try { localStorage.setItem(TIP_KEY, '1'); } catch (error) { /* closed for this page only */ }
+      if (window.qbTrack) window.qbTrack('iphone_fs_tip_close', {});
+      hideTip();
+    });
+    // Taps on the tip must not reach the drill behind.
+    ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click'].forEach(function (ev) {
+      tip.addEventListener(ev, function (event) { event.stopPropagation(); });
+    });
+    document.body.appendChild(tip);
+    if (window.qbTrack) window.qbTrack('iphone_fs_tip', {});
+  }
+  function checkTip() { if (landscape.matches) showTip(); else hideTip(); }
+  if (iphone && !standalone && window === window.top) {
+    if (landscape.addEventListener) landscape.addEventListener('change', checkTip); else if (landscape.addListener) landscape.addListener(checkTip);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', checkTip); else checkTip();
+  }
 })();
