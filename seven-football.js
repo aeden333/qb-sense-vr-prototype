@@ -128,7 +128,7 @@ window.QBSevenData = function () {
       jobs: function () { return { CB1: under(-19.5, 5.5, 6), SS: deep(-17, 16, 9.6), FS: deep(0, 16, 9.2), CB2: deep(18, 15, 9), Nickel: under(-9.5, 6.5, 5.5), LB1: under(0, 6.5, 5), LB2: under(12, 6, 9) }; } },
     'Cover 3 Rotate': { rushers: 0, free: [], note: 'Cover 3 Rotate: two safeties deep before the snap, then SS comes down to the flat and FS takes the middle. Watch the safeties on your first step: if they spin, it is Cover 3.',
       spots: function () { return { CB1: [-19, 7], Nickel: [-11, 5], LB1: [-3.5, 5], LB2: [4.5, 5], CB2: [19, 7], FS: [-8.5, 13], SS: [8.5, 12] }; },
-      jobs: function () { return { CB1: deep(-18, 15, 9), FS: deep(0, 16, 9.2), CB2: deep(18, 15, 9), Nickel: under(-17, 6, 7.5), LB1: under(-5, 6.5, 5.5), LB2: under(5, 6.5, 5.5), SS: under(16.5, 6.5, 8) }; } },
+      jobs: function () { return { CB1: deep(-18, 15, 9), FS: deep(0, 16, 9.2), CB2: deep(18, 15, 9), Nickel: under(-17, 6, 7.5), LB1: under(-5, 6.5, 5.5), LB2: under(5, 6.5, 5.5), SS: Object.assign(under(16.5, 6.5, 8), { speed: 7.6, delay: 0.05 }) }; } },  // the rotating safety sprints down at the snap
     'Cover 4': { rushers: 0, free: [], note: 'Cover 4 (quarters): four defenders deep and three underneath. Do not force the deep ball. The flats are the soft spot, and so is the back.',
       spots: function () { return { CB1: [-19, 7.5], FS: [-7, 11.5], SS: [7, 11.5], CB2: [19, 7.5], Nickel: [-11, 5], LB1: [0, 5], LB2: [9, 5] }; },
       jobs: function () { return { CB1: deep(-19.5, 14, 6.8), FS: deep(-6.7, 14, 6.8), SS: deep(6.7, 14, 6.8), CB2: deep(19.5, 14, 6.8), Nickel: under(-13, 6, 6.5), LB1: under(0, 6.5, 6.5), LB2: under(13, 6, 6.5) }; } },
