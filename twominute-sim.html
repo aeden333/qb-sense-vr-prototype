@@ -337,7 +337,7 @@ function draw(){
 var GLy=LOSY-G.ball*PX;
 g.clearRect(0,0,W,H);
 g.fillStyle='#1a5c2e';g.fillRect(0,0,W,H);
-if(GLy>0){g.fillStyle='#14432a';g.fillRect(0,Math.max(0,GLy-60),W,Math.min(60,GLy))}
+if(GLy>0){if(window.QBFlag&&QBFlag.endZone2d)QBFlag.endZone2d(g,0,GLy-60,W,60);else{g.fillStyle='#14432a';g.fillRect(0,Math.max(0,GLy-60),W,Math.min(60,GLy))}}
 for(var n=0;n<=100;n+=5){
 var y=GLy+n*PX;if(y<0||y>H)continue;
 g.strokeStyle=n===0?'#fff':'rgba(255,255,255,.22)';g.lineWidth=n===0?4:1;

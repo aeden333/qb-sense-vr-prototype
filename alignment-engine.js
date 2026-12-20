@@ -146,7 +146,7 @@ function drawDefense(p,el){st.defense.forEach(function(d){var pos=defPos(d,p,el)
 window.draw=function(){
 var GLy=LOSY-G.ball*PX;
 g.clearRect(0,0,W,H);g.fillStyle='#1a5c2e';g.fillRect(0,0,W,H);
-if(GLy>0){g.fillStyle='#14432a';g.fillRect(0,Math.max(0,GLy-60),W,Math.min(60,GLy))}
+if(GLy>0){if(window.QBFlag&&QBFlag.endZone2d)QBFlag.endZone2d(g,0,GLy-60,W,60);else{g.fillStyle='#14432a';g.fillRect(0,Math.max(0,GLy-60),W,Math.min(60,GLy))}}
 for(var n=0;n<=100;n+=5){var y=GLy+n*PX;if(y<0||y>H)continue;g.strokeStyle=n===0?'#fff':'rgba(255,255,255,.22)';g.lineWidth=n===0?4:1;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();if(n%10===0&&n>0&&n<100){g.fillStyle='rgba(255,255,255,.4)';g.font='bold 13px sans-serif';g.textAlign='left';g.fillText(String(n>50?100-n:n),14,y-3)}}
 g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(SL,0);g.lineTo(SL,H);g.moveTo(SR,0);g.lineTo(SR,H);g.stroke();
 if(G.toGo<G.ball){var fy=LOSY-G.toGo*PX;g.strokeStyle='#FACC15';g.lineWidth=3;g.beginPath();g.moveTo(0,fy);g.lineTo(W,fy);g.stroke()}

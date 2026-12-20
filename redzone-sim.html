@@ -242,8 +242,7 @@ g.fillStyle='#F59E0B';g.beginPath();g.arc(QB.x,QY(),15,0,7);g.fill();g.fillStyle
 function draw(){
 if(FLAG){drawFlag();return}
 var n=RECV;
-g.clearRect(0,0,W,H);g.fillStyle='#1a5c2e';g.fillRect(0,0,W,H);g.fillStyle='#14432a';g.fillRect(0,0,W,GL);
-g.fillStyle='rgba(255,255,255,.35)';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText('END ZONE',W/2,GL/2+5);
+g.clearRect(0,0,W,H);g.fillStyle='#1a5c2e';g.fillRect(0,0,W,H);QBFlag.endZone2d(g,0,0,W,GL);
 g.strokeStyle='rgba(255,255,255,.2)';g.lineWidth=1;
 for(var y=GL+PX;y<H;y+=PX){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
 g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.moveTo(0,GL);g.lineTo(W,GL);g.stroke();g.strokeStyle='#FACC15';g.lineWidth=3;g.beginPath();g.moveTo(0,st.los);g.lineTo(W,st.los);g.stroke();

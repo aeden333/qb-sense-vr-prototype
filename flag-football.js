@@ -460,6 +460,37 @@
     g.fillStyle = fill; g.beginPath(); g.arc(x, y, r || 11, 0, 7); g.fill();
     if (text) { g.fillStyle = '#fff'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText(text, x, y + 4); }
   }
+  // An end zone in the QB Sense colours, as in the 3D field: navy, faint diagonal stripes, a gold frame and
+  // QB (white) SENSE (gold). Drawn once per size on a canvas of its own and copied in as a picture, so
+  // canvas-skin.js (which restyles lines and circles on the drill canvas) leaves the stripes alone.
+  var zoneCache = {};
+  function endZone2d(g, x, y, w, h) {
+    if (w < 8 || h < 8) return;
+    var key = Math.round(w) + 'x' + Math.round(h), pic = zoneCache[key];
+    if (!pic) {
+      var k = 2, c;
+      pic = document.createElement('canvas'); pic.width = Math.round(w * k); pic.height = Math.round(h * k);
+      c = pic.getContext('2d'); c.scale(k, k);
+      c.fillStyle = '#0d1d3d'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = h / 9;
+      for (var s = -h; s < w + h; s += h / 3.2) { c.beginPath(); c.moveTo(s, h); c.lineTo(s + h, 0); c.stroke(); }
+      var inset = Math.max(3, h * 0.09);
+      c.strokeStyle = 'rgba(250,204,21,.85)'; c.lineWidth = Math.max(1.5, h * 0.03);
+      c.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
+      var size = h * 0.5, font = function (px) { return '900 ' + px + 'px Arial Black, Arial, sans-serif'; };
+      c.font = font(size);
+      var gap = size * 0.35, qbW = c.measureText('QB').width, senseW = c.measureText('SENSE').width;
+      var fit = Math.min(1, (w - inset * 4) / (qbW + gap + senseW));
+      size *= fit; gap *= fit; qbW *= fit; senseW *= fit; c.font = font(size);
+      var start = (w - qbW - gap - senseW) / 2, mid = h / 2 + size * 0.04;
+      c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
+      c.lineWidth = size * 0.1; c.strokeStyle = 'rgba(10,22,40,.95)';
+      c.strokeText('QB', start, mid); c.fillStyle = '#fff'; c.fillText('QB', start, mid);
+      c.strokeText('SENSE', start + qbW + gap, mid); c.fillStyle = '#FACC15'; c.fillText('SENSE', start + qbW + gap, mid);
+      zoneCache[key] = pic;
+    }
+    g.drawImage(pic, x, y, w, h);
+  }
   // The 50-yard field around the ball: side lines, a line every 5 yards, midfield, the no-run zones and the goal.
   function field2d(g, o) {
     if (SEVEN) { field7(g, o); return; }
@@ -473,8 +504,8 @@
       g.fillStyle = colour; g.fillRect(left, a, right - left, b - a);
       if (text && b - a >= 16) { g.fillStyle = 'rgba(255,255,255,.42)'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText(text, o.x0, (a + b) / 2 + 4); }
     };
-    band(goal - RULES.endZone * o.py, goal, '#14432a', 'END ZONE');
-    band(goal + 50 * o.py, goal + 60 * o.py, '#14432a', 'YOUR END ZONE');
+    endZone2d(g, left, goal - RULES.endZone * o.py, right - left, RULES.endZone * o.py);
+    endZone2d(g, left, goal + 50 * o.py, right - left, 10 * o.py);
     band(goal, goal + RULES.noRun * o.py, 'rgba(250,204,21,.16)');
     // Behind the end zones there is no field.
     band(-1, goal - RULES.endZone * o.py, '#12351f');
@@ -504,10 +535,7 @@
     g.clearRect(0, 0, o.W, o.H);
     g.fillStyle = '#12351f'; g.fillRect(0, 0, o.W, o.H);
     g.fillStyle = '#1a5c2e'; g.fillRect(left, top, right - left, o.H - top);
-    if (goal > 0) {
-      g.fillStyle = '#14432a'; g.fillRect(left, top, right - left, goal - top);
-      if (goal - top >= 16) { g.fillStyle = 'rgba(255,255,255,.42)'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('END ZONE', o.x0, (goal + top) / 2 + 4); }
-    }
+    if (goal > 0) endZone2d(g, left, goal - RULES.endZone * o.py, right - left, RULES.endZone * o.py);
     for (n = 0; n <= 60; n += 5) {
       y = goal + n * o.py;
       if (y < 0 || y > o.H) continue;
@@ -619,7 +647,7 @@
   return { style: style, on: on, kind: kind, seven: SEVEN, IDS: IDS, of: of, setStyle: setStyle, bindSelect: bindSelect, RULES: RULES, spot: spot, toGo: toGo, toGoText: toGoText,
     CONCEPTS: CONCEPTS, COVERAGES: COVERAGES, FORMATIONS: FORMATIONS, SHAPES: SHAPES, CENTER: CENTER, BACK: BACK, build: build, preset: preset,
     myPlays: myPlays, saveMyPlays: saveMyPlays, myKeys: myKeys, isMine: isMine, randomMine: randomMine, mineActive: mineActive, setMineActive: setMineActive, pick: pick, zoneAim: zoneAim, owns: owns, inZone: inZone, rep2d: rep2d,
-    play2d: play2d, field2d: field2d, lineup2d: lineup2d, defense2d: defense2d, drawDefense2d: drawDefense2d, position: position, dot: dot };
+    play2d: play2d, field2d: field2d, endZone2d: endZone2d, lineup2d: lineup2d, defense2d: defense2d, drawDefense2d: drawDefense2d, position: position, dot: dot };
   }
 
   // QBFlag is the small-sided style of this page. While the page runs 11v11 it is 5v5, and "on" is false.
