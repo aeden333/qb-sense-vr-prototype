@@ -221,7 +221,8 @@
   function inLane(job, r) { return Math.abs(going(r) - job.x) <= job.half; }
   function inZone(job, r) {
     if (!inLane(job, r)) return false;
-    return job.deep ? r.d >= job.d - job.reach : r.d > -1.5 && r.d <= job.d + job.reach - 0.5;
+    // Underneath, a receiver counts from 4 yards behind the line, so a back releasing on a swing is seen.
+    return job.deep ? r.d >= job.d - job.reach : r.d > -4 && r.d <= job.d + job.reach - 0.5;
   }
   // Where two zones of the same level touch, a receiver belongs to the defender whose zone he is further inside.
   function owns(id, jobs, r) {
@@ -258,6 +259,17 @@
     if (job.carry) {
       var up = recv.filter(function (r) { return inLane(job, r) && r.d > 5.5 && r.d < 18 && r.vd > 3; }).sort(function (a, b) { return b.d - a.d; })[0];
       if (up) return { at: [up.x + inside(up.x) * 0.5, up.d + 0.6], who: up.id };
+    }
+    // A flat defender (underneath, out wide) walls the inside man, but a shallow receiver outside him, or one
+    // releasing outward fast toward his side (a flat or a swing), comes first: the flat is his.
+    if (Math.abs(job.x) >= RULES.width * 0.24) {
+      // He sees a back heading his way before the back gets to his zone: where the back will be 0.8 s later counts.
+      var flat = recv.filter(function (r) {
+        var soon = r.x + clamp((r.vx || 0) * 0.8, -6, 6), out = (r.vx || 0) * Math.sign(job.x);
+        if (!(mine.indexOf(r) >= 0 || (out > 3 && r.d < 1 && Math.abs(soon - job.x) <= job.half))) return false;
+        return r.d < 5 && Math.sign(r.x || job.x) === Math.sign(job.x) && (Math.abs(r.x) >= Math.abs(job.x) - 3 || out > 3);
+      }).sort(function (a, b) { return Math.abs(b.x) - Math.abs(a.x); })[0];
+      if (flat) return { at: [flat.x + inside(flat.x) * 0.8, Math.max(flat.d - 0.9, 0.5)], who: flat.id };
     }
     if (!mine.length) {
       var near = null;
