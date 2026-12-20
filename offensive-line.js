@@ -346,18 +346,39 @@ var inside=r.x<QBX?1:-1;
 return{x:r.x+inside*.75*SX,y:r.y-(t<.4?0:.4*PX)};
 }
 function zoneAim(d,recv,t){
-var j=d.job,lx=j.lx,ly=LOSY-j.ld*PX,best=null;
+var j=d.job,lx=j.lx,ly=LOSY-j.ld*PX,best=null,wide=Math.abs(lx-QBX)/SX,side=lx<QBX?-1:1;
+// A deep third (16-17 yards, not a deep half, quarters or prevent): see the deep thirds below.
+var third=j.deep&&j.ld>=16&&j.ld<=17&&j.half<=11;
+// A curl-flat defender (underneath, 8+ yards outside the ball) takes the flat first: a shallow receiver outside
+// him, or one releasing fast toward his sideline (a back on a swing too), however far out the flat takes
+// him, even past the edge of his zone. Before, the flat was outside his zone and left open.
+// A linebacker with the back on his side takes him first when he swings out toward that sideline, leading him.
+if(j.rb&&t>.35){var sw=recv.filter(function(r){return r.back&&!r.block&&(r.x<QBX)===(lx<QBX)&&depthYd(r.y)<2&&(r.vx||0)/SX*side>3})[0];
+if(sw){var to=sw.x+(sw.vx||0)*.5,edgeB=(SR-SL)/2-1.5*SX;to=Math.max(QBX-edgeB,Math.min(QBX+edgeB,to));return{x:to+(sw.x<QBX?1:-1)*.8*SX,y:Math.min(sw.y+(sw.vy||0)*.5+.9*PX,LOSY-.5*PX)}}}
+if(!j.deep&&wide>=8&&t>.35){var flat=null;
+recv.forEach(function(r){if(r.block)return;var dep=depthYd(r.y),rx=(r.x-QBX)/SX,vx=(r.vx||0)/SX,out=vx*side;
+if(dep>=5||dep<-4||(rx<0?-1:1)!==side||!(Math.abs(rx)>=wide-3||out>3))return;
+if(!flat||Math.abs(rx)>Math.abs((flat.x-QBX)/SX))flat=r});
+// He takes an angle to where the receiver is going (0.5 s ahead), not to where he is, so he does not trail him.
+if(flat){var ahead=flat.x+(flat.vx||0)*.5,edge=(SR-SL)/2-1.5*SX;ahead=Math.max(QBX-edge,Math.min(QBX+edge,ahead));return{x:ahead+(flat.x<QBX?1:-1)*.8*SX,y:Math.min(flat.y+(flat.vy||0)*.5+.9*PX,LOSY-.5*PX)}}}
 recv.forEach(function(r){
 if(r.block||Math.abs(r.x-lx)/SX>j.half)return;
 var dep=depthYd(r.y);
 if(j.deep?dep<j.ld-10:(dep<j.ld-7||dep>j.ld+6))return;
-var score=j.deep?dep:-yards(r,{x:lx,y:ly});
+// A deep defender lets a receiver who has stopped short of 12 yards go (a curl, a hitch: underneath help).
+if(j.deep&&dep<12&&Math.abs(r.vy||0)/PX<2&&Math.abs(r.vx||0)/SX<2)return;
+// A deep third favours the receiver nearest his landmark, so a corner stays on the go and not a seam inside.
+var score=j.deep?dep-(third?(wide<4?.15:.4)*Math.abs(r.x-lx)/SX:0):-yards(r,{x:lx,y:ly});
 if(!best||score>best.score)best={r:r,score:score};
 });
 if(best&&t>.35){var r=best.r,inside=r.x<QBX?1:-1;
+// A deep third closes his cushion from 6 yards to 2.5 as the route gets deeper instead of waiting at his
+// landmark, and an outside third keeps outside leverage, so a post, fade or corner into his third is squeezed.
+if(third){var rd=depthYd(r.y),deepTo=Math.max(11,rd+Math.min(6,Math.max(2.5,6-(rd-7)*.6)),Math.min(j.ld-4,rd+6));
+return{x:r.x+inside*(wide>=15?-1:1)*.8*SX,y:LOSY-deepTo*PX}}
 return j.deep?{x:r.x+inside*.8*SX,y:Math.min(r.y-2.5*PX,ly)}:{x:r.x+inside*SX,y:r.y+1.2*PX}}
 // A linebacker with no one in his zone follows the back if he releases to his side.
-if(j.rb){var back=recv.filter(function(r){return r.back&&!r.block&&depthYd(r.y)>-1&&(r.x<QBX)===(lx<QBX)})[0];if(back&&t>.5)return{x:back.x,y:back.y-PX}}
+if(j.rb){var back=recv.filter(function(r){return r.back&&!r.block&&depthYd(r.y)>-3&&(r.x<QBX)===(lx<QBX)})[0];if(back&&t>.5)return{x:back.x,y:back.y-PX}}
 return{x:lx+Math.sin(t*1.4+d.sx)*.8*SX,y:ly+Math.sin(t*.9+d.sy)*.4*PX};
 }
 function matchAim(d,recv,t){
