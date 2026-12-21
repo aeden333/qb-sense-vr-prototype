@@ -86,6 +86,10 @@ details p { margin-top:7px; }
 .drills li { display:flex; justify-content:space-between; gap:10px; }
 .drills li em { font-style:normal; color:var(--chalk); font-weight:700; white-space:nowrap; }
 .jump { display:block; text-align:center; margin-top:16px; padding:14px; border-radius:10px; background:var(--ball); color:#0A1628; font-weight:700; text-decoration:none; }
+.jump.second { margin-top:10px; background:transparent; border:1px solid #4B6088; color:var(--chalk); }
+.steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+.steps li { counter-increment:s; padding-left:44px; margin-bottom:8px; }
+.steps li::before { content:counter(s); left:0; top:8px; width:28px; height:28px; border-radius:50%; background:var(--ball); color:#0A1628; font:700 1rem/28px var(--body); text-align:center; }
 </style>
 </head>
 <body>
@@ -99,10 +103,23 @@ details p { margin-top:7px; }
   </section>
 
   <div id="offerPage">
-  <section class="first">
+  <section class="first" id="intro">
     <h1>Your quarterback has been putting in the work.</h1>
     <p class="lead">They’ve been training their reads on QB Sense and asked you to take a look. Here’s how they’re doing and what it takes to keep going.</p>
     <img class="shot" src="images/qb-sense-drill.jpg" alt="The Read &amp; Throw drill, seen through the quarterback's eyes" width="1280" height="720">
+  </section>
+
+  <!-- For a parent who comes on their own (an Instagram link): no player's account in the link yet. -->
+  <section id="start" hidden>
+    <h2>How to start</h2>
+    <ol class="steps">
+      <li><b>Try a drill first.</b> It’s free and needs no account.</li>
+      <li><b>Create your player’s free account</b> together. It comes with 3 free drills.</li>
+      <li><b>Open Pricing in that account</b> and start 3 free days. The package goes to your player automatically.</li>
+    </ol>
+    <a class="jump" id="startSignup" href="index.html#signup">Create their free account</a>
+    <a class="jump second" id="startTry" href="read-throw.html?guest=1">Try a drill now</a>
+    <p class="fine">Your player already has an account? Log in to it and <a href="index.html#pricing">open Pricing</a>.</p>
   </section>
 
   <!-- From the player's saved results (api/parent-page returns counts only: no name, no email). -->
@@ -305,10 +322,24 @@ details p { margin-top:7px; }
     return true;
   }
 
+  // No player in the link: a parent who came on their own. They cannot pay from here, because the package has to go
+  // to a player's account, so the page shows how to start instead of buttons that do nothing.
+  function coldView() {
+    document.querySelector('#intro h1').textContent = 'Give your quarterback more reps against a real defense.';
+    document.querySelector('#intro .lead').textContent = 'QB Sense is practice for the mental side of the position: reading the defense, spotting the blitz and choosing the right throw. On a phone or computer, at home.';
+    $('start').hidden = false;
+    $('account').hidden = true;
+    buttons.forEach(function (b) { b.hidden = true; });
+    var progress = [].slice.call(document.querySelectorAll('li b')).filter(function (b) { return b.textContent === 'You see the progress too.'; })[0];
+    if (progress) progress.nextSibling.textContent = ' Every drill is scored and saved to their account.';
+    $('startSignup').addEventListener('click', function () { track('parent_start', { to: 'signup', transport_type: 'beacon' }); });
+    $('startTry').addEventListener('click', function () { track('parent_start', { to: 'try', transport_type: 'beacon' }); });
+  }
+
   ready(function () {
     if (new URLSearchParams(location.search).get('paid') === '1' && paidView()) return;
     loadOffer();
-    if (!player) { showStatus({ found: false }); track('parent_page', { status: 'no_link' }); return; }
+    if (!player) { coldView(); track('parent_page', { status: 'no_link' }); return; }
     check(player, true).then(function (result) {
       showStatus(result);
       track('parent_page', { status: !result.found ? 'not_found' : result.plan === 'none' ? 'can_buy' : 'has_package' });
