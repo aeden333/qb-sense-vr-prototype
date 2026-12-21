@@ -287,7 +287,7 @@ const win=order.indexOf(id)<winners;
 // A rusher who wins beats his block about one to two and a half seconds before the ball is due
 // out (earlier at higher levels), so how you move decides the rep; a second winner comes a beat later.
 const k=order.indexOf(id);
-plans[id]={move,winAt:win?Math.max(1.2,clockOut-(rand(1.25,1.7)+level*.07))+(k?rand(.6,1.2):0):Infinity,edge,side:Math.sign(cast[id].home[0])};
+plans[id]={move,winAt:win?Math.max(1.2,clockOut-(rand(1.25,1.7)+level*.07))+(k?rand(1,1.5):0):Infinity,edge,side:Math.sign(cast[id].home[0])};
 }
 // An edge rusher has the longest way home, so he has to win his corner sooner to threaten the throw.
 for(const id of DL)if(plans[id].edge&&plans[id].move==='speed'&&plans[id].winAt<Infinity)plans[id].winAt=Math.max(1.4,plans[id].winAt-.35);
@@ -318,12 +318,12 @@ const helps={};if(spare&&!assign[spare]){const target=['DT1','DT2'].sort((a,b)=>
 // a blitzer nobody can block, the ball comes out hot, sooner, and you only have to beat him to it.
 const hot=free.length>0;
 // A twist nobody passed off comes free early too, so that ball is out a little sooner.
-const ballOut=hot?2.3:stunt&&!stunt.passed?Math.min(clockOut,3.1):clockOut;
+const ballOut=hot?2.2:stunt&&!stunt.passed?Math.min(clockOut,3.1):clockOut;
 return{t:0,trail:[],plans,assign,helps,stunt,blitz,free,hot,ballOut,windows:{},setD:-7,phase:'drop',pressure:null,events:[],thrown:null,sack:null,ended:false,qbPath:[],minD:0,maxD:-99,startX:0};
 }
 
 function placeEveryone(){
-for(const id of Object.keys(cast)){const p=cast[id];const [x,d]=p.home;Object.assign(p,{x,d,vx:0,vd:0,speed:0,engaged:false,state:'stance',fall:0,yaw:p.offence?0:Math.PI,partner:null,sep:1,slip:0,miss:0,commit:null});p.run=0;}
+for(const id of Object.keys(cast)){const p=cast[id];const [x,d]=p.home;Object.assign(p,{x,d,vx:0,vd:0,speed:0,engaged:false,state:'stance',fall:0,yaw:p.offence?0:Math.PI,partner:null,sep:1,slip:0,miss:0,commit:null,toHim:0});p.run=0;}
 cast.QB.x=0;cast.QB.d=-5;
 }
 
@@ -338,16 +338,19 @@ function separate(ids){for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j
 // line (he slid away from inside pressure, or stepped up under an edge rusher) the rusher runs past, has to
 // gather, and his blocker can get back in front of him. Straight back or straight at him, he gets there.
 function charge(R,p,plan,blocker,dt){
+if(plan.edge&&qb.vx*plan.side>1)p.toHim=R.t+.6;
 // One who drives his man back is still fighting through him, so he comes slower: an end who does it from the
 // side cannot run down a quarterback who slides away.
-const t=R.t,top=plan.blitz?6.6:plan.edge&&!plan.loop&&plan.move!=='speed'?4.2:plan.move==='bull'?5.2:plan.edge?6.8:6.2;
+// Slide toward his side, and he only has to come off the block into you.
+const power=plan.edge&&!plan.loop&&plan.move!=='speed',toHim=(plan.blitz||power)&&qb.vx*plan.side>1;
+const t=R.t,top=plan.blitz?6.2:power?(toHim||p.toHim>t?6.2:4.2):plan.move==='bull'?5.2:plan.edge?6.8:6.2;
 if(p.miss>0){p.miss-=dt;const b=blocker&&cast[blocker];steer(p,p.x+p.hx*2,p.d+p.hd*2,p.miss>.6?5:1.2,11,dt);
 if(b&&b.state==='beaten'&&p.miss<.6&&dist(p,b)<2){p.miss=0;p.state='engaged';p.partner=blocker;b.partner=p.id;b.state='engaged';plan.move='swim';plan.winAt=t+1.7;}
 return;}
 if(p.commit){
 // Moving toward him is no dodge: he only has to reach out, so he turns with it.
 const rx=p.x-qb.x,rd=p.d-qb.d,rg=Math.hypot(rx,rd)||1;
-if((qb.vx*rx+qb.vd*rd)/rg>1){p.hx=-rx/rg;p.hd=-rd/rg;p.commit=[qb.x,qb.d];}
+if((qb.vx*rx+qb.vd*rd)/rg>1||toHim){p.hx=-rx/rg;p.hd=-rd/rg;p.commit=[qb.x,qb.d];}
 const [cx,cd]=p.commit;steer(p,p.x+p.hx*3,p.d+p.hd*3,top,8,dt);if((p.x-cx)*p.hx+(p.d-cd)*p.hd>.4){
 // Still in front of him (the quarterback only backed up): he keeps coming.
 const ox=qb.x-p.x,od=qb.d-p.d;if(ox*p.hx+od*p.hd>0&&Math.abs(ox*p.hd-od*p.hx)<1)p.commit=[qb.x,qb.d];else{p.commit=null;p.miss=1;}}return;}
@@ -371,7 +374,7 @@ R.trail.push([t,qb.x,qb.d]);
 // ---- Rushers and blockers.
 const QB={x:qb.x,d:qb.d};
 const towardQB=(p)=>{const dx=QB.x-p.x,dd=QB.d-p.d,g=Math.hypot(dx,dd)||1;return[dx/g,dd/g];};
-const rushers=[...DL,...R.blitz];
+const rushers=[...DL,...R.blitz],was={};for(const id of [...OL,...rushers])was[id]=[cast[id].x,cast[id].d];
 for(const id of rushers){const p=cast[id],plan=R.plans[id];if(p.state==='sack')continue;
 const blocker=Object.keys(R.assign).find(o=>R.assign[o]===id);
 if(p.state==='free'){
@@ -429,6 +432,8 @@ const [ux,ud]=towardQB(man);let tx=man.x+ux*1.0,td=Math.min(-.7,man.d+ud*1.0);td
 for(const id of ['LB1','LB2']){if(R.blitz.includes(id))continue;steer(cast[id],Math.sign(cast[id].home[0])*4.5,9,4.5,8,dt);}
 steer(cast.FS,0,17,4,6,dt);
 separate([...OL,...DL,...R.blitz.filter(b=>!DL.includes(b)),'QB']);
+// A shove in a crowd moves a player a step, never faster than he can run.
+for(const id of [...OL,...rushers]){const p=cast[id],w=was[id],g=Math.hypot(p.x-w[0],p.d-w[1]),top=(OL.includes(id)?6:id.startsWith('DT')?7:8)*dt;if(g>top){p.x=w[0]+(p.x-w[0])*top/g;p.d=w[1]+(p.d-w[1])*top/g;}}
 qb.d=Math.min(LINE_OF_SCRIMMAGE,qb.d);
 // ---- Sack: a free rusher gets his hands on the quarterback.
 if(!R.sack&&!R.thrown){for(const id of rushers){const p=cast[id];if(p.state==='free'&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';R.events.push('sack');break;}}}
@@ -479,9 +484,11 @@ return {edge:`edge speed rush: ${who} bent around the tackle at ${num(P.at)} s`,
 const ANSWER={edge:'step up into the pocket',interior:'slide away from it',stunt:'slide away from it',blitz:'slide away from it',unblocked:'move away from him and get the ball out hot'};
 function gradeOf(R){if(R.sack)return'sack';const m=movement(R);return R.thrown.hit||m.drift>2||rightMove(R)===false?'acceptable':'good';}
 // How you moved against the pressure: from where you were when it came to where you ended up.
-function movement(R){const P=R.pressure,end=R.qbEnd||{x:qb.x,d:qb.d};return{climbed:P?end.d-P.d:0,slid:P?Math.abs(end.x-P.x):0,drift:R.setD-R.minD};}
+function movement(R){const P=R.pressure,end=R.qbEnd||{x:qb.x,d:qb.d};return{climbed:P?end.d-P.d:0,slid:P?Math.abs(end.x-P.x):0,
+// into: he slid toward the side the rusher came from.
+into:Boolean(P)&&Math.abs(end.x-P.x)>=1.2&&Math.sign(end.x-P.x)===Math.sign(cast[P.id].home[0]),drift:R.setD-R.minD};}
 // Whether you made the right move against the first pressure (null: no pressure before the ball was out).
-function rightMove(R){const P=R.pressure;if(!P)return null;const m=movement(R);if(P.kind==='edge')return m.climbed>=1;if(P.kind==='unblocked')return m.slid>=1.2||m.climbed>=1;return m.slid>=1.2;}
+function rightMove(R){const P=R.pressure;if(!P)return null;const m=movement(R);if(P.kind==='edge')return m.climbed>=1;if(P.kind==='unblocked')return (m.slid>=1.2&&!m.into)||m.climbed>=1;return m.slid>=1.2&&!(P.end&&m.into);}
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
 function coachingTips(R,grade){
 const tips=[],P=R.pressure,m=movement(R),right=rightMove(R);
@@ -499,6 +506,7 @@ const wrong=[],better=[],outcomes=[],P=R.pressure,m=movement(R),end=R.thrown?R.t
 if(P&&right===false){
 if(P.kind==='edge'){wrong.push(`You did not step up when the edge rush came (you climbed ${num(Math.max(0,m.climbed))} yd).`);better.push('Against an edge rush, step up into the pocket: his arc takes him behind you.');}
 else if(P.kind==='unblocked'){wrong.push('An extra rusher came free and you did not move away from him.');better.push('Against an unblocked blitzer, move away from him and get the ball out hot.');}
+else if(m.into&&P.end&&m.slid>=1.2){wrong.push('You slid toward the side the power rush came from.');better.push('Slide away from the end who is driving his tackle back: to the other side.');}
 else{wrong.push(`You did not slide away from the ${P.end?'power rush':'pressure up the middle'} (you moved ${num(m.slid)} yd sideways).`);better.push('Against inside pressure, slide left or right, away from it.');}}
 if(m.drift>2){wrong.push(`You drifted ${num(m.drift)} yd back toward the edge rushers.`);better.push('Climb or slide; do not bail deep.');}
 if(R.thrown&&R.thrown.hit){wrong.push('A rusher reached you as the ball came out.');better.push('Move off the rusher\'s line a beat earlier.');}
