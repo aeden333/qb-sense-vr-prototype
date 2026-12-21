@@ -891,7 +891,9 @@ function pickPlay() {
 }
 function playFor(concept, coverage) {
   if (FLAG) return makePlay(concept, coverage);
-  if (concept === 'Slant-Flat' && CLASSIC_FOR[coverage]) return classicPlay(randomOf(CLASSIC_FOR[coverage]));
+  // Slant-Flat used the four original hand-drawn situations here until 2026-12-21, with defenders who ran to
+  // fixed spots; now it is played like every other concept, sometimes with a linebacker blitz in Cover 1.
+  if (concept === 'Slant-Flat' && coverage === 'Cover 1' && Math.random() < 0.5) return makePlay(concept, coverage, { dog: true });
   if (concept === 'Scissors') return scissorsPlay(coverage);
   return makePlay(concept, coverage);
 }
@@ -1377,11 +1379,14 @@ const COVERAGES = {
       FS: rb ? man('RB', 0.3, 7) : rush([3.5, -1]), LB1: rush([-2.4, -0.5]), LB2: rush([2.4, -0.5]) }) },
   'Cover 1': { note: 'Cover 1: man with one deep middle safety. Throw away from the safety and keep it quick.',
     back: SITUATIONS[1].back,
-    plan: (rb) => ({ ...classicAssignments(1), LB1: rb ? man('RB', 0.3, 7) : zone(-2.5, 7) }) },
+    // Both corners play outside: their help is the safety in the middle. The linebacker nearest the back has
+    // him, and the other one is free in the short middle.
+    plan: (rb, backLeft) => ({ CB1: man('X', 0.35, 7.2, -0.8), CB2: man('Z', 0.35, 7.2, -0.8), Nickel: man('Slot', 0.25), SS: man('TE'), FS: zone(0, 18),
+      LB1: rb && backLeft ? man('RB', 0.3, 7) : rb ? zone(-1, 8) : zone(-2.5, 7), LB2: rb && !backLeft ? man('RB', 0.3, 7) : rb ? zone(1, 8) : zone(2.5, 8) }) },
   'Cover 2': { note: 'Cover 2: two deep safeties. The flats and the sideline holes behind the corners are soft.',
     back: { CB1: [-18, 5], CB2: [18, 5], FS: [-10, 13], SS: [10, 13], Nickel: [-10, 4.5], ...NORMAL_LB },
     plan: () => ({ CB1: zone(-21, 5, 6, 0.2), CB2: zone(21, 5, 6, 0.2), FS: zone(-13, 21), SS: zone(13, 21),
-      Nickel: zone(-11, 10), LB1: zone(-3, 11), LB2: zone(5, 10) }) },
+      Nickel: zone(-11, 10), LB1: zone(-2, 11), LB2: zone(7, 10) }) },
   // Tampa 2: Cover 2 with the middle linebacker running down the middle to take the seams and the deep hole.
   'Tampa 2': { note: 'Tampa 2: two deep safeties, and the middle linebacker runs down the middle of the field. Throw the flats, the hole behind the corners, or the dig in front of the linebacker.',
     back: { CB1: [-18, 5], CB2: [18, 5], FS: [-10, 13], SS: [10, 13], Nickel: [-10, 4.5], LB1: [-2.8, 4.5], LB2: [2.8, 4.5] },
@@ -1408,11 +1413,11 @@ const COVERAGES = {
     // Corners carry #1 vertical, else sink into their deep third; the nickel and strong safety carry
     // #2 up the seam, else play the curl-flat and hook zones.
     plan: () => ({ CB1: match('X', zone(-19, 17)), CB2: match('Z', zone(19, 17)), Nickel: match('Slot', zone(-12, 7), 7), SS: match('TE', zone(8, 8), 7),
-      FS: zone(0, 19), LB1: zone(-4, 8), LB2: zone(4, 8) }) },
+      FS: zone(0, 19), LB1: { ...zone(-4, 8), rb: true }, LB2: { ...zone(4, 8), rb: true } }) },
   'Cover 6': { note: 'Cover 6: quarters to the left, Cover 2 to the right. The half side is soft to the flat.',
     back: { CB1: [-19, 7], FS: [-7, 12], Nickel: [-10, 5], CB2: [18, 5], SS: [10, 13], ...NORMAL_LB },
     plan: () => ({ CB1: zone(-19, 22), FS: match('Slot', zone(-11, 21)), Nickel: zone(-15, 7), CB2: zone(21, 5, 6, 0.2), SS: zone(13, 21),
-      LB1: zone(-3, 10), LB2: zone(5, 10) }) },
+      LB1: zone(-2, 10), LB2: zone(7, 10) }) },
   // Prevent: quarters played very deep, with the underneath defenders backed up too.
   Prevent: { note: 'Prevent: four defenders stay very deep and the others keep everything in front of them. Take the easy throw and get out of bounds. Do not throw it over their heads.',
     back: { CB1: [-19, 13], CB2: [19, 13], FS: [-7, 19], SS: [7, 19], Nickel: [-11, 8], LB1: [-3, 7], LB2: [4, 7] }, drop8: true,
@@ -1424,12 +1429,14 @@ const COVERAGES = {
     plan: () => ({ CB1: zone(-19, 21), CB2: zone(19, 21), FS: match('Slot', zone(-15, 18), 8, 0.5, 7, 0.5), SS: match('TE', zone(15, 18), 8, 0.5, 6.8, 0.5),
       Nickel: zone(-17, 5, 6.2, 0.3), LB1: zone(-4, 8), LB2: zone(8, 6, 6) }) },
   'Fire Zone': { note: 'Fire zone: five rush, three deep, three under. Get rid of it fast, hot to where the blitz came from.',
-    back: SITUATIONS[3].back, plan: () => classicAssignments(3) },
+    // Three under: the safety on the blitz side has the curl and flat there, LB2 the same on the other side,
+    // and LB1 the middle.
+    back: SITUATIONS[3].back, plan: () => ({ ...classicAssignments(3), FS: zone(-10, 7, 6, 0.3), LB1: zone(-0.5, 8), LB2: zone(9, 7, 6.2) }) },
   'Simulated Blitz': { note: 'Simulated blitz: both linebackers show pressure, but one drops and the right end drops. Read the real rush, not the look.',
     // The linebackers walk up into the A gaps, two yards off the ball: close enough to show pressure,
     // but not inside the tackles' bodies (at 1.5 yards they overlapped them).
     back: { CB1: [-19, 7], CB2: [19, 7], FS: [-8, 13], SS: [8, 13], Nickel: [-10, 3], LB1: [-2, 2], LB2: [2, 2] },
-    plan: () => ({ LB1: rush([-2.4, -0.5]), LB2: zone(4, 8, 5.5, 0.35), DE2: zone(7, 5, 5, 0.3), Nickel: zone(-13, 7),
+    plan: () => ({ LB1: rush([-2.4, -0.5]), LB2: zone(0.5, 8, 5.5, 0.3), DE2: zone(9, 5, 5.4, 0.2), Nickel: zone(-13, 7),
       CB1: zone(-19, 20), CB2: zone(19, 20), FS: zone(-8, 21), SS: zone(8, 21) }) },
   // Disguises: these show two deep safeties before the snap, then rotate.
   'Cover 3 Rotate': { note: 'Cover 3 rotate: it shows two deep safeties, then one rotates down at the snap and the other takes the middle. Read the safeties after the snap.',
@@ -1443,8 +1450,10 @@ const COVERAGES = {
   'Corner Blitz': { note: 'Corner blitz: the left corner blitzes off the edge, the safety on that side rotates over the top to his deep third. Throw hot to where the corner left.',
     back: { CB1: [-17, 4], CB2: [19, 7], FS: [-9, 13], SS: [9, 13], Nickel: [-10, 5], ...NORMAL_LB },
     plan: () => ({ CB1: rush([-8, -1.5]), FS: zone(-17, 17, 6.6), SS: zone(0, 19, 6.2), CB2: zone(19, 17), Nickel: zone(-17, 5, 6.6, 0.2),
-      LB1: zone(-4, 8), LB2: zone(4, 8) }) },
+      LB1: zone(-1.5, 8), LB2: zone(9, 7, 6.2) }) },
 };
+const DOG = { note: 'Cover 1 with a linebacker blitz: man with one deep middle safety, and the left linebacker comes. Throw into the space he leaves.',
+  back: SITUATIONS[2].back, plan: () => ({ ...COVERAGES['Cover 1'].plan(false), LB1: { type: 'rush', via: [-2.4, -0.5] } }) };
 // Three-man fronts ("drop 8"): on these coverages the defense sometimes (about one snap in eight, as a
 // change-up) rushes only three, with the nose over the center and the other tackle standing up and
 // dropping into the middle hook.
@@ -1477,8 +1486,7 @@ function flagPlay(conceptName, coverageName, options) {
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${built.read} ${built.note}`;
   return play;
 }
-// The original four situations, reached as Slant-Flat against these coverages.
-const CLASSIC_FOR = { 'Cover 3': [0], 'Cover 1': [1, 2], 'Fire Zone': [3] };
+// The original four situations, kept for setSituation and the automated checks.
 const CLASSIC_COVERAGE = ['Cover 3', 'Cover 1', 'Cover 1', 'Fire Zone'];
 
 const alignment = (id) => OFFENCE.find(([name]) => name === id).slice(1);
@@ -1501,7 +1509,8 @@ function classicPlay(index) {
 // training time to the pass rush, like the drill levels; nobody runs past the back of the end zone.
 function makePlay(conceptName, coverageName, options = {}) {
   if (FLAG) return flagPlay(conceptName, coverageName, options);
-  const cover = COVERAGES[coverageName];
+  // "dog": Cover 1 with the left linebacker blitzing (only for a concept whose back stays in to block).
+  const cover = options.dog ? DOG : COVERAGES[coverageName];
   const formation = pickFormation(conceptName, options);
   const concept = formation === '2x2' ? CONCEPTS[conceptName] : LOOKS[conceptName][formation];
   const align = Object.fromEntries(Object.entries(FORMATIONS[formation].align).map(([id, spot]) => [id, spot.slice()]));
@@ -1514,8 +1523,9 @@ function makePlay(conceptName, coverageName, options = {}) {
   }
   // On a checkdown or angle the back first checks for blitzers, then releases (not when he is split out).
   const delays = { RB: align.RB[1] <= -3 ? { checkdown: 0.8, angle: 0.35 }[routeNames.RB] || 0 : 0 };
+  const backLeft = align.RB[0] < 0;
   const play = { classic: null, concept: conceptName, coverage: coverageName, name: `${conceptName} vs ${coverageName}`, formation, align,
-    back: cover.back, routes, speed: SPEED, delays, routeNames, order: concept.order.filter((id) => routes[id]), plan: () => cover.plan('RB' in routes),
+    back: cover.back, routes, speed: SPEED, delays, routeNames, order: concept.order.filter((id) => routes[id]), plan: () => cover.plan('RB' in routes, backLeft),
     field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
   applyFront(play, cover, options);
   alignDefence(play);
@@ -1574,6 +1584,15 @@ function alignDefence(play) {
     const [x] = at(job.target), over = x - Math.sign(x), deep = job.type === 'match' && job.zone.d >= 15;
     back[def] = [deep ? (back[def][0] + over) / 2 : over, back[def][1]];
     covered.add(job.target);
+  }
+  // An underneath match defender who walked across with his man (the strong safety to trips) plays his zone on
+  // that side too once he passes him off, instead of running back across the field.
+  const across = Object.keys(jobs).filter((id) => jobs[id] && jobs[id].type === 'match' && jobs[id].zone.d < 15 && split(jobs[id].target)
+    && at(jobs[id].target)[0] * jobs[id].zone.x < 0);
+  if (across.length) {
+    const plan = play.plan;
+    play.plan = (...args) => Object.fromEntries(Object.entries(plan(...args)).map(([id, job]) => [id,
+      across.includes(id) && job.type === 'match' ? { ...job, zone: { ...job.zone, x: -job.zone.x } } : job]));
   }
   if (back.Nickel && (!jobs.Nickel || jobs.Nickel.type === 'zone') && split('Slot')) {
     back.Nickel = [at('Slot')[0] - Math.sign(at('Slot')[0]), back.Nickel[1]];
@@ -1787,7 +1806,7 @@ function customPlay(saved, coverageName, options = {}) {
   const name = String(saved.name || 'My play');
   const play = { classic: null, custom: true, concept: name, coverage: coverageName, name: `${name} vs ${coverageName}`,
     back, align, routes, speed: SPEED, delays, routeNames, order, blockers: ['X', 'Slot', 'Z', 'TE'].filter((id) => !order.includes(id)),
-    plan: () => cover.plan('RB' in routes && order.includes('RB')), field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
+    plan: () => cover.plan('RB' in routes && order.includes('RB'), Boolean(align.RB && align.RB[0] < 0)), field, depthLimit, sackBonus: options.sackBonus || 0, note: cover.note };
   applyFront(play, cover, options);
   play.formation = formationOf(play);
   alignDefence(play);
@@ -1954,6 +1973,26 @@ function curve(a, via, b, u) {
   const c = [2 * via[0] - (a[0] + b[0]) / 2, 2 * via[1] - (a[1] + b[1]) / 2], v = 1 - u;
   return [v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], v * v * a[1] + 2 * v * u * c[1] + u * u * b[1]];
 }
+// The same path by distance run: the point "s" yards along it (its length is in "curveLength"), so the
+// speed is the runner's own and not the shape of the curve's.
+function curveLength(a, via, b) {
+  let sum = 0, last = a;
+  for (let i = 1; i <= 16; i++) { const p = curve(a, via, b, i / 16); sum += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; }
+  return sum;
+}
+function curveAt(a, via, b, s) {
+  let left = s, last = a;
+  for (let i = 1; i <= 16; i++) {
+    const p = curve(a, via, b, i / 16), leg = Math.hypot(p[0] - last[0], p[1] - last[1]);
+    if (left <= leg) return leg ? lerp2(last, p, left / leg) : p;
+    left -= leg; last = p;
+  }
+  return b.slice();
+}
+// How far a blitzer has run "t" seconds after the snap: up to speed in about half a second.
+const sprint = (t, top) => top * (t - 0.3 * (1 - Math.exp(-t / 0.3)));
+// No player covers ground faster than this, in yards a second (linemen are slower), however crowded it gets.
+const TOP_SPEED = { LT: 6, LG: 6, C: 6, RG: 6, RT: 6, DE1: 8, DT1: 7, DT2: 7, DE2: 8 };
 // The point "distance" yards from a blocker, on the far side from the quarterback, turned by "angle".
 function opposite(blocker, distance, angle = 0) {
   const heading = Math.atan2(blocker[0] - QB_SPOT[0], blocker[1] - QB_SPOT[1]) + angle;
@@ -2003,6 +2042,17 @@ function zoneAim(id, job, previous, older, setup, t, plan) {
   // A curl-flat defender (underneath, outside the hashes) walls the inside man, but a shallow receiver
   // outside him, or one releasing outward fast toward the flat (a flat or a swing), comes first: the flat is his.
   const curlFlat = !deep && Math.abs(job.x) >= 7.5;
+  // A linebacker who has the back ("rb"): when the back swings out to his side he runs with him to the flat,
+  // aiming at where he will be half a second later. Until then he plays his hook zone.
+  // The same goes for a tight end lined up on his side with the strong safety on the other (trips, bunch).
+  if (job.rb && t > 0.35) for (const rid of ['RB', 'TE']) {
+    const r = previous[rid], side = Math.sign(job.x) || 1;
+    if (!setup.routes[rid] || !r || (rid === 'TE' && previous.SS && previous.SS[0] * side > 0)) continue;
+    const was = older[rid] || r;
+    const v = [(r[0] - was[0]) / (6 * STEP), (r[1] - was[1]) / (6 * STEP)];
+    if (r[0] * side > 0 && r[1] < 3 && v[0] * side > 3) return { at: [r[0] + v[0] * 0.5 - side * 0.8, Math.max(0.5, r[1] + v[1] * 0.5 + 0.9)], speed: 7.4 };
+    if (Math.abs(r[0]) > 7 && r[0] * side > 0 && r[1] < 4) return { at: [r[0] - side * 0.8, r[1] + 0.9], speed: 7.2, lead: v };
+  }
   let threat = null;
   for (const rid of Object.keys(setup.routes)) {
     const r = previous[rid];
@@ -2072,6 +2122,13 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const rbStaysIn = !FLAG && !('RB' in setup.routes);
   // The four original situations keep their hand-tuned timing and pickups, so their answers stay right.
   const classic = setup.classic !== null && setup.classic !== undefined;
+  const real = !FLAG && !classic;
+  // With the back staying in, the line slides away from him and he takes the blitzer on his own side, so
+  // the two never cross in front of the quarterback.
+  if (real && rbStaysIn && blitzers.length > 1 && start.RB) {
+    const his = (b) => (start[b][0] * start.RB[0] > 0 ? 1 : 0);
+    blitzers.sort((a, b) => his(a) - his(b) || gap(start[a], QB_SPOT) - gap(start[b], QB_SPOT));
+  }
   for (const b of classic ? [] : blitzers) {
     const reach = (o) => (o === 'LT' || o === 'RT' ? 6 : 4.5);
     const options = spares.filter((o) => !usedSpare.has(o) && Math.abs(start[b][0] - BLOCKS[o][0]) <= reach(o))
@@ -2095,11 +2152,15 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const vary = (k) => { const n = Math.sin((draw + 0.137) * 1000 + k * 12.9898) * 43758.5453; return n - Math.floor(n); };
   // Without a blitz, one of the two ends finally beats his tackle.
   // When nobody comes free, one of the two ends finally beats his tackle.
-  const winner = freeRush ? null : vary(1) < 0.5 ? 'DE1' : 'DE2';
+  // An end who drops into coverage cannot win a rush.
+  const ends = ['DE1', 'DE2'].filter((id) => classic || dlRushing.includes(id));
+  const winner = freeRush ? null : ends.length < 2 ? ends[0] || null : vary(1) < 0.5 ? 'DE1' : 'DE2';
   // A stunt (twist): on one side the tackle crashes outside the offensive tackle and the end loops
   // inside to the guard. -1 = left, 1 = right, 0 = none. Only with a four-man front and no blitz.
   const stunt = !blitz && setup.front !== 'three' && setup.classic === null && vary(7) < 0.35 ? (vary(8) < 0.5 ? -1 : 1) : 0;
   const STUNT = { '-1': { DT1: 'LT', DE1: 'LG' }, 1: { DT2: 'RT', DE2: 'RG' } };
+  // Where the end who wins was when he came off his block.
+  let shedAt = null;
   // Each receiver's run along his route, with real acceleration and cuts. Routes start from the
   // real line-up spot; the original routes list that spot first.
   const runs = Object.fromEntries(Object.entries(setup.routes).map(([id, points]) => {
@@ -2189,7 +2250,9 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
       if (id === 'RB' && pickup && t > 0.35) {
         // Step up and meet the blitzer between him and the quarterback.
         const rusher = previous[pickup], toward = [QB_SPOT[0] - rusher[0], QB_SPOT[1] - rusher[1]], len = Math.hypot(...toward) || 1;
-        const meet = [rusher[0] + toward[0] / len * 0.9, rusher[1] + toward[1] / len * 0.9];
+        // He sets and gives a little ground: he does not drive a blitzer back out of the pocket.
+        const set = classic ? 0.9 : 1.02;
+        const meet = [rusher[0] + toward[0] / len * set, rusher[1] + toward[1] / len * set];
         now[id] = steer(id, previous[id], meet, 6.5);
         return;
       }
@@ -2223,11 +2286,22 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
         engaged = [engaged[0] + (lane[0] - engaged[0]) * u, engaged[1] + (lane[1] - engaged[1]) * u + (edge ? Math.sin(u * Math.PI) * 1.2 : 0)];
       }
       // The right end ducks under the tight end, who is releasing across his path.
-      const u0 = ease(Math.min(1, t / 0.7));
+      const u0 = ease(Math.min(1, t / (classic ? 0.7 : edge ? 1.05 : 0.85)));
       now[id] = id === 'DE2' ? curve(start[id], [start[id][0] - 0.3, -1.5], engaged, u0) : lerp2(start[id], engaged, u0);
       if (id === winner) {
         const from = Math.max(1.2, sack - 1.5);
-        if (t > from) {
+        if (t > from && !classic) {
+          // From wherever he is on his block. After a stunt that is the guard: he comes free inside, between the
+          // guard and the center; otherwise he bends around the tackle.
+          if (!shedAt) shedAt = previous[id].slice();
+          const beaten = swap || blocker;
+          const via = swap ? [outside * 1, -3] : [outside * 4.6, -6];
+          const end = swap ? [QB_SPOT[0] + outside * 0.5, QB_SPOT[1] + 0.75] : [QB_SPOT[0] + outside * 0.85, QB_SPOT[1] - 0.15];
+          const u = Math.min(1, (t - from) / (sack - from));
+          now[id] = curveAt(shedAt, via, end, curveLength(shedAt, via, end) * Math.pow(u, 1.25));
+          // The beaten blocker turns and chases.
+          now[beaten] = lerp2(now[beaten], now[id], 0.3 * Math.min(1, u * 2));
+        } else if (t > from) {
           const end = [QB_SPOT[0] + outside * 0.85, QB_SPOT[1] - 0.15];
           const u = Math.min(1, (t - from) / (sack - from));
           now[id] = curve(opposite(now[blocker], 1.1, outside * Math.min(0.9, from * 0.35)), [outside * 4.6, -6], end, u);
@@ -2245,23 +2319,31 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
         if (matchState[id] === 'man' && t > 0.45) {
           const r = previous[target], was = older[target] || r;
           const vx = Math.abs(r[0] - was[0]), vd = r[1] - was[1];
-          // A route that breaks short, across or out under the carry depth is passed off.
+          // A route that breaks short, across or out under the carry depth is passed off. So is a hitch in front
+          // of a matching safety: he helps deep, and the underneath defenders have a man sitting at 5 yards. (A
+          // corner drives on it: nobody else is out there.)
           if (r[1] < job.carry && vx > Math.abs(vd) * 1.1) matchState[id] = 'zone';
+          else if (real && (id === 'FS' || id === 'SS') && job.zone.d >= 15 && t > 0.8 && r[1] < job.carry && Math.hypot(vx, vd) < 2 * 6 * STEP) matchState[id] = 'zone';
         }
-        job = matchState[id] === 'man' ? { type: 'man', target, delay: job.delay, speed: job.speed, inside: job.inside } : job.zone;
+        job = matchState[id] === 'man' ? { type: 'man', target, delay: job.delay, speed: job.speed, inside: job.inside, deep: real && job.zone.d >= 15 } : job.zone;
       } else if (job.type === 'man') {
         job = { ...job, target: manOn[id] };
       }
       if (job.type === 'rush' && blockedBy[id]) {
         // A picked-up blitzer runs into his blocker and is stopped there.
         const engaged = opposite(now[blockedBy[id]], 1.0, 0);
-        const reach = Math.max(0.6, gap(start[id], engaged) / 6.5);
-        now[id] = curve(start[id], job.via, engaged, ease(Math.min(1, t / reach)));
+        if (real) {
+          // Through his lane at a real running speed, until he meets the blocker.
+          now[id] = curveAt(start[id], job.via, engaged, sprint(t, /^LB/.test(id) ? 7 : 7.8));
+        } else {
+          const reach = Math.max(0.6, gap(start[id], engaged) / 6.5);
+          now[id] = curve(start[id], job.via, engaged, ease(Math.min(1, t / reach)));
+        }
       } else if (job.type === 'rush') {
         const u = Math.min(1, Math.pow(t / sack, 1.25));
         // Two rushers come from both sides.
         const end = [QB_SPOT[0] + (FLAG && start[id][0] > 0 ? 0.8 : -0.8), QB_SPOT[1] + 0.4];
-        now[id] = curve(start[id], job.via, end, u);
+        now[id] = real ? curveAt(start[id], job.via, end, curveLength(start[id], job.via, end) * u) : curve(start[id], job.via, end, u);
       } else if (job.type === 'zone') {
         // The four original situations keep their hand-tuned zone landmarks, so their answers stay right.
         const aim = setup.classic !== null ? { at: [job.x, job.d], speed: job.speed } : zoneAim(id, job, previous, older, setup, t, plan);
@@ -2276,11 +2358,23 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
         const lead = [(seen[0] - seenBefore[0]) / (6 * STEP), (seen[1] - seenBefore[1]) / (6 * STEP)];
         const side = seen[0] < 0 ? 1 : -1;
         const aim = [seen[0] + side * job.inside, seen[1] + Math.max(0.6, 3 - t * 1.8)];
+        // A deep match defender does not run up to meet a receiver coming at him: he holds his depth and turns to
+        // run once his cushion is down to about four yards. If the receiver stops, he drives on him.
+        if (job.deep && lead[1] > 2 || job.deep && t < 0.6) {
+          const over = seen[1] + Math.min(4.5, Math.max(1.2, 4.5 - (seen[1] - 7) * 0.55));
+          aim[1] = Math.min(deepest, Math.max(start[id][1], over));
+          if (over < start[id][1]) lead[1] = 0;
+        }
         // Corners and safeties plant and drive on a break nearly as sharply as the receiver cuts.
         now[id] = steer(id, previous[id], aim, job.speed * 1.08, lead, 16);
       }
     }
     separate(now);
+    // A shove in a crowd moves a player a step, never across the pocket in an instant.
+    if (!classic) for (const id of Object.keys(now)) {
+      const top = ((!FLAG && TOP_SPEED[id]) || 10) * STEP;
+      if (previous[id] && gap(now[id], previous[id]) > top) now[id] = towards(previous[id], now[id], top);
+    }
     frames.push(now);
   }
   // Each defender's job (man, zone or rush) is kept, since it decides how soon he sees a throw: the job
