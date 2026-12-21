@@ -42,6 +42,14 @@
   #playcard svg{display:block;width:100%;height:auto;margin-top:6px}
   /* On narrower screens in the full-screen drive, keep the play call clear of the play card. */
   @media (max-width: 1000px) { .drive.hud #info{max-width:calc(100% - 480px)} }
+  #protect{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  #protect[hidden]{display:none}
+  #protect b{margin-right:4px;color:#fde68a}
+  #protect i{font-style:normal;opacity:.75}
+  #protect button.on{background:#facc15;border-color:#facc15;color:#0a1628}
+  .touch #protect{justify-content:center;flex-wrap:nowrap}
+  .touch #protect i,.touch #protect b{display:none}
+  .touch #protect button{padding:6px 9px;white-space:nowrap}
   #snap{background:#b45309;border-color:#f59e0b}
   #back{color:#fff;font-weight:700;padding:8px 4px}
   button:disabled{opacity:.4;cursor:default}
@@ -213,6 +221,14 @@
   })();
 </script>
 <div id="bar" class="panel">
+  <!-- 11v11: the quarterback's protection call, before the snap. -->
+  <div id="protect" role="group" aria-label="Pass protection" hidden>
+    <b>Protection</b>
+    <button type="button" data-slide="left">◀ Slide left<i> (Q)</i></button>
+    <button type="button" data-slide="none">No slide<i> (X)</i></button>
+    <button type="button" data-slide="right">Slide right<i> (E)</i> ▶</button>
+    <button type="button" data-slide="auto" title="The line sorts out the blitz by itself">Auto</button>
+  </div>
   <a id="back" href="index.html#drills">← Drills</a>
   <button id="snap">Snap (Space)</button>
   <button id="watch" class="extra" disabled>Watch last rep (W)</button>
@@ -641,8 +657,59 @@ function setPlay(play) {
   $('answer').textContent = play.answer;
   $('reveal').classList.remove('on');
   drawRoutes(play);
+  if (canSlide() && !('slide' in play)) { play.slide = autoLine() ? null : 'none'; if (play.slide) reread(play); $('answer').textContent = play.answer; }
+  controls();
   refresh();
   workAhead();
+}
+// ---- Slide protection: before the snap the quarterback slides the line left or right, or leaves it (see protect()).
+// 11v11 Read & Throw only, not in the drives and not for guests. "Auto" hands the job back to the line.
+function canSlide() { return !FLAG && !DRIVE && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest') && Boolean(sit) && sit.classic === null; }
+function autoLine() { try { return localStorage.getItem('qbsense_protection') === 'auto'; } catch (error) { return false; } }
+// The best read again: a blitzer the call leaves free means less time to throw.
+function reread(play) {
+  play.best = bestRead(play);
+  play.answer = play.answer.replace(/Best read: .*? when thrown at [\d.]+ s\./, () => `Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s.`);
+}
+function setSlide(call) {
+  if (phase !== 'ready' || !canSlide()) return;
+  try { if (call === 'auto') localStorage.setItem('qbsense_protection', 'auto'); else localStorage.removeItem('qbsense_protection'); } catch (error) { /* only for this play, then */ }
+  sit.slide = call === 'auto' ? null : call;
+  reread(sit);
+  $('answer').textContent = sit.answer;
+  controls();
+  workAhead();
+}
+// How the call turned out, for the result card: { right, text, fix }, or null when the line decided by itself.
+function protectionReport() {
+  if (!play || !sit || !sit.slide || FLAG) return null;
+  const start = play.frames[0], plan = sit.plan(), now = protect(sit, plan, start, sit.slide);
+  const options = Object.fromEntries(['left', 'none', 'right'].map((c) => [c, protect(sit, plan, start, c)]));
+  const least = Math.min(...Object.values(options).map((o) => o.free.length));
+  const SAY = { left: 'slid the line left', right: 'slid the line right', none: 'did not slide the line' };
+  const DO = { left: 'slide left', right: 'slide right', none: 'leave the line alone' };
+  const who = (id) => { const role = { LB: 'linebacker', CB: 'corner', Nickel: 'nickel', FS: 'safety', SS: 'safety' }[id.replace(/\d$/, '')] || 'defender'; return `the ${role} on the ${start[id][0] < 0 ? 'left' : 'right'}`; };
+  if (!now.blitzers.length) {
+    if (!now.side) return { right: true, text: 'Protection: right call. Nobody blitzed, so the line did not need to slide.' };
+    if (now.rbStaysIn || sit.front === 'three') return { right: true, text: `Protection: you ${SAY[sit.slide]} and nobody blitzed. It cost nothing this time${now.rbStaysIn ? ', because the back stayed in to help' : ''}.` };
+    return { right: false, text: `Protection: you ${SAY[sit.slide]}, but nobody blitzed. That left your ${now.side < 0 ? 'right' : 'left'} tackle alone, and his end got home sooner.`,
+      fix: 'With nobody showing blitz and the back out on a route, leave the line alone.' };
+  }
+  const names = now.blitzers.map(who).join(' and '), right = now.free.length === least;
+  // The clue: how close to the line he stood, against where his position normally plays.
+  const normal = (id) => (/^LB/.test(id) ? 4.5 : id === 'Nickel' ? 5 : /^CB/.test(id) ? 7 : 11);
+  const close = now.blitzers.find((id) => start[id][1] < normal(id) - 1);
+  const clue = close ? ` The clue: ${who(close)} stood only ${Math.max(1, Math.round(start[close][1]))} yards off the ball.` : '';
+  const best = ['left', 'right', 'none'].filter((c) => options[c].free.length === least);
+  if (now.side && right && !Object.keys(now.olPickup).length && best.length > 1) return { right: false, text: `Protection: you slid away from the blitz by ${names}. The back stayed in and saved you.${clue}`,
+    fix: 'Slide toward the side the blitz comes from, so the back is free to help elsewhere.' };
+  if (right && !now.free.length) {
+    const by = [...new Set(Object.values(now.blockedBy))].map((o) => (o === 'RB' ? 'the back' : 'the line')).join(' and ');
+    return { right, text: `Protection: right call. You ${SAY[sit.slide]}, and ${by} picked up ${names}.${clue}` };
+  }
+  if (right) return { right, text: `Protection: as good as it gets. You ${SAY[sit.slide]}, but they sent more than you can block, so ${now.free.map(who).join(' and ')} came free. That is when you throw hot.${clue}` };
+  return { right, text: `Protection: you ${SAY[sit.slide]}, and ${now.free.map(who).join(' and ')} came free.${clue}`,
+    fix: `Protection: ${best.filter((c) => c !== 'none').concat(best.includes('none') ? ['none'] : []).map((c) => DO[c]).slice(0, best.includes('left') && best.includes('right') ? 2 : 1).join(' or ')} against that look${least ? ', and still be ready to throw hot' : ''}.` };
 }
 // Two-Minute Drill and Game Situations in 3D (11v11): a blitzer (a linebacker, the nickel, a corner, a safety)
 // does not stand at his blitz spot from the start. He lines up at a normal depth for his position, and on
@@ -2121,6 +2188,43 @@ function flagZone(id, job, previous, older, setup, t, plan) {
   return { at: [aim.at[0] + Math.sin(t * 1.4 + seed) * 0.6, aim.at[1] + Math.sin(t * 0.9 + seed * 2) * 0.4], speed: job.speed };
 }
 
+// The quarterback's protection call (11v11): 'left' or 'right' slides the line that way, 'none' leaves it man on
+// man. Without a call (setup.slide not set) the line sorts the rush out by itself, in simulate() below.
+//   Slide: the tackle, the guard and the center on that side each take the next rusher from the outside in, so
+//   one extra man on that side is picked up. The other guard and tackle stay on their own men.
+//   No slide: every lineman has his man and the center helps; a blitzer is the back's, if he stays in.
+function protect(setup, plan, start, call) {
+  const side = call === 'left' ? -1 : call === 'right' ? 1 : 0, matchup = { ...MATCHUP }, blockedBy = {}, olPickup = {}, used = new Set(), shift = {};
+  const rushing = (dl) => !(dl in plan) || plan[dl].type === 'rush';
+  const blitzers = Object.keys(plan).filter((id) => plan[id].type === 'rush' && !(id in MATCHUP));
+  const lane = (id) => (plan[id] && plan[id].via ? plan[id].via[0] : start[id][0]);
+  if (side && setup.front !== 'three') {
+    const line = side < 0 ? ['LT', 'LG', 'C'] : ['RT', 'RG', 'C'], ends = (side < 0 ? ['DE1', 'DT1'] : ['DE2', 'DT2']).filter(rushing);
+    const extra = blitzers.filter((b) => lane(b) * side > 0).sort((a, b) => gap(start[a], QB_SPOT) - gap(start[b], QB_SPOT)).slice(0, 3 - ends.length);
+    // With nobody extra to take, everybody keeps his own man.
+    if (extra.length) [...ends, ...extra].sort((a, b) => Math.abs(lane(b)) - Math.abs(lane(a))).forEach((id, i) => {
+      const o = line[i];
+      if (id in MATCHUP) matchup[id] = o; else { blockedBy[id] = o; olPickup[o] = id; }
+      used.add(o);
+      // A blocker who takes the next man out has to be there first.
+      if (id in MATCHUP && MATCHUP[id] !== o) shift[o] = side * (o === 'C' ? 1.5 : 1.7);
+    });
+    // Everybody takes his first steps that way; the tackle on the far side is alone on his end.
+    if (!shift.C) shift.C = side * 0.9;
+    shift[side < 0 ? 'RG' : 'LG'] = side * 0.6;
+  }
+  // A lineman whose own man dropped into coverage takes a blitzer who comes right at him.
+  for (const [dl, o] of Object.entries(MATCHUP)) {
+    if (rushing(dl) || used.has(o)) continue;
+    const b = blitzers.find((id) => !blockedBy[id] && Math.abs(lane(id) - BLOCKS[o][0]) < 2.5);
+    if (b) { blockedBy[b] = o; olPickup[o] = b; used.add(o); }
+  }
+  const rbStaysIn = !('RB' in setup.routes);
+  const left = blitzers.filter((b) => !blockedBy[b]).sort((a, b) => gap(start[a], QB_SPOT) - gap(start[b], QB_SPOT));
+  if (rbStaysIn && left.length) blockedBy[left.shift()] = 'RB';
+  return { side, matchup, blockedBy, olPickup, used, shift, blitzers, free: left, rbStaysIn };
+}
+
 // The whole play is computed at the snap, so that replays and slow motion are identical.
 function simulate(which = sit, draw = Math.random(), lineUp = null) {
   // A number means one of the four original situations (kept for the automated checks).
@@ -2152,7 +2256,11 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     const his = (b) => (start[b][0] * start.RB[0] > 0 ? 1 : 0);
     blitzers.sort((a, b) => his(a) - his(b) || gap(start[a], QB_SPOT) - gap(start[b], QB_SPOT));
   }
-  for (const b of classic ? [] : blitzers) {
+  // The quarterback made the protection call himself: the line does what he said, right or wrong.
+  const called = real && setup.slide ? protect(setup, plan, start, setup.slide) : null;
+  if (called) { Object.assign(blockedBy, called.blockedBy); Object.assign(olPickup, called.olPickup); called.used.forEach((o) => usedSpare.add(o)); }
+  const matchup = called ? called.matchup : MATCHUP;
+  for (const b of classic || called ? [] : blitzers) {
     const reach = (o) => (o === 'LT' || o === 'RT' ? 6 : 4.5);
     const options = spares.filter((o) => !usedSpare.has(o) && Math.abs(start[b][0] - BLOCKS[o][0]) <= reach(o))
       .sort((o1, o2) => Math.abs(start[b][0] - BLOCKS[o1][0]) - Math.abs(start[b][0] - BLOCKS[o2][0]));
@@ -2162,11 +2270,14 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const freeRush = classic ? blitz : blitzers.some((b) => !blockedBy[b]);
   // Spares with nobody to pick up double the nearest rushing lineman.
   const doubles = classic ? {} : Object.fromEntries(spares.filter((o) => !usedSpare.has(o) && dlRushing.length).map((o) => [o,
-    dlRushing.reduce((a, b) => (Math.abs(start[a][0] - BLOCKS[o][0]) < Math.abs(start[b][0] - BLOCKS[o][0]) ? a : b))]));
+    (called && called.side && dlRushing.some((d) => start[d][0] * called.side > 0) ? dlRushing.filter((d) => start[d][0] * called.side > 0) : dlRushing)
+      .reduce((a, b) => (Math.abs(start[a][0] - BLOCKS[o][0]) < Math.abs(start[b][0] - BLOCKS[o][0]) ? a : b))]));
+  // Sliding when nobody blitzes leaves the far tackle alone on his end: with no back to help, that end is home sooner.
+  const thin = called && called.side && !blitz && !rbStaysIn && setup.front !== 'three' ? -0.4 : 0;
   const [low, high] = FLAG ? (blitzers.length > 1 ? SACK_RANGE.double : SACK_RANGE.blitz) : freeRush ? SACK_RANGE.blitz : SACK_RANGE.noBlitz;
   // Rounded to a tenth, the precision shown on the clock.
   // A three-man rush takes longer to get home.
-  const rushArrives = Math.round((low + draw * (high - low) + (setup.sackBonus || 0) + (setup.front === 'three' ? 0.4 : 0)) * 10) / 10;
+  const rushArrives = Math.round((low + draw * (high - low) + (setup.sackBonus || 0) + thin + (setup.front === 'three' ? 0.4 : 0)) * 10) / 10;
   // In 5v5 the pass clock ends the play if nobody rushes, and no rush takes longer than that.
   const sack = !FLAG ? rushArrives : blitz ? Math.min(PASS_CLOCK - 0.2, rushArrives) : PASS_CLOCK + (SEVEN ? setup.sackBonus || 0 : 0);
   const deepest = setup.depthLimit ?? Infinity;
@@ -2177,7 +2288,8 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   // When nobody comes free, one of the two ends finally beats his tackle.
   // An end who drops into coverage cannot win a rush.
   const ends = ['DE1', 'DE2'].filter((id) => classic || dlRushing.includes(id));
-  const winner = freeRush ? null : ends.length < 2 ? ends[0] || null : vary(1) < 0.5 ? 'DE1' : 'DE2';
+  const farEnd = called && called.side && setup.front !== 'three' ? (called.side < 0 ? 'DE2' : 'DE1') : null;
+  const winner = freeRush ? null : farEnd && ends.includes(farEnd) ? farEnd : ends.length < 2 ? ends[0] || null : vary(1) < 0.5 ? 'DE1' : 'DE2';
   // A stunt (twist): on one side the tackle crashes outside the offensive tackle and the end loops
   // inside to the guard. -1 = left, 1 = right, 0 = none. Only with a four-man front and no blitz.
   const stunt = !blitz && setup.front !== 'three' && setup.classic === null && vary(7) < 0.35 ? (vary(8) < 0.5 ? -1 : 1) : 0;
@@ -2269,7 +2381,7 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
       // In 7v7 the center snaps the ball and stays where he is.
       if (SEVEN) { now[id] = start[id].slice(); return; }
       // In a play run to the other side the back lines up on the left, so he blocks on that side.
-      const spot = id === 'RB' && setup.mirrored ? [-home[0], home[1]] : home;
+      const spot = id === 'RB' && setup.mirrored ? [-home[0], home[1]] : called && called.shift[id] ? [home[0] + called.shift[id], home[1] - 0.3] : home;
       if (id === 'RB' && pickup && t > 0.35) {
         // Step up and meet the blitzer between him and the quarterback.
         const rusher = previous[pickup], toward = [QB_SPOT[0] - rusher[0], QB_SPOT[1] - rusher[1]], len = Math.hypot(...toward) || 1;
@@ -2294,7 +2406,7 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
       const to = [set[0] + sway + help, set[1] - (id === 'RB' ? 0 : driven)];
       now[id] = lerp2(start[id], to, ease(Math.min(1, t / 1.1)));
     });
-    Object.entries(MATCHUP).forEach(([id, blocker0], k) => {
+    Object.entries(matchup).forEach(([id, blocker0], k) => {
       // With three down, the nose plays over the center.
       const blocker = setup.front === 'three' && id === 'DT1' ? 'C' : blocker0;
       const edge = id.startsWith('DE'), outside = id === 'DE1' ? -1 : 1;
@@ -2913,6 +3025,8 @@ function controls() {
   $('watch').disabled = !lastRep || phase === 'live' || phase === 'watch';
   $('away').disabled = phase !== 'live';
   document.documentElement.classList.toggle('live', phase === 'live');
+  $('protect').hidden = phase !== 'ready' || !canSlide();
+  if (sit) for (const b of $('protect').querySelectorAll('button')) { const on = b.dataset.slide === (sit.slide || 'auto'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   updatePlayer();
   if (DRIVE && driveOver) $('snap').disabled = true;
   reelButton();
@@ -3973,6 +4087,8 @@ function coachReview(thrown, grade) {
   const lockedOn = target && eyes.length >= 3 && onTarget >= eyes.length * 0.7;
   const order = (sit.order || Object.keys(sit.routes || {})).map(name);
   const wrong = [], better = [], outcomes = [];
+  const guard = protectionReport();
+  if (guard && !guard.right) { wrong.push(guard.text); better.push(guard.fix); }
   // The simulation's answer: the receiver and moment that would really have worked best, if any.
   const options = otherOptions();
   const shot = options.length && options[0].score >= 10 ? options[0] : null;
@@ -4044,6 +4160,7 @@ function showCoach(r, open = false) {
   list('Your options on this snap', r.outcomes);
   box.append(coachItem('small', 'The other options are this same snap run again with a well-placed ball.'));
 }
+$('protect').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setSlide(b.dataset.slide); b.blur(); } });
 $('coach').addEventListener('click', () => showCoach(review, true));
 
 // How a play without a throw ended, for the drills and the saved results.
@@ -4092,7 +4209,8 @@ function finish() {
   }
   const done = series && series.reps.length >= seriesLength();
   $('resultTitle').textContent = (watchingLast ? 'Last rep: ' : '') + titleOf(grade);
-  $('resultText').textContent = lines.join('\n') + '\n\nCoaching:\n• ' + coaching(thrown, grade).join('\n• ') + `\n\n${sit.answer}`;
+  const guard = protectionReport();
+  $('resultText').textContent = lines.join('\n') + '\n\nCoaching:\n• ' + [...(guard ? [guard.text] : []), ...coaching(thrown, grade)].join('\n• ') + `\n\n${sit.answer}`;
   $('next').textContent = hint(resume ? 'Back to your rep (Enter)' : DRIVE ? driveNextLabel() : done ? 'See summary (Enter)' : series ? 'Next (Enter)' : 'Try again (Enter)');
   $('result').hidden = false;
   $('next').hidden = false;
@@ -4488,6 +4606,8 @@ addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'w') watchLast();
   else if (e.key.toLowerCase() === 'a') analyze();
   else if (e.key.toLowerCase() === 'e' && reviewing() && freeHead) myEyes();
+  // Slide protection, before the snap: Q left, E right, X no slide. The same key again takes the slide off.
+  else if (phase === 'ready' && ['q', 'e', 'x'].includes(e.key.toLowerCase())) { const c = { q: 'left', e: 'right', x: 'none' }[e.key.toLowerCase()]; setSlide(sit && sit.slide === c ? 'none' : c); }
   else if (e.key.toLowerCase() === 't') throwAway();
   else if (e.key.toLowerCase() === 'r') abortSeries();
   // Timeout, spike and field goal belong to the drive.
