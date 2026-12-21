@@ -253,9 +253,6 @@
       return HIGH;
     };
 
-    // ---- When the graphics card gives up (a phone short of memory, or too many tabs), the browser takes the
-    // picture away. three.js builds everything again when it comes back; only the mirrored stadium has to be
-    // photographed again. The next visit starts a level lower. If it does not come back, there is a button.
     // Paint made by our own graphics code. Should a phone refuse that code, everything painted that way
     // falls back to a plain colour, so the drill can still be played.
     var special = [];
@@ -271,6 +268,9 @@
       });
     };
 
+    // ---- When the graphics card gives up (a phone short of memory, or too many tabs), the browser takes the
+    // picture away. three.js builds everything again when it comes back; only the mirrored stadium has to be
+    // photographed again. The next visit starts a level lower. If it does not come back, there is a button.
     //   look.guard(function () { draw once more });
     look.guard = function (redraw) {
       var canvas = renderer.domElement, note = null, timer = null;

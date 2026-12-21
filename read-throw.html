@@ -517,7 +517,7 @@ const looks = {};
 function lookOf(id, offence) {
   const name = offence ? id : id.replace(/\d$/, '');
   const bulk = FLAG ? 0.95 : LINEMEN.includes(name) ? 1.18 : ['TE', 'LB'].includes(name) ? 1.07 : 0.95;
-  return looks[id] || (looks[id] = athletes.look({ offence, number: NUMBERS[id] ?? 40, bulk, towel: !FLAG && ['C', 'LT', 'RT', 'RB', 'QB'].includes(id) }));
+  return looks[id] || (looks[id] = athletes.look({ offence, number: NUMBERS[id] ?? 40, bulk, towel: !FLAG && ['C', 'LT', 'RT', 'RB', 'QB'].includes(id), bare: id === 'QB' }));
 }
 // Flag players wear no pads or helmet, and two flags on a belt that come off when they are pulled.
 const FLAG_CLOTH = { offence: new THREE.MeshLambertMaterial({ color: 0xfacc15 }), defence: new THREE.MeshLambertMaterial({ color: 0xf97316 }) };

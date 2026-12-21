@@ -7,7 +7,7 @@
 //   qbsense_throw_help_level  strong | normal | off (throw-help.js)
 //   qbsense_throw_camera on | off (throw-camera.js)
 //   qbsense_throw_sound  on | off (throw-sound.js)
-//   qbsense_graphics     auto | high | light (realism.js; Auto also forgets a "too slow" mark)
+//   qbsense_graphics     auto | high | light (realism.js; Auto and Light also forget the "too slow" marks)
 (function () {
   'use strict';
   var button = document.getElementById('logoutButton');
@@ -104,7 +104,7 @@
       s.load = function () { var v = read(s.key); input.value = s.options.some(function (o) { return o[0] === v; }) ? v : s.def; };
       input.addEventListener('change', function () {
         write(s.key, input.value);
-        if (s.key === 'qbsense_graphics' && input.value === 'auto') { try { localStorage.removeItem('qbsense_graphics_slow'); } catch (e) {} }
+        if (s.key === 'qbsense_graphics' && input.value !== 'high') { try { localStorage.removeItem('qbsense_graphics_slow'); localStorage.removeItem('qbsense_graphics_low'); } catch (e) {} }
       });
     }
     input.id = id;
@@ -132,7 +132,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !dialog.hidden) hide(); });
   reset.addEventListener('click', function () {
     controls.forEach(function (s) { try { localStorage.removeItem(s.key); } catch (e) {} });
-    try { localStorage.removeItem('qbsense_graphics_slow'); } catch (e) {}
+    try { localStorage.removeItem('qbsense_graphics_slow'); localStorage.removeItem('qbsense_graphics_low'); } catch (e) {}
     controls.forEach(function (s) { s.load(); });
   });
 })();

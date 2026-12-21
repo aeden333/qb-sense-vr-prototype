@@ -632,6 +632,7 @@
       var number = Number(o.number) || 0, skin = SKINS[number % SKINS.length], sleeved = number % 3 === 1;
       var paint = Object.assign({}, shared, o.offence ? KITS.offence : KITS.defence, {
         uSkin: colour(skin), uHair: colour(HAIRS[SKINS.indexOf(skin) % HAIRS.length]), uSleeve: colour(sleeved ? 0x191c21 : skin),
+        uGlove: o.bare ? colour(skin) : (o.offence ? KITS.offence : KITS.defence).uGlove,
         uShoe: colour(number % 5 === 2 ? 0xe9ebee : 0x15171b), uBand: { value: number % 4 === 0 ? 1 : 0 },
         uNumber: { value: new THREE.Vector3(number > 9 ? Math.floor(number / 10) % 10 : -1, number % 10, 0) }, towel: { value: o.towel ? 1 : 0 },
       });
