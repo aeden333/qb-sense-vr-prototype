@@ -287,12 +287,14 @@ const win=order.indexOf(id)<winners;
 // A rusher who wins beats his block about one to two and a half seconds before the ball is due
 // out (earlier at higher levels), so how you move decides the rep; a second winner comes a beat later.
 const k=order.indexOf(id);
-plans[id]={move,winAt:win?Math.max(1.2,clockOut-(rand(.9,1.4)+level*.1))+(k?rand(.1,.6):0):Infinity,edge,side:Math.sign(cast[id].home[0])};
+plans[id]={move,winAt:win?Math.max(1.2,clockOut-(rand(1.25,1.7)+level*.07))+(k?rand(.6,1.2):0):Infinity,edge,side:Math.sign(cast[id].home[0])};
 }
+// An edge rusher has the longest way home, so he has to win his corner sooner to threaten the throw.
+for(const id of DL)if(plans[id].edge&&plans[id].move==='speed'&&plans[id].winAt<Infinity)plans[id].winAt=Math.max(1.4,plans[id].winAt-.35);
 // A twist (stunt) on one side: the tackle crashes into the offensive tackle and the end loops inside.
 let stunt=null;
 if(level>=3&&Math.random()<.3){const s=threeTech;stunt={side:s,dt:s<0?'DT1':'DT2',de:s<0?'DE1':'DE2',passed:Math.random()<1.05-level*.06};
-plans[stunt.dt]={move:'crash',winAt:Infinity,edge:false,side:s};plans[stunt.de]={move:'loop',winAt:stunt.passed?Infinity:1.2,edge:false,side:s,loop:true};}
+plans[stunt.dt]={move:'crash',winAt:Infinity,edge:false,side:s};plans[stunt.de]={move:'loop',winAt:stunt.passed?Infinity:1.7,edge:false,side:s,loop:true};}
 // Blitz: a linebacker through the A gap (picked up by the spare lineman); at higher levels a second
 // one, whom nobody can block: throw hot.
 const blitz=[];
@@ -307,17 +309,21 @@ if(stunt&&!stunt.passed){const tk=stunt.side<0?'LT':'RT';assign[tk]=stunt.dt;}
 const spare=['LG','C','RG'].find(o=>!assign[o]);
 const free=[];
 for(const b of blitz){if(spare&&!Object.values(assign).includes(b)&&!assign[spare])assign[spare]=b;else free.push(b);}
+// A blitzer on the far side of the center from the spare guard: the line slides. The center takes the
+// blitzer and the guard takes the center's man (a guard cannot get across the center in time).
+if(spare&&spare!=='C'&&blitz.includes(assign[spare])&&assign.C&&Math.sign(cast[assign[spare]].home[0])!==Math.sign(cast[spare].home[0])){const his=assign.C;assign.C=assign[spare];assign[spare]=his;}
 for(const b of blitz)plans[b]={move:'bull',winAt:free.includes(b)?0:Infinity,edge:false,side:Math.sign(cast[b].home[0]),blitz:true};
 const helps={};if(spare&&!assign[spare]){const target=['DT1','DT2'].sort((a,b)=>Math.abs(cast[a].home[0]-cast[spare].home[0])-Math.abs(cast[b].home[0]-cast[spare].home[0]))[0];helps[spare]=target;if(plans[target].winAt<Infinity)plans[target].winAt+=.9;}
 // The ball comes out on time: the longer the level, the longer you must hold up in the pocket. Against
 // a blitzer nobody can block, the ball comes out hot, sooner, and you only have to beat him to it.
 const hot=free.length>0;
-const ballOut=hot?1.7:clockOut;
-return{t:0,plans,assign,helps,stunt,blitz,free,hot,ballOut,windows:{},setD:-7,phase:'drop',pressure:null,events:[],thrown:null,sack:null,ended:false,qbPath:[],minD:0,maxD:-99,startX:0};
+// A twist nobody passed off comes free early too, so that ball is out a little sooner.
+const ballOut=hot?2.3:stunt&&!stunt.passed?Math.min(clockOut,3.1):clockOut;
+return{t:0,trail:[],plans,assign,helps,stunt,blitz,free,hot,ballOut,windows:{},setD:-7,phase:'drop',pressure:null,events:[],thrown:null,sack:null,ended:false,qbPath:[],minD:0,maxD:-99,startX:0};
 }
 
 function placeEveryone(){
-for(const id of Object.keys(cast)){const p=cast[id];const [x,d]=p.home;Object.assign(p,{x,d,vx:0,vd:0,speed:0,engaged:false,state:'stance',fall:0,yaw:p.offence?0:Math.PI,partner:null,sep:1});p.run=0;}
+for(const id of Object.keys(cast)){const p=cast[id];const [x,d]=p.home;Object.assign(p,{x,d,vx:0,vd:0,speed:0,engaged:false,state:'stance',fall:0,yaw:p.offence?0:Math.PI,partner:null,sep:1,slip:0,miss:0,commit:null});p.run=0;}
 cast.QB.x=0;cast.QB.d=-5;
 }
 
@@ -326,6 +332,29 @@ cast.QB.x=0;cast.QB.d=-5;
 function steer(p,tx,td,top,accel,dt){const dx=tx-p.x,dd=td-p.d,far=Math.hypot(dx,dd);const want=Math.min(top,Math.sqrt(2*accel*.7*far));let gx=far>1e-6?dx/far*want:0,gd=far>1e-6?dd/far*want:0;const cx=gx-p.vx,cd=gd-p.vd,ch=Math.hypot(cx,cd),room=accel*dt;const k=ch>room?room/ch:1;p.vx+=cx*k;p.vd+=cd*k;p.x+=p.vx*dt;p.d+=p.vd*dt;}
 // Bodies cannot pass through each other (blocked pairs lean on each other and are left alone).
 function separate(ids){for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=cast[ids[i]],b=cast[ids[j]];if(a.partner===b.id||b.partner===a.id)continue;const room=(a.line?.55:.42)+(b.line?.55:.42),dx=b.x-a.x,dd=b.d-a.d,gap=Math.hypot(dx,dd);if(gap>=room||gap<1e-6)continue;const push=(room-gap)/2,ux=dx/gap,ud=dd/gap;const wa=a.id==='QB'?.25:1,wb=b.id==='QB'?.25:1;a.x-=ux*push*wa;a.d-=ud*push*wa;b.x+=ux*push*wb;b.d+=ud*push*wb;}}
+
+// A rusher who is free goes for the quarterback as a real one does: he reacts to a move about a fifth of a
+// second late, and from about three yards he has committed (later at higher levels). If the quarterback is no longer on that
+// line (he slid away from inside pressure, or stepped up under an edge rusher) the rusher runs past, has to
+// gather, and his blocker can get back in front of him. Straight back or straight at him, he gets there.
+function charge(R,p,plan,blocker,dt){
+// One who drives his man back is still fighting through him, so he comes slower: an end who does it from the
+// side cannot run down a quarterback who slides away.
+const t=R.t,top=plan.blitz?6.6:plan.edge&&!plan.loop&&plan.move!=='speed'?4.2:plan.move==='bull'?5.2:plan.edge?6.8:6.2;
+if(p.miss>0){p.miss-=dt;const b=blocker&&cast[blocker];steer(p,p.x+p.hx*2,p.d+p.hd*2,p.miss>.6?5:1.2,11,dt);
+if(b&&b.state==='beaten'&&p.miss<.6&&dist(p,b)<2){p.miss=0;p.state='engaged';p.partner=blocker;b.partner=p.id;b.state='engaged';plan.move='swim';plan.winAt=t+1.7;}
+return;}
+if(p.commit){
+// Moving toward him is no dodge: he only has to reach out, so he turns with it.
+const rx=p.x-qb.x,rd=p.d-qb.d,rg=Math.hypot(rx,rd)||1;
+if((qb.vx*rx+qb.vd*rd)/rg>1){p.hx=-rx/rg;p.hd=-rd/rg;p.commit=[qb.x,qb.d];}
+const [cx,cd]=p.commit;steer(p,p.x+p.hx*3,p.d+p.hd*3,top,8,dt);if((p.x-cx)*p.hx+(p.d-cd)*p.hd>.4){
+// Still in front of him (the quarterback only backed up): he keeps coming.
+const ox=qb.x-p.x,od=qb.d-p.d;if(ox*p.hx+od*p.hd>0&&Math.abs(ox*p.hd-od*p.hx)<1)p.commit=[qb.x,qb.d];else{p.commit=null;p.miss=1;}}return;}
+let k=R.trail.length-1;while(k>0&&R.trail[k][0]>t-.2)k--;
+const [,qx,qd]=R.trail[k],dx=qx-p.x,dd=qd-p.d,g=Math.hypot(dx,dd)||1;
+if(!(p.slip>0)&&dist(p,qb)<(plan.blitz||plan.edge&&!plan.loop?3-.08*level:4.6-.15*level)){p.hx=dx/g;p.hd=dd/g;p.commit=[qx,qd];}
+steer(p,qx,qd,top,plan.blitz?11:plan.edge&&!plan.loop?8:7,dt);}
 
 function step(dt){
 const R=rep;R.t+=dt;const t=R.t;
@@ -338,13 +367,17 @@ if(R.thrown)qb.vx=qb.vd=0;
 qb.x=Math.max(-12,Math.min(12,qb.x+qb.vx*dt));qb.d=Math.min(LINE_OF_SCRIMMAGE,Math.max(-13,qb.d+qb.vd*dt));}
 R.minD=Math.min(R.minD,qb.d);if(R.phase==='set')R.maxD=Math.max(R.maxD,qb.d);
 if(FIVE){QBRush.pocketPlay(R,t,dt);return;}
+R.trail.push([t,qb.x,qb.d]);
 // ---- Rushers and blockers.
 const QB={x:qb.x,d:qb.d};
 const towardQB=(p)=>{const dx=QB.x-p.x,dd=QB.d-p.d,g=Math.hypot(dx,dd)||1;return[dx/g,dd/g];};
 const rushers=[...DL,...R.blitz];
 for(const id of rushers){const p=cast[id],plan=R.plans[id];if(p.state==='sack')continue;
 const blocker=Object.keys(R.assign).find(o=>R.assign[o]===id);
-if(p.state==='free'){const lead=.25;steer(p,QB.x+qb.vx*lead,QB.d+qb.vd*lead,plan.blitz?6.4:plan.edge?6.8:6.0,plan.edge?6.5:8.5,dt);continue;}
+if(p.state==='free'){
+// The swim or rip: he slips to one side of his man over a fifth of a second.
+if(p.slip>0){const u=Math.min(dt,p.slip);p.slip-=u;p.x+=p.slipSide*3.25*u;p.d-=u;}
+charge(R,p,plan,blocker,dt);continue;}
 if(t<.08){continue;}
 // Free from the snap: an extra blitzer nobody can block.
 if(plan.winAt===0){p.state='free';p.partner=null;R.pressure=R.pressure||{id,kind:'unblocked',at:t,x:qb.x,d:qb.d};continue;}
@@ -352,22 +385,25 @@ if(p.state==='engaged'){const b=cast[blocker];
 // Win: he sheds the block (a rip, swim or spin) and goes for the quarterback.
 const bullHome=plan.move==='bull'&&dist(b,QB)<1.25;
 // A speed rusher only wins once he has turned the corner, level with or behind the quarterback.
-if((t>=plan.winAt&&(plan.move!=='speed'||p.d<=R.setD+1))||bullHome){p.state='free';p.partner=null;b.partner=null;b.state='beaten';
+if((t>=plan.winAt&&(plan.move!=='speed'||p.d<=R.setD+1))||bullHome){p.state='free';p.partner=null;b.partner=null;b.state='beaten';b.beatAt=t;
 // An edge rusher who wins on the arc is running deep, past the quarterback's depth: he has to
 // gather and turn back up (step up and he runs past you). An inside rusher sheds to one side of his
 // man (a swim or rip): slide the other way and the beaten blocker is still between you.
 if(plan.edge&&plan.move==='speed'){p.vx=-plan.side*3;p.vd=-4.2;}
-else{const side=pick([-1,1]);p.x+=side*.65;p.d-=.2;const [ux,ud]=towardQB(p);p.vx=ux*2.6;p.vd=ud*2.6;}
+else{const side=pick([-1,1]);p.slip=.2;p.slipSide=side;const [ux,ud]=towardQB(p);p.vx=ux*1.2;p.vd=ud*1.2;}
 R.pressure=R.pressure||{id,kind:plan.loop||R.stunt&&id===R.stunt.de?'stunt':plan.edge&&plan.move==='speed'?'edge':plan.blitz?'blitz':'interior',end:!!plan.edge,at:t,x:qb.x,d:qb.d};continue;}
 // Engaged: the pair moves together. A speed rusher runs the arc around the tackle; a bull rusher
 // drives his man back into the pocket; the others work their hands and gain a little.
 let ax=QB.x,ad=QB.d,push=.35+.02*level;
 // The arc: wide around the tackle, then bending in toward the spot where the quarterback set his
 // feet (it follows him if he drifts deeper, but not if he climbs).
-if(plan.move==='speed'){const deep=Math.min(R.setD,QB.d)-.5;const wide=p.d>deep+2.5;ax=wide?plan.side*Math.max(Math.abs(p.x),5):QB.x*.3+plan.side*1.6;ad=deep;push=1.35+.05*level;}
+if(plan.move==='speed'){const deep=Math.min(R.setD,QB.d)-.5;const wide=p.d>deep+2.5;ax=wide?plan.side*Math.max(Math.abs(p.x),5):QB.x*.3+plan.side*1.6;ad=deep;push=1.35+.05*level;
+// One who is going to win runs the arc fast enough to turn the corner on time: step up, and he goes by.
+if(plan.winAt<Infinity)push=Math.max(push,Math.min(4.2,(p.d-R.setD-1)/Math.max(.3,plan.winAt-t)));}
 else if(plan.move==='bull'){push=.55+.07*level;}
 const dx=ax-p.x,dd=ad-p.d,g=Math.hypot(dx,dd)||1;p.x+=dx/g*push*dt;p.d+=dd/g*push*dt;p.vx=dx/g*push;p.vd=dd/g*push;
-const [ux,ud]=towardQB(p);b.x+=(p.x+ux*.95-b.x)*Math.min(1,dt*10);b.d+=(p.d+ud*.95-b.d)*Math.min(1,dt*10);b.vx=p.vx;b.vd=p.vd;continue;}
+const [ux,ud]=towardQB(p);// He fits up on his man in a step or two, never in an instant.
+const fx=p.x+ux*.95-b.x,fd=p.d+ud*.95-b.d,fk=Math.min(1,dt*10,6*dt/(Math.hypot(fx,fd)||1));b.x+=fx*fk;b.d+=fd*fk;b.vx=p.vx;b.vd=p.vd;continue;}
 // Before contact: get off the ball toward the rush lane.
 let lx,ld,top=5.2;
 if(plan.blitz){lx=Math.sign(p.home[0])*.9;ld=QB.d;top=6;}
@@ -377,12 +413,15 @@ else if(plan.move==='speed'){lx=plan.side*(Math.abs(cast[plan.side<0?'LT':'RT'].
 else{lx=p.x+(QB.x-p.x)*.2;ld=QB.d;}
 steer(p,lx,ld,top,12,dt);
 if(blocker&&dist(p,cast[blocker])<1.1&&cast[blocker].state!=='beaten'){p.state='engaged';p.partner=blocker;cast[blocker].partner=id;cast[blocker].state='engaged';}
-else if(!blocker&&plan.loop&&t>1.2){p.state='free';R.pressure=R.pressure||{id,kind:'stunt',at:t,x:qb.x,d:qb.d};}}
+// His blocker is beaten or busy with another man, so nobody will get a hand on him: he is free.
+else if(dist(p,QB)<(blocker&&cast[blocker].state!=='beaten'&&(cast[blocker].state!=='engaged'||cast[blocker].partner===id)?1.7:plan.loop?1.7:4.2)){p.state='free';p.partner=null;R.pressure=R.pressure||{id,kind:plan.loop?'stunt':plan.blitz?'blitz':'interior',end:!!plan.edge&&!plan.loop,at:t,x:qb.x,d:qb.d};}
+else if(!blocker&&plan.loop&&t>1.7){p.state='free';R.pressure=R.pressure||{id,kind:'stunt',at:t,x:qb.x,d:qb.d};}}
 // Blockers: kick-slide to their set, then stay between their man and the quarterback.
 const SET={LT:[-4.3,-2.4],LG:[-1.9,-1.6],C:[0,-1.4],RG:[1.9,-1.6],RT:[4.3,-2.4]};
 for(const id of OL){const b=cast[id];if(b.state==='engaged')continue;
 // A beaten blocker recovers: he tries to get back between his man and the quarterback.
-if(b.state==='beaten'){const man=cast[R.assign[id]];const [ux,ud]=towardQB(man);steer(b,man.x+ux*.9,man.d+ud*.9,3.2,8,dt);continue;}
+if(b.state==='beaten'){if(t-b.beatAt<.7){steer(b,b.x,b.d,1,8,dt);continue;}
+const man=cast[R.assign[id]];const [ux,ud]=towardQB(man);steer(b,man.x+ux*.9,man.d+ud*.9,3.2,8,dt);continue;}
 const man=R.assign[id]&&cast[R.assign[id]];
 if(t<.6||!man){let [sx,sd]=SET[id];const helped=R.helps[id]&&cast[R.helps[id]];if(helped&&t>=.6){const [ux,ud]=towardQB(helped);sx=helped.x+ux*1.0+Math.sign(b.home[0]-helped.x||1)*.7;sd=helped.d+ud*1.0;}steer(b,sx,sd,4.4,14,dt);continue;}
 const [ux,ud]=towardQB(man);let tx=man.x+ux*1.0,td=Math.min(-.7,man.d+ud*1.0);td=Math.max(td,QB.d+1.2);steer(b,tx,td,4.6,13,dt);}
