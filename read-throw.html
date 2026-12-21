@@ -664,7 +664,10 @@ function setPlay(play) {
 }
 // ---- Slide protection: before the snap the quarterback slides the line left or right, or leaves it (see protect()).
 // 11v11 Read & Throw only, not in the drives and not for guests. "Auto" hands the job back to the line.
-function canSlide() { return !FLAG && !DRIVE && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest') && Boolean(sit) && sit.classic === null; }
+const callsLine = () => !FLAG && !DRIVE && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest');
+function canSlide() { return callsLine() && Boolean(sit) && sit.classic === null; }
+// While the player calls the protection, half the one-sided blitzes come from away from the slot.
+function weakSide() { return callsLine() && !autoLine() && Math.random() < 0.5; }
 function autoLine() { try { return localStorage.getItem('qbsense_protection') === 'auto'; } catch (error) { return false; } }
 // The best read again: a blitzer the call leaves free means less time to throw.
 function reread(play) {
@@ -674,7 +677,8 @@ function reread(play) {
 function setSlide(call) {
   if (phase !== 'ready' || !canSlide()) return;
   try { if (call === 'auto') localStorage.setItem('qbsense_protection', 'auto'); else localStorage.removeItem('qbsense_protection'); } catch (error) { /* only for this play, then */ }
-  sit.slide = call === 'auto' ? null : call;
+  // A copy: the rep before this one may be the same play, and its card keeps the call it was played with.
+  sit = { ...sit, slide: call === 'auto' ? null : call };
   reread(sit);
   $('answer').textContent = sit.answer;
   controls();
@@ -701,6 +705,11 @@ function protectionReport() {
   const close = now.blitzers.find((id) => start[id][1] < normal(id) - 1);
   const clue = close ? ` The clue: ${who(close)} stood only ${Math.max(1, Math.round(start[close][1]))} yards off the ball.` : '';
   const best = ['left', 'right', 'none'].filter((c) => options[c].free.length === least);
+  // Both sides showed blitz and only one came: nothing gave it away, so a wrong guess is not a mistake.
+  const from = now.blitzers.every((id) => start[id][0] < 0) ? -1 : now.blitzers.every((id) => start[id][0] > 0) ? 1 : 0;
+  const decoy = close && from && ['LB1', 'LB2', 'Nickel', 'SS', 'FS'].find((id) => !now.blitzers.includes(id) && start[id][0] * from < 0 && start[id][1] < normal(id) - 1 && start[id][1] < start[close][1] + 0.6);
+  if (decoy && now.free.length) return { right: null, text: `Protection: a disguise. ${who(decoy).replace(/^t/, 'T')} and ${who(close)} both showed blitz, and only ${names} came. You could not know that before the snap. When both sides show, know your quick throw.` };
+  if (decoy && now.side === from) return { right: true, text: `Protection: you ${SAY[sit.slide]}, and the line picked up ${names}. Both sides showed blitz and only one came, so also know your quick throw.` };
   if (now.side && right && !Object.keys(now.olPickup).length && best.length > 1) return { right: false, text: `Protection: you slid away from the blitz by ${names}. The back stayed in and saved you.${clue}`,
     fix: 'Slide toward the side the blitz comes from, so the back is free to help elsewhere.' };
   if (right && !now.free.length) {
@@ -940,7 +949,7 @@ function pickPlay() {
   if (c === 'mine' && !FLAG) {
     const mine = myPlaybook(), ids = mine.map((p, k) => `mine:${k}`), labels = {};
     mine.forEach((p, k) => { labels[`mine:${k}`] = String(p.name || `Play ${k + 1}`); });
-    const make = (id) => (id.startsWith('mine:') ? customPlay(mine[Number(id.slice(5))], coverage) : null) || playFor(id.startsWith('mine:') ? randomOf(Object.keys(CONCEPTS)) : id, coverage);
+    const make = (id) => (id.startsWith('mine:') ? customPlay(mine[Number(id.slice(5))], coverage, { weak: weakSide() }) : null) || playFor(id.startsWith('mine:') ? randomOf(Object.keys(CONCEPTS)) : id, coverage);
     if (ids.length && callThePlay(ids, make, setPlay, { fill: Object.keys(CONCEPTS), labels })) return;
   }
   if (FLAG) {
@@ -951,18 +960,19 @@ function pickPlay() {
   // "My playbook": one saved play ("mine:3") or a random one ("mine").
   if (c.startsWith('mine')) {
     const mine = myPlaybook(), index = c === 'mine' ? Math.floor(Math.random() * mine.length) : Number(c.slice(5));
-    const custom = mine[index] && customPlay(mine[index], coverage);
+    const custom = mine[index] && customPlay(mine[index], coverage, { weak: weakSide() });
     if (custom) { setPlay(custom); return; }
   }
   setPlay(playFor(c === 'random' || c.startsWith('mine') ? randomOf(Object.keys(CONCEPTS)) : c, coverage));
 }
 function playFor(concept, coverage) {
   if (FLAG) return makePlay(concept, coverage);
+  const weak = weakSide();
   // Slant-Flat used the four original hand-drawn situations here until 2026-12-21, with defenders who ran to
   // fixed spots; now it is played like every other concept, sometimes with a linebacker blitz in Cover 1.
-  if (concept === 'Slant-Flat' && coverage === 'Cover 1' && Math.random() < 0.5) return makePlay(concept, coverage, { dog: true });
-  if (concept === 'Scissors') return scissorsPlay(coverage);
-  return makePlay(concept, coverage);
+  if (concept === 'Slant-Flat' && coverage === 'Cover 1' && Math.random() < 0.5) return makePlay(concept, coverage, { dog: true, weak });
+  if (concept === 'Scissors') return scissorsPlay(coverage, { weak });
+  return makePlay(concept, coverage, { weak });
 }
 // A guest's rep: the first few against a four-man rush in a two- or three-deep shell with a little more
 // time, then any coverage. The view starts turned towards the best read, so a first-timer sees where to look.
@@ -1521,6 +1531,26 @@ const COVERAGES = {
 };
 const DOG = { note: 'Cover 1 with a linebacker blitz: man with one deep middle safety, and the left linebacker comes. Throw into the space he leaves.',
   back: SITUATIONS[2].back, plan: () => ({ ...COVERAGES['Cover 1'].plan(false), LB1: { type: 'rush', via: [-2.4, -0.5] } }) };
+// The same pressures from the other side, away from the slot receiver. With the quarterback calling his own
+// protection (see protect()) the blitz must not always come from the slot's side, or the play card alone gives it away.
+const WEAK = {
+  'Fire Zone': { note: 'Fire zone: five rush, three deep, three under. The right linebacker comes off the edge and the strong safety rotates down behind him. Get rid of it fast, hot to where the blitz came from.',
+    back: { CB1: [-19, 7], CB2: [19, 7], FS: [2, 12], SS: [10, 7], Nickel: [-10, 5], LB1: [-1.8, 4.5], LB2: [7.2, 2.7] },
+    plan: () => ({ LB2: rush([7.4, -1.2]), CB1: zone(-20, 16), CB2: zone(19, 16), FS: zone(0, 18), SS: zone(10, 7, 6, 0.3), Nickel: zone(-11, 7), LB1: zone(-0.5, 8) }) },
+  'Simulated Blitz': { note: 'Simulated blitz: both linebackers show pressure, but one drops and the left end drops. Read the real rush, not the look.',
+    back: { CB1: [-19, 7], CB2: [19, 7], FS: [-8, 13], SS: [8, 11], Nickel: [-10, 4.5], LB1: [-2, 2], LB2: [2, 2] },
+    plan: () => ({ LB2: rush([2.4, -0.5]), LB1: zone(0.5, 8, 5.5, 0.3), DE1: zone(-5, 6, 5.4, 0.2), Nickel: zone(-13, 7),
+      CB1: zone(-19, 18), CB2: zone(19, 18), FS: zone(0, 19, 6.2), SS: zone(10, 7, 6, 0.2) }) },
+  'Corner Blitz': { note: 'Corner blitz: the right corner blitzes off the edge, the safety on that side rotates over the top to his deep third. Throw hot to where the corner left.',
+    back: { CB1: [-19, 7], CB2: [17, 4], FS: [-9, 13], SS: [9, 13], Nickel: [-10, 5], ...NORMAL_LB },
+    plan: () => ({ CB2: rush([8, -1.5]), SS: zone(17, 17, 6.6), FS: zone(0, 19, 6.2), CB1: zone(-19, 17), Nickel: zone(-14, 7),
+      LB1: zone(-1.5, 8), LB2: zone(13, 6, 6.6, 0.2) }) },
+  dog: { note: 'Cover 1 with a linebacker blitz: man with one deep middle safety, and the right linebacker comes. Throw into the space he leaves.',
+    back: { ...SITUATIONS[1].back, LB2: [2.9, 2.8] }, plan: () => ({ ...COVERAGES['Cover 1'].plan(false), LB2: { type: 'rush', via: [2.4, -0.5] } }) },
+};
+const coverFor = (name, options) => (options.weak && WEAK[options.dog ? 'dog' : name]) || (options.dog ? DOG : COVERAGES[name]);
+// The notes are written for the side the defense is drawn on; a play run the other way says it the other way round.
+const sided = (note, play) => (play.mirrored && !play.flag ? note.replace(/\b(left|right)\b/g, (w) => (w === 'left' ? 'right' : 'left')) : note);
 // Three-man fronts ("drop 8"): on these coverages the defense sometimes (about one snap in eight, as a
 // change-up) rushes only three, with the nose over the center and the other tackle standing up and
 // dropping into the middle hook.
@@ -1577,7 +1607,7 @@ function classicPlay(index) {
 function makePlay(conceptName, coverageName, options = {}) {
   if (FLAG) return flagPlay(conceptName, coverageName, options);
   // "dog": Cover 1 with the left linebacker blitzing (only for a concept whose back stays in to block).
-  const cover = options.dog ? DOG : COVERAGES[coverageName];
+  const cover = coverFor(coverageName, options);
   const formation = pickFormation(conceptName, options);
   const concept = formation === '2x2' ? CONCEPTS[conceptName] : LOOKS[conceptName][formation];
   const align = Object.fromEntries(Object.entries(FORMATIONS[formation].align).map(([id, spot]) => [id, spot.slice()]));
@@ -1603,9 +1633,10 @@ function makePlay(conceptName, coverageName, options = {}) {
   const toRight = options.side ? options.side === 'right'
     : formation !== '2x2' && x0 ? Math.random() < (x0 < 0 ? 0.8 : 0.2) : Math.random() < 0.5;
   if (toRight) mirrorPlay(play);
+  play.note = sided(cover.note, play);
   fitToHash(play);
   play.best = bestRead(play);
-  play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
+  play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${play.note}`;
   return play;
 }
 // The coverages are drawn against 2x2. Against another formation the defense lines up to it, as
@@ -1739,6 +1770,9 @@ function reshapePlay(play, fx, front = {}) {
 // widths, so the wide end still lines up over the tight end's side.
 function mirrorPlay(play) {
   reshapePlay(play, (x) => -x, { DE1: FRONT.DE2, DE2: FRONT.DE1, DT1: FRONT.DT2, DT2: FRONT.DT1 });
+  // The ends keep their own sides, so an end who drops does it on the side he lines up on.
+  const plan = play.plan;
+  play.plan = (...args) => { const { DE1, DE2, ...rest } = plan(...args); return { ...rest, ...(DE2 ? { DE1: DE2 } : {}), ...(DE1 ? { DE2: DE1 } : {}) }; };
   play.mirrored = true;
   return play;
 }
@@ -1821,7 +1855,7 @@ function oldMenuPath(r) {
 // right is Z, and the others are the Slot, the tight end and (if he is free) the running back.
 // Players the drawing does not use stay in to block. Returns null if the play has no pass route.
 function customPlay(saved, coverageName, options = {}) {
-  const cover = COVERAGES[coverageName] || COVERAGES['Cover 3'];
+  const cover = coverFor(coverageName, options) || COVERAGES['Cover 3'];
   // Depth is positive behind the line; plays saved before the Playbook fix could store a back negative.
   const list = (saved && Array.isArray(saved.r) ? saved.r : []).map((r, k) => ({ r, k, x: playbookX(r.x), y: Math.abs(Number(r.y) || 0) }));
   const eligible = list.filter(({ r }) => !isBlocker(r));
@@ -1879,7 +1913,7 @@ function customPlay(saved, coverageName, options = {}) {
   alignDefence(play);
   fitToHash(play);
   play.best = bestRead(play);
-  play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${cover.note}`;
+  play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${play.note}`;
   return play;
 }
 // The user's saved playbook (Playbook page), read straight from this browser.
@@ -4088,7 +4122,7 @@ function coachReview(thrown, grade) {
   const order = (sit.order || Object.keys(sit.routes || {})).map(name);
   const wrong = [], better = [], outcomes = [];
   const guard = protectionReport();
-  if (guard && !guard.right) { wrong.push(guard.text); better.push(guard.fix); }
+  if (guard && guard.right === false) { wrong.push(guard.text); better.push(guard.fix); }
   // The simulation's answer: the receiver and moment that would really have worked best, if any.
   const options = otherOptions();
   const shot = options.length && options[0].score >= 10 ? options[0] : null;
