@@ -264,36 +264,37 @@ window.addEventListener('blur',clearInputs);
 // Where the back seven stand before the snap (yards: across, downfield), and the looks a defense
 // shows. "show" changes the start, "creep" is where a player has walked to by the snap (the tell),
 // "blitz" who really comes and through which lane, "drop" who shows pressure but bails out. Each look
-// lists its tells, said the way a coach would.
+// lists its tells, said the way a coach would. "after" is where a safety goes at the snap: a spot, or the
+// receiver he takes over from the blitzer (without it: a deep half each).
 const BASE=FIVE?QBRush.BASE:{CB1:[-19,6.5],Nickel:[-11,5],CB2:[19,6.5],FS:[-8,13],SS:[8,13],LB1:[-2.4,4.6],LB2:[2.4,4.6]};
 const ANSWERS={left:'pressure from the left',middle:'pressure up the middle',right:'pressure from the right',none:'no blitz (four rush)'};
 const CALL_NAMES={left:'Left',middle:'Middle',right:'Right',none:'No blitz'};
 const LOOKS=FIVE?QBRush.LOOKS:[
 {id:'twoDeep',name:'Four-man rush, two deep',answer:'none',min:1,creep:{},blitz:{},
 what:'no blitz: only the front four rushed',tells:['Both safeties stayed deep, at about 13 yards.','The linebackers sat at their normal depth (4–5 yards), feet still.','The nickel stayed off the slot, 5 yards deep.']},
-{id:'oneDeep',name:'Four-man rush, one deep',answer:'none',min:1,show:{SS:[6.5,8.5],FS:[0,14]},creep:{},blitz:{},
+{id:'oneDeep',name:'Four-man rush, one deep',answer:'none',min:1,show:{SS:[6.5,8.5],FS:[0,14]},creep:{},blitz:{},after:{FS:[0,18],SS:[9,8]},
 what:'no blitz: one safety rolled down to 8 yards, but only the front four rushed',tells:['One safety in the middle of the field and the other down at 8 yards: a three-deep look.','The linebackers stayed at normal depth; nobody walked up to the line.','A safety at 8 yards is a run-pass player, not a blitzer: blitzers creep to the line.']},
-{id:'willLeft',name:'Linebacker blitz, left',answer:'left',min:1,creep:{LB1:[-1.7,1.6],FS:[-4,13]},blitz:{LB1:[-1.9,-.4]},
-what:'the left linebacker blitzed through the A gap',tells:['The left linebacker crept up from 4½ yards to the line, weight forward, eyes on the ball.','The safety on that side slid toward the middle to cover for him.']},
-{id:'mikeRight',name:'Linebacker blitz, right',answer:'right',min:1,creep:{LB2:[1.7,1.6],SS:[4,13]},blitz:{LB2:[1.9,-.4]},
-what:'the right linebacker blitzed through the A gap',tells:['The right linebacker crept up from 4½ yards to the line, weight forward, eyes on the ball.','The safety on that side slid toward the middle to cover for him.']},
-{id:'nickelLeft',name:'Nickel blitz, left',answer:'left',min:2,creep:{Nickel:[-9.4,1.3],FS:[-12,11]},blitz:{Nickel:[-5.6,-1]},
+{id:'willLeft',name:'Linebacker blitz, left',answer:'left',min:1,creep:{LB1:[-2.5,1.8],FS:[-4,13]},blitz:{LB1:[-2.6,-.4]},after:{FS:[-3,16],SS:[9,17]},
+what:'the left linebacker blitzed through the B gap, between your guard and tackle',tells:['The left linebacker crept up from 4½ yards to the line, weight forward, eyes on the ball.','The safety on that side slid toward the middle to cover for him.']},
+{id:'mikeRight',name:'Linebacker blitz, right',answer:'right',min:1,creep:{LB2:[2.5,1.8],SS:[4,13]},blitz:{LB2:[2.6,-.4]},after:{FS:[-9,17],SS:[3,16]},
+what:'the right linebacker blitzed through the B gap, between your guard and tackle',tells:['The right linebacker crept up from 4½ yards to the line, weight forward, eyes on the ball.','The safety on that side slid toward the middle to cover for him.']},
+{id:'nickelLeft',name:'Nickel blitz, left',answer:'left',min:2,creep:{Nickel:[-9.4,1.3],FS:[-12,11]},blitz:{Nickel:[-5.6,-1]},after:{FS:'Slot',SS:[2,18]},
 what:'the nickel blitzed off the left edge',tells:['The nickel walked down from 5 yards to the line, inside the slot: he can no longer cover him from there.','The safety on that side rotated over the top of the slot, to cover for the nickel.']},
-{id:'safetyRight',name:'Safety blitz, right',answer:'right',min:3,creep:{SS:[5.6,3.2],FS:[0,14]},blitz:{SS:[5.4,-1]},
+{id:'safetyRight',name:'Safety blitz, right',answer:'right',min:3,creep:{SS:[5.6,3.2],FS:[0,14]},blitz:{SS:[5.4,-1]},after:{FS:[0,18]},
 what:'the right safety blitzed outside the tackle',tells:['The right safety crept down from 13 yards to about 3, just outside your right tackle.','The other safety moved to the middle of the field: one deep, so the defense has an extra man to send.']},
-{id:'cornerLeft',name:'Corner blitz, left',answer:'left',min:4,show:{CB1:[-18,3.5]},creep:{CB1:[-16.3,1.4],FS:[-15,12]},blitz:{CB1:[-6.6,-1.6]},
+{id:'cornerLeft',name:'Corner blitz, left',answer:'left',min:4,show:{CB1:[-18,3.5]},creep:{CB1:[-16.3,1.4],FS:[-15,12]},blitz:{CB1:[-6.6,-1.6]},after:{FS:'X',SS:[2,18]},
 what:'the left corner blitzed off the edge',tells:['The left corner came up tight to the line, inside the receiver, with his eyes on you, not on the receiver.','The safety on that side drifted out over the receiver, to take the corner\'s man.']},
-{id:'cornerRight',name:'Corner blitz, right',answer:'right',min:4,show:{CB2:[18,3.5]},creep:{CB2:[16.3,1.4],SS:[15,12]},blitz:{CB2:[6.6,-1.6]},
+{id:'cornerRight',name:'Corner blitz, right',answer:'right',min:4,show:{CB2:[18,3.5]},creep:{CB2:[16.3,1.4],SS:[15,12]},blitz:{CB2:[6.6,-1.6]},after:{FS:[-2,18],SS:'Z'},
 what:'the right corner blitzed off the edge',tells:['The right corner came up tight to the line, inside the receiver, with his eyes on you, not on the receiver.','The safety on that side drifted out over the receiver, to take the corner\'s man.']},
-{id:'doubleA',name:'Double A-gap blitz',answer:'middle',min:3,creep:{LB1:[-.95,1.3],LB2:[.95,1.3],FS:[0,14],SS:[8,9]},blitz:{LB1:[-.7,-.4],LB2:[.7,-.4]},
+{id:'doubleA',name:'Double A-gap blitz',answer:'middle',min:3,creep:{LB1:[-.65,1.8],LB2:[.65,1.8],FS:[0,14],SS:[8,9]},blitz:{LB1:[-.7,-.4],LB2:[.7,-.4]},after:{FS:[0,18],SS:[9,8]},
 what:'both linebackers blitzed up the middle, through the A gaps',tells:['Both linebackers walked up into the A gaps, either side of your center.','Only one safety stayed deep: the defense has the numbers to send both.']},
-{id:'cover0',name:'Cover 0 blitz',answer:'middle',min:5,show:{CB1:[-18.6,1.6],Nickel:[-10.6,1.8],CB2:[18.6,1.6]},creep:{LB1:[-.95,1.2],LB2:[.95,1.2],FS:[-2.6,5.5],SS:[2.6,5.5]},blitz:{LB1:[-.7,-.4],LB2:[.7,-.4]},
+{id:'cover0',name:'Cover 0 blitz',answer:'middle',min:5,show:{CB1:[-18.6,1.6],Nickel:[-10.6,1.8],CB2:[18.6,1.6]},creep:{LB1:[-.65,1.8],LB2:[.65,1.8],FS:[-2.6,5.5],SS:[2.6,5.5]},blitz:{LB1:[-.7,-.4],LB2:[.7,-.4]},after:{FS:[-1.8,5],SS:[3,6]},
 what:'Cover 0: both linebackers came up the middle with nobody deep',tells:['Nobody stayed deep: both safeties came down to 5 yards.','Every defensive back pressed up on a receiver, and both linebackers sat in the A gaps.','No deep safety means man coverage everywhere and pressure up the middle: the ball must come out now.']},
-{id:'simPressure',name:'Simulated pressure',answer:'none',min:6,creep:{LB1:[-.95,1.3],LB2:[.95,1.3]},blitz:{},drop:['LB1','LB2'],
+{id:'simPressure',name:'Simulated pressure',answer:'none',min:6,creep:{LB1:[-.65,1.8],LB2:[.65,1.8]},blitz:{},drop:['LB1','LB2'],
 what:'no blitz: they showed double-A pressure, then both linebackers dropped out',tells:['Both linebackers walked up into the A gaps, but both safeties stayed deep at 13 yards.','With two deep and seven in coverage, they cannot send both linebackers and still cover: the look is a bluff.','At the snap both linebackers dropped into coverage; only the front four rushed.']},
-{id:'lateWill',name:'Late linebacker blitz, left',answer:'left',min:7,late:true,creep:{LB1:[-1.7,1.6],FS:[-4,13]},blitz:{LB1:[-1.9,-.4]},
-what:'the left linebacker blitzed through the A gap, after creeping up late',tells:['The left linebacker sat at normal depth, then crept to the line in the last second before the snap.','The safety on that side slid toward the middle as he came.']},
-{id:'lateSafety',name:'Late safety blitz, right',answer:'right',min:8,late:true,creep:{SS:[5.6,3.2],FS:[0,14]},blitz:{SS:[5.4,-1]},
+{id:'lateWill',name:'Late linebacker blitz, left',answer:'left',min:7,late:true,creep:{LB1:[-2.5,1.8],FS:[-4,13]},blitz:{LB1:[-2.6,-.4]},after:{FS:[-3,16],SS:[9,17]},
+what:'the left linebacker blitzed through the B gap, after creeping up late',tells:['The left linebacker sat at normal depth, then crept to the line in the last second before the snap.','The safety on that side slid toward the middle as he came.']},
+{id:'lateSafety',name:'Late safety blitz, right',answer:'right',min:8,late:true,creep:{SS:[5.6,3.2],FS:[0,14]},blitz:{SS:[5.4,-1]},after:{FS:[0,18]},
 what:'the right safety blitzed outside the tackle, after rotating down late',tells:['The defense showed two deep, then the right safety rotated down in the last second, to about 3 yards outside your right tackle.','The other safety spun to the middle: one deep, one extra rusher.']},
 ];
 // Players a rep uses: the back seven from the look, the rest where they line up.
@@ -320,11 +321,12 @@ for(const id of Object.keys(cast)){const p=cast[id];const [x,d]=look&&BACK7.incl
 qb.x=0;qb.d=-5;}
 function makeCall(c){const R=rep;if(!R||!playing||R.phase!=='read')return;R.call=c;R.callAt=R.t;snap(R);}
 function snap(R){R.phase='play';R.snapAt=R.t;enableCalls(false);
-// Protection. Called right, the center slides to the blitz (and the ball comes out hot); called
+// Protection. Called right, the line slides to the blitz (and the ball comes out hot); called
 // wrong or not at all, he helps the wrong way and the blitzer comes free.
 const blitzers=Object.keys(R.look.blitz);
 R.blitzers=blitzers;R.right=R.call===R.look.answer;
 R.pickup=R.right&&blitzers.length?blitzers[0]:null;
+R.block=protection(R.pickup,R.look);
 R.help=R.pickup?null:pick(['DT1','DT2']);
 // The routes: X runs a go, the slot a slant (the hot route on the left and up the middle), Z a slant
 // when the hot side is the right, otherwise a curl.
@@ -339,9 +341,24 @@ else if(!blitzers.length)R.plan={at:s+1.0,to:R.call==='right'?'Z':'Slot',kind:'f
 else R.plan={at:s+2.7,to:'Z',kind:'late'};
 document.getElementById('msg').textContent=R.call?`You called ${CALL_NAMES[R.call]}. Hike!`:'No call: the ball is snapped.';}
 
+// Who blocks whom. The four rushers have the tackles and guards. When the blitz was called, the line slides:
+// against one off the edge the tackle takes him and the guard and center each move over a man; against one
+// between guard and tackle the guard takes him and the center has the guard's tackle; up the middle the
+// center takes him.
+function protection(pickup,look){const B={LT:'DE1',LG:'DT1',RG:'DT2',RT:'DE2'};if(!pickup)return B;
+const left=look.answer==='left',T=left?'LT':'RT',G=left?'LG':'RG',E=left?'DE1':'DE2',D=left?'DT1':'DT2';
+if(look.answer==='middle')B.C=pickup;
+else if(/^LB/.test(pickup)){B[G]=pickup;B.C=D;}
+else{B[T]=pickup;B[G]=E;B.C=D;}
+return B;}
+
 // Moves a player toward a point with limited speed and acceleration.
 function steer(p,tx,td,top,accel,dt){const dx=tx-p.x,dd=td-p.d,far=Math.hypot(dx,dd);const want=Math.min(top,Math.sqrt(2*accel*.7*far));let gx=far>1e-6?dx/far*want:0,gd=far>1e-6?dd/far*want:0;const cx=gx-p.vx,cd=gd-p.vd,ch=Math.hypot(cx,cd),room=accel*dt;const k=ch>room?room/ch:1;p.vx+=cx*k;p.vd+=cd*k;p.x+=p.vx*dt;p.d+=p.vd*dt;}
 function separate(ids){for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const a=cast[ids[i]],b=cast[ids[j]];if(a.partner===b.id||b.partner===a.id)continue;const room=(a.line?.55:.42)+(b.line?.55:.42),dx=b.x-a.x,dd=b.d-a.d,gap=Math.hypot(dx,dd);if(gap>=room||gap<1e-6)continue;const push=(room-gap)/2,ux=dx/gap,ud=dd/gap;const wa=a.id==='QB'?.25:1,wb=b.id==='QB'?.25:1;a.x-=ux*push*wa;a.d-=ud*push*wa;b.x+=ux*push*wb;b.d+=ud*push*wb;}}
+// A blocker fits up on his man in a step or two, never in an instant.
+function fit(b,tx,td,dt){const dx=tx-b.x,dd=td-b.d,k=Math.min(1,dt*10,6*dt/(Math.hypot(dx,dd)||1));b.x+=dx*k;b.d+=dd*k;}
+// How far a receiver has run "s" seconds after the snap: off the line, then up to eight yards a second.
+const ran=(s)=>{const u=Math.max(0,s-.12);return 8*(u-.3*(1-Math.exp(-u/.3)));};
 function along(points,s){let left=s;for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(left<=len){const u=len?left/len:0;return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];}left-=len;}const e=points[points.length-1];return[e[0],e[1]];}
 
 function step(dt){
@@ -363,35 +380,41 @@ const u=Math.min(1,s/.65);qb.d=-5-2*(u*u*(3-2*u));qb.vd=u<1?-2.5*(1-u):0;qb.vx=0
 const QB={x:qb.x,d:qb.d};
 const towardQB=(p)=>{const dx=QB.x-p.x,dd=QB.d-p.d,g=Math.hypot(dx,dd)||1;return[dx/g,dd/g];};
 // ---- The front four rush and are blocked (this drill is the blitz, so they do not win).
-const MAN={LT:'DE1',LG:'DT1',RG:'DT2',RT:'DE2'};
+const MAN=R.block||protection(null,L);
 const SET={LT:[-4.3,-2.4],LG:[-1.9,-1.6],C:[0,-1.4],RG:[1.9,-1.6],RT:[4.3,-2.4]};
-for(const [o,dl] of Object.entries(MAN)){const b=cast[o],p=cast[dl];
-if(p.partner===o){const [ux,ud]=towardQB(p);p.x+=ux*.35*dt;p.d+=ud*.35*dt;p.vx=ux*.35;p.vd=ud*.35;b.x+=(p.x+ux*.95-b.x)*Math.min(1,dt*10);b.d+=(p.d+ud*.95-b.d)*Math.min(1,dt*10);b.vx=p.vx;b.vd=p.vd;continue;}
+for(const [o,dl] of Object.entries(MAN)){if(!DL.includes(dl))continue;const b=cast[o],p=cast[dl];
+if(p.partner===o){const [ux,ud]=towardQB(p);p.x+=ux*.35*dt;p.d+=ud*.35*dt;p.vx=ux*.35;p.vd=ud*.35;fit(b,p.x+ux*.95,p.d+ud*.95,dt);b.vx=p.vx;b.vd=p.vd;continue;}
 steer(p,p.x+(QB.x-p.x)*.15,QB.d,5,12,dt);
 if(s<.5)steer(b,SET[o][0],SET[o][1],4.4,14,dt);else{const [ux,ud]=towardQB(p);steer(b,p.x+ux,Math.max(QB.d+1.2,Math.min(-.7,p.d+ud)),4.6,13,dt);}
 if(dist(p,b)<1.1){p.partner=o;b.partner=dl;p.state=b.state='engaged';}}
-// ---- The center: picks up the blitzer when you called it, otherwise helps on a tackle.
+// ---- Whoever has the blitzer sets toward him and waits for him near the pocket (he does not chase a corner
+// out to the numbers); a center with nobody to block helps on a tackle.
 const c=cast.C;
-if(R.pickup){const p=cast[R.pickup];if(c.partner===R.pickup){const [ux,ud]=towardQB(p);c.x+=(p.x+ux*.95-c.x)*Math.min(1,dt*10);c.d+=(p.d+ud*.95-c.d)*Math.min(1,dt*10);}
-else{const [ux,ud]=towardQB(p);steer(c,p.x+ux*1.1,Math.max(QB.d+1,Math.min(-.7,p.d+ud*1.1)),5,15,dt);if(dist(c,p)<1.1){c.partner=R.pickup;p.partner='C';p.state='engaged';}}}
-else{const h=cast[R.help];const [ux,ud]=towardQB(h);steer(c,h.x+ux*1+Math.sign(-h.x||1)*.7,h.d+ud,4.4,14,dt);}
-// ---- Blitzers: through their lane, then at the quarterback. A blitzer the center picked up is
+if(R.pickup){const o=Object.keys(MAN).find(k=>MAN[k]===R.pickup),b=cast[o],p=cast[R.pickup],[ux,ud]=towardQB(p);
+if(b.partner===R.pickup)fit(b,p.x+ux*.95,p.d+ud*.95,dt);
+else{steer(b,Math.max(-5.6,Math.min(5.6,p.x+ux*1.1)),Math.max(QB.d+1,Math.min(o==='LT'||o==='RT'?-2:-.7,p.d+ud*1.1)),5,15,dt);if(dist(b,p)<1.1){b.partner=R.pickup;p.partner=o;p.state=b.state='engaged';}}}
+if(!MAN.C){const h=cast[R.help];const [ux,ud]=towardQB(h);steer(c,h.x+ux*1+Math.sign(-h.x||1)*.7,h.d+ud,4.4,14,dt);}
+// ---- Blitzers: through their lane, then at the quarterback. A blitzer the line picked up is
 // stopped there.
 for(const [id,lane] of Object.entries(L.blitz)){const p=cast[id];if(p.state==='sack')continue;
-if(p.partner==='C'){const [ux,ud]=towardQB(p);p.x+=ux*.4*dt;p.d+=ud*.4*dt;p.vx=ux*.4;p.vd=ud*.4;continue;}
+if(p.partner){const [ux,ud]=towardQB(p);p.x+=ux*.4*dt;p.d+=ud*.4*dt;p.vx=ux*.4;p.vd=ud*.4;continue;}
 p.state='free';const passed=p.d<=lane[1]+.3;steer(p,passed?QB.x:lane[0],passed?QB.d:lane[1],6.6,14,dt);
 if(!R.pressure)R.pressure={id,at:t};}
-// ---- Coverage: the others drop (linebackers to their hook zones, safeties deep), the corners and
-// the nickel stay on their receivers, who run their routes.
+// ---- Coverage: the others drop (linebackers to their hook zones, safeties to the spot or receiver the
+// look gives them), the corners and the nickel stay on their receivers, who run their routes.
 for(const id of BACK7){if(L.blitz[id])continue;const p=cast[id];
 if(id==='LB1'||id==='LB2')steer(p,id==='LB1'?-4.5:4.5,8.5,5,10,dt);
-else if(id==='FS'||id==='SS'){const deep=L.answer==='none'||/simPressure|twoDeep/.test(L.id);steer(p,deep?(id==='FS'?-11:11):(id==='FS'?-3:3),deep?18:16,5.5,8,dt);}
-else{const r=cast[id==='CB1'?'X':id==='CB2'?'Z':'Slot'],inside=r.x<0?1:-1,cushion=R.plan&&R.plan.kind==='hot'&&R.plan.to===r.id?3:1.1;steer(p,r.x+inside*.8,r.d+cushion,8.4,16,dt);}}
-for(const id of WR){const p=cast[id],pts=R.routes[id];const dd=Math.max(0,s-.15)*8*Math.min(1,(s+.1)/.8);const [x,d]=along(pts,dd);p.vx=(x-p.x)/Math.max(dt,1e-3);p.vd=(d-p.d)/Math.max(dt,1e-3);p.x=x;p.d=d;}
+else if(id==='FS'||id==='SS'){const go=(L.after&&L.after[id])||[id==='FS'?-11:11,18];
+if(typeof go==='string'){const r=cast[go];steer(p,r.x+(r.x<0?.8:-.8),Math.max(p.d>9?9:p.d,r.d+4),8.4,14,dt);}
+else steer(p,go[0],go[1],6,9,dt);}
+else{const r=cast[id==='CB1'?'X':id==='CB2'?'Z':'Slot'],inside=r.x<0?1:-1,hot=R.plan&&R.plan.kind==='hot'&&R.plan.to===r.id;
+// The hot receiver's man plays off and outside him: that is the space the ball goes to.
+steer(p,r.x+inside*(hot?-1.4:.8),r.d+(hot?3.2:1.1),8.4,16,dt);}}
+for(const id of WR){const p=cast[id],pts=R.routes[id];const dd=ran(s);const [x,d]=along(pts,dd);p.vx=(x-p.x)/Math.max(dt,1e-3);p.vd=(d-p.d)/Math.max(dt,1e-3);p.x=x;p.d=d;}
 separate([...OL,...DL,...Object.keys(L.blitz),'QB']);
 // ---- The throw, and the sack: a free blitzer who gets his hands on the quarterback first.
-if(!R.sack&&!R.thrown){for(const id of Object.keys(L.blitz)){const p=cast[id];if(p.partner!=='C'&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';break;}}}
-if(!R.sack&&!R.thrown&&t>=R.plan.at){const r=cast[R.plan.to],far=Math.hypot(r.x-qb.x,r.d-qb.d),flight=.15+far/22;const fut=along(R.routes[R.plan.to],Math.max(0,t+flight-R.snapAt-.15)*8);
+if(!R.sack&&!R.thrown){for(const id of Object.keys(L.blitz)){const p=cast[id];if(!p.partner&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';break;}}}
+if(!R.sack&&!R.thrown&&t>=R.plan.at){const r=cast[R.plan.to],far=Math.hypot(r.x-qb.x,r.d-qb.d),flight=.15+far/22;const fut=along(R.routes[R.plan.to],ran(t+flight-R.snapAt));
 const k=R.plan.kind;const outcome=k==='hot'||k==='onTime'?'complete':k==='falseHot'?(Math.random()<.3?'intercepted':'incomplete'):'incomplete';
 R.thrown={at:t,target:R.plan.to,kind:k,outcome,flight,from:{x:qb.x+.3,d:qb.d},to:{x:fut[0],d:fut[1]}};}
 }
