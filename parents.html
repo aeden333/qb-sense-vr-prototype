@@ -77,6 +77,15 @@ details { border-top:1px solid var(--line); padding:13px 0; }
 details:first-of-type { border:0; padding-top:0; }
 summary { font-weight:600; cursor:pointer; }
 details p { margin-top:7px; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.stat { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 6px; text-align:center; }
+.stat b { display:block; font:800 2.4rem/1 var(--display); color:var(--chalk); }
+.stat span { display:block; margin-top:6px; font-size:.85rem; color:var(--muted); line-height:1.25; }
+.stat.hot b { color:#4ADE80; }
+.drills { margin-top:12px; }
+.drills li { display:flex; justify-content:space-between; gap:10px; }
+.drills li em { font-style:normal; color:var(--chalk); font-weight:700; white-space:nowrap; }
+.jump { display:block; text-align:center; margin-top:16px; padding:14px; border-radius:10px; background:var(--ball); color:#0A1628; font-weight:700; text-decoration:none; }
 </style>
 </head>
 <body>
@@ -91,19 +100,22 @@ details p { margin-top:7px; }
 
   <div id="offerPage">
   <section class="first">
-    <h1>Your quarterback wants to keep training.</h1>
-    <p class="lead">They’ve been practicing on QB Sense. Here’s what it is and what it costs.</p>
+    <h1>Your quarterback has been putting in the work.</h1>
+    <p class="lead">They’ve been training their reads on QB Sense and asked you to take a look. Here’s how they’re doing and what it takes to keep going.</p>
     <img class="shot" src="images/qb-sense-drill.jpg" alt="The Read &amp; Throw drill, seen through the quarterback's eyes" width="1280" height="720">
   </section>
 
-  <section>
-    <h2>What it is</h2>
-    <ul>
-      <li><b>Practice for the mental side.</b> They learn to read defenses, spot the blitz and choose the right throw.</li>
-      <li><b>Fits the football they play.</b> 11v11, 7v7 and 5v5 flag, each with its own rules, plays and defenses.</li>
-      <li><b>Works at home.</b> On a phone or computer, in the browser. No headset and no download.</li>
-      <li><b>They see their progress.</b> Their results are saved to their account.</li>
-    </ul>
+  <!-- From the player's saved results (api/parent-page returns counts only: no name, no email). -->
+  <section id="progress" hidden>
+    <h2>Their results so far</h2>
+    <div class="stats">
+      <div class="stat"><b id="sDrills">–</b><span>sessions</span></div>
+      <div class="stat"><b id="sReps">–</b><span>plays read</span></div>
+      <div class="stat hot"><b id="sGood">–</b><span>right reads</span></div>
+    </div>
+    <ul class="drills" id="sList"></ul>
+    <p class="fine">From the results saved to their account. Free players get 3 drills; after that, drills stay locked until a package starts.</p>
+    <a class="jump" href="#cost">Keep them training: 3 days free</a>
   </section>
 
   <section id="cost">
@@ -133,6 +145,16 @@ details p { margin-top:7px; }
     </div>
   </section>
   </div>
+
+  <section>
+    <h2>What it is</h2>
+    <ul>
+      <li><b>Practice for the mental side.</b> They learn to read defenses, spot the blitz and choose the right throw.</li>
+      <li><b>Fits the football they play.</b> 11v11, 7v7 and 5v5 flag, each with its own rules, plays and defenses.</li>
+      <li><b>Works at home.</b> On a phone or computer, in the browser. No headset and no download.</li>
+      <li><b>You see the progress too.</b> This page shows their latest results whenever you open it.</li>
+    </ul>
+  </section>
 
   <section>
     <h2>If it’s not for you</h2>
@@ -187,11 +209,19 @@ details p { margin-top:7px; }
   function allow(on) { buttons.forEach(function (b) { b.disabled = !on; }); }
 
   // Does the account exist, and which package does it have? Rejects when the server cannot say.
-  function check(id) {
-    return fetch('/api/parent-page', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player: id }) })
+  function check(id, withStats) {
+    return fetch('/api/parent-page', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player: id, stats: Boolean(withStats) }) })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); });
   }
+  function showStats(s) {
+    if (!s || !s.plays) return;
+    $('sDrills').textContent = s.sessions; $('sReps').textContent = s.plays; $('sGood').textContent = s.good + '%';
+    $('sList').innerHTML = '';
+    (s.drills || []).forEach(function (d) { var li = document.createElement('li'); li.textContent = d.name + ' '; var em = document.createElement('em'); em.textContent = d.plays + (d.plays === 1 ? ' play · ' : ' plays · ') + d.good + '%'; li.append(em); $('sList').append(li); });
+    $('progress').hidden = false;
+  }
   function showStatus(result) {
+    showStats(result.stats);
     if (!result.found) {
       allow(false);
       say('This link isn’t connected to a player’s account. Ask your player to tap “Show my parent” again and send you the new link.');
@@ -209,7 +239,10 @@ details p { margin-top:7px; }
     return false;
   }
   function loadOffer() {
-    return fetch('/api/offer', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (data) {
+    return fetch('/api/offer', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(applyOffer);
+  }
+  function applyOffer(data) {
+    return Promise.resolve(data).then(function (data) {
       var o = data && data.offer;
       offer = PAYMENTS_ON && o && o.left > 0 && o.percent > 0 && /^[A-Z0-9]+$/.test(o.code) ? o : null;
       $('offer').hidden = $('offerFine').hidden = !offer;
@@ -276,7 +309,7 @@ details p { margin-top:7px; }
     if (new URLSearchParams(location.search).get('paid') === '1' && paidView()) return;
     loadOffer();
     if (!player) { showStatus({ found: false }); track('parent_page', { status: 'no_link' }); return; }
-    check(player).then(function (result) {
+    check(player, true).then(function (result) {
       showStatus(result);
       track('parent_page', { status: !result.found ? 'not_found' : result.plan === 'none' ? 'can_buy' : 'has_package' });
     }).catch(function () { say('We couldn’t check the link just now. Please reload this page in a minute.'); });

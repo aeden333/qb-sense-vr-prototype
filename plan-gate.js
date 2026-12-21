@@ -98,6 +98,13 @@ function css() {
 .qb-lock-card a.qb-ghost{background:#fff;color:#0A1628;border:1px solid #CBD5E1}
 .qb-parent{display:block;box-sizing:border-box;width:100%;max-width:300px;margin:10px auto 4px;padding:11px 14px;border-radius:8px;border:2px solid #0E7490;background:#E0F5FB;color:#0A3A4A;font:800 15px/1.3 system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}
 .qb-lock-card p.qb-parent-note{margin:4px 0 10px;font-size:13px}
+.qb-parent.qb-main{max-width:340px;padding:14px;border:0;background:#F2A33A;color:#0A1628;font-size:16px;font-weight:900}
+.qb-mini{display:flex;gap:8px;margin:0 0 14px}
+.qb-mini div{flex:1;background:#F1F5F9;border-radius:10px;padding:9px 4px;text-align:center}
+.qb-mini b{display:block;font-size:22px;color:#0A1628}.qb-mini b.qb-g{color:#15803D}
+.qb-mini span{font-size:12px;color:#64748B}
+.qb-lock-card a.qb-self,.qb-teaser a.qb-teaser-go.qb-self{display:block;margin:2px auto 8px;padding:6px;background:none!important;border:0;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.qb-lock-card a.qb-self{color:#0E7490}.qb-teaser a.qb-teaser-go.qb-self{color:#FACC15!important}
 .qb-parent-box{margin:0 0 18px;padding:16px;border-radius:12px;background:#fff;border:1px solid #CBD5E1;color:#0A1628;text-align:center}
 .qb-parent-box p{margin:0;color:#334155}.qb-parent-box p:first-child{font-weight:800;color:#0A1628}
 .qb-parent-link{display:block;box-sizing:border-box;width:100%;margin:6px 0;padding:9px;border:1px solid #CBD5E1;border-radius:7px;font:14px system-ui,Arial,sans-serif;color:#0A1628;background:#F8FAFC}
@@ -136,12 +143,13 @@ function lockCard(feature, need, plan, inSection) {
     ? `Choose the ${NAMES[need]} package or higher to unlock it.`
     : `Your package is ${NAMES[plan]}. Upgrade to ${NAMES[need]} to unlock it.`;
   // A drill locks for a player with no package only once the free drills are used: say that, and what is next.
-  if (!inSection && plan === 'none' && SAMPLE_PAGES.has(page)) {
+  // Most players are teens who cannot pay, so the main button sends their results to a parent (parents.html),
+  // and paying themselves is the smaller choice under it.
+  const freeUsed = !inSection && plan === 'none' && SAMPLE_PAGES.has(page);
+  if (freeUsed) {
     icon.textContent = '🏈';
     title.textContent = `You’ve used your ${FREE_SESSIONS} free drills`;
-    text.textContent = need === 'pro'
-      ? 'Try Varsity free for 3 days: every drill, 2D and 3D. Your results so far are saved.'
-      : 'Try Rookie free for 3 days: all the 2D drills, playbook uploads and progress tracking. Want 3D too? That’s Varsity, also free for 3 days.';
+    text.textContent = 'Want to keep going? Send your results to a parent. They can start 3 free days for you in a minute.';
   }
   const upgrade = document.createElement('a');
   upgrade.href = 'index.html#pricing';
@@ -150,9 +158,16 @@ function lockCard(feature, need, plan, inSection) {
   // Analytics: "See packages" on a locked drill, or on a locked part of the home page.
   upgrade.addEventListener('click', () => trackClick(inSection ? 'packages_click_section' : 'packages_click_lock', { needs_plan: need, current_plan: plan }));
   if (inSection) upgrade.addEventListener('click', (event) => { event.preventDefault(); openPricing(); });
-  card.append(icon, title, text, upgrade);
+  if (freeUsed) {
+    upgrade.className = 'qb-self';
+    upgrade.textContent = 'I’ll pay myself →';
+    const mini = miniStats();
+    card.append(icon, title);
+    if (mini) card.append(mini);
+    card.append(text, ...parentButton('lock', true), upgrade);
+  } else card.append(icon, title, text, upgrade);
   if (!inSection) {
-    if (plan === 'none') card.append(...parentButton('lock'));
+    if (plan === 'none' && !freeUsed) card.append(...parentButton('lock'));
     const back = document.createElement('a');
     back.href = 'index.html#drills';
     back.className = 'qb-ghost';
@@ -167,21 +182,67 @@ function lockCard(feature, need, plan, inSection) {
 // parents.html. The link carries the player's account id after the "#", which puts the package a parent buys
 // on the right account. The phone's own share menu picks the person; QB Sense never sees who it is.
 const ASKED_PARENT = 'qbsense_asked_parent'; // when a link was last shared (see readPlan)
-function parentButton(from) {
+// The player's own results saved in this browser (the drills keep them under qbsense_<drill>_results; the
+// same ones results-sync.js copies to the account, which the parent page reads). Null before any result.
+const RESULT_KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d'].map((k) => `qbsense_${k}_results`);
+function myStats() {
+  const email = window.qbAccount && window.qbAccount.email;
+  if (!email) return null;
+  let plays = 0, good = 0;
+  for (const key of RESULT_KEYS) {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (error) {}
+    if (!Array.isArray(list)) continue;
+    for (const r of list) {
+      const total = Math.max(0, Math.floor(Number(r && r.total) || 0));
+      if (!total || r.email !== email) continue;
+      let correct = Number(r.correct);
+      if (!Number.isFinite(correct)) correct = Math.round((Number(r.accuracy) || 0) * total / 100);
+      plays += total; good += Math.min(total, Math.max(0, Math.round(correct)));
+    }
+  }
+  return plays ? { plays, good: Math.round(good / plays * 100) } : null;
+}
+// Two boxes with those results, for the lock card.
+function miniStats() {
+  const s = myStats();
+  if (!s) return null;
+  const box = document.createElement('div');
+  box.className = 'qb-mini';
+  [[String(s.plays), s.plays === 1 ? 'play read' : 'plays read', ''], [`${s.good}%`, 'right reads', 'qb-g']].forEach(([value, label, cls]) => {
+    const cell = document.createElement('div');
+    const b = document.createElement('b');
+    b.textContent = value;
+    if (cls) b.className = cls;
+    const span = document.createElement('span');
+    span.textContent = label;
+    cell.append(b, span);
+    box.append(cell);
+  });
+  return box;
+}
+
+// main: the big orange button that leads the card (free drills used, or about to be).
+function parentButton(from, main) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'qb-parent';
-  button.textContent = '👋 Show my parent';
+  button.className = main ? 'qb-parent qb-main' : 'qb-parent';
+  button.textContent = main ? (myStats() ? '📲 Send my results to a parent' : '📲 Send this to a parent') : '👋 Show my parent';
   const note = document.createElement('p');
   note.className = 'qb-parent-note';
   note.setAttribute('role', 'status');
-  note.textContent = 'Under 18? Only an adult can buy. Send them a link.';
+  note.textContent = main ? 'Under 18? Only an adult can buy. Your results go with the link.' : 'Under 18? Only an adult can buy. Send them a link.';
   button.addEventListener('click', async () => {
     const uid = window.qbAccount && window.qbAccount.uid;
     if (!uid) { note.textContent = 'Sign in first, then send the link.'; return; }
     const url = `${location.origin}/parents.html#p=${encodeURIComponent(uid)}`;
-    const text = 'Can you look at this? It’s the quarterback training I’ve been using. This page is for parents:';
-    track('parent_button', { from });
+    const s = myStats();
+    let usedUp = false;
+    try { usedUp = sampleUsed(uid) >= FREE_SESSIONS; } catch (error) {}
+    const text = s
+      ? `Can you look at this? I’ve read ${s.plays} ${s.plays === 1 ? 'play' : 'plays'} on QB Sense and got ${s.good}% right.${usedUp ? ' My free drills are used up.' : ''} You can start 3 free days for me here:`
+      : 'Can you look at this? It’s the quarterback training I’ve been using. You can start 3 free days for me here:';
+    track('parent_button', { from, main: Boolean(main), with_results: Boolean(s) });
     try { localStorage.setItem(ASKED_PARENT, String(Date.now())); } catch (error) {}
     if (navigator.share) {
       try {
@@ -250,12 +311,14 @@ function varsityTeaser(from, uid) {
   go.className = 'qb-teaser-go';
   go.href = 'index.html#pricing';
   go.target = '_top';
-  go.textContent = 'Try it free';
+  // A parent pays for most players, so asking one is the main button; trying it alone is the link under it.
+  go.className = 'qb-teaser-go qb-self';
+  go.textContent = 'Or start it free yourself →';
   go.addEventListener('click', (event) => {
     trackClick('packages_click_teaser', { from });
     if (from === 'home') { event.preventDefault(); openPricing(); }
   });
-  box.append(head, text, go, ...parentButton(`teaser_${from}`));
+  box.append(head, text, ...parentButton(`teaser_${from}`, true), go);
   if (from === 'home') {
     const close = document.createElement('button');
     close.type = 'button';
@@ -446,7 +509,12 @@ function firstTrial(uid) {
       left ? ['Pick your next drill', 'index.html#drills'] : ['See packages', 'index.html#pricing', 'packages_click_trial'],
       left ? null : ['Back to drills', 'index.html#drills']);
     if (left) cover.querySelector('.qb-lock-card').append(varsityTeaser('trial', uid));
-    else cover.querySelector('.qb-lock-card').append(...parentButton('trial_last'));
+    else {
+      // Last free drill done: asking a parent leads, ahead of the card's own buttons.
+      const card = cover.querySelector('.qb-lock-card'), first = card.querySelector('a');
+      const [button, note] = parentButton('trial_last', true);
+      if (first) { first.before(button, note); first.className = 'qb-self'; first.textContent = 'I’ll pay myself →'; } else card.append(button, note);
+    }
     // The cover stops play at once; the card shows a moment later, so the result can be seen.
     cover.style.opacity = '0';
     setTimeout(() => { cover.style.opacity = ''; }, 1500);
