@@ -1,24 +1,36 @@
 // Light, surfaces, grass and shadows for the 3D Read & Throw view (three.js r170).
 //
-// Two levels. "High", for computers: real shadows, helmets that mirror the stadium, woven cloth.
-// "Light", for phones and slower machines: the same sun, sky and grass, with simpler surfaces and a soft
-// round shadow under each player. "Auto" picks one, and moves a computer that cannot keep up to Light.
-// The choice is saved in this browser and is the same in every drill that uses this view.
+// Three levels. "High", for computers: real shadows, helmets that mirror the stadium, woven cloth.
+// "Light", for phones and slower machines: the same players, sun, sky and grass, with simpler surfaces and a
+// drawn shadow under each player. "Low", for weak phones: as Light, with simpler shapes and fewer pixels.
+// "Auto" picks one, and moves a device that cannot keep up down a level. The choice is saved in this browser
+// and is the same in every 3D drill.
 //
+//   window.qbGraphicsLevel();   // 'high', 'light' or 'low'
 //   const look = window.qbRealism(THREE, renderer);
 (function () {
-  var KEY = 'qbsense_graphics', SLOW = 'qbsense_graphics_slow';
+  var KEY = 'qbsense_graphics', SLOW = 'qbsense_graphics_slow', LOW = 'qbsense_graphics_low';
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function write(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
   function choice() { var v = read(KEY); return v === 'high' || v === 'light' ? v : 'auto'; }
-  function high() {
+  // Phones and tablets with little memory or few processor cores, and those that were too slow before.
+  function weak() { return read(LOW) === '1' || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2; }
+  function level() {
     var v = choice();
-    if (v !== 'auto') return v === 'high';
-    return !matchMedia('(pointer: coarse)').matches && !read(SLOW);
+    if (v === 'high') return 'high';
+    if (v === 'auto' && !matchMedia('(pointer: coarse)').matches && !read(SLOW)) return 'high';
+    return weak() ? 'low' : 'light';
   }
+  function high() { return level() === 'high'; }
+  window.qbGraphicsLevel = level;
+  // How many pixels are drawn for each point of the screen, at most.
+  window.qbPixelRatio = function (most) { return Math.min(window.devicePixelRatio || 1, level() === 'low' ? 1.25 : most || 2); };
 
   window.qbRealism = function (THREE, renderer) {
-    var HIGH = high(), look = { high: HIGH };
+    var LEVEL = level(), HIGH = LEVEL === 'high', look = { high: HIGH, level: LEVEL };
+    // How sharp surfaces stay when seen at a low angle: costly on phones.
+    var SLANT = Math.min(HIGH ? 16 : LEVEL === 'light' ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
+    look.anisotropy = SLANT;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = HIGH;
@@ -55,11 +67,13 @@
     };
     look.castShadows = function (group) {
       if (!HIGH) return;
-      group.traverse(function (o) { if (o.isMesh && !o.material.transparent) { o.castShadow = metals.indexOf(o.material) < 0; o.receiveShadow = true; } });
+      group.traverse(function (o) { if (o.isMesh && !o.material.transparent) { o.castShadow = o.receiveShadow = true; } });
     };
 
     // ---- What shiny things mirror: the sky and the stadium, photographed once from the ball's spot.
+    var mirrored = null, cube = null;
     look.mirror = function (scene, park) {
+      mirrored = [scene, park];
       var room = new THREE.Scene(), parent = park.stadium.parent, height = park.stadium.position.y;
       room.add(park.sky, park.stadium, new THREE.HemisphereLight(0xbcd7ff, 0x5c7a45, 2), new THREE.DirectionalLight(0xffe6bf, 2));
       park.stadium.position.y = height - 1.6;
@@ -69,7 +83,7 @@
         scene.environmentIntensity = 0.75;
         maker.dispose();
       } else {
-        var target = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+        var target = cube || (cube = new THREE.WebGLCubeRenderTarget(LEVEL === 'low' ? 64 : 128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
         var eye = new THREE.CubeCamera(0.5, 900, target), mapping = renderer.toneMapping;
         renderer.toneMapping = THREE.NoToneMapping;
         eye.update(renderer, room);
@@ -79,72 +93,6 @@
       park.stadium.position.y = height;
       (parent || scene).add(park.sky, park.stadium);
     };
-
-    // ---- Surfaces. kind: "cloth" (jerseys, pants, socks), "gloss" (helmets), "metal" (face masks), or none.
-    var NOISE = [
-      'float clothHash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}',
-      'float clothNoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);',
-      'return mix(mix(mix(clothHash(i),clothHash(i+vec3(1,0,0)),f.x),mix(clothHash(i+vec3(0,1,0)),clothHash(i+vec3(1,1,0)),f.x),f.y),',
-      'mix(mix(clothHash(i+vec3(0,0,1)),clothHash(i+vec3(1,0,1)),f.x),mix(clothHash(i+vec3(0,1,1)),clothHash(i+vec3(1,1,1)),f.x),f.y),f.z);}'
-    ].join('\n');
-    // Creases across the limb or the trunk, then the weave, which only shows up close.
-    // "mixed": how cloth-like it is comes with each part (the "soft" attribute).
-    function weave(mat, folds, mixed) {
-      mat.onBeforeCompile = function (shader) {
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCloth;\nvarying float vSoft;' + (mixed ? '\nattribute float soft;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = position;\nvSoft = ' + (mixed ? 'soft;' : '1.;'));
-        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCloth;\nvarying float vSoft;\n' + NOISE)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (mixed ? '\nroughnessFactor = mix(.6, .9, vSoft);' : ''))
-          .replace('#include <color_fragment>', [
-            '#include <color_fragment>',
-            'float crease = clothNoise(vCloth * vec3(9., 26., 9.)) * .65 + clothNoise(vCloth * vec3(21., 48., 21.) + 7.) * .35;',
-            'float near = 1. - smoothstep(.15, .6, length(fwidth(vCloth)) * 160.);',
-            'float thread = sin(vCloth.x * 900.) * sin(vCloth.y * 900.) * sin(vCloth.z * 900. + 1.57);',
-            'diffuseColor.rgb *= mix(1., (.86 + .28 * crease) * (1. + .12 * thread * near), step(.1, vSoft));'
-          ].join('\n'))
-          .replace('#include <normal_fragment_maps>', [
-            '#include <normal_fragment_maps>',
-            '{ vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);',
-            'float bump = crease * vSoft * ' + folds.toFixed(4) + ';',
-            'vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);',
-            'vec3 slope = sign(det) * (dFdx(bump) * r1 + dFdy(bump) * r2);',
-            'normal = normalize(abs(det) * normal + slope); }'
-          ].join('\n'));
-      };
-      mat.customProgramCacheKey = function () { return 'qb-cloth-' + folds + (mixed ? '-mixed' : ''); };
-      return mat;
-    }
-    // Colours of the same kind of surface share one material, so that a player's welded parts are drawn
-    // together (see weld in read-throw.html). shared: from a coloured material to the one it is drawn with.
-    look.shared = new Map();
-    // How cloth-like each part is, from 0 (skin, shoes) to 1 (jersey): they are all drawn with one material.
-    look.softness = new Map();
-    var families = {}, metals = [];
-    look.surface = function (color, shine, kind) {
-      var mat = plainSurface(color, shine, kind), family = !kind || kind === 'cloth' ? 'body' : kind;
-      if (!families[family]) {
-        families[family] = family === 'body' ? bodySurface() : plainSurface(0xffffff, shine, kind);
-        families[family].vertexColors = true;
-        if (kind === 'metal') metals.push(families[family]);
-      }
-      look.shared.set(mat, families[family]);
-      look.softness.set(mat, kind !== 'cloth' ? 0 : shine > 20 ? 0.55 : 1);
-      return mat;
-    };
-    function bodySurface() {
-      return HIGH ? weave(new THREE.MeshStandardMaterial({ color: 0xffffff }), 0.011, true)
-        : new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 9, specular: 0x181818 });
-    }
-    function plainSurface(color, shine, kind) {
-      if (!HIGH) {
-        var plain = new THREE.MeshPhongMaterial({ color: color, shininess: kind === 'cloth' ? 5 : shine, specular: kind === 'cloth' ? 0x0c0c0c : 0x2a2a2a });
-        if (kind === 'gloss' || kind === 'metal') Object.assign(plain, { envMap: look.environment, combine: THREE.MixOperation, reflectivity: kind === 'metal' ? 0.25 : 0.14, specular: new THREE.Color(0x999999) });
-        return plain;
-      }
-      if (kind === 'gloss') return new THREE.MeshPhysicalMaterial({ color: color, roughness: 0.42, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.5 });
-      if (kind === 'metal') return new THREE.MeshStandardMaterial({ color: color, roughness: 0.32, metalness: 0.75, envMapIntensity: 1.3 });
-      if (kind === 'cloth') return weave(new THREE.MeshStandardMaterial({ color: color, roughness: shine > 20 ? 0.7 : 0.9 }), shine > 20 ? 0.006 : 0.011);
-      return new THREE.MeshStandardMaterial({ color: color, roughness: Math.max(0.35, 0.78 - shine / 100) });
-    }
 
     // ---- Grass. The field's picture holds the lines, the mowing stripes and the wear; blades are a small
     // tile laid over it, which melts into an even tone far away.
@@ -191,7 +139,60 @@
         c.fillRect(across * w, along / yards * h, 1 + rnd() * 2.2, 1 + rnd() * 2.2);
       }
     };
-    var blades = null, level = 1;
+    // An end zone painted in the QB Sense colours: navy over the grass with thin diagonal stripes, a gold
+    // border inside the lines, and QB SENSE across it. The far end zone (top of the picture) reads from the
+    // quarterback's side; the near one (turn = Math.PI) from the other side, like a real field.
+    look.endZone = function (c, w, top, bottom, turn) {
+      const h = bottom - top;
+      c.save();
+      c.beginPath(); c.rect(0, top, w, h); c.clip();
+      c.fillStyle = 'rgba(10,22,52,.86)'; c.fillRect(0, top, w, h);
+      // Diagonal stripes.
+      c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = h / 9;
+      for (let x = -h; x < w + h; x += h / 3.2) { c.beginPath(); c.moveTo(x, bottom); c.lineTo(x + h, top); c.stroke(); }
+      // A gold frame a little inside the lines.
+      const inset = h * 0.09;
+      c.strokeStyle = 'rgba(250,204,21,.85)'; c.lineWidth = Math.max(4, h * 0.022);
+      c.strokeRect(inset, top + inset, w - inset * 2, h - inset * 2);
+      // QB SENSE, as wide as the zone allows.
+      c.translate(w / 2, top + h / 2); c.rotate(turn);
+      let size = h * 0.5;
+      c.font = `900 ${size}px Arial Black, Arial, sans-serif`;
+      const gap = size * 0.35, qbW = c.measureText('QB').width, senseW = c.measureText('SENSE').width;
+      const fit = Math.min(1, (w - inset * 4) / (qbW + gap + senseW));
+      size *= fit; c.font = `900 ${size}px Arial Black, Arial, sans-serif`;
+      const a = qbW * fit, b = senseW * fit, start = -(a + gap * fit + b) / 2;
+      c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
+      c.lineWidth = size * 0.09; c.strokeStyle = 'rgba(10,22,40,.95)';
+      c.strokeText('QB', start, size * 0.04); c.fillStyle = '#fff'; c.fillText('QB', start, size * 0.04);
+      c.strokeText('SENSE', start + a + gap * fit, size * 0.04);
+      c.fillStyle = '#FACC15'; c.fillText('SENSE', start + a + gap * fit, size * 0.04);
+      c.restore();
+    };
+    // The whole 11v11 field, 53 1/3 by 120 yards.
+    look.paintField = function (c, w, h) {
+      const WIDTH = 160 / 3;
+      const px = w / WIDTH, py = h / 120;
+      look.mow(c, w, h, 120);
+      look.endZone(c, w, 0, 10 * py, 0);
+      look.endZone(c, w, 110 * py, 120 * py, Math.PI);
+      c.fillStyle = '#fff';
+      for (let y = 10; y <= 110; y += 5) c.fillRect(0, y * py - 2, w, 4);
+      // Sidelines and end lines: a solid white border around the whole field.
+      c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h); c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12);
+      // College hash marks are 20 yards from each sideline.
+      for (let y = 11; y < 110; y++) for (const x of [0.5, 20, WIDTH - 20, WIDTH - 0.5]) c.fillRect(x * px - 8, y * py - 1, 16, 3);
+      c.font = 'bold 44px Arial';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (let y = 20; y <= 100; y += 10) {
+        const n = String(50 - Math.abs(60 - y));
+        for (const [x, turn] of [[8, Math.PI / 2], [WIDTH - 8, -Math.PI / 2]]) {
+          c.save(); c.translate(x * px, y * py); c.rotate(turn); c.fillText(n, 0, 0); c.restore();
+        }
+      }
+    };
+    var blades = null, evenness = 1;
     function bladeMap() {
       if (blades) return blades;
       var N = HIGH ? 512 : 256, canvas = document.createElement('canvas'), rnd = seeded(5);
@@ -211,10 +212,10 @@
       }
       var data = c.getImageData(0, 0, N, N).data, sum = 0;
       for (var p = 0; p < data.length; p += 4) sum += data[p];
-      level = 255 / (sum / (N * N));
+      evenness = 255 / (sum / (N * N));
       blades = new THREE.CanvasTexture(canvas);
       blades.wrapS = blades.wrapT = THREE.RepeatWrapping;
-      blades.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      blades.anisotropy = Math.min(4, SLANT);
       return blades;
     }
     look.turf = function (options) {
@@ -227,28 +228,83 @@
             '#include <map_fragment>',
             // Paint sits on top of the blades and shows less of them.
             'float paint = smoothstep(.35, .75, min(diffuseColor.r, diffuseColor.b));',
-            'float fine = texture2D(blades, vTurf * .62).r * ' + level.toFixed(3) + ';',
-            'float broad = texture2D(blades, vTurf.yx * .083 + .37).r * ' + level.toFixed(3) + ';',
+            'float fine = texture2D(blades, vTurf * .62).r * ' + evenness.toFixed(3) + ';',
+            'float broad = texture2D(blades, vTurf.yx * .083 + .37).r * ' + evenness.toFixed(3) + ';',
             'diffuseColor.rgb *= mix(1., fine, mix(.95, .4, paint)) * mix(1., broad, mix(.55, .25, paint));'
           ].join('\n'));
       };
       mat.customProgramCacheKey = function () { return 'qb-turf'; };
-      return mat;
+      return look.special(mat);
     };
 
-    // ---- Keeping up: with Auto, a computer that stays under about 28 pictures a second for two plays in
-    // a row loses its shadows, and starts with Light next time. Only counted while the page is in use:
+    // ---- Keeping up: with Auto, a device that stays under about 28 pictures a second for two plays in a row
+    // goes down a level: a computer loses its shadows at once and starts with Light next time, a phone starts
+    // with Low next time (smooth.js has already lowered its sharpness). Only counted while the page is in use:
     // browsers slow down pages in the background.
     var frames = 0, spent = 0, slowPlays = 0;
-    look.timed = function (ms) { if (HIGH && ms > 0 && ms < 250 && document.hasFocus()) { frames++; spent += ms; } };
+    look.timed = function (ms) { if (LEVEL !== 'low' && ms > 0 && ms < 250 && document.hasFocus()) { frames++; spent += ms; } };
     look.rest = function () {
       if (frames < 60 || choice() !== 'auto') { frames = spent = 0; return false; }
       var slow = spent / frames > 36;
       frames = spent = 0;
       slowPlays = slow ? slowPlays + 1 : 0;
       if (slowPlays < 2) return false;
-      write(SLOW, '1');
-      return true;
+      write(HIGH ? SLOW : LOW, '1');
+      return HIGH;
+    };
+
+    // ---- When the graphics card gives up (a phone short of memory, or too many tabs), the browser takes the
+    // picture away. three.js builds everything again when it comes back; only the mirrored stadium has to be
+    // photographed again. The next visit starts a level lower. If it does not come back, there is a button.
+    // Paint made by our own graphics code. Should a phone refuse that code, everything painted that way
+    // falls back to a plain colour, so the drill can still be played.
+    var special = [];
+    look.special = function (material, plain) { special.push([material, plain]); return material; };
+    renderer.debug.onShaderError = function (gl, program) {
+      if (!special.length) return;
+      console.warn('3D: simple colours, this device refused the detailed paint.', gl.getProgramInfoLog(program) || '');
+      special.splice(0).forEach(function (s) {
+        s[0].onBeforeCompile = function () {};
+        s[0].customProgramCacheKey = function () { return 'qb-plain'; };
+        if (s[1]) s[0].color.copy(s[1]);
+        s[0].needsUpdate = true;
+      });
+    };
+
+    //   look.guard(function () { draw once more });
+    look.guard = function (redraw) {
+      var canvas = renderer.domElement, note = null, timer = null;
+      function say(text, button) {
+        if (!note) {
+          note = document.createElement('div');
+          note.setAttribute('role', 'status');
+          note.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:60;max-width:300px;padding:14px 18px;border-radius:12px;background:rgba(10,16,28,.94);color:#fff;font:600 15px/1.4 system-ui,Arial,sans-serif;text-align:center';
+          document.body.appendChild(note);
+        }
+        note.textContent = text;
+        if (!button) return;
+        var again = document.createElement('button');
+        again.type = 'button';
+        again.textContent = 'Reload the drill';
+        again.style.cssText = 'display:block;margin:10px auto 0;padding:10px 16px;border:0;border-radius:9px;background:#facc15;color:#111827;font:700 15px system-ui,Arial,sans-serif;cursor:pointer';
+        again.addEventListener('click', function () { location.reload(); });
+        note.appendChild(again);
+      }
+      canvas.addEventListener('webglcontextlost', function (e) {
+        e.preventDefault();
+        if (choice() === 'auto') write(HIGH ? SLOW : LOW, '1');
+        clearTimeout(timer);
+        timer = setTimeout(function () { say('The 3D view stopped. Your results are saved.', true); }, 4000);
+      });
+      canvas.addEventListener('webglcontextrestored', function () {
+        clearTimeout(timer);
+        if (note) { note.remove(); note = null; }
+        // After three.js has set itself up again.
+        setTimeout(function () {
+          try { if (mirrored) look.mirror(mirrored[0], mirrored[1]); } catch (e) {}
+          if (redraw) redraw();
+        }, 0);
+      });
     };
     return look;
   };
@@ -263,7 +319,7 @@
     var running = high();
     menu.addEventListener('change', function () {
       write(KEY, menu.value);
-      if (menu.value === 'auto') { try { localStorage.removeItem(SLOW); } catch (e) {} }
+      if (menu.value === 'auto') { try { localStorage.removeItem(SLOW); localStorage.removeItem(LOW); } catch (e) {} }
       // The view is built for one level, so it has to start again. That is the player's call: a series
       // would be lost. Inside a drive it simply waits for the next one.
       var changed = high() !== running;

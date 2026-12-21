@@ -181,7 +181,8 @@
 <script src="mouse-speed.js"></script>
 <script src="throw-help.js?v=2"></script>
 <script src="throw-sound.js"></script>
-<script src="realism.js"></script>
+<script src="realism.js?v=2"></script>
+<script src="athlete.js?v=1"></script>
 <script src="smooth.js"></script>
 <script src="throw-camera.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
@@ -260,7 +261,7 @@
   // Shown if the 3D library cannot be downloaded or WebGL is unavailable.
   setTimeout(function(){ if(!window.qb) document.getElementById('error').style.display='block'; }, 8000);
 </script>
-<script src="stadium.js"></script>
+<script src="stadium.js?v=2"></script>
 <script src="replays.js"></script>
 <script src="play-pick.js"></script>
 <script type="module">
@@ -340,8 +341,8 @@ const SITUATIONS = [
     back: { CB1: [-19, 7], CB2: [19, 7], FS: [-6, 11], SS: [7, 8], Nickel: [-9, 2.8], LB1: [-2.8, 4.5], LB2: [2.8, 4.5] } },
 ];
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: window.qbGraphicsLevel() !== 'low', powerPreference: 'high-performance' });
+renderer.setPixelRatio(window.qbPixelRatio(2));
 const smooth = window.qbSmooth(renderer);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -361,7 +362,7 @@ function canvasTexture(width, height, draw) {
   draw(canvas.getContext('2d'), width, height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  texture.anisotropy = realism.anisotropy;
   return texture;
 }
 
@@ -376,36 +377,7 @@ const fieldTexture = (width, height, draw) => {
   const sharp = realism.high && renderer.capabilities.maxTextureSize >= 8192 ? 2 : 1;
   return canvasTexture(width * sharp, height * sharp, (c) => { c.scale(sharp, sharp); draw(c, width, height); realism.wear(c, width, height, LENGTH); });
 };
-// An end zone painted in the QB Sense colours: navy over the grass with thin diagonal stripes, a gold
-// border inside the lines, and QB SENSE across it. The far end zone (top of the picture) reads from the
-// quarterback's side; the near one (turn = Math.PI) from the other side, like a real field.
-function paintEndZone(c, w, top, bottom, turn) {
-  const h = bottom - top;
-  c.save();
-  c.beginPath(); c.rect(0, top, w, h); c.clip();
-  c.fillStyle = 'rgba(10,22,52,.86)'; c.fillRect(0, top, w, h);
-  // Diagonal stripes.
-  c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = h / 9;
-  for (let x = -h; x < w + h; x += h / 3.2) { c.beginPath(); c.moveTo(x, bottom); c.lineTo(x + h, top); c.stroke(); }
-  // A gold frame a little inside the lines.
-  const inset = h * 0.09;
-  c.strokeStyle = 'rgba(250,204,21,.85)'; c.lineWidth = Math.max(4, h * 0.022);
-  c.strokeRect(inset, top + inset, w - inset * 2, h - inset * 2);
-  // QB SENSE, as wide as the zone allows.
-  c.translate(w / 2, top + h / 2); c.rotate(turn);
-  let size = h * 0.5;
-  c.font = `900 ${size}px Arial Black, Arial, sans-serif`;
-  const gap = size * 0.35, qbW = c.measureText('QB').width, senseW = c.measureText('SENSE').width;
-  const fit = Math.min(1, (w - inset * 4) / (qbW + gap + senseW));
-  size *= fit; c.font = `900 ${size}px Arial Black, Arial, sans-serif`;
-  const a = qbW * fit, b = senseW * fit, start = -(a + gap * fit + b) / 2;
-  c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
-  c.lineWidth = size * 0.09; c.strokeStyle = 'rgba(10,22,40,.95)';
-  c.strokeText('QB', start, size * 0.04); c.fillStyle = '#fff'; c.fillText('QB', start, size * 0.04);
-  c.strokeText('SENSE', start + a + gap * fit, size * 0.04);
-  c.fillStyle = '#FACC15'; c.fillText('SENSE', start + a + gap * fit, size * 0.04);
-  c.restore();
-}
+const paintEndZone = realism.endZone;
 const field = FIVE ? fieldTexture(896, 2508, (c, w, h) => {
   const px = w / WIDTH, py = h / LENGTH;
   realism.mow(c, w, h, LENGTH);
@@ -430,27 +402,7 @@ const field = FIVE ? fieldTexture(896, 2508, (c, w, h) => {
   c.font = 'bold 34px Arial';
   c.fillStyle = 'rgba(255,255,255,.75)';
   for (const [y, turn] of [[12.5, 0], [57.5, Math.PI]]) { c.save(); c.translate(w / 2, y * py); c.rotate(turn); c.fillText('NO-RUN ZONE', 0, 0); c.restore(); }
-}) : fieldTexture(1024, 2304, (c, w, h) => {
-  const px = w / WIDTH, py = h / 120;
-  realism.mow(c, w, h, LENGTH);
-  paintEndZone(c, w, 0, 10 * py, 0);
-  paintEndZone(c, w, 110 * py, 120 * py, Math.PI);
-  c.fillStyle = '#fff';
-  for (let y = 10; y <= 110; y += 5) c.fillRect(0, y * py - 2, w, 4);
-  // Sidelines and end lines: a solid white border around the whole field.
-  c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h); c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12);
-  // College hash marks are 20 yards from each sideline.
-  for (let y = 11; y < 110; y++) for (const x of [0.5, 20, WIDTH - 20, WIDTH - 0.5]) c.fillRect(x * px - 8, y * py - 1, 16, 3);
-  c.font = 'bold 44px Arial';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  for (let y = 20; y <= 100; y += 10) {
-    const n = String(50 - Math.abs(60 - y));
-    for (const [x, turn] of [[8, Math.PI / 2], [WIDTH - 8, -Math.PI / 2]]) {
-      c.save(); c.translate(x * px, y * py); c.rotate(turn); c.fillText(n, 0, 0); c.restore();
-    }
-  }
-});
+}) : fieldTexture(1024, 2304, realism.paintField);
 function flat(width, length, material, x, d, y) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width * YD, length * YD), material);
   mesh.rotation.x = -Math.PI / 2;
@@ -478,7 +430,7 @@ const firstDownLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0xf
 
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // The stadium, sky and crowd come from stadium.js, shared with the other 3D drills.
-const park = window.qbStadium(THREE, renderer);
+const park = window.qbStadium(THREE, renderer, realism);
 const stadium = park.stadium;
 scene.add(park.sky, stadium);
 // The stadium is built around the middle of the field.
@@ -545,365 +497,53 @@ function label(text, color) {
   return sprite;
 }
 
-const SKIN = new THREE.MeshLambertMaterial({ color: 0xb98563 });
-// Football stances for a player of about 1.88 m, in metres. The body faces -z (negative z is forward).
-// Pairs are [left, right]; each point is [x, y, z].
-const mirror = ([x, y, z]) => [[-x, y, z], [x, y, z]];
-const STANCES = {
-  // Defensive line and tight end: three-point stance, right hand on the ground.
-  threePoint: { feet: [[-0.26, 0.07, 0.12], [0.26, 0.07, 0.38]], knees: [[-0.27, 0.46, -0.14], [0.26, 0.4, 0.06]],
-    hip: [0, 0.78, 0.18], chest: [0, 0.82, -0.32], head: [0, 0.96, -0.55],
-    elbows: [[-0.36, 0.62, -0.3], [0.24, 0.45, -0.44]], hands: [[-0.27, 0.52, -0.1], [0.16, 0.06, -0.52]] },
-  // Offensive line in shotgun pass protection: low two-point stance.
-  protect: { feet: mirror([0.32, 0.07, 0.08]), knees: mirror([0.34, 0.45, -0.16]),
-    hip: [0, 0.76, 0.14], chest: [0, 1.18, -0.1], head: [0, 1.38, -0.2],
-    elbows: mirror([0.38, 0.92, -0.18]), hands: mirror([0.24, 0.84, -0.42]) },
-  // Linebackers: knees bent, chest forward, hands ready.
-  linebacker: { feet: mirror([0.28, 0.07, 0]), knees: mirror([0.28, 0.5, -0.14]),
-    hip: [0, 0.9, 0.08], chest: [0, 1.35, -0.1], head: [0, 1.58, -0.18],
-    elbows: mirror([0.37, 1.07, -0.1]), hands: mirror([0.27, 0.9, -0.34]) },
-  // Defensive backs and receivers: light bend, one foot in front.
-  ready: { feet: [[-0.2, 0.07, -0.2], [0.2, 0.07, 0.25]], knees: [[-0.2, 0.52, -0.18], [0.2, 0.51, 0.08]],
-    hip: [0, 0.95, 0.04], chest: [0, 1.43, -0.08], head: [0, 1.67, -0.13],
-    elbows: mirror([0.35, 1.15, -0.02]), hands: mirror([0.29, 0.96, -0.2]) },
-};
+// The stances themselves are in athlete.js.
 function stanceFor(name) {
+  const STANCES = athletes.stances;
   if (['DE', 'DT', 'TE'].includes(name)) return STANCES.threePoint;
   if (['LT', 'LG', 'C', 'RG', 'RT'].includes(name)) return STANCES.protect;
   if (name === 'LB') return STANCES.linebacker;
   return STANCES.ready;
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
-const material = (color, shine = 8, kind) => realism.surface(color, shine, kind);
-// The 7v7 soft-shell cap is padded cloth, not a polished shell.
-const SHELL = FLAG ? 'cloth' : 'gloss';
-const KIT = {
-  offence: { jersey: material(0x1746a8, 8, 'cloth'), pants: material(0xc9ced6, 30, 'cloth'), helmet: material(0x143a8c, 90, SHELL), trim: material(0xffffff, 40), number: '#ffffff' },
-  defence: { jersey: material(0xb91c1c, 8, 'cloth'), pants: material(0x232b36, 30, 'cloth'), helmet: material(0x991b1b, 90, SHELL), trim: material(0xf1f5f9, 40), number: '#ffffff' },
-};
-const SKINS = [0xc68e6a, 0x9a6444, 0x6f442d, 0xe0ac86].map((color) => material(color));
-const DARK = material(0x14161a, 20), MASK = material(0xaab2bd, 90, 'metal'), SOCK = material(0xf4f4f5, 8, 'cloth');
 const NUMBERS = { LT: 74, LG: 66, C: 55, RG: 63, RT: 78, TE: 87, X: 11, Slot: 3, Z: 80, RB: 22, QB: 12,
   DE1: 91, DT1: 95, DT2: 99, DE2: 94, CB1: 21, CB2: 24, FS: 32, SS: 36, Nickel: 29, LB1: 52, LB2: 54, ...(SEVEN ? { H: 3, Y: 7 } : FIVE ? { Y: 7, C: 15, S1: 32, S2: 36, LB: 5 } : {}) };
+// The players themselves are sculpted and painted in athlete.js.
+const athletes = window.qbAthletes(THREE, renderer, realism, { kit: SEVEN ? 'seven' : FIVE ? 'flag' : 'pads' });
+const LINEMEN = ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'];
+// What a player wears and how he is built. Linemen are bigger than backs and receivers. His standing and
+// his running body share it.
+const looks = {};
+function lookOf(id, offence) {
+  const name = offence ? id : id.replace(/\d$/, '');
+  const bulk = FLAG ? 0.95 : LINEMEN.includes(name) ? 1.18 : ['TE', 'LB'].includes(name) ? 1.07 : 0.95;
+  return looks[id] || (looks[id] = athletes.look({ offence, number: NUMBERS[id] ?? 40, bulk, towel: !FLAG && ['C', 'LT', 'RT', 'RB', 'QB'].includes(id) }));
+}
 // Flag players wear no pads or helmet, and two flags on a belt that come off when they are pulled.
-const FLAG_CLOTH = { offence: material(0xfacc15), defence: material(0xf97316) }, HAIR = [0x1c1917, 0x3b2416, 0x5a3a22].map((color) => material(color));
+const FLAG_CLOTH = { offence: new THREE.MeshLambertMaterial({ color: 0xfacc15 }), defence: new THREE.MeshLambertMaterial({ color: 0xf97316 }) };
 FLAG_CLOTH.offence.side = FLAG_CLOTH.defence.side = THREE.DoubleSide;
 function beltFlag(side, bulk, offence) {
   const strip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.36, 0.012), offence ? FLAG_CLOTH.offence : FLAG_CLOTH.defence);
   strip.position.set(side * 0.165 * bulk, 0.83, 0.03);
   strip.rotation.set(0.12, side * 1.2, side * 0.12);
+  strip.castShadow = realism.high;
   return strip;
 }
 
-const vector = (p) => new THREE.Vector3(...p);
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 function add(group, geometry, mat, position) {
   const mesh = new THREE.Mesh(geometry, mat);
   if (position) mesh.position.set(...position);
   group.add(mesh);
   return mesh;
 }
-const ball = (group, at, radius, mat, scale = [1, 1, 1]) => {
-  const mesh = add(group, new THREE.SphereGeometry(radius, 18, 14), mat, at);
-  mesh.scale.set(...scale);
-  return mesh;
-};
-// ---- Sculpted shapes. Segments are lofted: rings of varying width and depth, so a thigh, a calf or
-// a trunk has a muscle's outline instead of a tube with a ball at each end.
-// stations: [t, width radius, depth radius, depth offset, side offset], t from 0 (start) to 1 (end).
-function loft(stations, length, sides = 14) {
-  const positions = [], index = [];
-  for (const [t, rx, rz, dz = 0, dx = 0] of stations) {
-    for (let j = 0; j < sides; j++) {
-      const a = j / sides * Math.PI * 2;
-      positions.push(Math.cos(a) * rx + dx, t * length, Math.sin(a) * rz + dz);
-    }
-  }
-  for (let i = 0; i < stations.length - 1; i++) {
-    for (let j = 0; j < sides; j++) {
-      const a = i * sides + j, b = a + sides, c = i * sides + (j + 1) % sides, d = c + sides;
-      index.push(a, b, c, b, d, c);
-    }
-  }
-  // Close both ends.
-  for (const [ring, up] of [[0, false], [stations.length - 1, true]]) {
-    const [t, , , dz = 0, dx = 0] = stations[ring], centre = positions.length / 3;
-    positions.push(dx, t * length, dz);
-    for (let j = 0; j < sides; j++) {
-      const a = ring * sides + j, b = ring * sides + (j + 1) % sides;
-      if (up) index.push(centre, b, a);
-      else index.push(centre, a, b);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-// The frame of a segment from one point to another: its depth axis always points to the player's
-// back (+z). "outward" gives the sign of the local x axis that faces away from the body.
-function frameOf(from, to) {
-  const y = vector(to).sub(vector(from));
-  const length = y.length();
-  y.normalize();
-  const x = new THREE.Vector3(1, 0, 0).addScaledVector(y, -y.x).normalize();
-  const z = new THREE.Vector3().crossVectors(x, y);
-  if (z.z < 0) { x.negate(); z.negate(); }
-  const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-  return { length, turn, outward: (side) => side * Math.sign(x.x || 1) };
-}
-function segment(group, from, to, stations, mat, sides) {
-  const { length, turn } = frameOf(from, to);
-  const mesh = add(group, loft(stations, length, sides), mat, from);
-  mesh.quaternion.copy(turn);
-  return mesh;
-}
-
-function thigh(group, from, to, side, bulk, kit) {
-  const r = (v) => v * bulk;
-  segment(group, from, to, [[-0.06, r(0.075), r(0.08)], [0.08, r(0.112), r(0.12), 0.008], [0.35, r(0.106), r(0.112)], [0.65, r(0.086), r(0.09), -0.006], [0.9, r(0.068), r(0.072)], [1.04, r(0.062), r(0.066)]], kit.pants);
-  // The stripe down the side of the pants.
-  const x = frameOf(from, to).outward(side);
-  segment(group, from, to, [[0.1, 0.007, 0.013, 0.004, x * r(0.108)], [0.35, 0.007, 0.015, 0, x * r(0.103)], [0.65, 0.006, 0.012, -0.006, x * r(0.083)], [0.92, 0.005, 0.009, 0, x * r(0.066)]], kit.trim, 6);
-}
-// Knee pad under the pants, then the calf in a long sock with two bands in team colour.
-function shin(group, from, to, bulk, kit) {
-  const r = (v) => v * bulk, cuff = mix(from, to, 0.18);
-  ball(group, [from[0], from[1], from[2] - 0.018], r(0.064), kit.pants, [1, 1.1, 0.9]);
-  segment(group, from, cuff, [[0, r(0.064), r(0.066)], [1, r(0.062), r(0.064)]], kit.pants);
-  segment(group, from, to, [[0.16, r(0.058), r(0.06)], [0.32, r(0.07), r(0.08), 0.016], [0.5, r(0.064), r(0.07), 0.012], [0.75, r(0.045), r(0.048)], [0.92, 0.038, 0.042], [1.02, 0.04, 0.044]], SOCK);
-  for (const t of [0.22, 0.29]) segment(group, mix(from, to, t), mix(from, to, t + 0.035), [[0, r(0.069), r(0.077), 0.011], [1, r(0.069), r(0.077), 0.011]], kit.jersey, 12);
-}
-// A low-cut cleat, from the heel to the toe.
-function cleat(group, ankle, kit) {
-  const [x, y, z] = ankle;
-  const heel = [x, y - 0.025, z + 0.075], toe = [x, y - 0.045, z - 0.175];
-  segment(group, heel, toe, [[0, 0.035, 0.03], [0.12, 0.052, 0.052], [0.4, 0.054, 0.05], [0.75, 0.058, 0.036], [0.95, 0.045, 0.026], [1, 0.02, 0.014]], DARK, 12);
-  segment(group, [x, y - 0.07, z + 0.07], [x, y - 0.078, z - 0.165], [[0, 0.045, 0.012], [0.5, 0.055, 0.012], [1, 0.032, 0.01]], SOCK, 8);
-  segment(group, mix(heel, toe, 0.38), mix(heel, toe, 0.5), [[0, 0.058, 0.052], [1, 0.059, 0.05]], kit.trim, 10);
-}
-// Short jersey sleeve, then biceps (bare, or in a compression sleeve).
-function upperArm(group, from, to, bulk, kit, skin, sleeved) {
-  const r = (v) => v * bulk;
-  segment(group, from, to, [[-0.05, r(0.072), r(0.076)], [0.15, r(0.083), r(0.086)], [0.4, r(0.074), r(0.078)]], kit.jersey);
-  segment(group, from, to, [[0.38, r(0.067), r(0.07)], [0.6, r(0.066), r(0.074), -0.004], [0.85, r(0.05), r(0.054)], [1.03, r(0.044), r(0.046)]], sleeved ? DARK : skin);
-  segment(group, mix(from, to, 0.34), mix(from, to, 0.41), [[0, r(0.077), r(0.081)], [1, r(0.076), r(0.08)]], kit.trim, 12);
-}
-// Forearm and gloved hand, from the elbow to the fingertips.
-function forearm(group, elbow, hand, bulk, kit, skin, sleeved) {
-  const r = (v) => v * bulk, wrist = mix(elbow, hand, 0.78);
-  segment(group, elbow, wrist, [[-0.04, r(0.044), r(0.046)], [0.22, r(0.058), r(0.056)], [0.55, r(0.047), r(0.044)], [0.9, 0.031, 0.028], [1.02, 0.03, 0.027]], sleeved ? DARK : skin);
-  segment(group, mix(elbow, wrist, 0.82), wrist, [[0, 0.037, 0.034], [1, 0.036, 0.033]], SOCK, 10);
-  // Palm and fingers, then the thumb.
-  const tip = mix(elbow, hand, 1.12);
-  segment(group, wrist, tip, [[0, 0.032, 0.024], [0.3, 0.048, 0.027], [0.65, 0.046, 0.023], [0.9, 0.036, 0.017], [1, 0.016, 0.01]], DARK, 10);
-  segment(group, mix(wrist, tip, 0.2), [tip[0] * 0.35 + wrist[0] * 0.65 + 0.012, tip[1] * 0.35 + wrist[1] * 0.65, tip[2] * 0.35 + wrist[2] * 0.65 - 0.045], [[0, 0.017, 0.016], [1, 0.011, 0.011]], DARK, 8);
-  segment(group, mix(wrist, tip, 0.12), mix(wrist, tip, 0.3), [[0, 0.044, 0.027], [1, 0.05, 0.029]], kit.jersey, 10);
-}
-
-// A number that follows the round of the trunk.
-function printNumber(text, colour, width, height, rx, rz, front) {
-  const map = canvasTexture(128, 128, (c) => {
-    c.font = '900 92px Arial';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.lineWidth = 8;
-    c.strokeStyle = 'rgba(0,0,0,.35)';
-    c.strokeText(text, 64, 68);
-    c.fillStyle = colour;
-    c.fillText(text, 64, 68);
-  });
-  const geometry = new THREE.PlaneGeometry(width, height, 10, 1);
-  if (front) geometry.rotateY(Math.PI);
-  const at = geometry.attributes.position;
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i);
-    at.setZ(i, (front ? -1 : 1) * (rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) + 0.007));
-  }
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map, transparent: true }));
-}
-
-// Pants seat, belt, jersey tapering from the shoulders to the waist, and shoulder pads. "heavy"
-// players carry more around the middle.
-function torso(body, hip, chest, kit, number, bulk, towel) {
-  const direction = vector(chest).sub(vector(hip));
-  const length = direction.length();
-  const part = new THREE.Group();
-  part.position.copy(vector(hip));
-  part.quaternion.setFromUnitVectors(UP, direction.normalize());
-  const heavy = bulk > 1.1 ? 1.14 : 1;
-  const rows = (list) => list.map(([t, rx, rz, dz = 0]) => [t, rx * bulk, rz * bulk, dz]);
-  const waist = (list) => rows(list).map(([t, rx, rz, dz]) => [t, rx * heavy, rz * heavy, dz]);
-  add(part, loft(waist([[-0.2, 0.06, 0.06], [-0.1, 0.122, 0.098, 0.006], [0.02, 0.14, 0.11, 0.006], [0.14, 0.132, 0.106]]), length, 18), kit.pants);
-  add(part, loft(waist([[0.09, 0.14, 0.116], [0.17, 0.14, 0.115]]), length, 18), DARK);
-  add(part, loft([...waist([[0.16, 0.134, 0.11], [0.34, 0.136, 0.112, -0.006]]), ...rows([[0.55, 0.164, 0.132, -0.012], [0.75, 0.2, 0.15, -0.012], [0.9, 0.215, 0.152], [1.05, 0.185, 0.132], [1.18, 0.09, 0.088]])], length, 18), kit.jersey);
-  // Pads: wide and nearly flat on top, overhanging the shoulders. (None in flag football: just the shirt.)
-  if (FLAG) add(part, loft(rows([[0.78, 0.19, 0.146, -0.006], [0.92, 0.235, 0.15, -0.004], [1.02, 0.232, 0.136], [1.1, 0.17, 0.108], [1.16, 0.09, 0.08]]), length, 20), kit.jersey);
-  else add(part, loft(rows([[0.8, 0.185, 0.148, -0.005], [0.9, 0.27, 0.166, -0.006], [0.99, 0.306, 0.17], [1.07, 0.296, 0.158], [1.13, 0.235, 0.128], [1.17, 0.11, 0.09]]), length, 20), kit.jersey);
-  const collar = add(part, new THREE.TorusGeometry(0.078 * bulk, 0.012, 6, 20), kit.trim, [0, 1.175 * length, -0.004]);
-  collar.rotation.x = Math.PI / 2;
-  for (const front of [true, false]) {
-    const plate = printNumber(number, kit.number, 0.3 * bulk, 0.25, 0.235 * bulk, 0.165 * bulk, front);
-    plate.position.y = 0.6 * length;
-    part.add(plate);
-  }
-  if (towel) {
-    const cloth = add(part, new THREE.BoxGeometry(0.1, 0.22, 0.012), SOCK, [0.06, -0.1 * length, 0.15 * bulk * heavy]);
-    cloth.rotation.x = -0.18;
-  }
-  body.add(part);
-}
-
-const SHELLS = new Map();
-// A helmet shell with a real face opening.
-function shellFor(kit) {
-  if (!SHELLS.has(kit)) {
-    const full = new THREE.SphereGeometry(0.139, 30, 22).toNonIndexed();
-    const at = full.attributes.position, kept = [], v = new THREE.Vector3();
-    for (let i = 0; i < at.count; i += 3) {
-      v.set(0, 0, 0);
-      for (let k = 0; k < 3; k++) v.add(new THREE.Vector3().fromBufferAttribute(at, i + k));
-      v.normalize();
-      const face = v.z < -0.5 && v.y < 0.28 && v.y > -0.78 && Math.abs(v.x) < 0.7;
-      if (face || v.y < -0.82) continue;
-      for (let k = 0; k < 3; k++) kept.push(at.getX(i + k), at.getY(i + k), at.getZ(i + k));
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(kept, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(kept.map((n) => n / 0.139), 3));
-    const mat = kit.helmet.clone();
-    mat.side = THREE.DoubleSide;
-    SHELLS.set(kit, { geometry, mat });
-  }
-  return SHELLS.get(kit);
-}
-const bar = (group, points, radius, mat) => add(group, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(vector)), 14, radius, 6), mat);
-
-function helmet(body, head, kit, skin, visor) {
-  const part = new THREE.Group();
-  part.position.set(...head);
-  if (FLAG) {
-    // No helmet: a head with short hair and, for some, a headband in team colour.
-    ball(part, [0, -0.02, -0.012], 0.103, skin, [0.88, 1.16, 1]);
-    // 7v7 players wear a soft-shell helmet: a padded cap in team colour.
-    if (SEVEN) ball(part, [0, 0.03, 0.017], 0.122, kit.helmet, [0.9, 0.98, 1]);
-    else ball(part, [0, 0.026, 0.016], 0.108, HAIR[SKINS.indexOf(skin) % HAIR.length], [0.9, 0.98, 0.98]);
-    ball(part, [0, -0.032, -0.112], 0.016, skin, [0.8, 1.2, 1]);
-    for (const side of [-1, 1]) ball(part, [side * 0.092, -0.03, 0.004], 0.02, skin, [0.5, 1.1, 0.8]);
-    if (visor && FIVE) segment(part, [0, 0.03, 0], [0, 0.056, 0], [[0, 0.1, 0.113], [1, 0.1, 0.113]], kit.jersey, 18);
-    body.add(part);
-    return;
-  }
-  const shell = shellFor(kit);
-  add(part, shell.geometry.clone(), shell.mat).scale.set(0.94, 1.02, 1.1);
-  // A plain face inside: no features, only its shape.
-  ball(part, [0, -0.025, -0.04], 0.095, skin, [0.92, 1.1, 0.95]);
-  if (visor) ball(part, [0, 0.012, -0.095], 0.066, DARK, [1.45, 0.6, 0.85]);
-  // Face mask: three bars and two uprights standing clear of the face.
-  for (const [y, wide, deep] of [[-0.028, 0.118, 0.172], [-0.072, 0.114, 0.182], [-0.114, 0.092, 0.165]]) {
-    bar(part, [[-wide, y + 0.012, -0.07], [-wide * 0.7, y, -deep * 0.9], [0, y - 0.004, -deep], [wide * 0.7, y, -deep * 0.9], [wide, y + 0.012, -0.07]], 0.0068, MASK);
-  }
-  for (const x of [-0.042, 0.042]) bar(part, [[x, -0.028, -0.17], [x, -0.075, -0.178], [x * 0.9, -0.116, -0.16]], 0.0062, MASK);
-  // Chin strap and ear holes.
-  bar(part, [[-0.108, -0.065, -0.04], [-0.052, -0.125, -0.1], [0, -0.135, -0.11], [0.052, -0.125, -0.1], [0.108, -0.065, -0.04]], 0.009, SOCK);
-  for (const side of [-1, 1]) ball(part, [side * 0.126, -0.03, 0.008], 0.024, DARK, [0.35, 1, 1]);
-  const stripe = add(part, new THREE.TorusGeometry(0.141, 0.011, 6, 30, Math.PI * 0.93), kit.trim);
-  stripe.rotation.y = -Math.PI / 2;
-  stripe.scale.set(1.1, 1.02, 1);
-  body.add(part);
-}
-
-// Hundreds of small parts would slow phones down: inside each joint, the parts that never move
-// against each other become one mesh per material. Colours of the same kind of surface share one
-// material (realism.js says which): each part then carries its own colour.
-const PAINT = realism.shared;
-function weld(group, joints = []) {
-  for (const child of [...group.children]) {
-    if (!child.isGroup || joints.includes(child)) continue;
-    child.updateMatrix();
-    for (const piece of [...child.children]) {
-      piece.applyMatrix4(child.matrix);
-      group.add(piece);
-    }
-    group.remove(child);
-  }
-  const batches = new Map();
-  for (const child of [...group.children]) {
-    if (!child.isMesh || child.material.map || child.material.transparent) continue;
-    child.updateMatrix();
-    const geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
-    geometry.applyMatrix4(child.matrix);
-    const shared = PAINT.get(child.material) || child.material;
-    if (shared !== child.material) {
-      const { r, g, b } = child.material.color, paint = new Float32Array(geometry.attributes.position.count * 3);
-      for (let i = 0; i < paint.length; i += 3) { paint[i] = r; paint[i + 1] = g; paint[i + 2] = b; }
-      geometry.setAttribute('color', new THREE.BufferAttribute(paint, 3));
-    geometry.setAttribute('soft', new THREE.BufferAttribute(new Float32Array(paint.length / 3).fill(realism.softness.get(child.material)), 1));
-    }
-    if (!batches.has(shared)) batches.set(shared, []);
-    batches.get(shared).push(geometry);
-    child.geometry.dispose();
-    group.remove(child);
-  }
-  for (const [mat, list] of batches) {
-    const merged = new THREE.BufferGeometry();
-    for (const name of mat.vertexColors ? ['position', 'normal', 'color', 'soft'] : ['position', 'normal']) {
-      const data = new Float32Array(list.reduce((sum, g) => sum + g.attributes[name].array.length, 0));
-      let offset = 0;
-      for (const g of list) { data.set(g.attributes[name].array, offset); offset += g.attributes[name].array.length; }
-      merged.setAttribute(name, new THREE.BufferAttribute(data, name === 'soft' ? 1 : 3));
-    }
-    for (const g of list) g.dispose();
-    group.add(new THREE.Mesh(merged, mat));
-  }
-}
-
-const shadowMap = canvasTexture(128, 128, (c) => {
-  const fade = c.createRadialGradient(64, 64, 4, 64, 64, 62);
-  fade.addColorStop(0, 'rgba(0,0,0,.5)');
-  fade.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = fade;
-  c.fillRect(0, 0, 128, 128);
-});
-// With real shadows it only darkens the grass right under him.
-const shadowMaterial = new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: realism.high ? 0.55 : 1 });
-
 function player(name, offence, id = name) {
-  const kit = offence ? KIT.offence : KIT.defence;
-  const pose = stanceFor(name);
-  const number = NUMBERS[id] ?? 40;
-  const skin = SKINS[number % SKINS.length];
-  // Linemen are bigger than backs and receivers.
-  const bulk = FLAG ? 0.95 : ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name) ? 1.18 : ['TE', 'LB'].includes(name) ? 1.07 : 0.95;
-  const group = new THREE.Group();
-  const sleeved = number % 3 === 1;
-  const { head } = pose;
+  const pose = stanceFor(name), look = lookOf(id, offence), group = new THREE.Group();
   const stanceBody = (pose) => {
-  const body = new THREE.Group();
-  const { hip, chest, head } = pose;
-  for (const [i, side] of [[0, -1], [1, 1]]) {
-    const hipJoint = [side * 0.12 * bulk, hip[1], hip[2]];
-    const knee = pose.knees[i], foot = pose.feet[i];
-    const ankle = [foot[0], foot[1] + 0.04, foot[2]];
-    thigh(body, hipJoint, knee, side, bulk, kit);
-    shin(body, knee, ankle, bulk, kit);
-    cleat(body, ankle, kit);
-    const shoulder = [side * 0.255 * bulk, chest[1] - 0.01, chest[2]];
-    ball(body, shoulder, 0.084 * bulk, kit.jersey, [1, 1.05, 1]);
-    upperArm(body, shoulder, pose.elbows[i], bulk, kit, skin, sleeved);
-    forearm(body, pose.elbows[i], pose.hands[i], bulk, kit, skin, sleeved);
-  }
-  torso(body, hip, chest, kit, number, bulk, !FLAG && ['C', 'LT', 'RT', 'RB', 'QB'].includes(name));
-  if (FIVE) for (const side of [-1, 1]) { const strip = beltFlag(side, bulk, offence); strip.position.y += hip[1] - 0.96; strip.position.z += hip[2]; body.add(strip); }
-  segment(body, mix(chest, head, 0.15), mix(chest, head, 0.8), [[0, 0.082 * bulk, 0.082 * bulk], [0.5, 0.064 * bulk, 0.066 * bulk], [1, 0.062, 0.064]], skin, 12);
-  helmet(body, head, kit, skin, number % 4 === 0);
-  weld(body);
-  // The offence faces downfield, the defence faces the offence.
-  body.rotation.y = offence ? 0 : Math.PI;
-  return body;
+    const body = athletes.standing(look, pose);
+    if (FIVE) for (const side of [-1, 1]) { const strip = beltFlag(side, look.bulk, offence); strip.position.y += pose.hip[1] - 0.96; strip.position.z += pose.hip[2]; body.add(strip); }
+    // The offence faces downfield, the defence faces the offence.
+    body.rotation.y = offence ? 0 : Math.PI;
+    return body;
   };
   // The first child is the stance the runner code shows before the snap.
   const body = stanceBody(pose);
@@ -911,14 +551,12 @@ function player(name, offence, id = name) {
   // A tight end split out wide stands like a receiver: a second body in the receiver stance, shown by
   // teStance() when he lines up away from the tackle.
   let split = null;
-  if (name === 'TE') { split = stanceBody(STANCES.ready); split.visible = false; group.add(split); }
-  const shadow = add(group, new THREE.PlaneGeometry(1.3, 1.3), shadowMaterial, [0, 0.025, 0]);
-  shadow.rotation.x = -Math.PI / 2;
+  if (name === 'TE') { split = stanceBody(athletes.stances.ready); split.visible = false; group.add(split); }
+  group.add(athletes.shadow());
   const tag = label(name, offence ? '#1e3a8a' : '#7f1d1d');
-  tag.position.y = head[1] + 0.55;
+  tag.position.y = pose.head[1] + 0.55;
   group.add(tag);
-  group.userData = { name, tag, blocker: !FLAG && ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'].includes(name), inline: body, split };
-  realism.castShadows(group);
+  group.userData = { name, tag, blocker: !FLAG && LINEMEN.includes(name), inline: body, split };
   scene.add(group);
   return group;
 }
@@ -2657,59 +2295,12 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
 
 // A second body with moving legs and arms, shown while a player runs.
 function runner(id, group) {
-  const isOffence = id in offenceByName;
-  const kit = isOffence ? KIT.offence : KIT.defence;
-  const number = NUMBERS[id] ?? 40;
-  const skin = SKINS[number % SKINS.length];
-  const bulk = FLAG ? 0.95 : ['LT', 'LG', 'C', 'RG', 'RT', 'DE1', 'DT1', 'DT2', 'DE2'].includes(id) ? 1.18 : ['TE', 'LB1', 'LB2'].includes(id) ? 1.07 : 0.95;
-  const body = new THREE.Group();
+  const isOffence = id in offenceByName, look = lookOf(id, isOffence);
   const low = !FLAG && ['LT', 'LG', 'C', 'RG', 'RT', 'DE1', 'DT1', 'DT2', 'DE2'].includes(id);
-  const hip = low ? [0, 0.78, 0.08] : [0, 0.96, 0];
-  const chest = low ? [0, 1.2, -0.2] : [0, 1.45, -0.12];
-  const head = low ? [0, 1.4, -0.34] : [0, 1.69, -0.18];
-  const legs = [], arms = [];
-  const sleeved = number % 3 === 1;
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Group();
-    leg.position.set(side * (low ? 0.2 : 0.13) * bulk, hip[1], hip[2]);
-    thigh(leg, [0, 0, 0], [0, -0.44, 0], side, bulk, kit);
-    const knee = new THREE.Group();
-    knee.position.set(0, -0.44, 0);
-    shin(knee, [0, 0, 0], [0, -0.44, 0], bulk, kit);
-    cleat(knee, [0, -0.43, 0], kit);
-    weld(knee);
-    leg.add(knee);
-    weld(leg, [knee]);
-    body.add(leg);
-    legs.push({ leg, knee, side });
-    const arm = new THREE.Group();
-    arm.position.set(side * 0.29 * bulk, chest[1] - 0.02, chest[2]);
-    ball(arm, [0, 0, 0], 0.082 * bulk, kit.jersey, [1, 1.05, 1]);
-    upperArm(arm, [0, 0, 0], [0, -0.31, 0], bulk, kit, skin, sleeved);
-    const elbow = new THREE.Group();
-    elbow.position.set(0, -0.31, 0);
-    forearm(elbow, [0, 0, 0], [0, -0.34, 0], bulk, kit, skin, sleeved);
-    elbow.rotation.x = 1.25;
-    weld(elbow);
-    arm.add(elbow);
-    weld(arm, [elbow]);
-    body.add(arm);
-    arms.push({ arm, elbow, side });
-  }
-  // Trunk, pads, neck and helmet never move against each other.
-  const trunk = new THREE.Group();
-  torso(trunk, hip, chest, kit, number, bulk, !FLAG && ['C', 'LT', 'RT', 'RB', 'QB'].includes(id));
-  weld(trunk);
-  const upper = new THREE.Group();
-  segment(upper, mix(chest, head, 0.15), mix(chest, head, 0.8), [[0, 0.082 * bulk, 0.082 * bulk], [0.5, 0.064 * bulk, 0.066 * bulk], [1, 0.062, 0.064]], skin, 12);
-  helmet(upper, head, kit, skin, number % 4 === 0);
-  weld(upper);
-  body.add(trunk, upper);
+  const joints = athletes.running(look, low), { body, legs, arms } = joints;
   // The flags stay separate, so one can come off when it is pulled.
-  const flags = FIVE ? [-1, 1].map((side) => { const strip = beltFlag(side, bulk, isOffence); body.add(strip); return strip; }) : [];
+  const flags = FIVE ? [-1, 1].map((side) => { const strip = beltFlag(side, look.bulk, isOffence); body.add(strip); return strip; }) : [];
   body.visible = false;
-  // Turn first, then lean.
-  body.rotation.order = 'YXZ';
   group.add(body);
   // A split-out tight end (teStance) stands in his second, receiver-stance body.
   const stance = group.userData.split && group.userData.split.visible ? group.userData.split : group.children[0];
@@ -2721,36 +2312,12 @@ function runner(id, group) {
     pulled.visible = false;
     arms[1].elbow.add(pulled);
   }
-  return { body, stance, legs, arms, low, flags, pulled, home: stance.rotation.y };
+  return { ...joints, stance, low, flags, pulled, home: stance.rotation.y };
 }
 const runners = Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, runner(id, p)]));
-Object.values(everyone).forEach(realism.castShadows);
 
 // The ball points along z. Its leather, seams and laces are on "spinner", which turns in flight.
-const football = new THREE.Group(), spinner = new THREE.Group();
-{
-  const HALF = 0.15, WIDE = 0.088, profile = [];
-  for (let i = 0; i <= 18; i++) { const u = i / 9 - 1; profile.push(new THREE.Vector2(Math.max(0.0005, WIDE * Math.cos(u * Math.PI / 2) ** 0.78), u * HALF)); }
-  const leather = canvasTexture(512, 256, (c) => {
-    c.fillStyle = '#8a4520';
-    c.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 5200; i++) { c.fillStyle = i % 2 ? 'rgba(50,20,6,.28)' : 'rgba(205,130,80,.2)'; c.fillRect((i * 97.13) % 512, (i * 61.7) % 256, 1.6, 1.6); }
-    // The white half rings near each end, on the two panels beside the laces.
-    c.fillStyle = '#f4f1ea';
-    for (const y of [52, 190]) c.fillRect(128, y, 256, 14);
-    c.fillStyle = 'rgba(35,14,4,.75)';
-    for (const x of [0, 127, 255, 383, 510]) c.fillRect(x, 0, 2, 256);
-  });
-  const skin = new THREE.LatheGeometry(profile, 24).rotateX(Math.PI / 2);
-  spinner.add(new THREE.Mesh(skin, realism.high ? new THREE.MeshStandardMaterial({ map: leather, roughness: 0.55 }) : new THREE.MeshPhongMaterial({ map: leather, shininess: 24, specular: 0x2a2a2a })));
-  const laces = new THREE.Group(), white = material(0xffffff, 30);
-  add(laces, new THREE.BoxGeometry(0.008, 0.006, 0.105), white, [0, WIDE - 0.001, 0]);
-  for (let i = -3; i <= 3; i++) add(laces, new THREE.BoxGeometry(0.036, 0.006, 0.006), white, [0, WIDE - 0.001, i * 0.015]);
-  weld(laces);
-  spinner.add(laces);
-  football.add(spinner);
-}
-realism.castShadows(football);
+const football = window.qbFootball(THREE, realism), spinner = football.children[0];
 scene.add(football);
 const SPIN = 6; // turns a second, slow enough to see the laces go round
 const BALL_START = world(0, 0.05).setY(0.1), BALL_HELD = world(0.15, -4.55).setY(1.15);
@@ -3348,14 +2915,8 @@ function placeBall() {
 // right, up, and back (so a negative third number is in front of him).
 {
   const UPPER = 0.31, LOWER = 0.34, rig = new THREE.Group(), arms = [];
-  const number = NUMBERS.QB, skin = SKINS[number % SKINS.length], sleeved = number % 3 === 1;
   for (const side of [-1, 1]) {
-    const upper = new THREE.Group(), lower = new THREE.Group();
-    upperArm(upper, [0, 0, 0], [0, -UPPER, 0], 0.92, KIT.offence, skin, sleeved);
-    forearm(lower, [0, 0, 0], [0, -LOWER, 0], 0.92, KIT.offence, skin, sleeved);
-    weld(upper);
-    weld(lower);
-    rig.add(upper, lower);
+    const { upper, lower } = athletes.arm(lookOf("QB", true), side, rig);
     arms.push({ side, upper, lower, shoulder: new THREE.Vector3(side * 0.21, -0.27, 0.06) });
   }
   rig.visible = false;
@@ -3718,6 +3279,7 @@ function show(t) {
     if (!moved) continue;
     r.body.position.set(0, 0, 0);
     r.body.rotation.z = 0;
+    athletes.ready(r);
     for (const strip of r.flags) strip.visible = true;
     if (r.pulled) r.pulled.visible = false;
     // Linemen keep facing each other; others look where they run, or at the quarterback when slow or backpedalling.
@@ -3762,6 +3324,7 @@ function show(t) {
         elbow.rotation.x = 1.25;
       }
     }
+    athletes.stride(r, { phase: phaseOfRun, swing, engaged: Boolean(partner), free: !play.throw || time < play.throw.release });
     const action = play.throw && play.throw.actions[id];
     if (action) reactionPose(r, action, id, spot);
     if (action && action.brake) brakePose(r, action.brake, time < action.arrive - 0.5);
@@ -3779,6 +3342,7 @@ function show(t) {
       if (tackle.tacklerYaw === undefined) reactionPose(r, { kind: id === tackle.carrier ? 'tackled' : 'dive', arrive: tackle.at, toward: tackle.spot, wrap: id === tackle.by }, id, spot);
       else tacklePose(r, tackle, id === tackle.carrier);
     }
+    athletes.settle(r, time);
   }
   placeBall();
   const sacked = !play.throw && time >= play.sack;
@@ -4370,7 +3934,7 @@ const noThrow = () => (passClock() ? 'passclock' : 'sack');
 // This computer cannot keep up: no real shadows from here on, the round ones come back in full.
 function lighten() {
   realism.sun.castShadow = false;
-  shadowMaterial.opacity = 1;
+  athletes.lighten();
 }
 function finish() {
   playing = false;
@@ -4934,6 +4498,7 @@ if (REPLAY_ID) {
   pickPlay();
 } else randomSituation();
 resize();
+realism.guard(() => refresh());
 toDrive({ type: 'ready' });
 // Used by automated checks.
 // Once the page is up, everything is drawn once, hidden things too, so that the graphics card already

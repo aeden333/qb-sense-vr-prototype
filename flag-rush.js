@@ -40,10 +40,12 @@ window.QBRush = (function () {
 
   // ---------------------------------------------------------------- Field and players (3D)
   var WIDTH = 25, LENGTH = 70, FROM_BACK = 30; // the ball is on your own 20
-  function paint(c, w, h) {
+  // "look" (realism.js) adds the mown grass, the QB SENSE end zones and the wear of the other 3D drills.
+  function paint(c, w, h, look) {
     var px = w / WIDTH, py = h / LENGTH, i, y;
-    for (i = 0; i < 14; i++) { c.fillStyle = i % 2 ? '#2f7d3a' : '#2a7234'; c.fillRect(0, i * 5 * py, w, 5 * py + 1); }
-    c.fillStyle = '#14532d'; c.fillRect(0, 0, w, 10 * py); c.fillRect(0, 60 * py, w, 10 * py);
+    if (look) { look.mow(c, w, h, LENGTH); look.endZone(c, w, 0, 10 * py, 0); look.endZone(c, w, 60 * py, h, Math.PI); }
+    else for (i = 0; i < 14; i++) { c.fillStyle = i % 2 ? '#2f7d3a' : '#2a7234'; c.fillRect(0, i * 5 * py, w, 5 * py + 1); }
+    if (!look) { c.fillStyle = '#14532d'; c.fillRect(0, 0, w, 10 * py); c.fillRect(0, 60 * py, w, 10 * py); }
     c.fillStyle = '#fff';
     for (y = 10; y <= 60; y += 5) { var thick = y === 10 || y === 60 || y === 35 ? 9 : 4; c.fillRect(0, y * py - thick / 2, w, thick); }
     c.fillRect(0, 0, 8, h); c.fillRect(w - 8, 0, 8, h); c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
@@ -51,6 +53,7 @@ window.QBRush = (function () {
     [[20, '10'], [30, '20'], [35, 'MID'], [40, '20'], [50, '10']].forEach(function (n) {
       [[2.6, Math.PI / 2], [WIDTH - 2.6, -Math.PI / 2]].forEach(function (s) { c.save(); c.translate(s[0] * px, n[0] * py); c.rotate(s[1]); c.fillText(n[1], 0, 0); c.restore(); });
     });
+    if (look) look.wear(c, w, h, LENGTH);
   }
   // The rush marker, 7 yards off the line: a dashed line, and a cone on each sideline.
   function marker(THREE, scene, at) {

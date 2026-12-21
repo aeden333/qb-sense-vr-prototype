@@ -122,24 +122,28 @@ body.result-on .pocket-joystick{display:none}
 <button type="button" id="fullscreen" class="touch-only">Full screen</button>
 <span id="again" hidden></span>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="stadium.js"></script>
-<script src="players3d.js"></script>
+<script src="realism.js?v=2"></script>
+<script src="stadium.js?v=2"></script>
+<script src="athlete.js?v=1"></script>
+<script src="players3d.js?v=2"></script>
 <script src="smooth.js"></script>
 <script src="replay-player.js"></script>
-<script src="flag-rush.js"></script>
+<script src="flag-rush.js?v=2"></script>
 <script src="replays.js"></script>
-<script>
+<!-- The drill. It starts once three.js is there (the small script after it), as an ordinary script: flag-rush.js
+     uses this page's own names (cast, qb, level, ...) and replaces some of its functions. -->
+<script type="text/plain" id="drill">
 const canvas=document.getElementById('scene');
 const mobileInput=window.matchMedia('(any-pointer:coarse)').matches;
-const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobileInput});
-renderer.setPixelRatio(mobileInput?1:Math.min(window.devicePixelRatio||1,2));
+// How much is drawn: realism.js decides (computers, phones, weak phones), for all 3D drills alike.
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobileInput,powerPreference:'high-performance'});
+renderer.setPixelRatio(window.qbPixelRatio(mobileInput?1.25:2));
 const smooth=window.qbSmooth(renderer);let drawnAt=0;
-renderer.shadowMap.enabled=!mobileInput;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const realism=window.qbRealism(THREE,renderer);
 renderer.setSize(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),false);
 const scene=new THREE.Scene();
 // The stadium, sky and crowd come from stadium.js, shared with the other 3D drills.
-const park=window.qbStadium(THREE,renderer);
+const park=window.qbStadium(THREE,renderer,realism);
 scene.add(park.sky,park.stadium);
 scene.background=new THREE.Color(park.haze);
 scene.fog=new THREE.Fog(park.haze,130,340);
@@ -152,26 +156,18 @@ const camera=new THREE.PerspectiveCamera(62,1,.1,900);
 const FIVE=!!(window.QBRush&&QBRush.five);
 const YD=0.9144,WIDTH=FIVE?QBRush.WIDTH:160/3,LENGTH=FIVE?QBRush.LENGTH:120,LOS_FROM_BACK=FIVE?QBRush.FROM_BACK:35;
 const at=(x,d,y=0)=>new THREE.Vector3(x*YD,y,-d*YD);
-const players=window.qbPlayers3D(THREE,renderer);
-const fieldTexture=FIVE?players.canvasTexture(896,2508,QBRush.paint):players.canvasTexture(1024,2304,(c,w,h)=>{
-const px=w/WIDTH,py=h/120;
-for(let i=0;i<24;i++){c.fillStyle=i%2?'#2f7d3a':'#2a7234';c.fillRect(0,i*5*py,w,5*py+1);}
-c.fillStyle='#14532d';c.fillRect(0,0,w,10*py);c.fillRect(0,110*py,w,10*py);
-c.fillStyle='#fff';for(let y=10;y<=110;y+=5)c.fillRect(0,y*py-2,w,4);
-for(let y=11;y<110;y++)for(const x of [.5,20,WIDTH-20,WIDTH-.5])c.fillRect(x*px-8,y*py-1,16,3);
-c.font='bold 44px Arial';c.textAlign='center';c.textBaseline='middle';
-for(let y=20;y<=100;y+=10){const n=String(50-Math.abs(60-y));for(const [x,turn] of [[8,Math.PI/2],[WIDTH-8,-Math.PI/2]]){c.save();c.translate(x*px,y*py);c.rotate(turn);c.fillText(n,0,0);c.restore();}}
-});
+park.sky.material.toneMapped=false;park.apron.material=realism.turf({color:0x3d6b36});park.apron.receiveShadow=realism.high;
+realism.lights(scene);realism.mirror(scene,park);
+const players=window.qbPlayers3D(THREE,renderer,realism,{flag:FIVE});
+const fieldTexture=FIVE?players.canvasTexture(896,2508,(c,w,h)=>QBRush.paint(c,w,h,realism)):players.canvasTexture(1024,2304,(c,w,h)=>{realism.paintField(c,w,h);realism.wear(c,w,h,LENGTH);});
 function flat(width,length,mat,x,d,y){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width*YD,length*YD),mat);mesh.rotation.x=-Math.PI/2;mesh.position.copy(at(x,d,y));scene.add(mesh);return mesh;}
 flat(300,300,new THREE.MeshLambertMaterial({color:0x24502c}),0,20,-.05);
-flat(WIDTH,LENGTH,new THREE.MeshLambertMaterial({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0).receiveShadow=true;
-flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb}),0,0,.015);
-flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15}),0,FIVE?5:10,.015);
+flat(WIDTH,LENGTH,realism.turf({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0).receiveShadow=true;
+flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),0,0,.015);
+flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15,toneMapped:false}),0,FIVE?5:10,.015);
 const rushLine=FIVE?QBRush.marker(THREE,scene,at):null;
 park.stadium.position.copy(at(0,LENGTH/2-LOS_FROM_BACK));
-scene.add(new THREE.HemisphereLight(0xbfd8ff,0x1a5c2e,.85));
-const sun=new THREE.DirectionalLight(0xfff3d6,1.05);sun.position.set(12,20,10);sun.castShadow=true;sun.shadow.mapSize.width=mobileInput?512:1024;sun.shadow.mapSize.height=mobileInput?512:1024;
-Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,far:80});scene.add(sun,sun.target);
+realism.shadowsAround(-3);
 
 // ---------------------------------------------------------------- Players
 // The drill is about the pass rush: the offensive line, the quarterback, the defensive front, the
@@ -185,7 +181,7 @@ const cast={};
 for(const [id,offence,number,bulk,low,x,d] of ROSTER){const p=players.build({offence:!!offence,number,bulk,low:!!low,flag:FIVE});Object.assign(p,{id,offence:!!offence,x,d,vx:0,vd:0,home:[x,d],line:!!low,yaw:offence?0:Math.PI,speed:0,engaged:false});scene.add(p.group);cast[id]=p;}
 const OL=FIVE?[]:['LT','LG','C','RG','RT'],DL=FIVE?[]:['DE1','DT1','DT2','DE2'];
 const qb=cast.QB;
-const football=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),new THREE.MeshPhongMaterial({color:0x7c3f1d,shininess:20}));football.scale.set(1,1,1.65);scene.add(football);
+const football=window.qbFootball(THREE,realism);scene.add(football);
 
 // ---------------------------------------------------------------- Camera
 // The quarterback's eyes, as in Read & Throw: about 1.72 m up, looking where you look. With a mouse
@@ -209,7 +205,7 @@ const focusMode=mobileInput||Math.min(window.innerWidth,window.innerHeight)<560;
 window.addEventListener('resize',resizeScene);
 window.addEventListener('orientationchange',()=>requestAnimationFrame(resizeScene));
 if(typeof ResizeObserver!=='undefined'){const sceneObserver=new ResizeObserver(resizeScene);sceneObserver.observe(canvas);}
-const shadowSetting=document.getElementById('shadows');shadowSetting.checked=!mobileInput;
+const shadowSetting=document.getElementById('shadows');shadowSetting.checked=realism.high;if(!realism.high)document.getElementById('qualityLabel').style.display='none';
 shadowSetting.addEventListener('change',()=>{renderer.shadowMap.enabled=shadowSetting.checked;scene.traverse(object=>{if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>material.needsUpdate=true);}});});
 // Looking. Only the field itself turns the view: the Throw button and the joystick sit on top of it,
 // so reaching for them never swings your eyes away. A replay follows where you looked in the rep.
@@ -553,7 +549,7 @@ const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().t
 survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,...(FIVE?{style:'5v5'}:{}),concept:(sacked?(FIVE?'Flag pulled at ':'Sacked at '):'Ball out at ')+survived.toFixed(1)+' s',result:result,grade:grade};
 try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();}catch(e){}
 }
-function end(){const R=rep;playing=false;enableMovement(false);
+function end(){const R=rep;playing=false;if(realism.rest()){realism.sun.castShadow=false;players.lighten();}enableMovement(false);
 // Only pressure that came before the ball was out (or the sack) is part of the rep.
 if(R.pressure&&R.pressure.at>(R.thrown?R.thrown.at:R.sack.at))R.pressure=null;
 const grade=gradeOf(R),score=scoreOf(R,grade),sacked=grade==='sack',survived=sacked?R.sack.at:R.thrown.at;
@@ -577,7 +573,7 @@ document.getElementById('level').addEventListener('input',e=>document.getElement
 document.getElementById('start').addEventListener('click',start);
 document.getElementById('again').addEventListener('click',start);
 
-function animate(){requestAnimationFrame(animate);const drawNow=performance.now();smooth.frame(drawNow-drawnAt);drawnAt=drawNow;const dt=Math.min(.05,clock.getDelta());
+function animate(){requestAnimationFrame(animate);const drawNow=performance.now();smooth.frame(drawNow-drawnAt);realism.timed(drawNow-drawnAt);drawnAt=drawNow;const dt=Math.min(.05,clock.getDelta());
 if(replay){const moved=player.frame(dt);rep.t=replay.t;applyFrame(replay.D,replay.t);pose(moved);
 document.getElementById('time').textContent=Math.min(replay.t,(rep.thrown?rep.thrown.at:rep.sack?rep.sack.at:replay.t)).toFixed(1)+'s';
 if(replay.over)endReplay();}
@@ -606,11 +602,18 @@ document.querySelector('#intro .desk').innerHTML='You are the quarterback in 5v5
 document.querySelector('#intro .touch-only').innerHTML='You are the quarterback in 5v5 flag. Move with the joystick (drag the field to look). '+how;}
 QBRush.bindSelect(document.getElementById('stylePick'));
 const clock=new THREE.Clock();
-reset();resizeScene();animate();
+realism.guard();reset();resizeScene();animate();
 if(REPLAY_ID)window.qbReplayReady=loadSaved(REPLAY_ID);
 // For the automated checks.
 window.qbPocket={newRep,step,cast,get rep(){return rep;},set rep(r){rep=r;},setLevel:(l)=>{level=l;},placeEveryone,ballOut,
 look:(y,p)=>{yaw=y;if(p!==undefined)pitch=p;},get view(){return view;},toggleView,get card(){return card;},get replay(){return replay;}};
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+window.THREE=THREE;
+const drill=document.createElement('script');
+drill.textContent=document.getElementById('drill').textContent;
+document.body.append(drill);
 </script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>

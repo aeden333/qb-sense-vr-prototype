@@ -8,16 +8,20 @@
 // Sizes are in metres. The field runs along z (downfield is -z); the stands sit 31 m either side
 // of the middle and 64 m beyond it at each end, so a 120-yard field fits inside.
 (function () {
-  function qbStadium(THREE, renderer) {
+  function qbStadium(THREE, renderer, look) {
+    // On weak phones (realism.js, "low") the crowd is drawn half as fine.
+    const FINE = look && look.level === 'low' ? 0.5 : 1;
     const HAZE = 0xb4cde6;
     function canvasTexture(width, height, draw) {
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      draw(canvas.getContext('2d'), width, height);
+      canvas.width = width * FINE;
+      canvas.height = height * FINE;
+      const pen = canvas.getContext('2d');
+      pen.scale(FINE, FINE);
+      draw(pen, width, height);
       const texture = new THREE.CanvasTexture(canvas);
       if ('colorSpace' in texture && THREE.SRGBColorSpace) texture.colorSpace = THREE.SRGBColorSpace;
-      if (renderer) texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      if (renderer) texture.anisotropy = look ? look.anisotropy : renderer.capabilities.getMaxAnisotropy();
       return texture;
     }
     // A seeded random generator, so the crowd and clouds look the same on every visit.
@@ -74,8 +78,8 @@
     const crowdMap = canvasTexture(2048, CROWD_PX * CROWD_BANDS, (c, w) => {
       const rnd = seeded(11);
       const pick = (list) => list[Math.floor(rnd() * list.length)];
-      const SHIRTS = ['#1746a8', '#1746a8', '#1746a8', '#1d4ed8', '#143a8c', '#b91c1c', '#b91c1c', '#991b1b',
-        '#f1f5f9', '#e5e7eb', '#f8fafc', '#111827', '#374151', '#6b7280', '#facc15', '#0f766e'];
+      const SHIRTS = ['#2a4478', '#2a4478', '#324f8a', '#3b5a99', '#22355c', '#8a3a37', '#7a302f', '#64302f',
+        '#b9c0c9', '#a9b1bb', '#c4cad1', '#1b2230', '#374151', '#6b7280', '#b99b3c', '#3d6a66'];
       const SKIN_TONES = ['#f1c7a5', '#e0ac86', '#c68e6a', '#9a6444', '#6f442d', '#4a2c1d'];
       const HAIR = ['#1f1a17', '#2b1d14', '#4a3426', '#8a5a32', '#c9a26b', '#6b7280'];
       const PANTS = ['#1e3a5f', '#1f2937', '#111827', '#a8916b', '#334155'];
@@ -90,7 +94,7 @@
           const s = 0.9 + rnd() * 0.18, cx0 = (i + 0.5) * seat + (rnd() - 0.5) * seat * 0.25;
           const standing = rnd() < 0.2, cheering = standing && rnd() < 0.55;
           const shirt = pick(SHIRTS), skin = pick(SKIN_TONES), hair = pick(HAIR), pants = pick(PANTS);
-          const hat = rnd() < 0.22 ? pick(['#1746a8', '#b91c1c', '#111827', '#f1f5f9']) : null;
+          const hat = rnd() < 0.22 ? pick(['#2a4478', '#8a3a37', '#151c2a', '#b9c0c9']) : null;
           const finger = cheering && rnd() < 0.15;
           const reach = [0.3 + rnd() * 0.08, 0.3 + rnd() * 0.08];
           const hip = standing ? 0.92 : 0.5, shoulder = (standing ? 1.44 : 0.98) * s;
@@ -159,10 +163,15 @@
           c.fillStyle = bg;
           c.fillRect(i * step, 0, step, h);
           c.fillStyle = fg;
-          c.font = `bold ${Math.round(h * 0.55)}px Arial`;
+          c.font = `900 ${Math.round(h * 0.6)}px 'Arial Black', Arial, sans-serif`;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.fillText(text, i * step + step / 2, h / 2 + 2);
+          // Every text fits its own panel, with room either side.
+          c.save();
+          c.translate(i * step + step / 2, h / 2 + 2);
+          c.scale(Math.min(1, step * 0.86 / c.measureText(text).width), 1);
+          c.fillText(text, 0, 0);
+          c.restore();
         });
       });
       map.wrapS = THREE.RepeatWrapping;
