@@ -13,7 +13,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0a1628;font-family:system-ui,Arial,sans-serif;color:#fff}
 .hidden{display:none !important}
 #game{position:fixed;inset:0}
-#scene{display:block;width:100%;height:100%;touch-action:none;background:#0b3d20}
+#scene{display:block;width:100%;height:100%;touch-action:none;background:#0a1628}
 .panel{position:fixed;z-index:7;background:rgba(10,22,40,.85);color:#fff;border-radius:10px;padding:10px 12px;font-size:13px}
 #info{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:360px;line-height:1.45}
 #title{font-size:15px}
@@ -79,6 +79,7 @@ body:not(.reading) .call{display:none}
 #openTag.urgent{background:#b91c1c}
 /* On a phone the snap clock sits under the info panel, clear of the call buttons. */
 .touch.live #openTag{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 110px)}
+body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>
@@ -94,7 +95,7 @@ body:not(.reading) .call{display:none}
 <script src="fullscreen.js"></script>
 <script src="home-screen.js"></script>
 <script src="mouse-speed.js"></script>
-<body>
+<body class="waiting">
 <div id="game">
 <canvas id="scene" aria-label="3D blitz recognition field"></canvas>
 <div id="openTag" class="hidden"></div>
@@ -131,14 +132,19 @@ body:not(.reading) .call{display:none}
 <button type="button" id="viewBtn">Behind view<span class="desk"> (V)</span></button>
 <button type="button" id="fullscreen" class="touch-only">Full screen</button>
 </div>
-<script src="realism.js?v=2"></script>
-<script src="stadium.js?v=2"></script>
-<script src="athlete.js?v=1"></script>
-<script src="players3d.js?v=2"></script>
+<script src="realism.js?v=3"></script>
+<script src="stadium.js?v=3"></script>
+<script src="athlete.js?v=2"></script>
+<script src="players3d.js?v=3"></script>
 <script src="smooth.js"></script>
 <script src="replay-player.js"></script>
 <script src="flag-rush.js?v=2"></script>
 <script src="replays.js"></script>
+<script>
+  // The players' shapes start loading before the 3D code does.
+  window.qbPlayersReady = window.qbPlayerFiles(window.QBRush && QBRush.five ? 'shirt' : 'pads');
+  window.qbPlayersReady.catch(function () {});
+</script>
 <!-- The drill. It starts once three.js is there (the small script after it), as an ordinary script: flag-rush.js
      uses this page's own names (cast, qb, level, ...) and replaces some of its functions. -->
 <script type="text/plain" id="drill">
@@ -147,7 +153,7 @@ const mobileInput=window.matchMedia('(any-pointer:coarse)').matches;
 // How much is drawn: realism.js decides (computers, phones, weak phones), for all 3D drills alike.
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobileInput,powerPreference:'high-performance'});
 renderer.setPixelRatio(window.qbPixelRatio(mobileInput?1.25:2));
-const smooth=window.qbSmooth(renderer);let drawnAt=0;
+const smooth=window.qbSmooth(renderer);let drawnAt=0,painted=false;
 const realism=window.qbRealism(THREE,renderer);
 renderer.setSize(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),false);
 const scene=new THREE.Scene();
@@ -165,13 +171,12 @@ const camera=new THREE.PerspectiveCamera(62,1,.1,900);
 const FIVE=!!(window.QBRush&&QBRush.five);
 const YD=0.9144,WIDTH=FIVE?QBRush.WIDTH:160/3,LENGTH=FIVE?QBRush.LENGTH:120,LOS_FROM_BACK=FIVE?QBRush.FROM_BACK:35;
 const at=(x,d,y=0)=>new THREE.Vector3(x*YD,y,-d*YD);
-park.sky.material.toneMapped=false;park.apron.material=realism.turf({color:0x3d6b36});park.apron.receiveShadow=realism.high;
+park.sky.material.toneMapped=false;park.apron.material=realism.turf({color:0x2b5a38});park.apron.receiveShadow=realism.high;
 realism.lights(scene);realism.mirror(scene,park);
-const players=window.qbPlayers3D(THREE,renderer,realism,{flag:FIVE});
+const players=window.qbPlayers3D(THREE,renderer,realism,{flag:FIVE,scene});
 const fieldTexture=FIVE?players.canvasTexture(896,2508,(c,w,h)=>QBRush.paint(c,w,h,realism)):players.canvasTexture(1024,2304,(c,w,h)=>{realism.paintField(c,w,h);realism.wear(c,w,h,LENGTH);});
 function flat(width,length,mat,x,d,y){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width*YD,length*YD),mat);mesh.rotation.x=-Math.PI/2;mesh.position.copy(at(x,d,y));scene.add(mesh);return mesh;}
-flat(300,300,new THREE.MeshLambertMaterial({color:0x24502c}),0,20,-.05);
-flat(WIDTH,LENGTH,realism.turf({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0).receiveShadow=true;
+Object.assign(flat(WIDTH,LENGTH,realism.turf({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0),{receiveShadow:true,renderOrder:-2});
 flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),0,0,.015);
 flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15,toneMapped:false}),0,FIVE?5:10,.015);
 const rushLine=FIVE?QBRush.marker(THREE,scene,at):null;
@@ -429,16 +434,17 @@ const speed=Math.hypot(p.vx,p.vd)*YD;let yaw=p.offence?0:Math.PI;
 if(p.partner&&cast[p.partner]){const o=cast[p.partner];yaw=Math.atan2(-(o.x-p.x),o.d-p.d);}
 else if(speed>1.4&&!(p.offence&&p.line)&&id!=='QB'&&!(FIVE&&R&&/read/i.test(R.phase))){yaw=Math.atan2(-p.vx,p.vd);}
 else if(!p.offence){yaw=Math.atan2(-(qb.x-p.x),qb.d-p.d);}
-const opts={speed:id==='QB'?0:speed,yaw,engaged:!!p.partner,t,dt};
+const opts={speed:id==='QB'?0:speed,yaw,engaged:!!p.partner,near:p.partner&&cast[p.partner]?dist(p,cast[p.partner])*YD:0,gaze:p.offence?null:Math.atan2(-(qb.x-p.x),qb.d-p.d),dt};
 if(id==='QB'){const th=R&&R.thrown?Math.min(1,(t-R.thrown.at)/.35):0;
 opts.arms=th>0?{left:[.9-th*.4,1.2],right:[th<.4?-2.6*th/.4:-2.6+(th-.4)/.6*3.6,th<.4?1.6:1.6-(th-.4)*2.2]}:{left:[1.05,1.75,.25],right:[1.05,1.75,-.25]};
 opts.speed=Math.hypot(qb.vx,qb.vd)*YD;if(R&&R.sack&&!FIVE)opts.fall=Math.min(1,(t-R.sack.at)/.45);}
 // Before the snap a player who has crept up leans forward, weight on his toes.
-if(R&&R.phase==='read'&&!p.offence&&!p.line&&R.look.creep&&R.look.creep[id]&&t>R.creep.from)opts.lean=-.12-.18*ease((t-R.creep.from)/(R.creep.to-R.creep.from));
-if(R&&R.sack&&id===R.sack.by){opts.lean=-.6;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
+if(R&&R.phase==='read'&&!p.offence&&!p.line&&R.look.creep&&R.look.creep[id]&&t>R.creep.from)opts.bow=.1+.16*ease((t-R.creep.from)/(R.creep.to-R.creep.from));
+if(R&&R.sack&&id===R.sack.by){opts.bow=.5;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
 players.animate(p,opts);}
-if(R&&R.thrown){const T=R.thrown,u=Math.min(1,(t-T.at-.18)/T.flight);if(u<0){football.position.copy(at(qb.x+.25,qb.d+.1,2.1));}else{const x=T.from.x+(T.to.x-T.from.x)*u,d=T.from.d+(T.to.d-T.from.d)*u;football.position.copy(at(x,d,2.0+Math.sin(Math.PI*u)*(1.4+T.flight*1.8)-u*.7));football.rotation.y=Math.atan2(-(T.to.x-T.from.x),T.to.d-T.from.d);}}
-else football.position.copy(at(qb.x+.05,qb.d-.25,1.25));
+if(R&&R.thrown){const T=R.thrown,u=Math.min(1,(t-T.at-.18)/T.flight);if(u<0){football.position.copy(at(qb.x+.25,qb.d+.1,2.1));}else{const x=T.from.x+(T.to.x-T.from.x)*u,d=T.from.d+(T.to.d-T.from.d)*u;football.position.copy(at(x,d,2.0+Math.sin(Math.PI*u)*(1.4+T.flight*1.8)-u*.7));football.rotation.set(0,Math.atan2(-(T.to.x-T.from.x),T.to.d-T.from.d),0);football.children[0].rotation.z=(t-T.at)*36;}}
+// On the ground in front of the center, then a low toss that turns once on its way back.
+else{const s=R&&R.snapAt!==null&&t>=(R.snapAt||0)?t-(R.snapAt||0):-1,u=Math.min(1,Math.max(0,s/.35)),from=at(0,.05,.1),to=at(qb.x+.05,qb.d-.25,1.25);football.position.lerpVectors(from,to,u);football.position.y+=.34*u*(1-u);football.rotation.set(-u*Math.PI*2,0,0);}
 placeCamera();}
 
 // ---------------------------------------------------------------- Grading and coaching
@@ -576,13 +582,16 @@ pose(dt);
 const s=R.snapAt===null?0:t-R.snapAt;
 if(R.phase==='play'&&!R.ended&&((R.sack&&t>R.sack.at+.9)||(R.thrown&&t>R.thrown.at+.18+R.thrown.flight+.35)||s>3.6)){R.ended=true;record(R);end();}
 }else pose(0);
-renderer.render(scene,camera);}
+if(painted)renderer.render(scene,camera);}
 if(FIVE){QBRush.blitzWords();
 document.getElementById('introTells').innerHTML='In 5v5 a defender may only rush if he starts at least <b>7 yards</b> off the line (the orange marker), and nobody may block. So watch who backs up to the marker, and who takes his man. Call it right and the ball comes out to the open receiver.';
 document.querySelectorAll('.noneName').forEach(e=>e.textContent='No rush');document.querySelectorAll('#intro b').forEach(e=>{e.textContent=e.textContent.replace('No blitz','No rush');});}
 QBRush.bindSelect(document.getElementById('stylePick'));QBRush.keepStyle();
 const clock=new THREE.Clock();
-realism.guard();reset();resizeScene();animate();
+realism.guard();reset();resizeScene();
+// The graphics card prepares its paint in the background first, so the page does not freeze meanwhile.
+realism.whenReady(scene,camera,()=>{painted=true;document.body.classList.remove('waiting');});
+animate();
 if(REPLAY_ID)window.qbReplayReady=loadSaved(REPLAY_ID);
 // For the automated checks.
 window.qbBlitz={LOOKS,newRep,step,snap,makeCall,cast,get rep(){return rep;},set rep(r){rep=r;},setLevel:(l)=>{level=l;},placeEveryone,get card(){return card;},get replay(){return replay;},
@@ -591,6 +600,7 @@ look:(y,p)=>{yaw=y;if(p!==undefined)pitch=p;},toggleView,get view(){return view;
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 window.THREE=THREE;
+await window.qbPlayersReady;
 const drill=document.createElement('script');
 drill.textContent=document.getElementById('drill').textContent;
 document.body.append(drill);

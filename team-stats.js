@@ -55,7 +55,7 @@ function sparkline(values) {
   const wrap = document.createElement('div');
   wrap.className = 'ts-spark';
   wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Accuracy over the last sessions"><defs><linearGradient id="tsSpark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A34A" stop-opacity=".3"/><stop offset="1" stop-color="#16A34A" stop-opacity="0"/></linearGradient></defs>`
-    + `<path d="${line} L${last[0]} ${h} L${xy[0][0]} ${h} Z" fill="url(#tsSpark)"/><path d="${line}" fill="none" stroke="#14532D" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`
+    + `<path d="${line} L${last[0]} ${h} L${xy[0][0]} ${h} Z" fill="url(#tsSpark)"/><path d="${line}" fill="none" stroke="#2EC4E6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`
     + `<span class="ts-dot" style="left:${(last[0] / w * 100).toFixed(1)}%;top:${(last[1] / h * 100).toFixed(1)}%"></span>`;
   return wrap;
 }
@@ -125,7 +125,7 @@ function todayBox(teams, open) {
       found.sort((a, b) => new Date(b.results[0].date) - new Date(a.results[0].date));
       title.textContent = found.length ? `Played today (${found.length})` : 'Played today';
       body.replaceChildren(found.length ? el('ul', {}, ...found.map(row)) : el('p', { className: 'ts-hint' }, 'Nobody has trained yet today.'));
-    } catch (error) { body.replaceChildren(el('p', { style: 'color:#B91C1C' }, error.message)); }
+    } catch (error) { body.replaceChildren(el('p', { style: 'color:#FCA5A5' }, error.message)); }
     again.disabled = false;
   }
   function row(p) {
@@ -170,7 +170,7 @@ function inviteBox(teams, onChange) {
   const teamPick = el('select', { id: 'tsInviteTeam' }, ...active.map((t) => el('option', { value: t.code }, t.name)));
   const email = el('input', { id: 'tsInviteEmail', type: 'email', placeholder: 'player@email.com', autocomplete: 'off' });
   const status = el('p', { role: 'status', className: 'ts-hint' });
-  const say = (text, ok) => { status.textContent = text; status.style.color = ok ? '#14532D' : '#B91C1C'; };
+  const say = (text, ok) => { status.textContent = text; status.style.color = ok ? '#86EFAC' : '#FCA5A5'; };
   const teamOf = () => active.find((t) => t.code === teamPick.value) || active[0];
   const add = el('button', { type: 'button', className: 'btn primary', textContent: 'Add player' });
   add.addEventListener('click', async () => {
@@ -236,7 +236,7 @@ async function render() {
     const [code, uid] = select.value.split('|');
     view.replaceChildren(el('p', {}, 'Loading stats…'));
     try { const r = await call({ action: 'playerStats', code, uid }); if (select.value === `${code}|${uid}`) view.replaceChildren(statsView(r.results || [])); }
-    catch (error) { view.replaceChildren(el('p', { style: 'color:#B91C1C' }, error.message)); }
+    catch (error) { view.replaceChildren(el('p', { style: 'color:#FCA5A5' }, error.message)); }
   });
   const total = teams.reduce((n, t) => n + t.members.length, 0);
   card.replaceChildren(el('h3', {}, 'Team stats ', el('span', { className: 'rs-count' }, `${total} player${total === 1 ? '' : 's'}`)),
@@ -254,52 +254,52 @@ function start() {
 #teamStatsCard h3{display:flex;align-items:center;gap:8px;margin:0 0 4px}
 #teamStatsCard .ts-pick{max-width:420px;margin-bottom:6px}
 #teamStatsCard .ts-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
-#teamStatsCard .ts-tile{background:#fff;border:1px solid var(--border,#E5E7EB);border-top:4px solid var(--green,#14532D);border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+#teamStatsCard .ts-tile{background:var(--panel);border:1px solid var(--border);border-top:4px solid var(--route);border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 #teamStatsCard .ts-tile:nth-child(2){border-top-color:#0EA5E9}#teamStatsCard .ts-tile:nth-child(3){border-top-color:#F59E0B}
-#teamStatsCard .ts-tile:nth-child(4){border-top-color:#8B5CF6}#teamStatsCard .ts-tile:nth-child(5){border-top-color:#0A1628}
-#teamStatsCard .ts-label{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#64748B}
-#teamStatsCard .ts-value{font-size:26px;font-weight:900;color:var(--navy,#0A1628);margin-top:4px;line-height:1.1}
-#teamStatsCard .ts-note{font-size:12px;color:#64748B;margin-top:4px;font-weight:600}
-#teamStatsCard .ts-trend{background:#F8FAFC;border:1px solid var(--border,#E5E7EB);border-radius:14px;padding:12px 14px;margin-bottom:12px}
-#teamStatsCard .ts-trend>span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#64748B;margin-bottom:6px}
+#teamStatsCard .ts-tile:nth-child(4){border-top-color:#8B5CF6}#teamStatsCard .ts-tile:nth-child(5){border-top-color:#4A5F88}
+#teamStatsCard .ts-label{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+#teamStatsCard .ts-value{font-size:26px;font-weight:900;color:var(--chalk);margin-top:4px;line-height:1.1}
+#teamStatsCard .ts-note{font-size:12px;color:var(--muted);margin-top:4px;font-weight:600}
+#teamStatsCard .ts-trend{background:#111B2F;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+#teamStatsCard .ts-trend>span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 #teamStatsCard .ts-spark{position:relative;height:64px}
 #teamStatsCard .ts-spark svg{display:block;width:100%;height:64px}
 #teamStatsCard .ts-dot{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#F59E0B;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-#teamStatsCard .ts-more{margin-top:10px;border:1px solid var(--border,#E5E7EB);border-radius:14px;padding:12px 14px;background:#fff}
-#teamStatsCard summary{cursor:pointer;font-weight:800;color:var(--navy,#0A1628)}
+#teamStatsCard .ts-more{margin-top:10px;border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:var(--panel)}
+#teamStatsCard summary{cursor:pointer;font-weight:800;color:var(--chalk)}
 #teamStatsCard .ts-scroll{overflow-x:auto}
 #teamStatsCard .ts-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
-#teamStatsCard .ts-table th{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748B;background:#F8FAFC}
-#teamStatsCard .ts-table th,#teamStatsCard .ts-table td{text-align:left;padding:8px 10px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
-#teamStatsCard .ts-table td:first-child{font-weight:800;color:var(--navy,#0A1628)}
-#teamStatsCard .ts-table tbody tr:hover{background:#F8FAFC}
+#teamStatsCard .ts-table th{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:#111B2F}
+#teamStatsCard .ts-table th,#teamStatsCard .ts-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+#teamStatsCard .ts-table td:first-child{font-weight:800;color:var(--chalk)}
+#teamStatsCard .ts-table tbody tr:hover{background:#111B2F}
 #teamStatsCard .ts-acc{display:inline-flex;align-items:center;gap:8px;font-weight:800}
-#teamStatsCard .ts-acc i{display:inline-block;width:70px;height:6px;border-radius:99px;background:#E2E8F0;overflow:hidden}
+#teamStatsCard .ts-acc i{display:inline-block;width:70px;height:6px;border-radius:99px;background:#2A3A58;overflow:hidden}
 #teamStatsCard .ts-acc b{display:block;height:100%;border-radius:99px}
 #teamStatsCard .ts-acc .good{background:#16A34A}#teamStatsCard .ts-acc .ok{background:#F59E0B}#teamStatsCard .ts-acc .low{background:#DC2626}
 #teamStatsCard .ts-recent{list-style:none;padding:0;margin:10px 0 0;font-size:13px}
-#teamStatsCard .ts-recent li{margin:0;padding:8px 0;border-bottom:1px solid #F1F5F9;color:#334155}
+#teamStatsCard .ts-recent li{margin:0;padding:8px 0;border-bottom:1px solid var(--border);color:#d5deea}
 #teamStatsCard .ts-recent li:last-child{border-bottom:0}
-#teamStatsCard .ts-hint{color:#64748B}
-#teamStatsCard .ts-today{margin:12px 0 16px;padding:14px;border-radius:14px;background:#F8FAFC;border:1px solid var(--border,#E5E7EB)}
+#teamStatsCard .ts-hint{color:var(--muted)}
+#teamStatsCard .ts-today{margin:12px 0 16px;padding:14px;border-radius:14px;background:#111B2F;border:1px solid var(--border)}
 #teamStatsCard .ts-today-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #teamStatsCard .ts-today h3{font-size:15px;margin:0}
-#teamStatsCard .ts-today-top .btn{padding:4px 12px;font-size:12px;color:var(--navy,#0A1628);border:1px solid var(--border,#E5E7EB);background:#fff}
+#teamStatsCard .ts-today-top .btn{padding:4px 12px;font-size:12px;color:var(--chalk);border:1px solid var(--border);background:var(--panel)}
 #teamStatsCard .ts-today-body p{margin:8px 0 0}
 #teamStatsCard .ts-today ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;max-height:420px;overflow-y:auto}
 #teamStatsCard .ts-today li{margin:0}
-#teamStatsCard .ts-today li button{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:10px 12px;border:1px solid var(--border,#E5E7EB);border-radius:12px;background:#fff;color:#334155;font:inherit;font-size:13px;text-align:left;cursor:pointer}
-#teamStatsCard .ts-today li button:hover{border-color:var(--green,#14532D)}
+#teamStatsCard .ts-today li button{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:#d5deea;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+#teamStatsCard .ts-today li button:hover{border-color:var(--route)}
 #teamStatsCard .ts-today li button:focus-visible{outline:3px solid #F59E0B;outline-offset:2px}
 #teamStatsCard .ts-today-who{flex:1 1 200px;min-width:0}
-#teamStatsCard .ts-today-who b{display:block;color:var(--navy,#0A1628);overflow-wrap:anywhere}
-#teamStatsCard .ts-today-who small{color:#64748B}
-#teamStatsCard .ts-today-drill{padding:4px 10px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0;color:#14532D}
-#teamStatsCard .ts-invite{margin-top:16px;padding:16px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0}
+#teamStatsCard .ts-today-who b{display:block;color:var(--chalk);overflow-wrap:anywhere}
+#teamStatsCard .ts-today-who small{color:var(--muted)}
+#teamStatsCard .ts-today-drill{padding:4px 10px;border-radius:14px;background:#17303B;border:1px solid #2C5F5A;color:#86efac}
+#teamStatsCard .ts-invite{margin-top:16px;padding:16px;border-radius:14px;background:#17303B;border:1px solid #2C5F5A}
 #teamStatsCard .ts-invite h3{font-size:15px}
 #teamStatsCard .ts-invite .field{max-width:420px}
-#teamStatsCard .ts-invite .ts-more{background:#fff}
-#teamStatsCard .ts-recent .btn{padding:4px 10px;font-size:12px;color:var(--navy,#0A1628);border:1px solid var(--border,#E5E7EB);background:#fff}` }));
+#teamStatsCard .ts-invite .ts-more{background:var(--panel)}
+#teamStatsCard .ts-recent .btn{padding:4px 10px;font-size:12px;color:var(--chalk);border:1px solid var(--border);background:var(--panel)}` }));
   card.hidden = true;
   // Under the Players banner when there is one.
   const hero = document.getElementById('playersHero');

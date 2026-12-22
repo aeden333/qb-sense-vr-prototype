@@ -1,7 +1,7 @@
 // QB Sense VR: the football players of the 3D Pocket Pressure and 3D Blitz Recognition drills. They are the
 // players of Read & Throw (athlete.js); this file stands them up and moves them the way these two drills ask.
 //
-//   const players = qbPlayers3D(THREE, renderer, realism, { flag: false });
+//   const players = qbPlayers3D(THREE, renderer, realism, { flag: false, scene });
 //   const p = players.build({ offence: true, number: 74, bulk: 1.18, low: true });  // a lineman
 //   scene.add(p.group);
 //   players.animate(p, { speed, yaw, engaged, t, run });  // every frame
@@ -10,7 +10,7 @@
 (function () {
   function qbPlayers3D(THREE, renderer, realism, options) {
     const FLAG = Boolean(options && options.flag);
-    const athletes = window.qbAthletes(THREE, renderer, realism, { kit: FLAG ? 'flag' : 'pads' });
+    const athletes = window.qbAthletes(THREE, renderer, realism, { kit: FLAG ? 'flag' : 'pads', scene: options && options.scene });
     const FLAG_CLOTH = { offence: new THREE.MeshLambertMaterial({ color: 0xfacc15 }), defence: new THREE.MeshLambertMaterial({ color: 0xf97316 }) };
     function canvasTexture(width, height, draw) {
       const canvas = document.createElement('canvas');
@@ -43,39 +43,23 @@
       return { ...joints, group, low, run: 0, flags, still: 1, waiting: stance };
     }
 
-    // Poses a player for this frame. speed in m/s, yaw the way he faces, engaged: hands on an opponent
-    // (a block or a rush move), arms: optional { left: [shoulder, elbow], right: [...] } for a quarterback.
-    function animate(p, { speed = 0, yaw = 0, engaged = false, t = 0, dt = 0, arms = null, lean = null, fall = 0 }) {
-      p.run += speed * dt;
+    // Poses a player for this frame. speed in m/s, yaw the way he faces, engaged: hands on an opponent (a block or a
+    // rush move) who is "near" metres away, gaze: where his eyes go (a yaw), arms: optional { left: [shoulder, elbow],
+    // right: [...] } for a quarterback, bow: how much further he bends over, fall: 0 to 1 on his way to the ground.
+    const V = 0.9144;
+    function animate(p, { speed = 0, yaw = 0, engaged = false, near = 0, gaze = null, dt = 0, arms = null, bow = 0, fall = 0 }) {
+      const s = p.moving || (p.moving = athletes.still(yaw, p.look.number)), going = speed > 0.02 && p.vx !== undefined;
+      athletes.step(s, going ? p.vx * V : 0, going ? -p.vd * V : 0, yaw, engaged ? near || 0.9 : 0, Math.min(dt, 0.1));
       athletes.ready(p);
-      p.body.rotation.y = yaw;
-      const swing = engaged ? 0.35 : Math.min(0.85, speed * 0.13);
-      const phase = engaged ? t * 11 + (p.low ? 1.5 : 0) : p.run * 2.4;
-      p.body.rotation.x = lean !== null ? lean : engaged ? (p.low ? -0.1 : -0.18) : -Math.min(0.22, speed * 0.028);
-      p.body.rotation.z = 0;
-      p.body.position.y = 0;
-      for (const { leg, knee, side } of p.legs) {
-        leg.rotation.z = side * (engaged ? 0.16 : 0);
-        leg.rotation.x = Math.sin(phase) * swing * side * (p.low ? 0.4 : 1) + (p.low ? 0.6 : 0.12);
-        knee.rotation.x = -((p.low ? 1.15 : 0.25) + Math.max(0, Math.cos(phase) * side) * swing * (p.low ? 0.5 : 1.4));
-      }
-      for (const { arm, elbow, side } of p.arms) {
-        if (engaged) {
-          const punch = Math.sin(t * 7 + side) * 0.12;
-          arm.rotation.x = 1.3 + punch;
-          arm.rotation.z = -side * 0.12;
-          elbow.rotation.x = 0.3 - punch;
-        } else {
-          arm.rotation.x = -Math.sin(phase) * swing * side * 1.1 + 0.15;
-          arm.rotation.z = side * 0.08;
-          elbow.rotation.x = 1.25;
-        }
-      }
-      athletes.stride(p, { phase, swing, engaged, free: true });
+      athletes.move(p, s, gaze === null ? yaw : gaze, !p.look.offence && p.low, bow);
       // Standing still he settles into his stance, and comes out of it as he starts to move.
       const waits = engaged || fall > 0 || speed > 0.6 ? 0 : 1;
       p.still = dt > 0 ? p.still + (waits - p.still) * Math.min(1, dt * 9) : waits;
-      if (p.still > 0.01) athletes.hold(p, p.waiting, p.still);
+      if (p.still > 0.01) {
+        athletes.hold(p, p.waiting, p.still);
+        p.body.rotation.x *= 1 - p.still; p.body.rotation.z *= 1 - p.still; p.body.position.y *= 1 - p.still;
+        if (p.down) p.down[0] *= 1 - p.still, p.down[1] *= 1 - p.still;
+      }
       if (arms) for (const { arm, elbow, side } of p.arms) {
         const set = side < 0 ? arms.left : arms.right;
         arm.rotation.set(set[0], 0, set[2] || 0);
@@ -84,11 +68,12 @@
       athletes.settle(p, 9);
       // Going down (a sack): the body tips over and drops.
       if (fall > 0) {
-        p.body.rotation.x = -fall * 1.45;
-        p.body.position.y = -fall * 0.25;
+        p.body.rotation.x += (-1.45 - p.body.rotation.x) * fall;
+        p.body.position.y += (0.12 - p.body.position.y) * fall;
       }
     }
-    return { build, animate, canvasTexture, lighten: athletes.lighten };
+    return { build
+, animate, canvasTexture, lighten: athletes.lighten };
   }
   window.qbPlayers3D = qbPlayers3D;
 })();

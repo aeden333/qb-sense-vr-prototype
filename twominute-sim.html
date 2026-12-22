@@ -7,41 +7,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two-Minute Drill | QB Sense VR</title>
 <style>
-:root{--navy:#0A1628;--green:#14532D;--bg:#F6F7F9;--muted:#5B6B7C;--border:#E2E8F0}
-body{margin:0;background:var(--bg);font-family:system-ui,Arial,sans-serif;color:#111827}
+:root{--navy:#0A1628;--green:#14532D;--bg:#0E1626;--muted:#A9B8CE;--border:#2A3A58}
+body{margin:0;background:var(--bg);font-family:system-ui,Arial,sans-serif;color:var(--chalk)}
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 header h1{margin:0;font-size:20px;font-weight:900;text-transform:uppercase}
 header a{color:#fff;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-decoration:none;border:1px solid rgba(255,255,255,.4);padding:8px 12px;border-radius:6px}
 main{max-width:760px;margin:0 auto;padding:18px 14px 48px}
-.card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
 h2{text-transform:uppercase;margin:0 0 8px}
-.btn{background:var(--green);color:#fff;border:0;border-radius:6px;padding:12px 18px;font-weight:800;cursor:pointer;text-transform:uppercase;text-decoration:none;display:inline-block}
+.btn{background:var(--ball);color:#0A1628;border:0;border-radius:6px;padding:12px 18px;font-weight:800;cursor:pointer;text-transform:uppercase;text-decoration:none;display:inline-block}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--border)}
+.btn.ghost{background:var(--panel);color:var(--chalk);border:1px solid var(--border)}
 .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:10px}
-.stats b{color:var(--navy);font-size:18px}
+.stats b{color:var(--chalk);font-size:18px}
 #rep{margin:4px 0 14px}
 #rep h2{margin-top:14px}
 #rep .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
 #rep .row:last-child{border-bottom:0}
 #rep .grade{flex:none;font-weight:900;font-size:16px;padding:2px 10px;border-radius:4px;color:#fff}
 #rep .tip{font-size:12px;color:var(--muted);margin-top:2px}
-#rep .overall{display:flex;align-items:center;gap:14px;padding:12px 14px;margin:8px 0 6px;border:1px solid var(--border);border-radius:10px;background:#F8FAFC}
+#rep .overall{display:flex;align-items:center;gap:14px;padding:12px 14px;margin:8px 0 6px;border:1px solid var(--border);border-radius:10px;background:#111B2F}
 #rep .overall .big{flex:none;width:60px;height:60px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:34px;line-height:1}
-#rep .overall b{display:block;font-size:16px;color:var(--navy)}
+#rep .overall b{display:block;font-size:16px;color:var(--chalk)}
 #rep .overall span{font-size:13px;color:var(--muted)}
 #rep .key{font-size:12px;color:var(--muted);margin:10px 0 0}
 .coach{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px;font-weight:700}
 .coach select{padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px}
 canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e;touch-action:manipulation}
-.clock{height:8px;background:#E5E7EB;border-radius:4px;overflow:hidden;margin:10px 0}
-.clock span{display:block;height:100%;width:0;background:var(--green)}
+.clock{height:8px;background:#2A3A58;border-radius:4px;overflow:hidden;margin:10px 0}
+.clock span{display:block;height:100%;width:0;background:var(--ball)}
 #clkS{font-weight:800;margin-bottom:6px}
 #msg{font-weight:800;min-height:24px;margin:8px 0}
-#covNote{font-size:13px;color:#5B6B7C;min-height:18px;margin-bottom:8px}
+#covNote{font-size:13px;color:var(--muted);min-height:18px;margin-bottom:8px}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .hidden{display:none}
-.how summary{cursor:pointer;font-weight:800;color:#14532D;padding:6px 0}
+.how summary{cursor:pointer;font-weight:800;color:#86efac;padding:6px 0}
 .how p{margin:6px 0 0}
 #frame3d{width:100%;height:min(72vh,640px);border:0;border-radius:8px;display:block;background:#0a1628}
 #help3d{font-size:13px;color:var(--muted);margin:6px 0 0}
@@ -87,7 +87,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 .sb-us{border-radius:10px 0 0 10px;background:linear-gradient(90deg,#0f3d22 0%,#166534 70%,#15803d 100%)}
 .sb-them{background:linear-gradient(90deg,#5f1414 0%,#991b1b 70%,#b91c1c 100%);border-left:1px solid rgba(0,0,0,.4)}
 .sb-team:after{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:#facc15}
-.sb-them:after{background:#f8fafc}
+.sb-them:after{background:#111B2F}
 .sb-name{font-size:22px;font-weight:900;letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .sb-poss{width:14px;height:9px;border-radius:50%;background:#92400e;box-shadow:inset 0 0 0 1px #fde68a;flex:none}
 .sb-them .sb-poss{visibility:hidden}
@@ -137,6 +137,9 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <meta name="apple-mobile-web-app-title" content="QB Sense">
 <script src="fullscreen.js"></script>
 <script src="home-screen.js"></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="night.css?v=1">
 </head>
 <body>
 <main>
@@ -332,7 +335,7 @@ $('okN').textContent=G.correct;
 $('clkS').textContent=phase==='end'?'Drive over':
 (phase==='read'||phase==='yac'||G.running)?
 'Clock RUNNING.':'Clock stopped.';
-$('clkS').style.color=G.running?'#B91C1C':'#14532D';
+$('clkS').style.color=G.running?'#FCA5A5':'#6EE7A0';
 $('situation').textContent='You are down '+G.deficit+'. '+(G.deficit===2?'A field goal wins.':G.deficit===3?'A field goal ties — a touchdown wins.':'You need a touchdown.');}
 function draw(){
 var GLy=LOSY-G.ball*PX;
@@ -433,7 +436,7 @@ return;
 lastClockTick=performance.now();
 st.pv=false;
 st.t0=Date.now();
-$('msg').style.color='#111827';
+$('msg').style.color='#F4F1EA';
 var reads=readNumbers(st.play);
 $('msg').textContent=st.play.name+'. Read '+reads.join(', ')+' before the rush gets home.';
 $('covNote').textContent='';
@@ -447,14 +450,14 @@ G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;if(st.extra>0)G.pressureAt
 st.dec=dec;$('rt').textContent=dec.toFixed(1)+'s';
 if(!st.cov[i]){
 if(st.extra>0)G.pressureComp++;
-m.style.color='#14532D';
+m.style.color='#6EE7A0';
 m.textContent=(first?'Right read. ':'Completion to an open receiver. Next level: '+nameOf(st.ans)+' was open first. ')+'Caught on the '+R.n+'. He runs until a defender touches him.';
 startYac(i,p)
 }else if(Math.random()<0.35){
-G.ints++;G.forced++;m.style.color='#DC2626';m.textContent='Forced into coverage and intercepted.';
+G.ints++;G.forced++;m.style.color='#FCA5A5';m.textContent='Forced into coverage and intercepted.';
 after({t:'int'})
 }else{
-G.forced++;m.style.color='#DC2626';m.textContent='Covered. Pass broken up. Best play: '+nameOf(st.ans)+'.';
+G.forced++;m.style.color='#FCA5A5';m.textContent='Covered. Pass broken up. Best play: '+nameOf(st.ans)+'.';
 after({t:'inc',dec:dec})
 }
 }
@@ -463,14 +466,14 @@ if(phase!=='read')return;
 if(threeD){to3d({type:'throwaway'});focus3d();return}
 var dec=(Date.now()-st.t0)/1000,ok=(st.ans===st.play.r.length),m=$('msg');
 G.times.push(dec);G.plays++;G.att++;if(ok)G.correct++;if(st.extra>0){G.pressureAtt++;if(ok)G.pressureComp++}st.dec=dec;$('rt').textContent=dec.toFixed(1)+'s';
-m.style.color='#14532D';
+m.style.color='#6EE7A0';
 m.textContent=ok?'Smart. Nobody was open, so you threw it away. The clock stops.':'You threw it away, but '+nameOf(st.ans)+' was open.';
 after({t:'inc',dec:dec})
 }
 function sack(){
 if(phase!=='read')return;
 G.plays++;G.sacks++;if(st.extra>0)G.pressureAtt++;G.times.push(st.press/1000);st.dec=st.press/1000;
-$('msg').style.color='#DC2626';$('msg').textContent='Sacked for a 7-yard loss. The rush got home. Best play: '+nameOf(st.ans)+'.';
+$('msg').style.color='#FCA5A5';$('msg').textContent='Sacked for a 7-yard loss. The rush got home. Best play: '+nameOf(st.ans)+'.';
 after({t:'sack',dec:st.dec})
 }
 function startYac(i,p){
@@ -501,11 +504,11 @@ if(o.t==='sack'){G.ball=Math.min(99,G.ball+7);G.toGo+=7;G.down++;cost+=2;sbFlag(
 else if(o.t==='inc'){G.down++;cost+=2;stop=true}
 else if(o.t==='catch'){
 G.ball-=o.gain;cost+=3+o.yt;G.comp++;G.yds+=o.gain;
-if(G.ball<=0){G.td++;sbScore(7);upd();m.style.color='#14532D';m.textContent='TOUCHDOWN! The receiver reached the end zone.';endDrive('Touchdown',true);return}
+if(G.ball<=0){G.td++;sbScore(7);upd();m.style.color='#6EE7A0';m.textContent='TOUCHDOWN! The receiver reached the end zone.';endDrive('Touchdown',true);return}
 G.toGo-=o.gain;
 if(G.toGo<=0){G.down=1;G.toGo=Math.min(10,G.ball);extra=' First down.';sbFlag('First down')}else{G.down++}
 stop=o.oob;
-m.style.color=m.style.color||'#14532D';
+m.style.color=m.style.color||'#6EE7A0';
 m.textContent=m.textContent.replace(/ He runs until.*$/,'')+' '+(o.kind==='oob'?'He ran out of bounds':'A defender touched him and he was down')+' after a '+o.gain+'-yard gain.'+extra
 }
 if(G.down>4){upd();endDrive('Turnover on downs',false);return}
@@ -516,8 +519,8 @@ nextPlay();if(threeD)setup3d(false);setPhase('pre')
 }
 function endDrive(res,win){
 G.result=res;G.win=!!win;
-if(res!=='Touchdown'){$('msg').style.color='#DC2626';$('msg').textContent='Drive over: '+res+'.'}
-if(res!=='Touchdown'){$('msg').style.color='#DC2626';$('msg').textContent='Drive over: '+res+'.';}
+if(res!=='Touchdown'){$('msg').style.color='#FCA5A5';$('msg').textContent='Drive over: '+res+'.'}
+if(res!=='Touchdown'){$('msg').style.color='#FCA5A5';$('msg').textContent='Drive over: '+res+'.';}
 G.running=false;setPhase('end');
 if(threeD)to3d({type:'end'});
 // The banner for how the drive ended stays up until the results.
@@ -526,21 +529,21 @@ win?'':/^Time/.test(res)?'info':'bad',true);
 }
 function useTimeout(){
 if(phase!=='pre'||!G.running||G.timeouts<1)return;
-G.timeouts--;G.used++;G.running=false;$('msg').style.color='#111827';$('msg').textContent='Timeout. The clock is stopped.';sbFlag('Timeout QBS','info');setPhase('pre')
+G.timeouts--;G.used++;G.running=false;$('msg').style.color='#F4F1EA';$('msg').textContent='Timeout. The clock is stopped.';sbFlag('Timeout QBS','info');setPhase('pre')
 }
 function spike(){
 if(phase!=='pre'||!G.running)return;
 G.att++;G.spikes++;G.clock-=2;G.down++;G.running=false;
 if(G.clock<=0){G.clock=0;upd();endDrive('Time expired',false);return}
 if(G.down>4){upd();endDrive('Turnover on downs after the spike',false);return}
-$('msg').style.color='#111827';$('msg').textContent='Spiked the ball. Clock stopped, down used.';sbFlag('Spike','info');setPhase('pre')
+$('msg').style.color='#F4F1EA';$('msg').textContent='Spiked the ball. Clock stopped, down used.';sbFlag('Spike','info');setPhase('pre')
 }
 function kick(){
 if(phase!=='pre'||G.deficit>3||G.ball>43)return;
 var kd=G.ball+17,pr=kd<=30?0.95:kd<=40?0.88:kd<=50?0.75:kd<=57?0.55:0.4;
 if(Math.random()<pr){
 sbScore(3);
-$('msg').style.color='#14532D';
+$('msg').style.color='#6EE7A0';
 if(G.deficit===2){$('msg').textContent='The '+kd+'-yard field goal is good. You win.';endDrive('Field goal (win)',true)}
 else{$('msg').textContent='The '+kd+'-yard field goal is good. The game is tied.';endDrive('Field goal (tie)',true)}
 }else{endDrive('Missed field goal',false)}
@@ -599,12 +602,12 @@ G.times.push(m.time);G.plays++;st.dec=m.time;$('rt').textContent=m.time.toFixed(
 st.cvg=m.coverage;st.note3d=m.note;
 if(m.correct)G.correct++;
 if(st.extra>0){G.pressureAtt++;if(m.outcome==='complete'||(m.away&&m.correct))G.pressureComp++}
-if(m.outcome==='sack'){G.sacks++;msg.style.color='#DC2626';msg.textContent='Sacked for a 7-yard loss. The rush got home.';after({t:'sack',dec:m.time});return}
+if(m.outcome==='sack'){G.sacks++;msg.style.color='#FCA5A5';msg.textContent='Sacked for a 7-yard loss. The rush got home.';after({t:'sack',dec:m.time});return}
 G.att++;
 if(m.outcome==='intercepted'||(m.outcome==='deflected'&&!m.away))G.forced++;
-if(m.outcome==='intercepted'){G.ints++;msg.style.color='#DC2626';msg.textContent='Intercepted by the '+m.by+'.';after({t:'int'});return}
-if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#14532D':'#B45309';msg.textContent=m.title+'. Caught.';after({t:'catch',gain:m.gain,oob:m.oob,dec:m.time,yt:0,kind:m.td?'td':m.oob?'oob':'tackle'});return}
-msg.style.color=m.away?'#111827':'#B45309';
+if(m.outcome==='intercepted'){G.ints++;msg.style.color='#FCA5A5';msg.textContent='Intercepted by the '+m.by+'.';after({t:'int'});return}
+if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#6EE7A0':'#FCD34D';msg.textContent=m.title+'. Caught.';after({t:'catch',gain:m.gain,oob:m.oob,dec:m.time,yt:0,kind:m.td?'td':m.oob?'oob':'tackle'});return}
+msg.style.color=m.away?'#F4F1EA':'#FCD34D';
 msg.textContent=m.away?'Thrown away.':'Incomplete'+(m.outcome==='deflected'&&m.by?', knocked down by the '+m.by:'')+'.';
 after({t:'inc',dec:m.time});
 }
@@ -615,7 +618,7 @@ if(m.type==='ready'){ready3d=true;var q=queued3d;queued3d=[];q.forEach(to3d)}
 else if(m.type==='snapped'){
 if(phase!=='pre')return;
 hold3d=false;lastClockTick=performance.now();st.t0=Date.now();
-$('msg').style.color='#111827';$('msg').textContent='Ball snapped. Read the defense and find the open receiver before the rush gets home.';$('covNote').textContent='';
+$('msg').style.color='#F4F1EA';$('msg').textContent='Ball snapped. Read the defense and find the open receiver before the rush gets home.';$('covNote').textContent='';
 setPhase('read');
 }
 else if(m.type==='result'){if(phase==='read'){spot3d=Number(m.nextX)||0;result3d(m)}}
@@ -800,19 +803,19 @@ var tip=G.win?'You finished the drive. Next, try a higher level.':G.result==='In
 $('dTip').textContent=tip;
 var date=new Date().toISOString(),at=Number(avg.toFixed(2)),out=$('dSave');
 if(!player){
-out.style.color='#14532D';
+out.style.color='#6EE7A0';
 try{
 var b=JSON.parse(localStorage.getItem('qbsense_twominute_results')||'[]');
 b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:G.level,accuracy:acc,correct:G.correct,total:n,avgTime:at,pressureResponse:pr,coverage:'Random',concept:threeD?'Random plays (3D)':'Random plays',result:G.result,style:QBFlag.style,timeoutsLeft:G.timeouts,clockLeft:Math.round(G.clock),startClock:G.startClock,startTimeouts:G.startTimeouts,passAtt:G.att,passComp:G.comp,passYds:G.yds,passTd:G.td,passInt:G.ints});
 localStorage.setItem('qbsense_twominute_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
 out.textContent='Saved to your Progress history.';
-}catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}
+}catch(e){out.textContent='Could not save on this device.';out.style.color='#FCA5A5'}
 $('dLink').textContent='Open Progress tab';$('dLink').href='index.html#progress';
 return}
 var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:player.coachEmail,playerId:player.id,date:date,drill:'Two-Minute Drill',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Two-Minute Drill, '+(QBFlag.on?(QBFlag.seven?'7v7, ':'5v5 flag football, '):'')+'level '+G.level+', down '+G.deficit+', started with '+fmt(G.startClock)+' and '+G.startTimeouts+' timeouts, result '+G.result+', '+n+' plays, passing '+G.comp+'/'+G.att+' for '+G.yds+' yards, '+G.td+' TD, '+G.ints+' INT, passer rating '+(rat===null?'n/a':rat.toFixed(1))+', timeouts left '+G.timeouts+', clock left '+fmt(G.clock)};
 $('dLink').textContent='Open Players tab';$('dLink').href='index.html#players';
 out.textContent='Saving...';out.style.color='#5B6B7C';
-saveSession(rec).then(function(){out.textContent='Saved to '+player.name+' on the Players tab.';out.style.color='#14532D'}).catch(function(){out.textContent='Could not save to the Players tab.';out.style.color='#DC2626'});
+saveSession(rec).then(function(){out.textContent='Saved to '+player.name+' on the Players tab.';out.style.color='#6EE7A0'}).catch(function(){out.textContent='Could not save to the Players tab.';out.style.color='#FCA5A5'});
 }
 $('lvl').addEventListener('input',function(){$('lvlVal').textContent=$('lvl').value});
 $('start').addEventListener('click',function(){

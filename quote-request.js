@@ -91,7 +91,7 @@ function start() {
 
   form.card.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const say = (text, ok) => { form.status.textContent = text; form.status.style.color = ok ? '#14532D' : '#B91C1C'; };
+    const say = (text, ok) => { form.status.textContent = text; form.status.style.color = ok ? '#86EFAC' : '#FCA5A5'; };
     const values = {
       name: form.name.value.trim(),
       email: form.email.value.trim(),

@@ -42,7 +42,7 @@ async function refreshAccount() {
 const card = el('div', { id: 'teamCard', className: 'card' });
 card.style.scrollMarginTop = '120px';
 const status = el('p', { role: 'status' });
-const say = (text, ok) => { status.textContent = text; status.style.color = ok ? '#14532D' : '#B91C1C'; };
+const say = (text, ok) => { status.textContent = text; status.style.color = ok ? '#86EFAC' : '#FCA5A5'; };
 const button = (text, onClick, primary) => { const b = el('button', { type: 'button', className: primary ? 'btn primary' : 'btn', textContent: text }); b.addEventListener('click', onClick); return b; };
 
 // A team code from an invitation link (?team=CODE), kept for this visit so it survives signing up.

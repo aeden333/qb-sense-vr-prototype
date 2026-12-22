@@ -1,12 +1,12 @@
 (function(){
 if(document.querySelector('.qb-back'))return;
-var css='.qb-back{position:sticky;top:10px;z-index:50;display:flex;width:fit-content;align-items:center;gap:10px;margin:0 0 14px;padding:6px 18px 6px 6px;background:#fff;color:#0A1628;border:1px solid #E2E8F0;border-radius:999px;box-shadow:0 2px 8px rgba(10,22,40,.12);font:800 13px/1 system-ui,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;transition:background .15s,color .15s,border-color .15s,transform .15s}'+
-'.qb-back:hover{background:#14532D;color:#fff;border-color:#14532D;transform:translateX(-2px)}'+
+var css='.qb-back{position:sticky;top:10px;z-index:50;display:flex;width:fit-content;align-items:center;gap:10px;margin:0 0 14px;padding:6px 18px 6px 6px;background:var(--panel);color:var(--chalk);border:1px solid var(--border);border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.35);font:800 13px/1 system-ui,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;transition:background .15s,color .15s,border-color .15s,transform .15s}'+
+'.qb-back:hover{background:var(--ball);color:#0A1628;border-color:var(--route);transform:translateX(-2px)}'+
 '.qb-back:focus-visible{outline:3px solid #F59E0B;outline-offset:2px}'+
-'.qb-back-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#14532D;color:#fff;transition:background .15s,color .15s}'+
-'.qb-back:hover .qb-back-ic{background:#fff;color:#14532D}'+
-'.qb-defense{display:inline-flex;align-items:center;gap:8px;margin-right:12px;font-size:13px;font-weight:700;color:#5B6B7C}'+
-'.qb-defense select{width:auto;min-width:170px;padding:8px;border:1px solid #E2E8F0;border-radius:6px;font-size:14px;background:#fff;color:#111827}';
+'.qb-back-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ball);color:#0A1628;transition:background .15s,color .15s}'+
+'.qb-back:hover .qb-back-ic{background:var(--panel);color:#86efac}'+
+'.qb-defense{display:inline-flex;align-items:center;gap:8px;margin-right:12px;font-size:13px;font-weight:700;color:var(--muted)}'+
+'.qb-defense select{width:auto;min-width:170px;padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--panel);color:var(--chalk)}';
 var s=document.createElement('style');s.textContent=css;document.head.appendChild(s);
 document.querySelectorAll('header a[href*="index.html"]').forEach(function(x){x.style.display='none'});
 var a=document.createElement('a');
@@ -150,7 +150,7 @@ if(coach&&!flag){var note=document.createElement('small');note.textContent='Pre-
 if(!/playbook\.html$/.test(location.pathname)||document.getElementById('playbookNav'))return;
 var main=document.querySelector('main');if(!main)return;
 var style=document.createElement('style');
-style.textContent='.qb-tabs-wrap{max-width:100%;overflow-x:auto;padding:4px 2px 8px;margin:0 0 16px;-webkit-overflow-scrolling:touch}.qb-tabs{display:flex;gap:8px;width:max-content}.qb-tabs a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;border:1px solid #E2E8F0;background:#fff;color:#0A1628;padding:10px 16px;border-radius:6px;font:800 12px system-ui,Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}.qb-tabs a:hover{border-color:#14532D;color:#14532D}.qb-tabs a[aria-current="page"]{background:#14532D;color:#fff;border-color:#14532D}.qb-tabs a:focus-visible{outline:3px solid #F59E0B;outline-offset:2px}';
+style.textContent='.qb-tabs-wrap{max-width:100%;overflow-x:auto;padding:4px 2px 8px;margin:0 0 16px;-webkit-overflow-scrolling:touch}.qb-tabs{display:flex;gap:8px;width:max-content}.qb-tabs a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;border:1px solid var(--border);background:var(--panel);color:var(--chalk);padding:10px 16px;border-radius:6px;font:800 12px system-ui,Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}.qb-tabs a:hover{border-color:var(--route);color:#86efac}.qb-tabs a[aria-current="page"]{background:var(--ball);color:#0A1628;border-color:var(--route)}.qb-tabs a:focus-visible{outline:3px solid #F59E0B;outline-offset:2px}';
 document.head.appendChild(style);
 var wrap=document.createElement('div');wrap.className='qb-tabs-wrap';
 var nav=document.createElement('nav');nav.id='playbookNav';nav.className='qb-tabs';nav.setAttribute('aria-label','Main navigation');

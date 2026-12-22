@@ -54,7 +54,7 @@ window.drillLabel = function (name, record) {
     Object.keys(NAMES).forEach(function (m) {
       var b = document.createElement('button'), on = m === now;
       b.type = 'button'; b.textContent = NAMES[m]; b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.style.cssText = 'min-height:38px;padding:8px 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;border:1px solid ' + (on ? '#0A1628' : '#CBD5E1') + ';background:' + (on ? '#0A1628' : '#fff') + ';color:' + (on ? '#fff' : '#334155');
+      b.style.cssText = 'min-height:38px;padding:8px 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;border:1px solid ' + (on ? '#2EC4E6' : '#3A4D72') + ';background:' + (on ? 'rgba(46,196,230,.16)' : 'transparent') + ';color:' + (on ? '#7FE3F7' : '#C4D0E2');
       b.addEventListener('click', function () {
         try { localStorage.setItem(KEY, m); } catch (e) { /* no storage: nothing to keep */ }
         // Every tab redraws itself when the stored results change.
