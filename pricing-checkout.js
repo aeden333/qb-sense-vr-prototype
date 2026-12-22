@@ -126,8 +126,8 @@ var account=window.qbAccount;
 var manage=card.querySelector('#manageSubscription');
 var admin=Boolean(account&&account.admin);
 var paying=account&&account.plan&&account.plan!=='none';
-if(!paying&&!admin){if(manage)manage.remove();return;}
-if(manage)return;
+if(manage)manage.remove();
+if(!paying&&!admin)return;
 manage=document.createElement('p');manage.id='manageSubscription';
 // Admin accounts have full access without a subscription, so there is nothing to manage.
 if(admin){manage.textContent=ADMIN_TEXT;manage.style.fontWeight='700';button.disabled=true;}
@@ -135,7 +135,8 @@ else if(PORTAL_LINK){var a=document.createElement('a');a.href=PORTAL_LINK;a.text
 else manage.textContent='To change or cancel your package, contact support.';
 card.insertBefore(manage,button);
 }
-window.addEventListener('qbplan',function(){showManage();showOffer();});
+// Also when another player logs in on the open page: update() clears the previous player's message and button.
+window.addEventListener('qbplan',function(){update();showManage();showOffer();});
 showManage();
 update();
 if(PAYMENTS_ON)loadOffer();

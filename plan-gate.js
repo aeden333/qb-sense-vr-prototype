@@ -12,7 +12,7 @@
 // Load it as a module after the page's other Firebase scripts (auth-guard.js, or the sign-in script
 // on index.html), so it shares their Firebase app.
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getAuth, getIdTokenResult } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { getAuth, getIdTokenResult, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 // The pause switch. false = packages are paused: nothing is locked, there are no badges or free-sample
 // counts, and everyone can use every drill and feature. true = packages are on and locked as above.
@@ -336,7 +336,8 @@ function varsityTeaser(from, uid) {
     if (!offer) return;
     text.textContent = `${offer.percent}% off your first month: $${MONTHLY.pro * (100 - offer.percent) / 100}, then $30/month. Every drill, 2D and 3D. Cancel anytime.`;
   });
-  track('teaser_view', { from });
+  if (!teaserSeen.has(from)) track('teaser_view', { from });
+  teaserSeen.add(from);
   return box;
 }
 // On Home: for a signed-in player with no package who has played at least one free drill, until closed.
@@ -1032,12 +1033,18 @@ function trackPurchase(plan, user) {
 }
 
 // A player who lands on the Pricing tab from a link (index.html#pricing) did not click the tab, which is
-// what analytics.js counts, so that view is sent here.
+// what analytics.js counts, so that view is sent here: once, and only while that tab is open (the address
+// keeps its #pricing when the player goes to another tab).
+let arrivalTracked = false;
 function trackPricingArrival(user, fromCheckout) {
-  if (isHome && user && !fromCheckout && location.hash === '#pricing') track('tab_view', { tab_name: 'pricing' });
+  if (arrivalTracked || !isHome || !user || fromCheckout || location.hash !== '#pricing' || !document.querySelector('#pricing.active')) return;
+  arrivalTracked = true;
+  track('tab_view', { tab_name: 'pricing' });
 }
 
-async function start() {
+// Reads the package of whoever is signed in now and shows the page for them. "current" is false once showPlayer
+// (below) has started again for someone else: then this stops.
+async function start(current) {
   if (!PACKAGES_ON) {
     // Paused: lock nothing. The account is still reported, for the quote form and checkout.
     await auth.authStateReady();
@@ -1057,6 +1064,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const fromCheckout = params.get('checkout') === 'success';
   let { plan, user } = await readPlan(fromCheckout);
+  if (!current()) return;
   // A parent who paid from parents.html has no account: their thank-you is on that page.
   if (fromCheckout && !user && localStorage.getItem('qbsense_parent_checkout')) { location.replace('parents.html?paid=1'); return; }
   apply(plan, user);
@@ -1068,6 +1076,7 @@ async function start() {
     for (let i = 0; i < 10 && plan === 'none'; i++) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
       ({ plan, user } = await readPlan(true));
+      if (!current()) return;
     }
     apply(plan, user);
     if (plan !== 'none') trackPurchase(plan, user);
@@ -1094,7 +1103,7 @@ async function lookForPackage() {
     for (let i = 0; i < tries; i++) {
       if (i) await new Promise((resolve) => setTimeout(resolve, 3000));
       const { plan, user } = await readPlan(true);
-      if (!user) break;
+      if (!user || user.uid !== account.uid) break; // logged out, or someone else logged in
       if (plan === 'none') continue;
       trackPurchase(plan, user);
       if (!isHome) { location.reload(); break; } // a drill page: open it again without its lock
@@ -1106,14 +1115,31 @@ async function lookForPackage() {
   lookingForPackage = false;
 }
 
-window.qbPlanReady = start().catch((error) => {
-  console.warn('Package check failed:', error.message);
-  // If the package cannot be read, treat it as no package; a reload tries again.
-  apply('none', auth.currentUser);
-});
-
-// On coming back, and once when a page opens: iOS may have closed the app or its page while the player was paying.
-if (window.qbApp && window === window.top) {
-  window.addEventListener('qbappactive', lookForPackage);
-  window.qbPlanReady.then(lookForPackage);
+// Logging in, signing up and logging out on index.html do not load the page again, so there the page is shown anew
+// each time the signed-in player changes. Without this it kept treating a new player as signed out (checkout refused,
+// free version for paying players), and someone who logged in after another player as that other player.
+// Only the newest run counts: an older one may still be waiting for Stripe or for a slow connection.
+let runs = 0;
+function showPlayer() {
+  const run = ++runs, current = () => run === runs;
+  // Until the package is read nobody is known, so nothing can be bought or shared in the previous player's name.
+  window.qbAccount = null;
+  document.querySelectorAll('.qb-plan-banner').forEach((bar) => bar.remove());
+  // The numbers on Home and Drills, Results and Progress are this player's too: they redraw on this event.
+  if (run > 1) setTimeout(() => window.dispatchEvent(new Event('storage')), 0);
+  return start(current).catch((error) => {
+    console.warn('Package check failed:', error.message);
+    // If the package cannot be read, treat it as no package; a reload tries again.
+    if (current()) apply('none', auth.currentUser);
+  }).then(() => { if (inApp) lookForPackage(); }); // iOS may have closed the app or its page while the player was paying
 }
+
+const inApp = window.qbApp && window === window.top;
+if (inApp) window.addEventListener('qbappactive', lookForPackage);
+
+window.qbPlanReady = new Promise((ready) => {
+  // Firebase calls this once when the page opens, then each time another player, or nobody, is signed in.
+  if (isHome) onAuthStateChanged(auth, () => ready(showPlayer()));
+  // Drill pages show one player only: auth-guard.js sends them to index.html once signed out.
+  else ready(showPlayer());
+});

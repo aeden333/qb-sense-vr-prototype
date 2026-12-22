@@ -19,7 +19,7 @@ if (page === 'index.html' || page === '') start().catch((error) => console.warn(
 
 async function start() {
   const { initializeApp, getApps, getApp } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js');
-  const { getAuth } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js');
+  const { getAuth, onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js');
   const app = getApps().length ? getApp() : initializeApp({
     apiKey: 'AIzaSyDuvuM5uTaAY7tV3nazl7hZdCgC3GdxeC0',
     authDomain: 'qb-sense.firebaseapp.com',
@@ -27,12 +27,22 @@ async function start() {
     appId: '1:304842558509:web:0732a12a9ad5cd9e60bca4',
   });
   const auth = getAuth(app);
-  await auth.authStateReady();
-  const user = auth.currentUser;
-  if (!user) return;
+  // When the page opens, and after each log-in or sign-up on it (they do not load the page again). A new player can go
+  // straight on to the checkout, and the server takes no invite from someone who already has a package.
+  onAuthStateChanged(auth, (user) => {
+    const old = document.getElementById('inviteCard');
+    if (old) old.remove(); // the previous player's link
+    if (!user) return;
+    const signedIn = () => Boolean(auth.currentUser) && auth.currentUser.uid === user.uid;
+    invites(user, signedIn).catch((error) => console.warn('Invites:', error.message));
+  });
+}
+
+async function invites(user, signedIn) {
   const call = async (body) => {
     const response = await fetch('/api/referral', {
       method: 'POST',
+      keepalive: body.action === 'claim', // it arrives even if the player leaves for the checkout at once
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
       body: JSON.stringify(body),
     });
@@ -41,7 +51,7 @@ async function start() {
     return { ok: response.ok, status: response.status, data };
   };
   await claim(call);
-  await card(call);
+  await card(call, signedIn);
 }
 
 // Sends the invite this player arrived with, once. A clear answer (accepted or refused) forgets it;
@@ -63,11 +73,12 @@ function el(tag, props = {}, ...children) {
 }
 const dollars = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
-async function card(call) {
+async function card(call, signedIn) {
   const pricing = document.getElementById('pricing');
   if (!pricing || document.getElementById('inviteCard')) return;
   const answer = await call({ action: 'status' });
   if (!answer.ok || !answer.data.code) return;
+  if (!signedIn() || document.getElementById('inviteCard')) return; // someone else logged in meanwhile
   const s = answer.data;
   const link = `https://qbsense.com/landing.html?ref=${encodeURIComponent(s.code)}`;
 
