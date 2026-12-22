@@ -198,7 +198,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <meta name="apple-mobile-web-app-title" content="QB Sense">
 <script src="fullscreen.js"></script>
 <script src="home-screen.js"></script>
-<script src="rotate-hint.js"></script>
+<script src="rotate-hint.js?v=2"></script>
 <script src="mouse-speed.js"></script>
 <script src="throw-help.js?v=2"></script>
 <script src="throw-sound.js"></script>
@@ -206,6 +206,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="athlete.js?v=2"></script>
 <script src="smooth.js"></script>
 <script src="throw-camera.js"></script>
+<!-- The live map of the field on a phone held upright. -->
+<script src="field-map.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
@@ -626,6 +628,62 @@ let sit = null, topView = false, showLabels = true, yaw = 0, pitch = -0.08;
 const $ = (id) => document.getElementById(id);
 // The quarterback's arms, the trail and the eyes following the ball; set once the ball exists.
 let throwView = null;
+// The live map on a phone held upright (field-map.js; null on computers and tablets, and for a saved replay). lockOn: the receiver tapped
+// on it ({ id }), whom the view follows until the player drags, taps elsewhere, throws or turns the phone, or a
+// spot on the field ({ x, d }), where the view only turns to. fieldMapSit: the play it last drew. fieldMapReps: the
+// plays snapped with it, for the tip under it (how it works, then, in a drive, that sideways shows more).
+let lockOn = null, turning = 0, fieldMapSit = null, fieldMapReps = 0, fieldMapLive = false;
+const fieldMap = window.qbFieldMap && !REPLAY_ID ? window.qbFieldMap({ width: WIDTH, look: (id) => turnTowards({ id }), aim: (x, d) => turnTowards({ x, d }) }) : null;
+function turnTowards(target) {
+  if (target.id && (!lockOn || lockOn.id !== target.id) && window.qbTrack) window.qbTrack('map_look', { when: phase === 'live' ? 'play' : 'before' });
+  const now = performance.now();
+  lockOn = { ...target, since: now, last: now };
+  turnStep();
+}
+// One step of the turn, the same speed at any frame rate: quick to the receiver, then close on his heels, so that a
+// throw to him stays aimed at him while it is charged. True until the view is there.
+function steer() {
+  if (!lockOn) return false;
+  const now = performance.now(), k = 1 - Math.exp(-(now - lockOn.last) / (now - lockOn.since < 300 ? 70 : 25));
+  lockOn.last = now;
+  const [x, d] = lockOn.id ? yards(offence.find((p) => p.userData.name === lockOn.id)) : [lockOn.x, lockOn.d];
+  const left = THREE.MathUtils.clamp(Math.atan2(RELEASE.x - x, d - RELEASE.d), -1.7, 1.7) - yaw;
+  yaw += left * k;
+  pitch += (-0.08 - pitch) * k;
+  const there = Math.abs(left) < 0.004;
+  if (there && !lockOn.id) lockOn = null;
+  return !there;
+}
+// While no play runs its own pictures.
+function turnStep() {
+  cancelAnimationFrame(turning);
+  if (playing || !lockOn) return;
+  const more = steer();
+  refresh();
+  if (more) turning = requestAnimationFrame(turnStep);
+}
+// Before the snap and while the ball is in his hands. After that the result, or the ball in the air, has the screen.
+function drawFieldMap() {
+  const on = Boolean(sit) && !topView && (phase === 'ready' || phase === 'live') && fieldMap.fits();
+  document.documentElement.classList.toggle('mapped', on);
+  if (!on) { lockOn = null; fieldMapLive = false; fieldMap.hide(); return; }
+  if (phase === 'live' && !fieldMapLive) fieldMapReps++;
+  fieldMapLive = phase === 'live';
+  const at = (p) => { const [x, d] = yards(p); return { x, d }; }, blocks = sit.blockers || [];
+  const runs = (p) => Boolean(sit.routes[p.userData.name]) && !blocks.includes(p.userData.name);
+  fieldMap.draw({
+    title: $('title').textContent, clock: phase === 'live' ? $('clock').textContent : '',
+    tip: phase !== 'ready' ? '' : !fieldMapReps ? 'Tap a receiver on the map to look at him. To throw, hold Bullet, Touch or Lob until the ring is green.' : DRIVE && fieldMapReps === 1 ? 'Turn your phone sideways to see more.' : '',
+    fresh: sit !== fieldMapSit, ballX: ballX(sit), toGo: firstDownLine.visible ? -firstDownLine.position.z / YD : null, goal: endLine - 10,
+    eye: { x: 0, d: -5 }, yaw, wide: 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect), locked: lockOn && lockOn.id,
+    others: offence.filter((p) => p.visible && !runs(p)).map(at), defence: Object.values(defence).filter((p) => p.visible).map(at),
+    receivers: offence.filter(runs).map((p) => {
+      const id = p.userData.name, points = sit.routes[id];
+      return { id, name: id === 'Slot' ? 'S' : id, colour: '#' + (ROUTE_COLOURS[id] || 0xffffff).toString(16).padStart(6, '0'), ...at(p), route: phase !== 'ready' ? null : sit.classic !== null ? points : [alignOf(sit, id), ...points] };
+    }),
+  });
+  fieldMapSit = sit;
+}
 // In a replay the player can turn his head himself (turnHead): the view then stops following where he looked
 // during the rep, until "My eyes".
 let freeHead = false;
@@ -658,6 +716,7 @@ function setPlay(play) {
   resetPlay();
   resume = null;
   watchingLast = false;
+  if (!sit || sit.plan !== play.plan) lockOn = null;
   sit = play;
   if (play.field) setField(play.field.ball, play.field.toGo, play.field.x || 0);
   const spots = { ...FRONT, ...play.back };
@@ -917,6 +976,7 @@ function refresh() {
   }
   if (throwView) throwView.place();
   camera.updateProjectionMatrix();
+  if (fieldMap) drawFieldMap();
   if (painted) renderer.render(scene, camera);
 }
 
@@ -937,6 +997,7 @@ function myEyes() {
 }
 function look(dYaw, dPitch) {
   if (followingLook() || inFlight()) return;
+  lockOn = null;
   // Looking around by hand takes over from following the ball, from where the eyes are now.
   if (throwView && throwView.following()) { [yaw, pitch] = throwView.eyes(); throwView.free = true; }
   yaw = THREE.MathUtils.clamp(yaw + dYaw, -1.7, 1.7);
@@ -3804,6 +3865,7 @@ function show(t) {
   $('callout').hidden = !(phase === 'watch' && landed >= 0 && landed < 1.8);
   if (note && $('callout').textContent !== note.text) $('callout').textContent = note.text;
   if (note) { $('callout').classList.toggle('good', note.good); $('callout').classList.toggle('bad', note.bad); }
+  steer();
   followLook();
   updateAim();
   refresh();
@@ -3865,7 +3927,11 @@ function receiverSpots(type) {
   return spots;
 }
 // The throw that leaves if the button is let go now: what the ring shows is what is thrown.
-const aimedThrow = () => window.qbThrowHelp.assist(yaw, aimedDistance(), receiverSpots(charge.type));
+// With a receiver tapped on the field map, the help is for him alone, also when another one crosses in front of him.
+function aimedThrow() {
+  const spots = receiverSpots(charge.type), his = lockOn && lockOn.id ? spots.filter((s) => s.id === lockOn.id) : [];
+  return window.qbThrowHelp.assist(yaw, aimedDistance(), his.length ? his : spots);
+}
 function updateAim() {
   $('cross').hidden = phase !== 'live' || topView;
   marker.visible = Boolean(charge);
@@ -5004,7 +5070,7 @@ window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myP
 </script>
 <!-- ?v=… makes phones load the current guest-mode code instead of a copy they already have. -->
 <script type="module" src="auth-guard.js?v=4"></script>
-<script type="module" src="plan-gate.js?v=18"></script>
+<script type="module" src="plan-gate.js?v=19"></script>
 <script type="module" src="results-sync.js"></script>
 </body>
 </html>
