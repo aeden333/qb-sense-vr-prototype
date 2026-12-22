@@ -27,6 +27,24 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <button type="button" id="again">Try again</button>
 </main>
 <script>
+// The other languages of lang.js (this page cannot load it): title, heading, text, button.
+// The language chosen on the site, else the browser's own languages in their order, else English.
+var WORDS = {
+  es: ['Sin internet - QB Sense', 'Sin conexión a internet', 'QB Sense necesita internet para iniciar tu sesión y cargar los ejercicios. Se abre solo cuando vuelvas a tener conexión.', 'Intentar de nuevo']
+};
+(function () {
+  var wanted = [], code = '', i, words;
+  try { wanted.push(localStorage.getItem('qbsense_lang')); } catch (e) {}
+  wanted = wanted.concat(navigator.languages || navigator.language);
+  for (i = 0; i < wanted.length && code !== 'en' && !WORDS[code]; i++) code = String(wanted[i] || '').toLowerCase().split(/[-_]/)[0];
+  words = WORDS[code];
+  if (!words) return;
+  document.documentElement.lang = code;
+  document.title = words[0];
+  document.querySelector('h1').textContent = words[1];
+  document.querySelector('p').textContent = words[2];
+  document.getElementById('again').textContent = words[3];
+})();
 document.getElementById('again').addEventListener('click', function () { location.reload(); });
 window.addEventListener('online', function () { location.reload(); });
 </script>

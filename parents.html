@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="lang.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QB Sense: for parents</title>
 <meta name="description" content="What QB Sense is, what it costs, and how to cancel.">
@@ -94,7 +95,7 @@ details p { margin-top:7px; }
 </head>
 <body>
 <main class="wrap">
-  <a class="brand" href="landing.html" aria-label="QB Sense VR home"><img src="/images/logo-mark.png" alt="" width="81" height="34"><span aria-hidden="true">QB <i>Sense</i></span></a>
+  <div style="display:flex;justify-content:space-between;align-items:center"><a class="brand" href="landing.html" aria-label="QB Sense VR home"><img src="/images/logo-mark.png" alt="" width="81" height="34"><span aria-hidden="true">QB <i>Sense</i></span></a><span data-qb-lang="parents" data-short></span></div>
 
   <!-- After paying: Stripe comes back to index.html, which sends a parent here (plan-gate.js). -->
   <section class="first" id="paid" hidden aria-live="polite">
@@ -288,6 +289,7 @@ details p { margin-top:7px; }
       var url = new URL(pick.link);
       url.searchParams.set('client_reference_id', player); // the webhook puts the package on this account
       if (first !== null) url.searchParams.set('prefilled_promo_code', offer.code);
+      if (window.qbLang && window.qbLang.stripe) url.searchParams.set('locale', window.qbLang.stripe); // lang.js; empty in English
       try { localStorage.setItem(PAID_KEY, JSON.stringify({ player: player, plan: plan, price: first !== null ? first : pick.price, period: period, trial: pick.trial || 0, at: Date.now() })); } catch (error) {}
       track('checkout_click', { plan_name: plan, checkout_environment: 'live', from: 'parent', trial_days: pick.trial || 0, transport_type: 'beacon' });
       window.location.assign(url.href);

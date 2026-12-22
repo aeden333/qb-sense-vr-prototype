@@ -8,7 +8,7 @@
 // To switch this off again, do NOT just delete the file: browsers that have it keep it. Replace the
 // contents with:  self.addEventListener('install', () => self.skipWaiting());
 //                 self.addEventListener('activate', () => self.registration.unregister());
-const CACHE = 'qbsense-offline-v1';   // raise the number after changing offline.html
+const CACHE = 'qbsense-offline-v2';   // raise the number after changing offline.html
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {

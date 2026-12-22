@@ -8,6 +8,7 @@
 //   qbsense_throw_camera on | off (throw-camera.js)
 //   qbsense_throw_sound  on | off (throw-sound.js)
 //   qbsense_graphics     auto | high | light (realism.js; Auto and Light also forget the "too slow" marks)
+//   qbsense_lang         the language of the site (lang.js); "Reset to defaults" leaves it as it is
 (function () {
   'use strict';
   var button = document.getElementById('logoutButton');
@@ -57,6 +58,7 @@
   var speedText = function (v) { return v.toFixed(1) + '×' + (v < 0.85 ? ' slow' : v > 1.25 ? ' fast' : ' normal'); };
 
   var SETTINGS = [
+    { language: true, label: '🌐 Language' },
     { group: '3D view' },
     { key: 'qbsense_height', label: 'Your height', type: 'range', min: 160, max: 205, step: 1, def: 185, text: heightText, note: 'Sets your eye level in the 3D quarterback view.' },
     { key: 'qbsense_fov', label: 'Field of view', type: 'range', min: 40, max: 75, step: 1, def: 55, text: fovText, note: 'Lower zooms in, higher shows more of the field.' },
@@ -68,6 +70,20 @@
     { key: 'qbsense_throw_sound', label: 'Sound', type: 'select', def: 'on', options: [['on', 'On'], ['off', 'Off']], note: 'Sounds, and vibration on phones that have it.' },
     { key: 'qbsense_graphics', label: 'Graphics', type: 'select', def: 'auto', options: [['auto', 'Auto'], ['high', 'High'], ['light', 'Light']], note: 'High has real shadows and reflections; Light is for phones and slower computers.' }
   ];
+
+  // A choice here loads the page again in that language.
+  function languageRow(s) {
+    var row = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select');
+    row.className = 'qb-set-row';
+    label.htmlFor = select.id = 'set_qbsense_lang';
+    label.textContent = s.label;
+    select.setAttribute('translate', 'no');
+    Object.keys(window.qbLang.names).forEach(function (code) { var op = document.createElement('option'); op.value = op.lang = code; op.textContent = window.qbLang.names[code]; select.append(op); });
+    select.value = window.qbLang.code;
+    select.addEventListener('change', function () { window.qbLang.set(select.value, 'settings'); });
+    row.append(label, select);
+    return row;
+  }
 
   var dialog = document.createElement('div');
   dialog.className = 'qb-set';
@@ -81,6 +97,7 @@
   var controls = [];
   SETTINGS.forEach(function (s) {
     if (s.group) { var h = document.createElement('h3'); h.textContent = s.group; box.append(h); return; }
+    if (s.language) { if (window.qbLang) box.append(languageRow(s)); return; }
     var row = document.createElement('div');
     row.className = 'qb-set-row';
     var id = 'set_' + s.key;
@@ -124,7 +141,7 @@
   dialog.append(box);
   document.body.append(dialog);
 
-  function show() { controls.forEach(function (s) { s.load(); }); dialog.hidden = false; done.focus(); if (window.qbTrack) window.qbTrack('settings_open', {}); }
+  function show() { controls.forEach(function (s) { s.load(); }); dialog.hidden = false; done.focus({ preventScroll: true }); box.scrollTop = 0; if (window.qbTrack) window.qbTrack('settings_open', {}); }
   function hide() { dialog.hidden = true; open.focus(); }
   open.addEventListener('click', show);
   done.addEventListener('click', hide);

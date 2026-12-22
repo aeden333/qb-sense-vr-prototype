@@ -1,0 +1,29 @@
+/* How the pages look in languages other than English: room for longer words, and how lines break.
+   lang.js loads this file only when a page is not in English, so the English look never changes. */
+
+/* Read & Throw inside a drive, phone held sideways: the buttons of the result card share one row; a long name uses two lines. */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root.touch.drive.hud #result button { flex: 1 1 84px; padding: 4px 8px; line-height: 1.15; }
+}
+
+/* Read & Throw, phone held upright: the four buttons for the line stay on the screen; a long name uses two lines. */
+@media (max-width: 480px) {
+  :root.touch #protect button { flex: 0 1 auto; min-width: 0; padding: 4px 6px; white-space: normal; line-height: 1.15; }
+}
+/* Two-Minute Drill, phone held upright: a long line under the down uses two lines, so the scores keep their room. */
+@media (max-width: 520px) {
+  #scoreboard .sb-ball { max-width: 80px; margin-top: 2px; font-size: 9.5px; white-space: normal; line-height: 1.1; }
+}
+/* Checkout step on phones: the words before a price break into two lines, not the price. */
+#checkoutTotal > div > span:first-child { flex: 1 1 0; min-width: 36%; }
+/* Read & Throw, phone held sideways: the time at the top right stays beside the result card; longer words use two lines. */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root.touch #clock { max-width: max(calc(50vw - 280px), calc(19vw - 20px)); font-size: 16px; line-height: 1.15; text-align: center; }
+}
+/* The tabs of the app on a computer, where nobody swipes: closer together, and a second line instead of hidden tabs. */
+@media (min-width: 768px) {
+  body nav#mainNav, body nav.qb-tabs { flex-wrap: wrap; gap: 4px; width: auto; min-width: 0; }
+  body nav#mainNav button, body nav.qb-tabs a { padding-left: 12px; padding-right: 12px; }
+}
+/* The slogan: no single word on a line of its own. */
+.logo p, body > footer, footer { text-wrap: balance; }

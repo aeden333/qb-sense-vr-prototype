@@ -184,6 +184,8 @@ if(url.protocol!=='https:'||url.hostname!=='buy.stripe.com')throw new Error('bad
 url.searchParams.set('client_reference_id',account.uid);
 if(account.email)url.searchParams.set('prefilled_email',account.email);
 if(choice(selected).first!=null)url.searchParams.set('prefilled_promo_code',offer.code);
+// The payment page in the player's language (lang.js). Empty in English.
+if(window.qbLang&&window.qbLang.stripe)url.searchParams.set('locale',window.qbLang.stripe);
 // Remembered for the purchase event that plan-gate.js sends once the payment is confirmed.
 try{var pick=choice(selected);localStorage.setItem('qbsense_checkout',JSON.stringify({plan:plan.value,name:selected.name,price:pick.first!=null?pick.first:pick.price,period:pick.period,trial:pick.trial||0,at:Date.now()}));}catch(e){}
 track('checkout_click',{checkout_environment:'live',billing_period:choice(selected).period,trial_days:choice(selected).trial||0});

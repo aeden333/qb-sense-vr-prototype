@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script src="lang.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QB Sense VR · Game reps. No roster needed.</title>
 <meta name="description" content="QB Sense VR lets quarterbacks train complete game situations anywhere: 11v11, 7v7 and 5v5 flag football, in the browser and soon in VR, without ten teammates, a coach or a field.">
@@ -113,9 +114,15 @@ a { color: inherit; text-underline-offset: 3px; }
 .top-actions a { white-space: nowrap; }
 .login-link { font-weight: 600; }
 @media (max-width: 960px) { .top nav { display: none; } }
-@media (max-width: 440px) { .top { gap: 0.6rem; } .brand { gap: 0.45rem; } .brand-mark { height: 28px; } .brand-word { font-size: 0.82rem; letter-spacing: 0.2em; } .top-actions { gap: 0.8rem; } .top-actions .btn-small { padding-inline: 0.85rem; font-size: 0.95rem; } }
+@media (max-width: 440px) { .top { gap: 0.6rem; } .brand { gap: 0.45rem; } .brand-mark { height: 28px; } .brand-word { font-size: 0.82rem; letter-spacing: 0.2em; } .top-actions { gap: 0.5rem; } .top-actions .btn-small { padding-inline: 0.85rem; font-size: 0.95rem; } }
 
-@media (max-width: 374px) { .brand { gap: 0.35rem; } .brand-mark { height: 22px; } .brand-word { font-size: 0.74rem; letter-spacing: 0.12em; } .top-actions { gap: 0.6rem; } .top-actions .btn-small { padding-inline: 0.7rem; } }
+@media (max-width: 389px) { .brand { gap: 0.35rem; } .brand-mark { height: 22px; } .brand-word { font-size: 0.74rem; letter-spacing: 0.12em; } .top-actions .btn-small { padding-inline: 0.7rem; } }
+@media (max-width: 350px) { .brand-word { display: none; } }
+/* Room for the language menu, and for the longer words of other languages (lang.js). */
+@media (min-width: 441px) and (max-width: 1120px) { .top nav { gap: 1rem; } .top .qb-lang-name { display: none; } }
+@media (min-width: 441px) and (max-width: 520px) { .brand-mark { height: 28px; } .brand-word { font-size: 0.82rem; letter-spacing: 0.2em; } }
+@media (max-width: 1070px) { html:not([lang="en"]) .top nav { display: none; } }
+@media (max-width: 440px) { html:not([lang="en"]) .brand { gap: 0.3rem; } html:not([lang="en"]) .brand-mark { height: 22px; } html:not([lang="en"]) .brand-word { font-size: 0.7rem; letter-spacing: 0.12em; } html:not([lang="en"]) .top-actions .btn-small { padding-inline: 0.5rem; font-size: 0.9rem; } }
 
 /* Hero: one quarterback, a full stadium, and the play lying on the grass in front of him.
    The routes are drawn over the picture (same box, same crop), so they stay sharp on every screen. */
@@ -371,6 +378,7 @@ footer > span { padding-block: .35rem; }
 footer nav { display: flex; gap: .4rem 1.5rem; flex-wrap: wrap; }
 footer a { text-decoration: none; padding-block: .35rem; }
 footer a:hover { color: var(--chalk); text-decoration: underline; }
+footer .qb-lang { min-height: 0; padding: .35rem 0; font-weight: inherit; line-height: inherit; }
 footer .social { flex-basis: 100%; gap: .75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 footer .social-pill { color: var(--chalk); border-color: #42567E; }
 footer .social-pill:hover { border-color: var(--route); color: var(--route); text-decoration: none; }
@@ -408,6 +416,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
     <a href="#team">Team</a>
   </nav>
   <div class="top-actions">
+    <span data-qb-lang="landing" data-short data-icon></span>
     <a class="login-link" href="index.html#login">Log in</a>
     <a class="btn btn-primary btn-small" href="read-throw.html?guest=1">Play free</a>
   </div>
@@ -756,6 +765,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
     <a href="privacy.html">Privacy Policy</a>
     <a href="#" class="qb-cookie-settings">Cookie settings</a>
     <a href="#top">Back to top</a>
+    <span data-qb-lang="landing_footer"></span>
   </nav>
   <nav aria-label="Follow QB Sense" class="social">
     <span class="follow-label">Follow <span class="follow-handle">@qbsense_</span></span>

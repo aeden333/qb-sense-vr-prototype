@@ -9,6 +9,7 @@
 // page first. Links from the site itself, emails (?team=...) and Stripe (?checkout=...) are not affected.
 (function(){try{var r=document.referrer?new URL(document.referrer).hostname:'';if(!location.search&&!location.hash&&/(^|\.)(google|bing|duckduckgo|yahoo|ecosia|brave|yandex|baidu)\./.test(r))location.replace('/landing.html');}catch(e){}})();
 </script>
+<script src="lang.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QB Sense VR</title>
 <style>
@@ -564,6 +565,7 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
   <div style="position:relative;background:linear-gradient(90deg,#0A1628 0%,#0E3A4E 50%,#0A1628 100%);border-bottom:1px solid rgba(245,158,11,.25);padding:16px 20px;text-align:center;">
     <div style="position:absolute;inset:0;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 2px,transparent 2px 90px);"></div>
     <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
+      <span data-qb-lang="signup" data-short data-icon style="position:absolute;top:-6px;right:-6px;color:#fff"></span>
       <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;">
         <a class="qb-brand lg" href="landing.html" aria-label="QB Sense VR home"><img src="/images/logo-mark.png" alt="" width="120" height="50"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
         <div style="font-size:10px;color:#9CA3AF;letter-spacing:.14em;text-transform:uppercase;">Train the read. Feel the pressure. Make the throw.</div>
@@ -589,6 +591,7 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 
       <div class="auth-card" style="position:relative;background:var(--panel);border:1px solid rgba(255,255,255,.4);border-radius:24px;padding:32px 26px;box-shadow:0 35px 90px rgba(0,0,0,.55);max-width:430px;margin:0 auto;width:100%;">
         <div style="position:absolute;top:0;left:22px;right:22px;height:5px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,#0C4660,#F59E0B);"></div>
+        <span data-qb-lang="signup_form" data-short style="position:absolute;top:-3px;right:10px;color:var(--muted)"></span>
         <div id="authForms">
           <div style="text-align:center;margin-bottom:20px;">
             <h2 id="authTitle" style="margin:0;font-size:26px;font-weight:900;letter-spacing:-.03em;color:var(--chalk);">Create your free account</h2>
@@ -1748,6 +1751,8 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
 const firebaseConfig={apiKey:"AIzaSyDuvuM5uTaAY7tV3nazl7hZdCgC3GdxeC0",authDomain:"qb-sense.firebaseapp.com",projectId:"qb-sense",storageBucket:"qb-sense.firebasestorage.app",messagingSenderId:"304842558509",appId:"1:304842558509:web:0732a12a9ad5cd9e60bca4",measurementId:"G-SM1FMT6EXH"};
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
+// The password email and the Google window in the player's language (lang.js). Not set in English, as before.
+if(window.qbLang&&qbLang.tag)auth.languageCode=qbLang.tag;
 const authOverlay=document.getElementById("authOverlay");
 const authMessage=document.getElementById("authMessage");
 const welcomeBanner=document.getElementById("welcomeBanner");

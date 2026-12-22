@@ -26,6 +26,18 @@ Players can add QB Sense to their phone or computer from the site itself, withou
 - `home-screen.js`: the "Get the app" buttons (`data-qb-install`) and the message on phones. `landing.html?get-app` opens the message straight away.
 - `sw.js` and `offline.html`: the "No internet connection" screen. Nothing else is kept on the device, so new versions reach players at once. To remove it, follow the note in `sw.js`; deleting the file is not enough.
 
+## Languages
+
+`lang.js` is loaded first on every page. In English it only fills the language menus. In another language it exchanges every text as it appears, with the pairs in `lang/<code>.js` (every page), `lang/<code>-app.js` (`index.html`) and `lang/<code>-drills.js` (drills and playbook). Its first lines explain how pairs are written. `lang/look.css` holds small layout rules for longer words and other scripts; it is not loaded in English.
+
+- Write new texts in English in the pages and scripts, as always, and add a pair for them. A text without a pair is shown in English, so nothing breaks.
+- Scripts keep reading English from the page (`textContent`, `option.text`, `document.title`), and saved results, statistics and package names stay English.
+- Numbers and prices always come from the English text.
+- Football names (Cover 3, Four Verticals, Slant), Rookie, Varsity and All-Pro stay in English in every language.
+- To find texts without a pair: open a page with `?lang-check` at the end of its address, use it, then type `qbLang.missing()` in the browser's console.
+- A new language: one line in `LANGS` in `lang.js`, its three files in `lang/`, and its texts in `offline.html` (then raise the cache number in `sw.js`).
+- `terms.html`, `privacy.html` and emails are in English only.
+
 ## How to run locally
 
 1. Download or clone this repository.
