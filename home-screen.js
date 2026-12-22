@@ -169,7 +169,7 @@
       var button = event.target.closest('button');
       if (!button) return;
       if (button.dataset.do === 'outside') openOutside();
-      else if (button.dataset.do === 'install' && installEvent) install('message').then(function (yes) { if (card) { if (yes) card.close(); else card.draw(); } });
+      else if (button.dataset.do === 'install' && installEvent) install('message').then(function () { if (card) card.close(); });   // yes or no, the player has answered
       else close(true);
     });
     // Touches and keys here must not reach the drill behind.
