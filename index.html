@@ -29,6 +29,8 @@ nav button:hover{border-color:var(--green);color:var(--green)}
 nav button.active{background:var(--green);color:#fff;border-color:var(--green)}
 .page{display:none;animation:fadeIn .2s ease}
 .page.active{display:block}
+/* Opened by a link (index.html#results), these two start at the top of the page, not behind the menu bar. */
+#results,#progress{scroll-margin-top:1000px}
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 .hero{position:relative;overflow:hidden;border-radius:12px;padding:44px 28px;color:#fff;background:var(--navy);margin-bottom:20px}
 .hero:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 90px)}
@@ -1688,6 +1690,8 @@ renderPlayers();
 if(location.hash==='#drills'){go('drills');}
 if(location.hash==='#pricing'){go('pricing');}
 if(location.hash==='#replays'){go('replays');}
+if(location.hash==='#results'){go('results');}
+if(location.hash==='#progress'){go('progress');}
 </script>
 <script>
 (function(){
