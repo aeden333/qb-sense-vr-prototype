@@ -649,7 +649,7 @@ function countOnFirstPlay(uid) {
   };
   const onInput = (event) => {
     const target = event.target;
-    if (target instanceof Element && target.closest('a, .qb-lock, .qb-home, .qb-rotate, .qb-turn, .qb-plan-banner, .qb-teaser')) return;
+    if (target instanceof Element && target.closest('a, .qb-lock, .qb-home, .qb-rotate, .qb-plan-banner, .qb-teaser')) return;
     if (event.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(event.key)) return;
     count();
   };

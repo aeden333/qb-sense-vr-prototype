@@ -1,12 +1,11 @@
-// Read & Throw on a phone held upright. In Safari, Chrome and the like: a small note above the buttons says that
-// sideways shows more. Nothing is blocked: upright, the field map (field-map.js) shows every receiver. The note
-// goes away with the first snap, with its x (both for this visit), or once the phone is sideways.
-// In the browsers inside Instagram, Facebook, TikTok and Snapchat, which cannot turn: a full screen offers to open
-// the drill in Safari or Chrome (the user wants to keep that one, 2026-12-22). "Play upright" closes it for this visit.
-// Until 2026-12-22 everybody got a full screen (39 of 66 players chose "Play upright" there), so the events carry
-// style 'tip' or 'screen' since then.
+// Read & Throw on a phone held upright: the 3D view shows only the middle of the field, so outside
+// receivers are off screen. A screen asks the player to turn the phone sideways and goes away by itself
+// once they do. "Play upright" closes it for this visit (some phones have rotation lock on); upright, the
+// field map (field-map.js) then shows every receiver.
+// For a few hours on 2026-12-22 this was a small note instead; the user asked for the full screen back.
+// The events carry style 'screen' (the note's were 'tip').
 // Not on computers or tablets, inside another drill (?drive), or for a replay.
-// The full screen sits above the Call the play boxes (z-index 2147482900) and below plan-gate.js's cards (2147483000).
+// Sits above the Call the play boxes (z-index 2147482900) and below plan-gate.js's cards (2147483000).
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
@@ -37,7 +36,7 @@
     setTimeout(function () { if (!document.hidden) showSteps(); }, 1200);
   }
   function showSteps() {
-    if (!tip || tip.querySelector('.qb-rotate-steps')) return;
+    if (!cover || cover.querySelector('.qb-rotate-steps')) return;
     track('rotate_open_blocked', { app: appName });
     var steps = document.createElement('div');
     steps.className = 'qb-rotate-steps';
@@ -48,7 +47,7 @@
       '<li>Tap <span class="qb-key">' + (android ? 'Open in Chrome' : 'Open in external browser') + '</span></li></ol>' +
       '<span class="qb-rotate-or">or copy the link and paste it into ' + (android ? 'Chrome' : 'Safari') + '</span>' +
       '<button type="button" class="qb-rotate-copy">Copy link</button>';
-    var open = tip.querySelector('.qb-rotate-open'), small = tip.querySelector('small');
+    var open = cover.querySelector('.qb-rotate-open'), small = cover.querySelector('small');
     if (small) small.remove();
     open.replaceWith(steps);
     var copy = steps.querySelector('.qb-rotate-copy');
@@ -67,15 +66,9 @@
     });
   }
   var upright = matchMedia('(orientation: portrait)');
-  var tip = null, shown = false; // tip: the note, or in those apps the full screen
+  var cover = null, shown = false;
   function skipped() { try { return sessionStorage.getItem(KEY) === '1'; } catch (error) { return false; } }
-  function track(name, p) { p = p || {}; p.style = inApp ? 'screen' : 'tip'; if (window.qbTrack) window.qbTrack(name, p); }
-  function done() { try { sessionStorage.setItem(KEY, '1'); } catch (error) { /* closed for this page only */ } hide(); }
-  function skip() { track('rotate_skip'); done(); }
-  // Taps here must not reach the drill behind.
-  function keepTaps(box) {
-    ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(function (name) { box.addEventListener(name, function (event) { event.stopPropagation(); }); });
-  }
+  function track(name, p) { p = p || {}; p.style = 'screen'; if (window.qbTrack) window.qbTrack(name, p); }
 
   function build() {
     var css = document.createElement('style');
@@ -83,14 +76,6 @@
       '.qb-rotate{position:fixed;inset:0;z-index:2147482950;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;' +
       'padding:24px;box-sizing:border-box;text-align:center;color:#fff;font:500 18px/1.4 system-ui,-apple-system,Arial,sans-serif;' +
       'background:radial-gradient(circle at 50% 35%,rgba(250,204,21,.16),transparent 55%),#050B16}' +
-      // The note, above the drill's own buttons (place() sets how high).
-      '.qb-turn{position:fixed;z-index:4;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);padding:6px 6px 6px 12px;border:1px solid rgba(250,204,21,.55);' +
-      'border-radius:14px;background:rgba(10,22,40,.93);color:#fff;font:600 13px/1.3 system-ui,-apple-system,Arial,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.4)}' +
-      '.qb-turn svg{flex:none;width:24px;height:24px;transform:rotate(-90deg)}' +
-      '.qb-turn button{flex:none;border:0;cursor:pointer}' +
-      '.qb-turn .qb-turn-x{width:38px;height:38px;background:transparent;color:#CBD5E1;font:700 20px/1 system-ui,Arial,sans-serif}' +
-      // Only between plays, and not over a result, the Call the play boxes or a replay.
-      '.live .qb-turn,.reviewing .qb-turn,body:has(#result:not([hidden])) .qb-turn{display:none}' +
       '.qb-rotate svg{width:96px;height:96px;animation:qbTurn 2.4s ease-in-out infinite}' +
       '@keyframes qbTurn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}' +
       '@media (prefers-reduced-motion:reduce){.qb-rotate svg{animation:none;transform:rotate(-90deg)}}' +
@@ -108,51 +93,48 @@
       '.qb-rotate-arrow{position:fixed;top:6px;right:14px;color:#FACC15;font:900 44px/1 system-ui,Arial,sans-serif;animation:qbPoint 1s ease-in-out infinite}' +
       '@keyframes qbPoint{50%{transform:translate(5px,-5px)}}';
     document.head.appendChild(css);
-    var icon = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="5" width="28" height="54" rx="6" fill="none" stroke="#FACC15" stroke-width="5"/><circle cx="32" cy="50" r="3" fill="#FACC15"/></svg>';
-    tip = document.createElement('div');
+    cover = document.createElement('div');
+    cover.className = 'qb-rotate';
+    cover.setAttribute('role', 'dialog');
+    cover.setAttribute('aria-modal', 'true');
+    cover.setAttribute('aria-labelledby', 'qbRotateTitle');
+    var phoneIcon = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="#FACC15" stroke-width="4"/>' +
+      '<circle cx="32" cy="51" r="2.5" fill="#FACC15"/></svg>';
     if (inApp) {
-      tip.className = 'qb-rotate';
-      tip.setAttribute('role', 'dialog');
-      tip.setAttribute('aria-modal', 'true');
-      tip.setAttribute('aria-labelledby', 'qbRotateTitle');
-      tip.innerHTML = icon +
+      cover.innerHTML = phoneIcon +
         '<h2 id="qbRotateTitle">Open in ' + (android ? 'Chrome' : 'Safari') + ' to play sideways</h2>' +
         '<p>' + appName + '’s browser can’t turn sideways. Sideways shows the whole field and every receiver.</p>' +
         '<button type="button" class="qb-rotate-open">Open in ' + (android ? 'Chrome' : 'Safari') + '</button>' +
         '<small>Nothing happens? Tap ••• at the top, then Open in browser. You sign in once more there.</small>' +
         '<button type="button" class="qb-rotate-skip">Play upright</button>';
-      tip.querySelector('.qb-rotate-open').addEventListener('click', openOutside);
+      cover.querySelector('.qb-rotate-open').addEventListener('click', openOutside);
     } else {
-      tip.className = 'qb-turn';
-      tip.setAttribute('role', 'note');
-      tip.innerHTML = icon + '<span>Turn your phone sideways to see more.</span><button type="button" class="qb-turn-x" aria-label="Close this tip">×</button>';
+      cover.innerHTML = phoneIcon +
+        '<h2 id="qbRotateTitle">Turn your phone sideways</h2>' +
+        '<p>You see the whole field and every receiver.</p>' +
+        '<small>Nothing happens? Switch off rotation lock in your phone’s control center.</small>' +
+        '<button type="button" class="qb-rotate-skip">Play upright</button>';
     }
-    tip.querySelector('.qb-rotate-skip,.qb-turn-x').addEventListener('click', skip);
-    keepTaps(tip);
-  }
-  // Right above the drill's button bar, which is higher before the snap than during it.
-  function place() {
-    var bar = document.getElementById('bar');
-    if (!inApp && tip && tip.isConnected && bar) tip.style.bottom = Math.round(innerHeight - bar.getBoundingClientRect().top + 8) + 'px';
+    cover.querySelector('.qb-rotate-skip').addEventListener('click', function () {
+      try { sessionStorage.setItem(KEY, '1'); } catch (error) { /* closed for this page only */ }
+      track('rotate_skip');
+      hide();
+    });
+    // Taps here must not reach the drill behind.
+    ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(function (name) {
+      cover.addEventListener(name, function (event) { event.stopPropagation(); });
+    });
   }
   function show() {
-    if (!tip) build();
-    if (!tip.isConnected) document.body.appendChild(tip);
-    place();
-    if (!shown) {
-      shown = true;
-      track('rotate_prompt');
-      if (window.ResizeObserver && document.getElementById('bar')) new ResizeObserver(place).observe(document.getElementById('bar'));
-      // The first snap ends it.
-      new MutationObserver(function (list, me) { if (document.documentElement.classList.contains('live')) { me.disconnect(); done(); } })
-        .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    }
+    if (!cover) build();
+    if (!cover.isConnected) document.body.appendChild(cover);
+    if (!shown) { shown = true; track('rotate_prompt'); }
   }
-  function hide() { if (tip && tip.isConnected) tip.remove(); }
+  function hide() { if (cover && cover.isConnected) cover.remove(); }
   function check() {
     if (upright.matches && !skipped()) show();
     else {
-      if (tip && tip.isConnected && !upright.matches) track('rotate_done');
+      if (cover && cover.isConnected && !upright.matches) track('rotate_done');
       hide();
     }
   }
