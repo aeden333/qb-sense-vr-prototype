@@ -131,14 +131,19 @@ body:not(.reading) .call{display:none}
 <button type="button" id="viewBtn">Behind view<span class="desk"> (V)</span></button>
 <button type="button" id="fullscreen" class="touch-only">Full screen</button>
 </div>
-<script src="realism.js?v=2"></script>
-<script src="stadium.js?v=2"></script>
-<script src="athlete.js?v=1"></script>
-<script src="players3d.js?v=2"></script>
+<script src="realism.js?v=3"></script>
+<script src="stadium.js?v=3"></script>
+<script src="athlete.js?v=2"></script>
+<script src="players3d.js?v=3"></script>
 <script src="smooth.js"></script>
 <script src="replay-player.js"></script>
 <script src="flag-rush.js?v=2"></script>
 <script src="replays.js"></script>
+<script>
+  // The players' shapes start loading before the 3D code does.
+  window.qbPlayersReady = window.qbPlayerFiles(window.QBRush && QBRush.five ? 'shirt' : 'pads');
+  window.qbPlayersReady.catch(function () {});
+</script>
 <!-- The drill. It starts once three.js is there (the small script after it), as an ordinary script: flag-rush.js
      uses this page's own names (cast, qb, level, ...) and replaces some of its functions. -->
 <script type="text/plain" id="drill">
@@ -167,11 +172,10 @@ const YD=0.9144,WIDTH=FIVE?QBRush.WIDTH:160/3,LENGTH=FIVE?QBRush.LENGTH:120,LOS_
 const at=(x,d,y=0)=>new THREE.Vector3(x*YD,y,-d*YD);
 park.sky.material.toneMapped=false;park.apron.material=realism.turf({color:0x3d6b36});park.apron.receiveShadow=realism.high;
 realism.lights(scene);realism.mirror(scene,park);
-const players=window.qbPlayers3D(THREE,renderer,realism,{flag:FIVE});
+const players=window.qbPlayers3D(THREE,renderer,realism,{flag:FIVE,scene});
 const fieldTexture=FIVE?players.canvasTexture(896,2508,(c,w,h)=>QBRush.paint(c,w,h,realism)):players.canvasTexture(1024,2304,(c,w,h)=>{realism.paintField(c,w,h);realism.wear(c,w,h,LENGTH);});
 function flat(width,length,mat,x,d,y){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width*YD,length*YD),mat);mesh.rotation.x=-Math.PI/2;mesh.position.copy(at(x,d,y));scene.add(mesh);return mesh;}
-flat(300,300,new THREE.MeshLambertMaterial({color:0x24502c}),0,20,-.05);
-flat(WIDTH,LENGTH,realism.turf({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0).receiveShadow=true;
+Object.assign(flat(WIDTH,LENGTH,realism.turf({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0),{receiveShadow:true,renderOrder:-2});
 flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),0,0,.015);
 flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15,toneMapped:false}),0,FIVE?5:10,.015);
 const rushLine=FIVE?QBRush.marker(THREE,scene,at):null;
@@ -591,6 +595,7 @@ look:(y,p)=>{yaw=y;if(p!==undefined)pitch=p;},toggleView,get view(){return view;
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 window.THREE=THREE;
+await window.qbPlayersReady;
 const drill=document.createElement('script');
 drill.textContent=document.getElementById('drill').textContent;
 document.body.append(drill);

@@ -201,8 +201,8 @@
 <script src="mouse-speed.js"></script>
 <script src="throw-help.js?v=2"></script>
 <script src="throw-sound.js"></script>
-<script src="realism.js?v=2"></script>
-<script src="athlete.js?v=1"></script>
+<script src="realism.js?v=3"></script>
+<script src="athlete.js?v=2"></script>
 <script src="smooth.js"></script>
 <script src="throw-camera.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
@@ -289,7 +289,12 @@
   // Shown if the 3D library cannot be downloaded or WebGL is unavailable.
   setTimeout(function(){ if(!window.qb) document.getElementById('error').style.display='block'; }, 8000);
 </script>
-<script src="stadium.js?v=2"></script>
+<script>
+  // The players' shapes start loading before the 3D code does.
+  window.qbPlayersReady = window.qbPlayerFiles(window.QBFlag && (window.QBFlag.on || window.QBFlag.seven) ? 'shirt' : 'pads');
+  window.qbPlayersReady.catch(function () { var error = document.getElementById('error'); if (error) error.style.display = 'block'; });
+</script>
+<script src="stadium.js?v=3"></script>
 <script src="replays.js"></script>
 <script src="play-pick.js"></script>
 <script type="module">
@@ -374,11 +379,11 @@ renderer.setPixelRatio(window.qbPixelRatio(2));
 const smooth = window.qbSmooth(renderer);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-// The haze colour matches the sky at the horizon, so distant stands fade into it.
-const HAZE = 0xb4cde6;
+// The haze colour matches the night sky at the horizon, so distant stands fade into it.
+const HAZE = 0x0e1726;
 scene.background = new THREE.Color(HAZE);
 scene.fog = new THREE.Fog(HAZE, 130, 340);
-// Sun, surfaces, grass and shadows: see realism.js.
+// Floodlights, surfaces, grass and shadows: see realism.js.
 const realism = window.qbRealism(THREE, renderer);
 realism.lights(scene);
 const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 900);
@@ -438,10 +443,10 @@ function flat(width, length, material, x, d, y) {
   scene.add(mesh);
   return mesh;
 }
-flat(300, 300, new THREE.MeshLambertMaterial({ color: 0x24502c }), 0, 20, -0.05);
 // By default the back end line is 40 yards behind the ball (own 30). In a drive, setField moves it.
 const fieldMesh = flat(WIDTH, LENGTH, realism.turf({ map: field }), 0, LENGTH / 2 - LOS_FROM_BACK, 0);
 fieldMesh.receiveShadow = true;
+fieldMesh.renderOrder = -2; // before the grass around it, which it covers
 // Orange pylons at the four corners of each end zone. They sit on the field, so they move with it.
 {
   const pylon = new THREE.MeshLambertMaterial({ color: 0xff6b1a });
@@ -536,8 +541,9 @@ function stanceFor(name) {
 
 const NUMBERS = { LT: 74, LG: 66, C: 55, RG: 63, RT: 78, TE: 87, X: 11, Slot: 3, Z: 80, RB: 22, QB: 12,
   DE1: 91, DT1: 95, DT2: 99, DE2: 94, CB1: 21, CB2: 24, FS: 32, SS: 36, Nickel: 29, LB1: 52, LB2: 54, ...(SEVEN ? { H: 3, Y: 7 } : FIVE ? { Y: 7, C: 15, S1: 32, S2: 36, LB: 5 } : {}) };
-// The players themselves are sculpted and painted in athlete.js.
-const athletes = window.qbAthletes(THREE, renderer, realism, { kit: SEVEN ? 'seven' : FIVE ? 'flag' : 'pads' });
+// The players themselves are drawn in athlete.js, from shapes that have to be there first.
+await window.qbPlayersReady;
+const athletes = window.qbAthletes(THREE, renderer, realism, { kit: SEVEN ? 'seven' : FIVE ? 'flag' : 'pads', scene });
 const LINEMEN = ['LT', 'LG', 'C', 'RG', 'RT', 'DE', 'DT'];
 // What a player wears and how he is built. Linemen are bigger than backs and receivers. His standing and
 // his running body share it.
@@ -605,6 +611,7 @@ const quarterbackParts = [];
 quarterback.traverse((o) => { if (o.isMesh) quarterbackParts.push([o, o.material]); });
 function showQuarterback(seen) {
   quarterback.visible = seen || realism.high;
+  athletes.ghost(quarterback, !seen);
   for (const [mesh, real] of quarterbackParts) {
     if (real.transparent) mesh.visible = seen;
     else mesh.material = seen ? real : ghost;

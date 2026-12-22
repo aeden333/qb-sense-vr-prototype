@@ -1,7 +1,7 @@
 // QB Sense VR: the football players of the 3D Pocket Pressure and 3D Blitz Recognition drills. They are the
 // players of Read & Throw (athlete.js); this file stands them up and moves them the way these two drills ask.
 //
-//   const players = qbPlayers3D(THREE, renderer, realism, { flag: false });
+//   const players = qbPlayers3D(THREE, renderer, realism, { flag: false, scene });
 //   const p = players.build({ offence: true, number: 74, bulk: 1.18, low: true });  // a lineman
 //   scene.add(p.group);
 //   players.animate(p, { speed, yaw, engaged, t, run });  // every frame
@@ -10,7 +10,7 @@
 (function () {
   function qbPlayers3D(THREE, renderer, realism, options) {
     const FLAG = Boolean(options && options.flag);
-    const athletes = window.qbAthletes(THREE, renderer, realism, { kit: FLAG ? 'flag' : 'pads' });
+    const athletes = window.qbAthletes(THREE, renderer, realism, { kit: FLAG ? 'flag' : 'pads', scene: options && options.scene });
     const FLAG_CLOTH = { offence: new THREE.MeshLambertMaterial({ color: 0xfacc15 }), defence: new THREE.MeshLambertMaterial({ color: 0xf97316 }) };
     function canvasTexture(width, height, draw) {
       const canvas = document.createElement('canvas');

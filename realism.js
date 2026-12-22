@@ -1,8 +1,8 @@
-// Light, surfaces, grass and shadows for the 3D Read & Throw view (three.js r170).
+// Light, surfaces, grass and shadows for the 3D drills (three.js r170): a night game under floodlights.
 //
-// Three levels. "High", for computers: real shadows, helmets that mirror the stadium, woven cloth.
-// "Light", for phones and slower machines: the same players, sun, sky and grass, with simpler surfaces and a
-// drawn shadow under each player. "Low", for weak phones: as Light, with simpler shapes and fewer pixels.
+// Three levels. "High", for computers: real shadows, finer players, woven cloth.
+// "Light", for phones and slower machines: the same players, floodlights and grass, with simpler surfaces and
+// drawn shadows under each player. "Low", for weak phones: as Light, with simpler shapes and fewer pixels.
 // "Auto" picks one, and moves a device that cannot keep up down a level. The choice is saved in this browser
 // and is the same in every 3D drill.
 //
@@ -38,20 +38,41 @@
 
     function seeded(seed) { return function () { return (seed = (seed * 16807) % 2147483647) / 2147483647; }; }
 
-    // ---- Light: a warm afternoon sun over the quarterback's right shoulder, and the sky's blue and the
-    // grass's green filling the shade.
+    // ---- Shadows with soft edges for less: where the four corners of the soft edge agree, that is the answer.
+    // Only the edges themselves are worked out in full.
+    if (HIGH && !THREE.ShaderChunk.qbShadow) {
+      try {
+        THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?(?=#elif defined\( SHADOWMAP_TYPE_VSM \))/, [
+          '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )',
+          'vec2 step_ = shadowRadius / shadowMapSize; vec4 corners = vec4( texture2DCompare( shadowMap, shadowCoord.xy + vec2( -1., -1. ) * step_, shadowCoord.z ), texture2DCompare( shadowMap, shadowCoord.xy + vec2( 1., -1. ) * step_, shadowCoord.z ), texture2DCompare( shadowMap, shadowCoord.xy + vec2( -1., 1. ) * step_, shadowCoord.z ), texture2DCompare( shadowMap, shadowCoord.xy + vec2( 1., 1. ) * step_, shadowCoord.z ) );',
+          'float sum_ = dot( corners, vec4( 1. ) );',
+          'if ( sum_ == 0. || sum_ == 4. ) shadow = sum_ * .25;',
+          'else { vec2 cell_ = shadowCoord.xy * shadowMapSize / shadowRadius, part_ = fract( cell_ ), base_ = ( floor( cell_ ) + .5 ) * step_; float rows_[ 3 ];',
+          'for ( int j = 0; j < 3; j ++ ) { float y_ = float( j ) - 1.; float a_ = texture2DCompare( shadowMap, base_ + vec2( -1., y_ ) * step_, shadowCoord.z ), b_ = texture2DCompare( shadowMap, base_ + vec2( 0., y_ ) * step_, shadowCoord.z ), c_ = texture2DCompare( shadowMap, base_ + vec2( 1., y_ ) * step_, shadowCoord.z ); rows_[ j ] = ( a_ * ( 1. - part_.x ) + b_ + c_ * part_.x ) * .5; }',
+          'shadow = ( rows_[ 0 ] * ( 1. - part_.y ) + rows_[ 1 ] + rows_[ 2 ] * part_.y ) * .5; }',
+          '',
+        ].join('\n'));
+        THREE.ShaderChunk.qbShadow = '// cheaper soft shadows';
+      } catch (e) {}
+    }
+
+    // ---- Light: a night game. The main floodlights stand behind the quarterback, over his right shoulder, so
+    // that he sees faces and numbers; banks at the far corners draw a bright edge around every player.
     var SUN = new THREE.Vector3(27, 34, 21);
     var SPAN = 37, SHARP = renderer.capabilities.maxTextureSize >= 8192 ? 4096 : 2048;
     look.lights = function (scene) {
-      var sun = new THREE.DirectionalLight(0xffe3b8, HIGH ? 3.1 : 2.8);
+      var sun = new THREE.DirectionalLight(0xfff6ea, 2.9);
       sun.position.copy(SUN);
-      scene.add(sun, sun.target, new THREE.HemisphereLight(0xbcd7ff, 0x5c7a45, HIGH ? 0.95 : 1.9));
+      scene.add(sun, sun.target);
+      [[-46, 34, -52, 0xcfe4ff, 2.3], [46, 34, -56, 0xd8e8ff, 1.6]].forEach(function (b) { var bank = new THREE.DirectionalLight(b[3], b[4]); bank.position.set(b[0], b[1], b[2]); scene.add(bank); });
+      scene.add(new THREE.HemisphereLight(0xa9bde0, 0x3c5540, 1.15));
       if (HIGH) {
         sun.castShadow = true;
         sun.shadow.mapSize.set(SHARP, SHARP);
         Object.assign(sun.shadow.camera, { left: -SPAN, right: SPAN, top: SPAN, bottom: -SPAN, near: 1, far: 150 });
-        sun.shadow.bias = -0.0006;
-        sun.shadow.normalBias = 0.025;
+        sun.shadow.bias = -0.0008;
+        sun.shadow.normalBias = 0.034;
+        sun.shadow.radius = 2.2;
       }
       look.sun = sun;
     };
@@ -70,26 +91,21 @@
       group.traverse(function (o) { if (o.isMesh && !o.material.transparent) { o.castShadow = o.receiveShadow = true; } });
     };
 
-    // ---- What shiny things mirror: the sky and the stadium, photographed once from the ball's spot.
-    var mirrored = null, cube = null;
+    // ---- What shiny things mirror: the sky and the stadium with its lamps, photographed once from the ball's
+    // spot. "room" is that picture, blurrier in its smaller sizes.
+    var mirrored = null;
     look.mirror = function (scene, park) {
       mirrored = [scene, park];
-      var room = new THREE.Scene(), parent = park.stadium.parent, height = park.stadium.position.y;
-      room.add(park.sky, park.stadium, new THREE.HemisphereLight(0xbcd7ff, 0x5c7a45, 2), new THREE.DirectionalLight(0xffe6bf, 2));
+      var room = new THREE.Scene(), parent = park.stadium.parent, height = park.stadium.position.y, mapping = renderer.toneMapping;
+      if (!look.room) look.target = new THREE.WebGLCubeRenderTarget(LEVEL === 'low' ? 64 : HIGH ? 256 : 128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      look.room = look.target.texture;
+      room.add(park.sky, park.stadium, new THREE.HemisphereLight(0x9fb8e6, 0x3f5a3c, 1.5));
       park.stadium.position.y = height - 1.6;
-      if (HIGH) {
-        var maker = new THREE.PMREMGenerator(renderer);
-        look.environment = scene.environment = maker.fromScene(room, 0, 0.5, 900).texture;
-        scene.environmentIntensity = 0.75;
-        maker.dispose();
-      } else {
-        var target = cube || (cube = new THREE.WebGLCubeRenderTarget(LEVEL === 'low' ? 64 : 128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
-        var eye = new THREE.CubeCamera(0.5, 900, target), mapping = renderer.toneMapping;
-        renderer.toneMapping = THREE.NoToneMapping;
-        eye.update(renderer, room);
-        renderer.toneMapping = mapping;
-        look.environment = target.texture;
-      }
+      if (park.bright) park.bright(true);
+      renderer.toneMapping = THREE.NoToneMapping;
+      new THREE.CubeCamera(0.5, 900, look.target).update(renderer, room);
+      renderer.toneMapping = mapping;
+      if (park.bright) park.bright(false);
       park.stadium.position.y = height;
       (parent || scene).add(park.sky, park.stadium);
     };
@@ -100,7 +116,7 @@
     look.mow = function (c, w, h, yards) {
       var rnd = seeded(23), step = h / yards * 5, i, x, y, r, fade;
       for (i = 0; i * 5 < yards; i++) {
-        c.fillStyle = i % 2 ? '#5a8d48' : '#356330';
+        c.fillStyle = i % 2 ? '#3d6d44' : '#285236';
         c.fillRect(0, i * step, w, step + 1);
       }
       // Broad, uneven patches, so no two stripes are the same green.
@@ -261,6 +277,7 @@
       if (!special.length) return;
       console.warn('3D: simple colours, this device refused the detailed paint.', gl.getProgramInfoLog(program) || '');
       special.splice(0).forEach(function (s) {
+        if (s[0].userData.simpler) { s[0].userData.simpler(); return; }
         s[0].onBeforeCompile = function () {};
         s[0].customProgramCacheKey = function () { return 'qb-plain'; };
         if (s[1]) s[0].color.copy(s[1]);
@@ -312,7 +329,7 @@
   function mount() {
     var slot = document.querySelector('[data-graphics]');
     if (!slot) return;
-    slot.innerHTML = '<label for="graphics">Graphics:</label> <select id="graphics" title="High has real shadows and reflections; Light is for slower devices">' +
+    slot.innerHTML = '<label for="graphics">Graphics:</label> <select id="graphics" title="High has real shadows and finer players; Light is for slower devices">' +
       '<option value="auto">Auto</option><option value="high">High</option><option value="light">Light</option></select> <button type="button" hidden>Restart to apply</button><span hidden>from your next drive</span>';
     var menu = slot.querySelector('select');
     menu.value = choice();
