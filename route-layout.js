@@ -82,7 +82,9 @@ var READS={
 'Slants':['s2','s1','wsolo','win','wout','s3','rb'],
 'Flood':['s2','s3','rb','wsolo','win','s1','wout'],
 'Levels':['s1','s2','s3','win','wsolo','wout','rb'],
-'Four Verticals':['s3','s2','win','s1','wout','wsolo','rb'],
+// Four Verticals: the slot first (his bender with three receivers to one side), then the inside man's deep cross,
+// then the gos, as in the 3D drills.
+'Four Verticals':['s2','s3','win','s1','wout','wsolo','rb'],
 'Mesh':['s1','s2','win','wsolo','s3','rb','wout'],
 'Spacing':['s3','s2','s1','win','wsolo','wout','rb'],
 'Smash':['s2','s1','s3','wsolo','win','wout','rb'],
