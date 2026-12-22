@@ -36,6 +36,7 @@ get value(){var on=box.querySelector('input:checked');return on?on.value:'';},
 set value(v){box.querySelectorAll('input').forEach(function(input){input.checked=input.value===v;});},
 note:function(v,words){box.querySelector('input[value="'+v+'"]').parentNode.querySelector('small').textContent=words;},
 addEventListener:function(type,run){box.addEventListener(type,run);},
+show:function(on){box.hidden=!on;},
 focus:function(options){(box.querySelector('input:checked')||box.querySelector('input')).focus(options);}
 };
 }
@@ -85,7 +86,7 @@ if(!key)return;
 sources[key]=source;
 var choose=source.querySelector('button');
 if(choose&&plans[key].comingSoon){choose.disabled=true;choose.textContent='Coming soon';choose.title='All-Pro launches with VR training. Rookie and Varsity are available now.';return;}
-if(choose)choose.addEventListener('click',function(event){event.preventDefault();plan.value=key;update();card.scrollIntoView({behavior:'smooth',block:'start'});plan.focus({preventScroll:true});});
+if(choose)choose.addEventListener('click',function(event){event.preventDefault();plan.value=key;update();card.scrollIntoView({behavior:'smooth',block:'start'});(subscriber()?button:plan).focus({preventScroll:true});});
 });
 // One line of the price box: when, how much, and what comes after.
 function line(when,amount,note){
@@ -94,15 +95,27 @@ label.textContent=when;sum.textContent=amount;value.appendChild(sum);
 if(note)value.appendChild(document.createTextNode(' '+note));
 row.appendChild(label);row.appendChild(value);total.appendChild(row);
 }
+// Someone who already has a package and is not an admin: the button leads to Stripe's page for changing or
+// cancelling it, instead of a second payment, also while checkout is paused. Only with a package of their own: one from a team is the coach's.
+function subscriber(){var account=window.qbAccount;return account&&account.uid&&!account.admin&&account.plan&&account.plan!=='none'?account:null;}
 function update(){
-var selected=plans[plan.value],account=window.qbAccount,admin=Boolean(account&&account.admin),has=admin||Boolean(account&&account.plan&&account.plan!=='none');
+var member=subscriber();
+plan.show(!member);billing.show(!member);
+button.hidden=Boolean(member&&member.team);button.textContent=member?'Manage subscription':'Continue to secure checkout';
+card.querySelector('.ck-fine').hidden=button.hidden;
+if(member){
+card.querySelector('h2').textContent=member.team?'Your package':'Your subscription';card.querySelector('.ck-intro').hidden=true;
+total.textContent='You have '+(plans[member.plan]?plans[member.plan].name:'a package')+(member.team?' through your team.':'.');
+status.textContent=member.team?'There is nothing for you to pay or cancel here. Players can ask their coach. Coaches can write to hello@qbsense.com.':'To change or cancel it, press the button. Stripe then emails a login link to the address that was used to pay. If a parent paid, enter their email there.';
+button.disabled=false;return;
+}
+var selected=plans[plan.value],account=window.qbAccount,admin=Boolean(account&&account.admin);
 total.replaceChildren();
-// Someone who already has a package gets no free days: say what they have instead of a price they would not get.
-card.querySelector('h2').textContent=has?'Your subscription':'Start your '+plans.starter.trial+' free days';
-card.querySelector('.ck-intro').hidden=has;
+card.querySelector('h2').textContent=admin?'Your subscription':'Start your '+plans.starter.trial+' free days';
+card.querySelector('.ck-intro').hidden=admin;
 billing.note('monthly',selected?'$'+selected.price+'/month':'Cancel anytime');
 billing.note('annual',selected?'$'+selected.yearPrice+'/year, 2 months free':'2 months free');
-if(has&&PAYMENTS_ON){total.textContent=admin?'Nothing to pay with this account.':'You already have '+(plans[account.plan]?plans[account.plan].name:'a package')+'. To change or cancel it, use Manage subscription.';status.textContent='';button.disabled=!selected||!selected.link;return;}
+if(admin&&PAYMENTS_ON){total.textContent='Nothing to pay with this account.';status.textContent='';button.disabled=!selected||!selected.link;return;}
 if(!selected){total.textContent='Pick a package to see your price.';status.textContent=PAYMENTS_ON?'':PAUSED_TEXT;button.disabled=true;return;}
 var pick=choice(selected);
 if(pick.trial)line('Today','$0');
@@ -116,7 +129,8 @@ plan.addEventListener('change',update);billing.addEventListener('change',update)
 // The checkout carries the player's account id, so the webhook (api/stripe-webhook.js) can put the
 // package on the right account. A player who already has a package changes or cancels it in the
 // Stripe customer portal instead of starting a second subscription.
-// Analytics (analytics.js): checkout_click only when the player is sent to Stripe, checkout_blocked {reason} when a press stops first.
+// Analytics (analytics.js): checkout_click only when the player is sent to Stripe, checkout_blocked {reason} when a press stops first,
+// manage_click when someone with a package goes to Stripe's page to change or cancel it.
 function track(name,extra){try{if(window.qbTrack)window.qbTrack(name,Object.assign({plan_name:plan.value,transport_type:'beacon'},extra||{}));}catch(e){}}
 // plan-gate.js reads the account and its package a moment after the page opens or the player logs in. Until then
 // window.qbAccount is empty, which does not mean signed out: wait for its "qbplan" event. Null when it takes too long.
@@ -131,6 +145,14 @@ window.addEventListener('qbplan',finish);
 var presses=0,waiting='';
 function showWaiting(){button.disabled=true;status.textContent='Opening checkout…';}
 button.addEventListener('click',async function(){
+var member=subscriber();
+if(member){
+if(member.team)return;
+var manage=new URL(PORTAL_LINK);
+if(member.email)manage.searchParams.set('prefilled_email',member.email);
+track('manage_click',{plan_name:member.plan});window.location.assign(manage.href);
+return;
+}
 var selected=plans[plan.value];if(!selected||!selected.link||selected.comingSoon)return;
 if(!PAYMENTS_ON){status.textContent=PAUSED_TEXT;track('checkout_blocked',{reason:'paused'});return;}
 var press=++presses,picked=plan.value+billing.value,account=window.qbAccount;
@@ -145,11 +167,9 @@ if(!account){status.textContent='Your account is still loading. Check your inter
 }
 if(!account.uid){status.textContent='Sign in before choosing a package.';track('checkout_blocked',{reason:'signed_out'});return;}
 if(account.admin){status.textContent=ADMIN_TEXT;track('checkout_blocked',{reason:'admin'});return;}
-if(account.plan&&account.plan!=='none'){
-status.textContent='You already have a package. To change or cancel it, use Manage subscription.';track('checkout_blocked',{reason:'has_package'});
-if(PORTAL_LINK)window.location.assign(PORTAL_LINK);
-return;
-}
+// They pressed "checkout" before their package was known. The card now says what they have: do not send them on to
+// Stripe's login page, which is not what they asked for.
+if(subscriber()){track('checkout_blocked',{reason:'has_package'});return;}
 // The last spots can go while this page is open: check again, and show the normal price before paying.
 if(choice(selected).first!=null){
 waiting=picked;showWaiting();
@@ -170,19 +190,15 @@ track('checkout_click',{checkout_environment:'live',billing_period:choice(select
 window.location.assign(url.href);
 }catch(error){status.textContent='The checkout link is invalid.';}
 });
-// After checkout, show the "Manage subscription" link to players who have a package.
+// Admin accounts have full access without a subscription: say so above the button.
 function showManage(){
 var account=window.qbAccount;
 var manage=card.querySelector('#manageSubscription');
 var admin=Boolean(account&&account.admin);
-var paying=account&&account.plan&&account.plan!=='none';
 if(manage)manage.remove();
-if(!paying&&!admin)return;
+if(!admin)return;
 manage=document.createElement('p');manage.id='manageSubscription';
-// Admin accounts have full access without a subscription, so there is nothing to manage.
-if(admin){manage.textContent=ADMIN_TEXT;manage.style.fontWeight='700';button.disabled=true;}
-else if(PORTAL_LINK){var a=document.createElement('a');a.href=PORTAL_LINK;a.textContent='Manage subscription (change or cancel your package)';a.rel='noopener';manage.appendChild(a);}
-else manage.textContent='To change or cancel your package, contact support.';
+manage.textContent=ADMIN_TEXT;manage.style.fontWeight='700';button.disabled=true;
 card.insertBefore(manage,button);
 }
 // Also when another player logs in on the open page: update() clears the previous player's message and button.

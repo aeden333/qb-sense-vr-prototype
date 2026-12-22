@@ -980,9 +980,10 @@ function guestMode() {
   });
 }
 
-function apply(plan, user) {
+// "team" is true when the package only comes from a coach's team: then there is no subscription of their own to manage.
+function apply(plan, user, team = false) {
   if (!user && isGuestPage()) { guestMode(); return; }
-  window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan, admin: ADMIN_UIDS.has(user.uid) } : { uid: null, email: '', plan };
+  window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan, team, admin: ADMIN_UIDS.has(user.uid) } : { uid: null, email: '', plan };
   document.documentElement.dataset.plan = plan;
   if (plan === 'none' && user) countGuestSeries(user.uid);
   if (isHome) homeGate(plan, user && user.uid);
@@ -1002,7 +1003,9 @@ async function readPlan(force) {
     token = await getIdTokenResult(user, true).catch(() => token);
   }
   const plan = LEVEL[token.claims.plan] ? token.claims.plan : 'none';
-  return { plan, user };
+  // The same rule as ownPlanOf in api/_firebase.js.
+  const { ownPlan, team } = token.claims;
+  return { plan, user, team: Boolean(team) && !LEVEL[ownPlan] };
 }
 
 // Sends the Google Analytics purchase event (analytics.js) after a confirmed checkout. The price and
@@ -1063,11 +1066,11 @@ async function start(current) {
   // the account again for up to about 30 seconds.
   const params = new URLSearchParams(location.search);
   const fromCheckout = params.get('checkout') === 'success';
-  let { plan, user } = await readPlan(fromCheckout);
+  let { plan, user, team } = await readPlan(fromCheckout);
   if (!current()) return;
   // A parent who paid from parents.html has no account: their thank-you is on that page.
   if (fromCheckout && !user && localStorage.getItem('qbsense_parent_checkout')) { location.replace('parents.html?paid=1'); return; }
-  apply(plan, user);
+  apply(plan, user, team);
   // Paid from the iPhone app: the checkout ran in Safari, where the player is not signed in.
   if (fromCheckout && !user) banner('Thank you! Did you start in the QB Sense app? Go back to it now: your package is there.');
   trackPricingArrival(user, fromCheckout);
@@ -1075,10 +1078,10 @@ async function start(current) {
     banner('Confirming your payment…');
     for (let i = 0; i < 10 && plan === 'none'; i++) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
-      ({ plan, user } = await readPlan(true));
+      ({ plan, user, team } = await readPlan(true));
       if (!current()) return;
     }
-    apply(plan, user);
+    apply(plan, user, team);
     if (plan !== 'none') trackPurchase(plan, user);
     banner(plan === 'none'
       ? 'Your payment is still being confirmed. Reload this page in a minute.'
@@ -1102,12 +1105,12 @@ async function lookForPackage() {
   try {
     for (let i = 0; i < tries; i++) {
       if (i) await new Promise((resolve) => setTimeout(resolve, 3000));
-      const { plan, user } = await readPlan(true);
+      const { plan, user, team } = await readPlan(true);
       if (!user || user.uid !== account.uid) break; // logged out, or someone else logged in
       if (plan === 'none') continue;
       trackPurchase(plan, user);
       if (!isHome) { location.reload(); break; } // a drill page: open it again without its lock
-      apply(plan, user);
+      apply(plan, user, team);
       banner(`You're on ${NAMES[plan]}. Enjoy your training!`);
       break;
     }

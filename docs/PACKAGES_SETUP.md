@@ -89,7 +89,9 @@ yearly price, create a new link and update both places.
    changes off. All-Pro is left out until VR launches; add it back to the portal's products then.
 2. Copy the portal **login link** and put it in `pricing-checkout.js` as `PORTAL_LINK`.
 
-Players who already have a package are sent there instead of starting a second subscription.
+Players who already have a package see a "Manage subscription" button that leads there (with their account email filled
+in) instead of starting a second subscription. Stripe emails the login link to the address that was used to pay, which
+can be a parent's. Players whose package only comes from a team have nothing to manage and see no button.
 
 ### 7. Coach & Team quote requests (Firestore rule)
 

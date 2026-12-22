@@ -478,7 +478,8 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 #checkoutCard{max-width:620px;margin-left:auto;margin-right:auto}
 #checkoutCard h2{margin:0 0 4px}
 #checkoutCard .ck-intro{margin:0 0 16px;color:var(--muted)}
-#checkoutCard .ck-intro[hidden]+.ck-pick{margin-top:14px}
+#checkoutCard .ck-intro[hidden]+.ck-pick,#checkoutCard .ck-pick[hidden]+.ck-total{margin-top:14px}
+#checkoutCard .ck-pick[hidden],#checkoutButton[hidden]{display:none}
 .ck-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:0;margin:0 0 14px;padding:0;min-width:0}
 .ck-pick legend{padding:0;margin-bottom:6px;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .ck-pick label{position:relative;display:flex;cursor:pointer}
