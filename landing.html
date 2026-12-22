@@ -247,6 +247,9 @@ blockquote { margin: 0; font: 500 clamp(1.35rem, 2.6vw, 1.75rem)/1.4 var(--body)
 .signup .cta-row { justify-content: flex-start; }
 .signup .btn-primary { background: var(--field); color: var(--chalk); }
 .signup .btn-ghost { border-color: var(--field); color: var(--field); }
+/* "Get the app": home-screen.js shows these only where the app can be added. */
+.btn[hidden] { display: none; }
+.app-link { padding: 0.5rem 0.1rem; border: 0; background: none; color: var(--route); font: inherit; font-weight: 700; letter-spacing: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 760px) { .signup-grid { grid-template-columns: 1fr; } }
 
 footer { padding-block: 2rem; color: var(--muted); font: 500 0.85rem/1.4 var(--mono); letter-spacing: 0.04em; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
@@ -283,6 +286,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="QB Sense">
+<script src="home-screen.js" data-buttons-only defer></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Organization","name":"QB Sense VR","url":"https://qbsense.com/","logo":"https://qbsense.com/icon-512.png","email":"hello@qbsense.com","sameAs":["https://www.instagram.com/qbsense_/","https://www.tiktok.com/@qbsense_"]}
 </script>
@@ -324,6 +328,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
           </div>
         </div>
         <p class="cta-note">No sign-up, no download. Play a 5-rep Read &amp; Throw series right in your browser.</p>
+        <p class="cta-note" data-qb-install hidden>Want it on your home screen? <button type="button" class="app-link">Get the app</button></p>
       </div>
       <div class="board" role="img" aria-label="Play diagram: three receiver routes against three defenders, quarterback in the pocket, two minutes left, down four.">
         <div class="scorebug" aria-hidden="true"><span>QB</span><span><b>2:00</b> LEFT</span><span>DOWN <b>4</b></span></div>
@@ -621,6 +626,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); }
       <div class="cta-row">
         <a class="btn btn-primary" href="index.html#signup">Create a free account</a>
         <a class="btn btn-ghost" href="index.html#pricing">Coaches: request a quote</a>
+        <button type="button" class="btn btn-ghost" data-qb-install hidden>Get the app</button>
       </div>
       <div class="follow">
         <p class="follow-label">Follow the build <span class="follow-handle">@qbsense_</span></p>

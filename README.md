@@ -18,6 +18,14 @@ https://qbsense.com (the landing page; the app is at https://qbsense.com/index.h
 - Results screen with AI-style feedback
 - Progress tracking
 
+## The installable app
+
+Players can add QB Sense to their phone or computer from the site itself, without an app store:
+
+- `site.webmanifest`: name, icons and pictures shown when installing. Do not change `id` or `start_url`: installed apps are recognised by them.
+- `home-screen.js`: the "Get the app" buttons (`data-qb-install`) and the message on phones. `landing.html?get-app` opens the message straight away.
+- `sw.js` and `offline.html`: the "No internet connection" screen. Nothing else is kept on the device, so new versions reach players at once. To remove it, follow the note in `sw.js`; deleting the file is not enough.
+
 ## How to run locally
 
 1. Download or clone this repository.
