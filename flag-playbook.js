@@ -18,7 +18,7 @@
   }
   measure();
   var NAMES = { slant: 'Slant', flat: 'Flat', hitch: 'Hitch', stick: 'Stick', out: 'Out', 'in': 'In', dig: 'Dig', curl: 'Curl', post: 'Post', corner: 'Corner', go: 'Go', seam: 'Seam',
-    drag: 'Drag', cross: 'Cross', snag: 'Snag', whip: 'Whip', comeback: 'Comeback', sit: 'Sit', checkdown: 'Checkdown', angle: 'Angle', swing: 'Swing', wheel: 'Wheel' };
+    drag: 'Drag', cross: 'Cross', snag: 'Snag', whip: 'Whip', comeback: 'Comeback', sit: 'Sit', checkdown: 'Checkdown', angle: 'Angle', swing: 'Swing', wheel: 'Wheel', bender: 'Bender', 'deep cross': 'Deep Cross' };
   var COLOUR = ['#38BDF8', '#FACC15', '#FB923C', '#A3E635', '#F472B6'];
   // The players: in 5v5 index 0 to 2 are the receivers and 3 is the center; in 7v7 all five are receivers. "read" is his place in the progression.
   var men = [], chosen = 0, drag = null, editing = -1;
@@ -33,8 +33,14 @@
   }
   function man(center, x, d, route, read) { var m = { center: center, x: x, d: d, route: route, label: '', flip: false, path: [], read: read }; refit(m); return m; }
   // "Trips Right" is the same formation the other way round.
+  // A built-in play that has its own routes for three receivers on one side (Four Verticals) changes to them, and back
+  // again; a route the player has already changed stays.
   function lineUp(look, right) {
-    var a = flag.FORMATIONS[look].align, s = right ? -1 : 1;
+    var a = flag.FORMATIONS[look].align, s = right ? -1 : 1, c = flag.CONCEPTS[$('flagStart').value];
+    if (c && c.trips) {
+      var three = /^(trips|bunch|empty)$/.test(look), from = three ? c.routes : c.trips, to = three ? c.trips : c.routes;
+      flag.IDS.forEach(function (id, i) { if (men[i].route === from[id]) { men[i].route = to[id]; refit(men[i]); } });
+    }
     RECV.forEach(function (id, i) { men[i].x = a[id][0] * s; men[i].d = a[id][1]; if (men[i].route === 'drawn') men[i].route = 'slant'; men[i].flip = false; refit(men[i]); });
   }
   function fresh() {

@@ -39,7 +39,10 @@ window.QBSevenData = function () {
     snag: [[0, 4], [3.2, 6.2], [3.4, 5.7]],
     whip: [[2, 3.4], [4, 4.4], [-4, 5]],
     comeback: [[0, 14], [-2.5, 11.5]],
-    wheel: [[-2, 1.4], [-5, 2.8], [-6, 6.5], [-6.3, 28]]
+    wheel: [[-2, 1.4], [-5, 2.8], [-6, 6.5], [-6.3, 28]],
+    // Four Verticals with three receivers to one side: a seam that bends toward the middle, and the deep cross.
+    bender: [[0.3, 6], [0.8, 12], [3.5, 17], [7, 30]],
+    'deep cross': [[0, 5], [3, 10], [12, 15.5], [27, 18]]
   };
   // A back beside the quarterback: [toward his side, depth from the line].
   var BACK = {
@@ -80,6 +83,8 @@ window.QBSevenData = function () {
     Texas: play('doubles', 'go', 'dig', 'corner', 'curl', 'angle', 'RB H Z Y X', 'The back shows the flat, then breaks back inside his man, under the dig.'),
     'Empty Spacing': play('empty', 'hitch', 'snag', 'hitch', 'hitch', 'stick', 'Y H RB X Z', 'Five receivers settle across the field at 5 or 6. Find the space between two defenders.')
   };
+  // The routes when three receivers line up on one side (Playbook page): go, bender, deep cross.
+  CONCEPTS['Four Verticals'].trips = { X: 'go', H: 'bender', Y: 'deep cross', Z: 'go', RB: 'sit' };
 
   // ---------------------------------------------------------------- Defenses
   // Seven defenders, and all seven cover: corners CB1 (left) and CB2, the Nickel on the slot, linebackers LB1

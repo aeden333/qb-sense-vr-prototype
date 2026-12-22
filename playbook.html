@@ -418,7 +418,7 @@ function update(){
 function buildRows(){
  var n=Number($('receiverCount').value),html='';
  for(var i=0;i<n;i++){
-  html+='<div class="route-row"><b>'+(i===4?'RB 5':'WR '+(i+1))+'</b><select id="side'+i+'"><option value="left">Left</option><option value="left-hash">Left Hash</option><option value="middle-left">Middle Left (left tackle)</option><option value="middle">Middle (center)</option><option value="middle-right">Middle Right (right tackle)</option><option value="right-hash">Right Hash</option><option value="right">Right</option><option value="qb-left">Left of QB</option><option value="qb-right">Right of QB</option><option value="behind-qb">Behind QB</option><option value="custom">Custom spot</option></select><select id="route'+i+'"><option value="slant">Slant</option><option value="out">Out</option><option value="comeback">Comeback</option><option value="curl">Curl</option><option value="flat">Flat</option><option value="flat-left">Flat Left</option><option value="flat-right">Flat Right</option><option value="wheel">Wheel</option><option value="wheel-left">Wheel Left</option><option value="wheel-right">Wheel Right</option><option value="drag">Drag</option><option value="dig">Dig</option><option value="post">Post</option><option value="corner">Corner</option><option value="seam">Seam</option><option value="go">Go</option><option value="fade">Fade</option><option value="hitch">Hitch</option><option value="stick">Stick</option><option value="sit">Sit</option><option value="sail">Sail</option><option value="shallow">Shallow</option><option value="cross">Cross</option><option value="swing-left">Swing Left</option><option value="swing-right">Swing Right</option></select></div>';
+  html+='<div class="route-row"><b>'+(i===4?'RB 5':'WR '+(i+1))+'</b><select id="side'+i+'"><option value="left">Left</option><option value="left-hash">Left Hash</option><option value="middle-left">Middle Left (left tackle)</option><option value="middle">Middle (center)</option><option value="middle-right">Middle Right (right tackle)</option><option value="right-hash">Right Hash</option><option value="right">Right</option><option value="qb-left">Left of QB</option><option value="qb-right">Right of QB</option><option value="behind-qb">Behind QB</option><option value="custom">Custom spot</option></select><select id="route'+i+'"><option value="slant">Slant</option><option value="out">Out</option><option value="comeback">Comeback</option><option value="curl">Curl</option><option value="flat">Flat</option><option value="flat-left">Flat Left</option><option value="flat-right">Flat Right</option><option value="wheel">Wheel</option><option value="wheel-left">Wheel Left</option><option value="wheel-right">Wheel Right</option><option value="drag">Drag</option><option value="dig">Dig</option><option value="post">Post</option><option value="corner">Corner</option><option value="seam">Seam</option><option value="go">Go</option><option value="fade">Fade</option><option value="hitch">Hitch</option><option value="stick">Stick</option><option value="sit">Sit</option><option value="sail">Sail</option><option value="shallow">Shallow</option><option value="cross">Cross</option><option value="deep-cross">Deep Cross</option><option value="bender">Bender</option><option value="swing-left">Swing Left</option><option value="swing-right">Swing Right</option></select></div>';
  }
  $('routeRows').innerHTML=html;
  drawPreview();
@@ -450,7 +450,7 @@ var x=side==='left'?70:side==='left-hash'?190:side==='middle-left'?220:side==='m
  var r={n:route,x:x,y:y,p:[],c:'Q'};
  var leftSide=side==='left'||side==='left-hash'||side==='middle-left'||side==='qb-left'||(side==='custom'&&custom&&custom.x<320);
  // Menu routes with realistic depths (PRESET_YARDS in playbook.js): slant, out, comeback, curl, dig, post,
- // corner, seam, go, fade, sit, hitch, stick, sail, cross, shallow and drag.
+ // corner, seam, bender, go, fade, sit, hitch, stick, sail, cross, deep-cross, shallow and drag.
  var preset=typeof presetPath==='function'?presetPath(route,leftSide?1:-1):null;
  if(preset)r.p=preset;
  else if(route==='flat')r.p=[[leftSide?-70:70,-25]];
@@ -487,7 +487,7 @@ var x=side==='left'?70:side==='left-hash'?190:side==='middle-left'?220:side==='m
   else if(/drag/.test(name))r.p=[[0,-25],[inward*450,-30]];
   else r.p=[[0,-30],[inward*70,-90]];
  }
- if(route==='seam'||route==='go'||route==='fade'||route==='post'||route==='corner'||route==='wheel'||route==='wheel-left'||route==='wheel-right')r.c='D';
+ if(route==='seam'||route==='bender'||route==='deep-cross'||route==='go'||route==='fade'||route==='post'||route==='corner'||route==='wheel'||route==='wheel-left'||route==='wheel-right')r.c='D';
  else if(route==='dig'||route==='comeback'||route==='sail'||route==='cross'||route==='curl'||route==='sit')r.c='M';
  return r;
 }
@@ -618,14 +618,14 @@ $('closeViewer').addEventListener('click',function(){$('viewerCard').classList.a
 // Matches a route name from the AI conversion (or anywhere else) to a route in the menu. Returns '' when
 // nothing matches, so the page can say which routes to check instead of quietly turning them into slants.
 function normalizeRoute(value){
- var allowed=['slant','out','comeback','curl','flat','flat-left','flat-right','wheel','wheel-left','wheel-right','drag','dig','post','corner','seam','go','fade','hitch','stick','sit','sail','shallow','cross','swing-left','swing-right'];
+ var allowed=['slant','out','comeback','curl','flat','flat-left','flat-right','wheel','wheel-left','wheel-right','drag','dig','post','corner','seam','go','fade','hitch','stick','sit','sail','shallow','cross','deep-cross','bender','swing-left','swing-right'];
  value=(value||'').toString().trim().toLowerCase().replace(/[_\s]+/g,' ');
  if(allowed.indexOf(value.replace(/ /g,'-'))>=0)return value.replace(/ /g,'-');
  var rules=[[/wheel.*left/,'wheel-left'],[/wheel.*right/,'wheel-right'],[/wheel/,'wheel'],[/swing.*left/,'swing-left'],[/swing.*right/,'swing-right'],[/swing/,'swing-right'],
   [/(flat|arrow|bubble|screen).*left/,'flat-left'],[/(flat|arrow|bubble|screen).*right/,'flat-right'],[/flat|arrow|bubble|screen/,'flat'],
-  [/post.?corner|corner|flag/,'corner'],[/post/,'post'],[/fade|back.?shoulder/,'fade'],[/seam/,'seam'],[/\b(go|fly|streak|vertical|clear|9)\b/,'go'],
+  [/post.?corner|corner|flag/,'corner'],[/post/,'post'],[/fade|back.?shoulder/,'fade'],[/bender|\bbend\b/,'bender'],[/seam/,'seam'],[/\b(go|fly|streak|vertical|clear|9)\b/,'go'],
   [/out.?(and.?)?up|double.?move/,'go'],[/sail|deep out/,'sail'],[/comeback|come.?back/,'comeback'],[/\bout\b|speed out|quick out/,'out'],
-  [/shallow|under/,'shallow'],[/drag/,'drag'],[/cross|over|deep in/,'cross'],[/dig|square.?in|\bin\b/,'dig'],
+  [/shallow|under/,'shallow'],[/drag/,'drag'],[/deep.?cross/,'deep-cross'],[/cross|over|deep in/,'cross'],[/dig|square.?in|\bin\b/,'dig'],
   [/slant|glance/,'slant'],[/stick|whip|snag/,'stick'],[/hitch|stop/,'hitch'],[/curl|hook/,'curl'],[/sit|spot|check|dump/,'sit']];
  for(var i=0;i<rules.length;i++)if(rules[i][0].test(value))return rules[i][1];
  return '';

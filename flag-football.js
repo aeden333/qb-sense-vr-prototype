@@ -87,7 +87,10 @@
     cross: [[0, 3], [6, 7], [15, 10]],
     snag: [[0, 3.2], [1.8, 5], [1.8, 4.6]],
     whip: [[1.5, 2.6], [2.4, 3.4], [-3, 3.8]],
-    comeback: [[0, 10], [-1.8, 8]]
+    comeback: [[0, 10], [-1.8, 8]],
+    // Four Verticals with three receivers to one side: a seam that bends toward the middle, and the deep cross.
+    bender: [[0.2, 6], [0.6, 9.5], [2.6, 14], [5, 28]],
+    'deep cross': [[0, 4], [2, 7.5], [7, 11], [16, 13]]
   };
   // The center snaps the ball and then runs a route. His shapes are [weak, depth]: "weak" is away from the
   // side with more receivers.
@@ -132,7 +135,9 @@
       note: 'Two drags cross in front of the center. In man coverage the traffic frees one of them.' },
     Levels: { look: 'spread', routes: { X: 'dig', Y: 'in', Z: 'go', C: 'flat' }, order: ['Y', 'X', 'C', 'Z'],
       note: 'Two routes break in on top of each other, at 5 and at 9. Throw the one the middle defender leaves.' },
+    // "trips": the routes when all three receivers line up on one side (Playbook page): go, bender, deep cross.
     'Four Verticals': { look: 'spread', routes: { X: 'go', Y: 'seam', Z: 'go', C: 'seam' }, order: ['Y', 'C', 'X', 'Z'],
+      trips: { X: 'go', Y: 'bender', Z: 'deep cross', C: 'sit' },
       note: 'Everybody goes deep. Find the safety, then throw the seam he does not take.' },
     'Curl-Flat': { look: 'spread', routes: { X: 'curl', Y: 'flat', Z: 'curl', C: 'sit' }, order: ['X', 'Y', 'Z', 'C'],
       note: 'High and low on the underneath defender: if he widens with the flat, throw the curl.' },
@@ -209,7 +214,7 @@
   // Over a receiver, a step inside him.
   function over(align, id, depth) { var x = align[id][0]; return [x - (x < 0 ? -1 : 1) * 0.8, depth]; }
   var KIND = { slant: 'Q', flat: 'Q', hitch: 'Q', stick: 'Q', out: 'Q', 'in': 'Q', drag: 'Q', snag: 'Q', whip: 'Q', sit: 'Q', checkdown: 'Q', swing: 'Q', angle: 'Q',
-    dig: 'M', curl: 'M', cross: 'M', comeback: 'M', corner: 'D', post: 'D', go: 'D', seam: 'D', wheel: 'D' };
+    dig: 'M', curl: 'M', cross: 'M', comeback: 'M', corner: 'D', post: 'D', go: 'D', seam: 'D', wheel: 'D', bender: 'D', 'deep cross': 'D' };
 
   // ---------------------------------------------------------------- How a zone is played
   // The zone rules flag teams teach, used by both views. recv: [{ id, x, d, vx, vd }], in yards.
