@@ -170,7 +170,7 @@ const camera=new THREE.PerspectiveCamera(62,1,.1,900);
 const FIVE=!!(window.QBRush&&QBRush.five);
 const YD=0.9144,WIDTH=FIVE?QBRush.WIDTH:160/3,LENGTH=FIVE?QBRush.LENGTH:120,LOS_FROM_BACK=FIVE?QBRush.FROM_BACK:35;
 const at=(x,d,y=0)=>new THREE.Vector3(x*YD,y,-d*YD);
-park.sky.material.toneMapped=false;park.apron.material=realism.turf({color:0x3d6b36});park.apron.receiveShadow=realism.high;
+park.sky.material.toneMapped=false;park.apron.material=realism.turf({color:0x2b5a38});park.apron.receiveShadow=realism.high;
 realism.lights(scene);realism.mirror(scene,park);
 const players=window.qbPlayers3D(THREE,renderer,realism,{flag:FIVE,scene});
 const fieldTexture=FIVE?players.canvasTexture(896,2508,(c,w,h)=>QBRush.paint(c,w,h,realism)):players.canvasTexture(1024,2304,(c,w,h)=>{realism.paintField(c,w,h);realism.wear(c,w,h,LENGTH);});
@@ -433,13 +433,13 @@ const speed=Math.hypot(p.vx,p.vd)*YD;let yaw=p.offence?0:Math.PI;
 if(p.partner&&cast[p.partner]){const o=cast[p.partner];yaw=Math.atan2(-(o.x-p.x),o.d-p.d);}
 else if(speed>1.4&&!(p.offence&&p.line)&&id!=='QB'&&!(FIVE&&R&&/read/i.test(R.phase))){yaw=Math.atan2(-p.vx,p.vd);}
 else if(!p.offence){yaw=Math.atan2(-(qb.x-p.x),qb.d-p.d);}
-const opts={speed:id==='QB'?0:speed,yaw,engaged:!!p.partner,t,dt};
+const opts={speed:id==='QB'?0:speed,yaw,engaged:!!p.partner,near:p.partner&&cast[p.partner]?dist(p,cast[p.partner])*YD:0,gaze:p.offence?null:Math.atan2(-(qb.x-p.x),qb.d-p.d),dt};
 if(id==='QB'){const th=R&&R.thrown?Math.min(1,(t-R.thrown.at)/.35):0;
 opts.arms=th>0?{left:[.9-th*.4,1.2],right:[th<.4?-2.6*th/.4:-2.6+(th-.4)/.6*3.6,th<.4?1.6:1.6-(th-.4)*2.2]}:{left:[1.05,1.75,.25],right:[1.05,1.75,-.25]};
 opts.speed=Math.hypot(qb.vx,qb.vd)*YD;if(R&&R.sack&&!FIVE)opts.fall=Math.min(1,(t-R.sack.at)/.45);}
 // Before the snap a player who has crept up leans forward, weight on his toes.
-if(R&&R.phase==='read'&&!p.offence&&!p.line&&R.look.creep&&R.look.creep[id]&&t>R.creep.from)opts.lean=-.12-.18*ease((t-R.creep.from)/(R.creep.to-R.creep.from));
-if(R&&R.sack&&id===R.sack.by){opts.lean=-.6;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
+if(R&&R.phase==='read'&&!p.offence&&!p.line&&R.look.creep&&R.look.creep[id]&&t>R.creep.from)opts.bow=.1+.16*ease((t-R.creep.from)/(R.creep.to-R.creep.from));
+if(R&&R.sack&&id===R.sack.by){opts.bow=.5;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
 players.animate(p,opts);}
 if(R&&R.thrown){const T=R.thrown,u=Math.min(1,(t-T.at-.18)/T.flight);if(u<0){football.position.copy(at(qb.x+.25,qb.d+.1,2.1));}else{const x=T.from.x+(T.to.x-T.from.x)*u,d=T.from.d+(T.to.d-T.from.d)*u;football.position.copy(at(x,d,2.0+Math.sin(Math.PI*u)*(1.4+T.flight*1.8)-u*.7));football.rotation.y=Math.atan2(-(T.to.x-T.from.x),T.to.d-T.from.d);}}
 else football.position.copy(at(qb.x+.05,qb.d-.25,1.25));

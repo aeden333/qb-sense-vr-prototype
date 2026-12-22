@@ -417,7 +417,7 @@ const field = FIVE ? fieldTexture(896, 2508, (c, w, h) => {
   paintEndZone(c, w, 0, 10 * py, 0);
   paintEndZone(c, w, 60 * py, 70 * py, Math.PI);
   // The no-run zones: the last 5 yards before each goal line.
-  c.fillStyle = 'rgba(250,204,21,.2)';
+  c.fillStyle = 'rgba(250,204,21,.09)';
   c.fillRect(0, 10 * py, w, 5 * py);
   c.fillRect(0, 55 * py, w, 5 * py);
   c.fillStyle = '#fff';
@@ -468,7 +468,7 @@ const stadium = park.stadium;
 scene.add(park.sky, stadium);
 // The stadium is built around the middle of the field.
 stadium.position.copy(world(0, LENGTH / 2 - LOS_FROM_BACK));
-park.apron.material = realism.turf({ color: 0x3d6b36 });
+park.apron.material = realism.turf({ color: 0x2b5a38 });
 park.apron.receiveShadow = true;
 // The sky keeps its painted blue.
 park.sky.material.toneMapped = false;
@@ -3255,11 +3255,32 @@ function stopReel() {
   controls();
 }
 
+// Where the ball meets the player who gets it, carried along with him: his hands go there, and the ball comes in
+// from there.
+function catchPoint(thrown) {
+  const ball = thrown.path.at(thrown.at), him = spotsAt(Math.min(play.frames.length - 1, (thrown.release + thrown.at) / STEP))[thrown.by];
+  return world(ball.x - him[0], ball.d - him[1]).setY(ball.y).add(everyone[thrown.by].position);
+}
+const handSpot = new THREE.Vector3();
+function catchHands(r, thrown) {
+  const since = time - thrown.release - thrown.at;
+  if (since < -0.28 || since > 0.4) return;
+  r.body.updateWorldMatrix(true, false);
+  const tuck = ease(THREE.MathUtils.clamp((since - 0.12) / 0.2, 0, 1)), drawn = ease(THREE.MathUtils.clamp(since / 0.16, 0, 1));
+  handSpot.copy(catchPoint(thrown));
+  r.body.worldToLocal(handSpot).lerp(new THREE.Vector3(0, 1.5, -0.42), drawn);
+  // Too far away to touch: he does not reach through the air for it.
+  const far = Math.hypot(handSpot.x, handSpot.y - 1.45, handSpot.z), w = ease(Math.min(1, (since + 0.28) / 0.22)) * (1 - tuck) * THREE.MathUtils.clamp((1.6 - far) / 0.5, 0, 1);
+  if (w > 0.01) for (const a of r.arms) athletes.handTo(a, handSpot.x + a.side * 0.085, handSpot.y - 0.02, handSpot.z + 0.03, a.side * 0.7, -1, 0.2, w);
+}
 function placeBall() {
   const thrown = play.throw;
   if (!thrown || time < thrown.release) {
-    football.position.lerpVectors(BALL_START, BALL_HELD, Math.min(1, time / 0.35));
-    football.rotation.set(0, 0, 0);
+    // The snap: a low, quick toss that turns once on the way.
+    const u = Math.min(1, time / 0.35);
+    football.position.lerpVectors(BALL_START, BALL_HELD, u);
+    football.position.y += 0.34 * u * (1 - u);
+    football.rotation.set(-u * Math.PI * 2, 0, 0);
     spinner.rotation.z = 0;
     return;
   }
@@ -3272,6 +3293,9 @@ function placeBall() {
     const at = new THREE.Vector3(0, 1.5, -0.42).lerp(new THREE.Vector3(0.25, 1.17, -0.2), tuck);
     body.updateWorldMatrix(true, false);
     football.position.copy(body.localToWorld(at));
+    // He takes it where it reaches him and brings it in.
+    const drawn = ease(Math.min(1, (s - thrown.at) / 0.16));
+    if (drawn < 1) football.position.lerp(catchPoint(thrown), 1 - drawn);
     football.position.y = Math.max(0.12, football.position.y);
     football.rotation.set(0, body.rotation.y, 0);
     spinner.rotation.z = 0;
@@ -3415,9 +3439,9 @@ function placeBall() {
 function reactionPose(r, action, id, spot) {
   const since = time - action.arrive;
   // Hands come up as the ball gets close. A tackler ("wrap") gets ready later than a catcher.
-  const lead = action.wrap ? 0.3 : 0.5;
+  const lead = action.wrap ? 0.3 : action.kind === 'reach' ? 0.32 : 0.45;
   if (since < -lead) return;
-  const rise = ease(Math.min(1, (since + lead) / 0.35));
+  const rise = ease(Math.min(1, (since + lead) / (action.kind === 'reach' ? 0.24 : 0.32)));
   const reachUp = (angle, spread, bend) => {
     for (const { arm, elbow, side } of r.arms) {
       arm.rotation.x += (angle - arm.rotation.x) * rise;
@@ -3437,7 +3461,7 @@ function reactionPose(r, action, id, spot) {
     if (since > 0.6) return;
     const lean = ease(Math.max(0, 1 - Math.abs(since) / 0.4));
     if (Math.hypot(action.toward[0] - spot[0], action.toward[1] - spot[1]) > 0.3 && since < 0.1) r.body.rotation.y = aim;
-    r.body.rotation.x = -0.45 * lean;
+    r.body.rotation.x += (-0.45 - r.body.rotation.x) * lean;
     reachUp(1.9, -0.14, 0.25);
     return;
   }
@@ -3445,12 +3469,12 @@ function reactionPose(r, action, id, spot) {
     // The ball carrier stays up until the tackler gets to him, then goes down with the ball.
     if (since < 0) return;
     const down = ease(Math.min(1, since / 0.45));
-    r.body.rotation.x = -1.45 * down;
-    r.body.rotation.z = 0.3 * down;
-    r.body.position.y = 0.22 * down;
+    r.body.rotation.x += (-1.45 - r.body.rotation.x) * down;
+    r.body.rotation.z += (0.3 - r.body.rotation.z) * down;
+    r.body.position.y += 0.22 * down;
     for (const { leg, knee, side } of r.legs) {
-      leg.rotation.x = (side > 0 ? 0.35 : -0.1) * down;
-      knee.rotation.x = -(side > 0 ? 0.9 : 0.25) * down;
+      leg.rotation.x += ((side > 0 ? 0.35 : -0.1) - leg.rotation.x) * down;
+      knee.rotation.x += (-(side > 0 ? 0.9 : 0.25) - knee.rotation.x) * down;
     }
     return;
   }
@@ -3459,16 +3483,17 @@ function reactionPose(r, action, id, spot) {
     const u = (since + 0.3) / 0.6;
     if (u > 0 && u < 1) {
       const height = Math.sin(Math.PI * u);
-      r.body.position.y = 0.75 * height;
-      r.body.rotation.x = 0.16 * height;
+      const up = Math.min(1, height * 1.6);
+      r.body.position.y += 0.75 * height;
+      r.body.rotation.x += (0.16 - r.body.rotation.x) * up;
       for (const { leg, knee, side } of r.legs) {
-        leg.rotation.x = (side > 0 ? 0.55 : -0.15) * height;
-        knee.rotation.x = -0.4 - (side > 0 ? 1.1 : 0.5) * height;
+        leg.rotation.x += ((side > 0 ? 0.55 : -0.15) - leg.rotation.x) * up;
+        knee.rotation.x += (-0.4 - (side > 0 ? 1.1 : 0.5) - knee.rotation.x) * up;
       }
     } else if (u >= 1 && u < 1.5) {
       // Absorb the landing.
       const dip = Math.sin(Math.PI * (u - 1) * 2);
-      r.body.position.y = -0.16 * dip;
+      r.body.position.y -= 0.16 * dip;
       for (const { knee } of r.legs) knee.rotation.x -= 0.6 * dip;
     }
     reachUp(2.9, -0.12, 0.2);
@@ -3482,14 +3507,15 @@ function reactionPose(r, action, id, spot) {
   if (u === 0) return action.wrap ? reachUp(0.9, 0.5, 0.7) : reachUp(2.2, 0.15, 0.4);
   const down = ease(u) * (action.getUp ? 1 - ease(THREE.MathUtils.clamp((since - GET_UP + 0.3) / 0.3, 0, 1)) : 1);
   if (Math.hypot(action.toward[0] - spot[0], action.toward[1] - spot[1]) > 0.3 && since < 0.1) r.body.rotation.y = aim;
-  r.body.rotation.x = -1.45 * down;
-  r.body.position.y = 0.45 * Math.sin(Math.PI * u) + 0.22 * down;
+  r.body.rotation.x += (-1.45 - r.body.rotation.x) * down;
+  r.body.position.y += (0.45 * Math.sin(Math.PI * u) + 0.22 * down) * (action.getUp ? Math.min(1, down * 2) : 1);
   // A player who misses lands off balance, on one side.
-  if (action.kind === 'fall') r.body.rotation.z = 0.45 * down;
+  if (action.kind === 'fall') r.body.rotation.z += (0.45 - r.body.rotation.z) * down;
   for (const { leg, knee, side } of r.legs) {
-    leg.rotation.x = (side > 0 ? 0.35 : -0.1) * down;
-    leg.rotation.z = side * 0.12;
-    knee.rotation.x = -(side > 0 ? 0.9 : 0.25) * down;
+    const legs = Math.min(1, down * 2.4);
+    leg.rotation.x += ((side > 0 ? 0.35 : -0.1) - leg.rotation.x) * legs;
+    leg.rotation.z += (side * 0.12 - leg.rotation.z) * legs;
+    knee.rotation.x += (-(side > 0 ? 0.9 : 0.25) - knee.rotation.x) * legs;
   }
   if (action.wrap) reachUp(2.1, 0.45, 0.6);
   else reachUp(action.kind === 'dive' ? 3 : 2.4, action.kind === 'dive' ? 0.1 : 0.7, 0.15);
@@ -3514,22 +3540,22 @@ function carrierPose(r, thrown) {
   if (m.kind === 'juke') {
     // Plant the outside foot wide, drop the hips and lean into the new direction, eyes downfield.
     r.body.rotation.y = m.face;
-    r.body.rotation.z = -m.side * 0.38 * bump;
-    r.body.position.y = -0.14 * bump;
+    r.body.rotation.z += (-m.side * 0.38 - r.body.rotation.z) * bump;
+    r.body.position.y -= 0.14 * bump;
     for (const { leg, knee, side } of r.legs) {
       leg.rotation.z = side * (side === -m.side ? 0.55 : 0.15) * bump;
       knee.rotation.x -= 0.5 * bump;
     }
   } else if (m.kind === 'spin') {
     r.body.rotation.y = m.face - m.side * Math.PI * 2 * ease(u);
-    r.body.position.y = -0.1 * bump;
+    r.body.position.y -= 0.1 * bump;
     for (const { knee } of r.legs) knee.rotation.x -= 0.45 * bump;
     for (const { arm, side } of r.arms) if (side < 0) arm.rotation.z = -0.4 - 0.7 * bump;
   } else {
     // Dead leg: sit down hard on the brakes, one foot out in front, then go.
     r.body.rotation.y = m.face;
-    r.body.rotation.x = 0.16 * bump;
-    r.body.position.y = -0.2 * bump;
+    r.body.rotation.x += (0.16 - r.body.rotation.x) * bump;
+    r.body.position.y -= 0.2 * bump;
     for (const { leg, knee, side } of r.legs) {
       leg.rotation.x += (side > 0 ? 0.65 : -0.3) * bump;
       knee.rotation.x -= (side > 0 ? 0.25 : 0.7) * bump;
@@ -3560,13 +3586,14 @@ function tacklePose(r, tackle, carrier) {
   if (carrier) {
     if (since < 0) return;
     const down = ease(Math.min(1, since / 0.45));
+    const legs = ease(Math.min(1, since / 0.16));
     r.body.rotation.y = turnTo(r.body.rotation.y, tackle.carrierYaw, Math.min(1, since / 0.15));
-    r.body.rotation.x = (tackle.forward ? -1.45 : 1.35) * down;
-    r.body.rotation.z = 0.28 * down;
-    r.body.position.y = 0.2 * down;
+    r.body.rotation.x += ((tackle.forward ? -1.45 : 1.35) - r.body.rotation.x) * down;
+    r.body.rotation.z += (0.28 - r.body.rotation.z) * down;
+    r.body.position.y += 0.2 * down;
     for (const { leg, knee, side } of r.legs) {
-      leg.rotation.x = (side > 0 ? 0.55 : 0.1) * down;
-      knee.rotation.x = -(side > 0 ? 1.0 : 0.35) * down;
+      leg.rotation.x += ((side > 0 ? 0.55 : 0.1) - leg.rotation.x) * legs;
+      knee.rotation.x += (-(side > 0 ? 1.0 : 0.35) - knee.rotation.x) * legs;
     }
     return;
   }
@@ -3579,15 +3606,15 @@ function tacklePose(r, tackle, carrier) {
   }
   const u = THREE.MathUtils.clamp((since + 0.2) / 0.5, 0, 1);
   if (u === 0) return;
-  const down = ease(u);
+  const down = ease(u), legs = ease(Math.min(1, u * 2.6));
   r.body.rotation.y = turnTo(r.body.rotation.y, tackle.tacklerYaw, Math.min(1, u * 3));
-  r.body.rotation.x = -1.35 * down;
+  r.body.rotation.x += (-1.35 - r.body.rotation.x) * down;
   // He stays a little higher than the man under him.
-  r.body.position.y = 0.2 * Math.sin(Math.PI * u) + 0.4 * down;
+  r.body.position.y += 0.2 * Math.sin(Math.PI * u) + 0.4 * down;
   for (const { leg, knee, side } of r.legs) {
-    leg.rotation.x = (side > 0 ? 0.3 : -0.25) * down;
-    leg.rotation.z = side * 0.14;
-    knee.rotation.x = -(side > 0 ? 0.8 : 0.25) * down;
+    leg.rotation.x += ((side > 0 ? 0.3 : -0.25) - leg.rotation.x) * legs;
+    leg.rotation.z += (side * 0.14 - leg.rotation.z) * legs;
+    knee.rotation.x += (-(side > 0 ? 0.8 : 0.25) - knee.rotation.x) * legs;
   }
 }
 
@@ -3597,7 +3624,7 @@ function brakePose(r, brake, armsFree) {
   const bump = Math.sin(Math.PI * (time - brake.from) / (brake.to - brake.from));
   r.body.rotation.y = turnTo(r.body.rotation.y, brake.face, bump);
   r.body.rotation.x += (0.42 - r.body.rotation.x) * bump;
-  r.body.position.y = -0.26 * bump;
+  r.body.position.y -= 0.26 * bump;
   for (const { leg, knee, side } of r.legs) {
     leg.rotation.x += ((side > 0 ? 1.0 : -0.1) - leg.rotation.x) * bump;
     leg.rotation.z = side * 0.14 * bump;
@@ -3621,89 +3648,108 @@ function spotsAt(index) {
   for (const id in a) spots[id] = [a[id][0] + (b[id][0] - a[id][0]) * part, a[id][1] + (b[id][1] - a[id][1]) * part];
   return spots;
 }
-// How far each player has run by each position, which is what moves his legs. Worked out again when the
-// throw changes the play.
-let travel = {};
-function ranBy(id, index) {
-  if (travel.frames !== play.frames || travel.thrown !== play.throw || travel.length !== play.frames.length) {
-    travel = { frames: play.frames, thrown: play.throw, length: play.frames.length, by: {} };
-    for (const key of Object.keys(play.frames[0])) {
-      const sums = travel.by[key] = new Float32Array(play.frames.length);
-      for (let i = 1; i < sums.length; i++) {
-        const a = play.frames[i - 1][key], b = play.frames[i][key];
-        sums[i] = sums[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]);
+// How every player moves through the play: which way he faces, how fast he goes, how hard he cuts and where he
+// is in his stride (athlete.js, "step"), worked out from his path. Done again when the throw changes the play;
+// each moment only depends on the ones before it, so nothing jumps.
+const MOVES = ['yaw', 'vx', 'vz', 'ax', 'az', 'phase', 'engaged', 'near'];
+let motion = {};
+const isLineman = (id) => id in MATCHUP || (id in BLOCKS && id !== 'RB');
+function learnMotion() {
+  const frames = play.frames, first = frames[0], thrown = play.throw, plan = sit && sit.plan ? sit.plan() : {}, by = {}, YARD = 0.9144;
+  for (const id of Object.keys(first)) {
+    const r = runners[id], attack = id in offenceByName, line = isLineman(id), rivals = line ? (id in MATCHUP ? Object.keys(BLOCKS) : Object.keys(MATCHUP)).filter((o) => first[o]) : [];
+    const list = new Float32Array(frames.length * MOVES.length), s = athletes.still(r.home, NUMBERS[id]), stays = id === 'RB' && sit && !(id in sit.routes), man = plan[id] && plan[id].type === 'man' ? plan[id].target : null;
+    let eyes = !attack, since = 0;
+    for (let i = 0; i < frames.length; i++) {
+      if (i) {
+        const a = frames[i - 1][id], b = frames[i][id], vx = (b[0] - a[0]) * YARD / STEP, vz = -(b[1] - a[1]) * YARD / STEP, speed = Math.hypot(s.vx, s.vz) / YARD, dx = s.vx, dd = -s.vz;
+        // A lineman is engaged while he has an opponent within reach.
+        let near = 0, partner = null;
+        if (line) { let nearest = 1.6; for (const other of rivals) { const away = gap(b, frames[i][other]); if (away < nearest) { nearest = away; partner = other; } } if (partner) near = nearest * YARD; }
+        const toQB = Math.atan2(-(QB_SPOT[0] - b[0]), QB_SPOT[1] - b[1]), heading = Math.atan2(-dx, dd);
+        let want;
+        if (partner) want = Math.atan2(-(frames[i][partner][0] - b[0]), frames[i][partner][1] - b[1]);
+        // A blocker sets up facing the man he waits for, stepping back and sideways.
+        else if (line && attack) { let man = null, nearest = 7; for (const other of rivals) { const away = gap(b, frames[i][other]); if (away < nearest) { nearest = away; man = frames[i][other]; } } want = man ? Math.max(-1.1, Math.min(1.1, Math.atan2(-(man[0] - b[0]), man[1] - b[1]))) : r.home; }
+        else if (stays || (line && speed < 1.5)) want = r.home;
+        else if (attack) want = speed > 1.4 ? heading : i * STEP > 1 ? toQB : r.home;
+        else {
+          // Defenders keep their eyes on the quarterback while they backpedal or shuffle, but turn and run
+          // once they are moving fast (a deep defender carrying a go route opens his hips and sprints).
+          const more = eyes ? 0.5 : -0.5, slow = (dd > 0 && Math.abs(dx) < dd * 1.5 && speed < 5.4 + more) || speed < 3.2 + more;
+          since += STEP;
+          if (slow !== eyes && since > 0.22) { eyes = slow; since = 0; }
+          want = eyes ? toQB : heading;
+        }
+        athletes.step(s, vx, vz, want, near, STEP);
       }
+      for (let k = 0; k < MOVES.length; k++) list[i * MOVES.length + k] = s[MOVES[k]];
     }
+    by[id] = { list, man, now: { ...s } };
   }
-  const sums = travel.by[id], low = Math.floor(index), high = Math.min(sums.length - 1, low + 1);
-  return sums[low] + (sums[high] - sums[low]) * (index - low);
+  motion = { frames, thrown, length: frames.length, by };
+}
+function motionOf(id, index) {
+  if (motion.frames !== play.frames || motion.thrown !== play.throw || motion.length !== play.frames.length) learnMotion();
+  const { list, now } = motion.by[id], N = MOVES.length, low = Math.floor(index) * N, high = Math.min(list.length - N, low + N), part = index - Math.floor(index);
+  for (let k = 0; k < N; k++) now[MOVES[k]] = list[low + k] + (list[high + k] - list[low + k]) * part;
+  return now;
+}
+// Where a player's eyes are: a man defender's on his man, a rusher's and a zone defender's on the quarterback, a
+// receiver's where he runs. Once the ball is in the air everybody looks at it.
+function gazeOf(id, spot, frame, yaw) {
+  const toward = (x, d) => Math.atan2(-(x - spot[0]), d - spot[1]), thrown = play.throw, man = motion.by[id].man;
+  let gaze = id in offenceByName ? yaw : man && frame[man] ? toward(...frame[man]) : toward(QB_SPOT[0], QB_SPOT[1]);
+  const since = thrown && !thrown.away ? time - thrown.release - (id in offenceByName ? 0.1 : 0.22) : -1;
+  if (since > 0) {
+    const s = time - thrown.release, by = s > thrown.at && thrown.by && frame[thrown.by] ? frame[thrown.by] : null, ball = by ? null : thrown.path.at(Math.min(s, thrown.at));
+    if (by !== frame[id]) gaze = turnTo(gaze, by ? toward(...by) : toward(ball.x, ball.d), ease(Math.min(1, since / 0.25)));
+  }
+  return gaze;
+}
+// Two players cannot be in the same place: where paths run together (tight man coverage), they are drawn shoulder
+// to shoulder. Only for the picture; the play itself is decided by the paths.
+const ELBOW_ROOM = 0.66; // yards
+function apart(spots) {
+  const ids = Object.keys(spots), out = {}, tackle = play.throw && (play.throw.tackle || play.throw.flagPull);
+  for (const id of ids) out[id] = spots[id];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const a = spots[ids[i]], b = spots[ids[j]], x = b[0] - a[0], d = b[1] - a[1];
+    if (Math.abs(x) >= ELBOW_ROOM || Math.abs(d) >= ELBOW_ROOM) continue;
+    const away = Math.hypot(x, d);
+    if (away >= ELBOW_ROOM) continue;
+    // The tackler does get to the ball carrier.
+    let room = ELBOW_ROOM - away;
+    if (tackle && [ids[i], ids[j]].includes(tackle.by) && [ids[i], ids[j]].includes(tackle.carrier)) room *= THREE.MathUtils.clamp((tackle.at - time) / 0.5, 0, 1);
+    // (A steady sidestep, so that nobody flips from one side to the other when the paths cross.)
+    const sx = x + (0.12 - Math.abs(x) * 0.18) * (a[0] < 0 ? 1 : -1), l = Math.hypot(sx, d) || 1, push = room / 2;
+    out[ids[i]] = [out[ids[i]][0] - sx / l * push, out[ids[i]][1] - d / l * push];
+    out[ids[j]] = [out[ids[j]][0] + sx / l * push, out[ids[j]][1] + d / l * push];
+  }
+  return out;
 }
 function show(t) {
   // A run after the catch can make the play longer than the usual eight seconds.
   time = Math.max(0, Math.min(play.duration || DURATION, t));
   const index = Math.min(play.frames.length - 1, time / STEP);
-  const frame = spotsAt(index), before = spotsAt(index - 6);
+  const frame = apart(spotsAt(index));
   for (const [id, spot] of Object.entries(frame)) {
     const group = everyone[id], r = runners[id];
     group.position.copy(world(...spot));
-    const dx = spot[0] - before[id][0], dd = spot[1] - before[id][1];
-    const speed = Math.hypot(dx, dd) / Math.max(STEP, Math.min(6, index) * STEP);
     const moved = index > 0;
     r.stance.visible = !moved;
     r.body.visible = moved;
     if (!moved) continue;
-    r.body.position.set(0, 0, 0);
-    r.body.rotation.z = 0;
     athletes.ready(r);
     for (const strip of r.flags) strip.visible = true;
     if (r.pulled) r.pulled.visible = false;
-    // Linemen keep facing each other; others look where they run, or at the quarterback when slow or backpedalling.
-    const toQB = Math.atan2(-(QB_SPOT[0] - spot[0]), QB_SPOT[1] - spot[1]);
-    const heading = Math.atan2(-dx, dd);
-    const lineman = id in MATCHUP || (id in BLOCKS && id !== 'RB');
-    // Defenders keep their eyes on the quarterback while they backpedal or shuffle, but turn and run
-    // once they are moving fast (a deep defender carrying a go route opens his hips and sprints).
-    const backpedal = !(id in offenceByName) && ((dd > 0 && Math.abs(dx) < dd * 1.5 && speed < 5.5) || speed < 3.2);
-    // A lineman is engaged while he has an opponent within reach.
-    let partner = null;
-    if (lineman) {
-      let nearest = 1.6;
-      for (const other of id in MATCHUP ? Object.keys(BLOCKS) : Object.keys(MATCHUP)) {
-        const away = gap(spot, frame[other]);
-        if (away < nearest) { nearest = away; partner = other; }
-      }
-    }
-    if (partner) r.body.rotation.y = Math.atan2(-(frame[partner][0] - spot[0]), frame[partner][1] - spot[1]);
-    else if ((id === 'RB' && !(id in sit.routes)) || (lineman && speed < 1.5)) r.body.rotation.y = r.home;
-    else r.body.rotation.y = speed < 1.5 || backpedal ? toQB : heading;
-    const distance = ranBy(id, index);
-    // Engaged players churn their feet even when they barely move.
-    const swing = partner ? 0.35 : Math.min(0.85, speed * 0.13);
-    const phaseOfRun = partner ? time * 11 + (id in MATCHUP ? 1.5 : 0) : distance * 2.2;
-    r.body.rotation.x = partner ? (id in MATCHUP ? -0.1 : -0.03) : -Math.min(0.22, speed * 0.028);
-    for (const { leg, knee, side } of r.legs) {
-      leg.rotation.z = side * (partner ? 0.16 : 0);
-      leg.rotation.x = Math.sin(phaseOfRun) * swing * side * (r.low ? 0.4 : 1) + (r.low ? 0.6 : 0.12);
-      knee.rotation.x = -((r.low ? 1.15 : 0.25) + Math.max(0, Math.cos(phaseOfRun) * side) * swing * (r.low ? 0.5 : 1.4));
-    }
-    for (const { arm, elbow, side } of r.arms) {
-      if (partner) {
-        // Hands on the opponent's chest, pumping a little.
-        const punch = Math.sin(time * 7 + side) * 0.12;
-        arm.rotation.x = 1.3 + punch;
-        arm.rotation.z = -side * 0.12;
-        elbow.rotation.x = 0.3 - punch;
-      } else {
-        arm.rotation.x = -Math.sin(phaseOfRun) * swing * side * 1.1 + 0.15;
-        arm.rotation.z = side * 0.08;
-        elbow.rotation.x = 1.25;
-      }
-    }
-    athletes.stride(r, { phase: phaseOfRun, swing, engaged: Boolean(partner), free: !play.throw || time < play.throw.release });
+    const now = motionOf(id, index);
+    athletes.move(r, now, gazeOf(id, spot, frame, now.yaw), id in MATCHUP);
     const action = play.throw && play.throw.actions[id];
     if (action) reactionPose(r, action, id, spot);
     if (action && action.brake) brakePose(r, action.brake, time < action.arrive - 0.5);
     const thrown = play.throw;
+    if (thrown && thrown.by === id && thrown.outcome !== 'deflected') catchHands(r, thrown);
     if (thrown && thrown.by === id && thrown.outcome !== 'deflected' && time >= thrown.release + thrown.at) carrierPose(r, thrown);
     // A defender who bites on a fake lunges at where the carrier was and ends up on the ground.
     const bit = thrown && (thrown.moves || []).find((m) => m.fooled && m.on === id && time >= m.at);

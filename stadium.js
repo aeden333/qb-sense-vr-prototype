@@ -37,7 +37,7 @@
       c.fillStyle = night;
       c.fillRect(0, 0, w, h);
       const rnd = seeded(7);
-      for (let i = 0; i < 420; i++) { const y = Math.pow(rnd(), 1.3) * h * 0.4, a = 0.15 + rnd() * rnd() * 0.75; c.fillStyle = `rgba(214,228,255,${a.toFixed(2)})`; const s = rnd() < 0.08 ? 1.5 : 0.9; c.fillRect(rnd() * w, y, s, s); }
+      for (let i = 0; i < 150; i++) { const y = Math.pow(rnd(), 1.3) * h * 0.34, a = 0.08 + rnd() * rnd() * 0.4, s = 0.8; c.fillStyle = `rgba(214,228,255,${a.toFixed(2)})`; c.fillRect(rnd() * w, y, s, s); }
       for (let i = 0; i < 26; i++) {
         const x = rnd() * w, y = 70 + rnd() * 170, r = 40 + rnd() * 80;
         for (const dx of [-w, 0, w]) {

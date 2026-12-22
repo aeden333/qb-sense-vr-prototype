@@ -370,7 +370,9 @@
     // Up to how many metres away the finer shape is used, for the body and for the helmet.
     var REACH = [HIGH ? 12 : 8, HIGH ? 9 : 5];
     var tickets = [], whole = new THREE.Matrix4(), view = new THREE.Matrix4(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(new THREE.Vector3(), 1.3), eye = new THREE.Vector3(), seen = [], byDistance = function (a, b) { return a.away - b.away; };
-    function shown(o) { for (; o; o = o.parent) if (!o.visible) return false; return true; }
+    // On the field: part of the scene, and nothing above him is hidden.
+    var stage = null;
+    function shown(o) { for (; o; o = o.parent) { if (!o.visible) return false; if (o === stage) return true; } return false; }
     var GIRTH = [1, 1, 0, 0.9, 0.7, 0, 0.9, 0.7, 0, 1, 0.45, 1, 0.45];
     function write(row, i, bone, inverse, wide) {
       var w = bone.matrixWorld.elements, v = inverse.elements, o = (row * BONES + i) * 12, k = whole.elements;
@@ -414,6 +416,7 @@
     }
     function join(scene) {
       var before = scene.onBeforeRender;
+      stage = scene;
       scene.add(squad);
       scene.onBeforeRender = function (r, s, camera) { before.apply(this, arguments); shared.room.value = realism.room || null; muster(camera); };
     }
@@ -465,7 +468,7 @@
       // Where each bone starts from, for "ready" and "hold".
       body.userData.base = bones.map(function (bone) { return { position: bone.position.clone(), quaternion: bone.quaternion.clone() }; });
       body.userData.bones = bones;
-      return { body: body, legs: legs, arms: arms, trunk: bones[CHEST], hips: bones[PELVIS], neck: bones[HEAD], chest: chest, head: head };
+      return { look: look, body: body, legs: legs, arms: arms, trunk: bones[CHEST], hips: bones[PELVIS], neck: bones[HEAD], chest: chest, head: head };
     }
     // A body holding a stance: { feet, knees, hip, chest, elbows, hands }, pairs are [left, right]. Knees and
     // elbows say which way the joint points; how far follows from the length of the limb.
@@ -542,38 +545,129 @@
     var held = {};
     function stanceOf(name, look) {
       var key = name + look.bulk;
-      if (!held[key]) held[key] = standing(look, STANCES[name]).userData.stance;
+      // (Only his joints are wanted, not another body on the field.)
+      if (!held[key]) { held[key] = standing(look, STANCES[name]).userData.stance; tickets.pop(); }
       return held[key];
     }
 
     // ---------------------------------------------------------------- Moving
-    // The page turns legs and arms (its own running, blocking, catching and tackling); these add the rest of
-    // the body. Only the picture changes: where a player is and what he does stays the page's.
+    // The page says where everybody is; these work out how a body gets there. "step" follows a player from one
+    // moment to the next (how fast he goes, which way, how hard he speeds up or cuts, how far through his
+    // stride he is), "move" turns that into a pose. Feet are placed on the ground and the joints follow, so a
+    // foot that carries him stays where it landed.
     // ready: before posing. Every joint back to where it starts.
     function ready(r) {
       var base = r.body.userData.base, bones = r.body.userData.bones;
       for (var i = 0; i < bones.length; i++) { bones[i].position.copy(base[i].position); if (CHILD.indexOf(i) < 0 || i === 5 || i === 8) bones[i].quaternion.copy(base[i].quaternion); else bones[i].rotation.set(0, 0, 0); }
+      r.down = null;
     }
-    var twist = new THREE.Quaternion();
-    // stride: the shoulders turn against the hips, the arms bend and stretch as they swing, the body rises and falls.
-    function stride(r, o) {
-      if (o.engaged) return;
-      var share = Math.min(1, o.swing / 0.85), beat = Math.sin(o.phase), turn = -0.17 * share * beat;
-      r.trunk.quaternion.multiply(twist.setFromAxisAngle(UP, turn));
-      r.hips.quaternion.multiply(twist.setFromAxisAngle(UP, -turn * 0.7));
-      for (var i = 0; i < 2; i++) {
-        var a = r.arms[i], l = r.legs[i];
-        a.arm.position.z -= a.arm.position.x * Math.sin(turn);
-        l.leg.position.z += l.leg.position.x * Math.sin(turn * 0.7);
-        if (o.free) { a.elbow.rotation.x += share * (0.22 + 0.3 * -beat * a.side); a.arm.rotation.z -= a.side * share * 0.1 * Math.max(0, -beat * a.side); }
-        if (!r.low) {
-          // The knee drives higher in front, and the foot swings through close to the body.
-          l.leg.rotation.x += share * 0.16 * Math.max(0, beat * l.side);
-          l.knee.rotation.x -= share * 0.32 * Math.max(0, Math.cos(o.phase) * l.side);
+    // One leg through a sprinter's stride, from the landing: [part of the stride, forward, height of the ankle,
+    // how far the toes point down].
+    var STRIDE = [[0, 0.33, 0.1, -0.1], [0.1, 0.1, 0.088, 0.02], [0.2, -0.2, 0.125, 0.42], [0.28, -0.46, 0.27, 1.05], [0.4, -0.54, 0.56, 1.62], [0.52, -0.24, 0.68, 1.75], [0.65, 0.18, 0.6, 1.15], [0.78, 0.47, 0.5, 0.55], [0.9, 0.54, 0.28, 0.06]];
+    var SAMPLES = 180, table = new Float32Array((SAMPLES + 1) * 3), LIFT = 0.28;
+    (function () {
+      var n = STRIDE.length, at = function (k) { var w = Math.floor(k / n), s = STRIDE[((k % n) + n) % n]; return [s[0] + w, s[1], s[2], s[3]]; };
+      for (var j = 0; j <= SAMPLES; j++) {
+        var p = (j / SAMPLES) % 1, i = n - 1;
+        while (i > 0 && STRIDE[i][0] > p) i--;
+        var a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2), t = (p - b[0]) / (c[0] - b[0]), t2 = t * t, t3 = t2 * t;
+        for (var k = 1; k < 4; k++) { var m1 = (c[k] - a[k]) / (c[0] - a[0]) * (c[0] - b[0]), m2 = (d[k] - b[k]) / (d[0] - b[0]) * (c[0] - b[0]); table[j * 3 + k - 1] = (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * c[k] + (t3 - t2) * m2; }
+      }
+    })();
+    var sample = function (p, k) { var x = p * SAMPLES, i = Math.min(SAMPLES - 1, Math.floor(x)); return table[i * 3 + k] + (table[i * 3 + 3 + k] - table[i * 3 + k]) * (x - i); };
+    // How long a stride (two steps) is at this speed (m/s), and how much of it a foot spends on the ground.
+    // Going backwards or sideways the steps are short and quick.
+    function strideOf(speed, back, side) { return (0.85 + 0.42 * speed) * (1 - 0.3 * back - 0.38 * side); }
+    function contactOf(speed, back, side) { return Math.min(0.83, 0.46 + 0.045 * speed) * smooth(speed / 0.9) * (1 - 0.36 * back - 0.3 * side); }
+    var wrap = function (a) { return Math.atan2(Math.sin(a), Math.cos(a)); };
+    // The state of a player who has not moved yet. "yaw" is the way he faces (0 is -z, to the left is positive).
+    function still(yaw, number) { return { yaw: yaw, turn: 0, vx: 0, vz: 0, ax: 0, az: 0, phase: ((number || 0) * 0.37) % 1, engaged: 0, near: 0.9 }; }
+    // vx, vz: how fast he goes (m/s, in the scene). yaw: the way he wants to face. near: metres to the man he
+    // blocks or is blocked by, or 0. dt: seconds since the last step.
+    function step(s, vx, vz, yaw, near, dt) {
+      if (!(dt > 0)) return s;
+      var k = 1 - Math.exp(-dt / 0.05), x = s.vx + (vx - s.vx) * k, z = s.vz + (vz - s.vz) * k, q = 1 - Math.exp(-dt / 0.09);
+      s.ax += ((x - s.vx) / dt - s.ax) * q; s.az += ((z - s.vz) / dt - s.az) * q; s.vx = x; s.vz = z;
+      // Hips and shoulders come round quickly, but not at once.
+      for (var left = dt; left > 1e-6; left -= 0.02) { var h = Math.min(left, 0.02), W = 13; s.turn += (W * W * wrap(yaw - s.yaw) - 2 * W * s.turn) * h; s.turn = Math.max(-10, Math.min(10, s.turn)); s.yaw += s.turn * h; }
+      s.engaged += ((near ? 1 : 0) - s.engaged) * (1 - Math.exp(-dt / 0.09));
+      if (near) s.near += (near - s.near) * (1 - Math.exp(-dt / 0.06));
+      var speed = Math.hypot(x, z), c = Math.cos(s.yaw), n = Math.sin(s.yaw), fwd = -x * n - z * c, right = x * c - z * n, l = Math.max(speed, 0.01), back = Math.max(0, -fwd / l), side = Math.abs(right) / l;
+      s.phase += dt * Math.max(speed / strideOf(speed, back, side), 1.9 * s.engaged);
+      return s;
+    }
+    var lean = new THREE.Quaternion(), tip = new THREE.Euler(0, 0, 0, 'YXZ'), spot3 = new THREE.Vector3(), undo = new THREE.Quaternion(), basisA = new THREE.Matrix4(), basisB = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), CLOSE = THIGH + SHIN - 0.006;
+    // Puts one hand at a point (in the body's space), with the elbow toward "hint".
+    function handTo(a, x, y, z, hx, hy, hz, w) {
+      var d = v1.set(x, y, z).sub(a.arm.position), L = Math.min(UPPER + FORE - 0.006, Math.max(0.16, d.length())); d.normalize();
+      var cos = (L * L - UPPER * UPPER - FORE * FORE) / (2 * UPPER * FORE), e = Math.acos(Math.max(-1, Math.min(1, cos)));
+      var u = v2.set(0, -(UPPER + FORE * Math.cos(e)), -FORE * Math.sin(e)).normalize(), b = v3.set(0, -1, 0).addScaledVector(u, u.y).normalize();
+      var h = v4.set(hx, hy, hz).addScaledVector(d, -(hx * d.x + hy * d.y + hz * d.z)).normalize();
+      basisA.makeBasis(u, b, new THREE.Vector3().crossVectors(u, b)).transpose(); basisB.makeBasis(d, h, new THREE.Vector3().crossVectors(d, h)).multiply(basisA);
+      undo.setFromRotationMatrix(basisB);
+      if (w >= 1) { a.arm.quaternion.copy(undo); a.elbow.rotation.set(e, 0, 0); } else { a.arm.quaternion.slerp(undo, w); a.elbow.rotation.set(a.elbow.rotation.x + (e - a.elbow.rotation.x) * w, 0, 0); }
+    }
+    // s: his state (see step). gaze: where his eyes go, as a yaw in the scene, or nothing. rusher: a defensive lineman.
+    // bow: how much further he bends over, if at all.
+    function move(r, s, gaze, rusher, bow) {
+      var body = r.body, scale = body.scale.y, speed = Math.hypot(s.vx, s.vz), c = Math.cos(s.yaw), n = Math.sin(s.yaw), i;
+      var fwd = -s.vx * n - s.vz * c, right = s.vx * c - s.vz * n, l = Math.max(speed, 0.01), ahead = fwd / l, across = right / l, back = Math.max(0, -ahead), side = Math.abs(across), eng = s.engaged;
+      var amp = smooth(speed / 8.6) * 0.35 + clamp01(speed / 8.2) * 0.65, going = smooth(speed / 1.4), sway = Math.cos(TAU * (s.phase - 0.85));
+      // How hard he speeds up or cuts: he leans into it, as anybody has to who does not want to fall over.
+      // (Going backwards he keeps his weight over his toes.)
+      var af = -s.ax * n - s.az * c, as = s.ax * c - s.az * n, free = 1 - eng;
+      var pitch = Math.max(-0.26, Math.min(0.42, Math.atan(af / 9.8) * 0.62)) * free * (af < 0 ? 1 - 0.88 * smooth(0.3 - fwd) : 1) + 0.075 * amp * (1 - 1.6 * back) * free + eng * (rusher ? 0.2 : 0.02), roll = Math.max(-0.4, Math.min(0.4, Math.atan(as / 9.8) * 0.8)) * free;
+      // How low the hips are, and how far the trunk is bent over them.
+      var cut = Math.min(1, Math.hypot(af, as) / 9), low = 0.012 + 0.03 * amp + 0.075 * (back + 0.8 * side) * going * free + 0.055 * cut * free + (1 - going) * 0.05 * free + eng * (rusher ? 0.12 : 0.13) + (rusher ? 0.07 * free : 0), hip = r.hips.position.y;
+      var stoop = 0.05 + 0.1 * amp + 0.3 * back * going * free + 0.2 * side * going * free + 0.12 * (1 - going) * free + eng * (rusher ? 0.42 : 0.2) + (rusher ? 0.24 * free : 0) + (bow || 0);
+      body.rotation.set(-pitch, s.yaw, -roll);
+      body.position.set(0, (0.955 - low + 0.02 * amp * Math.cos(2 * TAU * (s.phase - 0.36))) * scale - hip * scale, 0);
+      // Trunk, shoulders and head turn about the hips. (Linemen are built bent over: they start from there.)
+      var bent = Math.atan2(r.chest[2] - hipZ(r), r.chest[1] - hip), twist = 0.2 * sway * (0.2 + 0.8 * amp) * (1 - back) * free;
+      tip.set(-(stoop + bent), twist, -0.045 * sway * amp); lean.setFromEuler(tip);
+      var P = r.hips.position;
+      [r.trunk, r.neck, r.arms[0].arm, r.arms[1].arm].forEach(function (b) { spot3.copy(b.position).sub(P).applyQuaternion(lean); b.position.copy(P).add(spot3); });
+      r.trunk.quaternion.premultiply(lean);
+      r.hips.quaternion.setFromEuler(tip.set(-stoop * 0.55, -twist * 0.65, 0.05 * sway * amp));
+      // Eyes level, on whatever he watches.
+      var turn = 0;
+      if (gaze !== undefined && gaze !== null) { turn = wrap(gaze - s.yaw); var beyond = Math.abs(turn); turn = Math.max(-1.2, Math.min(1.2, turn)) * (1 - smooth((beyond - 2.2) / 0.7)); }
+      r.neck.quaternion.setFromEuler(tip.set(pitch * 0.9 - stoop * 0.25, turn, roll * 0.8));
+      // Legs.
+      var reach = strideOf(speed, back, side), contact = contactOf(speed, back, side) * (1 - 0.5 * eng), down = Math.max(0.16, Math.min(0.62, contact / reach)), lift = Math.max(amp * (1 - 0.45 * back - 0.4 * side), 0.16 * going, 0.2 * eng), wide = 0.095 * (1 - 0.35 * amp) + 0.05 * (1 - going) * free + 0.05 * (back + 1.4 * side) * going * free + 0.1 * eng;
+      r.down = r.down || [0, 0];
+      undo.setFromEuler(tip.set(-pitch, 0, -roll)).invert();
+      for (i = 0; i < 2; i++) {
+        var L = r.legs[i], g = L.side, p = (((s.phase + (g > 0 ? 0.5 : 0)) % 1) + 1) % 1, forward, h, dn;
+        if (p < down) { var u = p / down; forward = contact * (0.42 - u); h = sample(u * LIFT, 1); dn = sample(u * LIFT, 2); }
+        else { u = LIFT + (1 - LIFT) * (p - down) / (1 - down); forward = (sample(u, 0) + 0.46) / 0.79 * contact - 0.58 * contact; h = sample(u, 1); dn = sample(u, 2); }
+        h = 0.092 + (h - 0.092) * lift; dn *= Math.min(1, lift * 1.25);
+        // Backwards he lands on the ball of the foot and hardly shows his soles.
+        dn = dn * (1 - back) + back * going * 0.3;
+        // Sideways the feet stay apart instead of crossing.
+        spot3.set(g * (wide + 0.1 * r.look.bulk - 0.1) + g * 0.02 + across * forward, h, -ahead * forward + 0.03 + (eng ? eng * g * 0.09 : 0) + (1 - going) * free * g * 0.07);
+        spot3.multiplyScalar(1).sub(body.position).applyQuaternion(undo).divideScalar(scale).sub(L.leg.position);
+        var far = spot3.length(); if (far > CLOSE) spot3.multiplyScalar(CLOSE / far), far = CLOSE;
+        var bend = -Math.acos(Math.max(-1, Math.min(1, (far * far - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN)))), A = THIGH + SHIN * Math.cos(bend), B = -SHIN * Math.sin(bend), z = Math.asin(Math.max(-0.95, Math.min(0.95, spot3.x / A)));
+        L.leg.rotation.set(Math.atan2(spot3.z, spot3.y) - Math.atan2(B, -A * Math.cos(z)), 0, z);
+        L.knee.rotation.set(bend, 0, 0);
+        r.down[i] = dn;
+      }
+      // Arms: each goes with the other leg, elbows bent, hands from the hip pocket to the chin.
+      var pump = Math.min(1, 0.12 + speed / 6.8) * (1 - 0.55 * back - 0.5 * side) * (going * 0.9 + 0.1), calm = 1 - going;
+      for (i = 0; i < 2; i++) {
+        var a = r.arms[i], o = a.side, w = o * sway * pump;
+        a.arm.rotation.set(0.12 + stoop * 0.6 + (w > 0 ? 0.95 : 0.88) * w + 0.12 * calm, 0, o * (0.12 + 0.14 * Math.max(0, -w) - 0.2 * Math.max(0, w) + 0.1 * (back + side) * going + 0.05 * calm));
+        a.elbow.rotation.set(1.5 + 0.38 * w - 0.35 * calm - 0.1 * (back + side), 0, 0);
+        if (eng > 0.01) {
+          // Hands inside on his chest, never through him.
+          var beat = Math.sin(TAU * s.phase + (o > 0 ? 1.4 : 0)) * 0.018, z2 = -Math.max(0.2, Math.min(0.66, s.near - 0.27)) / scale;
+          handTo(a, o * (rusher ? 0.17 : 0.125), P.y + (rusher ? 0.43 : 0.36) + beat, z2 + beat, o * 0.8, -1, 0.25, eng);
         }
       }
-      r.body.position.y += share * 0.028 * Math.cos(o.phase * 2);
     }
+    var TAU = Math.PI * 2;
+    function hipZ(r) { return r.hips.position.z; }
     // hold: part of the way ("w", 0 to 1) from the present pose into a stance.
     function hold(r, stance, w) {
       var bones = r.body.userData.bones;
@@ -585,8 +679,8 @@
     // settle: after posing. Feet follow the legs, and the first steps grow out of the stance he was in.
     function settle(r, time) {
       for (var i = 0; i < 2; i++) {
-        var l = r.legs[i], flat = -(l.leg.rotation.x + l.knee.rotation.x + r.body.rotation.x);
-        l.foot.rotation.x = flat > 0.4 ? 0.4 : flat < -0.75 ? -0.75 : flat;
+        var l = r.legs[i], flat = -(l.leg.rotation.x + l.knee.rotation.x + r.body.rotation.x), point = r.down ? r.down[i] : 0;
+        l.foot.rotation.x = Math.max(-1.1, Math.min(0.55, flat - point));
       }
       var stance = r.stance && r.stance.userData.stance;
       if (!stance || time >= 0.32) return;
@@ -636,6 +730,6 @@
       t.own = ARM[i]; t.key = i ? 'ownR' : 'ownL';
       return { upper: upper, lower: lower };
     }
-    return { look: look, running: running, arm: arm, standing: standing, stances: STANCES, stanceOf: stanceOf, ready: ready, stride: stride, hold: hold, settle: settle, shadow: shadow, ghost: ghost, lighten: lighten, join: join, level: LEVEL, squad: squad, reach: REACH };
+    return { look: look, running: running, arm: arm, standing: standing, stances: STANCES, stanceOf: stanceOf, ready: ready, still: still, step: step, move: move, handTo: handTo, hold: hold, settle: settle, shadow: shadow, ghost: ghost, lighten: lighten, join: join, level: LEVEL, squad: squad, reach: REACH };
   };
 })();
