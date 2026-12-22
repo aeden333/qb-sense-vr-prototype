@@ -110,3 +110,5 @@ body select { background-color: #0F1930; color: var(--chalk); border: 1px solid 
 body input[type="file"]::file-selector-button { background: #223150; color: var(--chalk); border: 1px solid #3A4D72; border-radius: 6px; padding: 7px 12px; margin-right: 10px; font: inherit; font-weight: 700; cursor: pointer; }
 body input[type="range"] { accent-color: var(--route); }
 body .overall .big, body .grade { text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+/* "Next" in the bar under the 3D view */
+body #rzBar #go, body #hudActs #go { background: var(--ball) !important; color: #0A1628 !important; border-color: #FFC277; }
