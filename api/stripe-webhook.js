@@ -70,7 +70,7 @@ async function googleToken() {
   return (await result.json()).access_token;
 }
 
-// The package currently saved on the account, if any.
+// The package currently saved on the account, if any; null if there is no such account.
 async function savedPlan(uid, token) {
   const result = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:lookup`, {
     method: 'POST',
@@ -79,8 +79,9 @@ async function savedPlan(uid, token) {
   });
   if (!result.ok) throw new Error(`Reading the account failed (${result.status})`);
   const user = ((await result.json()).users || [])[0];
+  if (!user) return null;
   try {
-    return user && user.customAttributes ? JSON.parse(user.customAttributes) : {};
+    return user.customAttributes ? JSON.parse(user.customAttributes) : {};
   } catch (error) {
     return {};
   }
@@ -94,6 +95,9 @@ const LEVEL = { none: 0, starter: 1, pro: 2, team: 3 };
 async function savePlan(uid, plan, subscription, onlyIfCurrent = false) {
   const token = await googleToken();
   const saved = await savedPlan(uid, token);
+  // A player who deleted their account (api/delete-account.js): Stripe still reports the subscription that ended with it.
+  // A new checkout for an account that is not there must keep failing, so that somebody notices.
+  if (!saved) { if (onlyIfCurrent) return; throw new Error(`No account ${uid} for subscription ${subscription}`); }
   if (onlyIfCurrent && saved.subscription && saved.subscription !== subscription) return;
   const teamPlan = saved.team ? saved.teamPlan || 'none' : 'none';
   const best = (LEVEL[teamPlan] || 0) > (LEVEL[plan] || 0) ? teamPlan : plan;

@@ -90,6 +90,16 @@ export async function writeAttrs(uid, attrs, token) {
   if (!result.ok) throw new Error(`Saving the package failed (${result.status})`);
 }
 
+// Deletes the login itself. One that is already gone is fine.
+export async function deleteAccount(uid, token) {
+  const result = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:delete`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ localId: uid }),
+  });
+  if (!result.ok && !/USER_NOT_FOUND/.test(await result.text())) throw new Error(`Deleting the account failed (${result.status})`);
+}
+
 // A player's package comes from two places, kept side by side: their own subscription ("ownPlan",
 // saved by the Stripe webhook) and a team they joined ("teamPlan"). "plan", which the pages and the
 // server read, is the better of the two, so leaving a team never removes a player's own package and a
@@ -219,6 +229,14 @@ export async function replaceDoc(path, data, updateTime, token) {
 export async function deleteDoc(path, token) {
   const result = await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: auth(token) });
   if (!result.ok && result.status !== 404) throw new Error(`Deleting ${path} failed (${result.status})`);
+}
+// Deletes many documents, a few hundred at a time. Ones that are already gone do not matter.
+export async function deleteDocs(paths, token) {
+  for (let i = 0; i < paths.length; i += 400) {
+    const writes = paths.slice(i, i + 400).map((path) => ({ delete: `projects/${PROJECT_ID}/databases/(default)/documents/${path}` }));
+    const result = await fetch(`${DOCS}:commit`, { method: 'POST', headers: auth(token), body: JSON.stringify({ writes }) });
+    if (!result.ok) throw new Error(`Deleting ${writes.length} documents failed (${result.status})`);
+  }
 }
 export async function listDocs(collection, token) {
   const out = [];

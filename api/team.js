@@ -99,8 +99,8 @@ const summary = (doc, full) => {
   return out;
 };
 
-// Reads a team, changes it with "change" and saves it, retrying if someone changed it at the same time.
-async function updateTeam(code, token, change) {
+// Reads a team, changes it with "change" and saves it, retrying if someone changed it at the same time. Also used by api/delete-account.js.
+export async function updateTeam(code, token, change) {
   for (let tries = 0; tries < 4; tries++) {
     const doc = await getDoc(`teams/${code}`, token);
     if (!doc) return { error: 'That team code does not exist.' };
