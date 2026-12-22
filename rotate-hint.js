@@ -83,6 +83,8 @@
       '.qb-rotate{position:fixed;inset:0;z-index:2147482950;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;' +
       'padding:24px;box-sizing:border-box;text-align:center;color:#fff;font:500 18px/1.4 system-ui,-apple-system,Arial,sans-serif;' +
       'background:radial-gradient(circle at 50% 35%,rgba(250,204,21,.16),transparent 55%),#050B16}' +
+      // Gone the moment the phone is turned, also while a busy 3D view is slow to report it to check().
+      '@media (orientation:landscape){.qb-rotate{display:none}}' +
       '.qb-rotate svg{width:96px;height:96px;animation:qbTurn 2.4s ease-in-out infinite}' +
       '@keyframes qbTurn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}' +
       '@media (prefers-reduced-motion:reduce){.qb-rotate svg{animation:none;transform:rotate(-90deg)}}' +

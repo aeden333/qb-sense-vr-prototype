@@ -7,7 +7,12 @@
   var PHONE = '(orientation:landscape) and (max-height:500px)';
   var LIVE = '#game:not(.hidden):not(.fs) > canvas:not(.hidden)', ON = 'main:has(> ' + LIVE + ')', GAME = ON + ' > #game';
   // The field: as high as the screen, but the column keeps at least 230 px. 640 x 440 (Blitz Recognition: 700 x 420).
-  function field(ratio) { return 'min(calc((100vh - 12px)*' + ratio + '),calc(100vw - 254px - env(safe-area-inset-left) - env(safe-area-inset-right)))'; }
+  // svh = the height with the browser's address bar showing, so the bottom of the field is never under it (vh for older phones).
+  function field(ratio) {
+    return ['vh', 'svh'].map(function (unit) {
+      return 'width:min(calc((100' + unit + ' - 12px)*' + ratio + '),calc(100vw - 254px - env(safe-area-inset-left) - env(safe-area-inset-right)))';
+    }).join(';');
+  }
   var css = document.createElement('style');
   css.textContent = '@media ' + PHONE + '{' + [
     'body:has(' + LIVE + ') > header,body:has(' + LIVE + ') > .qb-brand-bar,' + ON + ' > .card:not(#game),' + ON + ' > .qb-tabs-wrap{display:none}',
@@ -15,11 +20,11 @@
     ON + ' > .qb-back{position:absolute;z-index:5;top:6px;right:max(10px,env(safe-area-inset-right));margin:0;padding:3px 12px 3px 3px;gap:7px;font-size:11px;box-shadow:none}',
     ON + ' > .qb-back .qb-back-ic{width:26px;height:26px}',
     // The column starts under the Back to drills button.
-    GAME + '{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-rows:min-content;column-gap:12px;align-content:start;min-height:calc(100vh - 12px);margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
+    GAME + '{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-rows:min-content;column-gap:12px;align-content:start;min-height:calc(100vh - 12px);min-height:calc(100svh - 12px);margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
     GAME + ' > *{grid-column:2;order:9;min-width:0}',
     // The field stays in view when the words about a rep are longer than the screen.
-    GAME + ' > canvas{grid-column:1;grid-row:1/span 30;align-self:start;position:sticky;top:6px;width:' + field(1.4545) + ';height:auto;max-width:none;margin:0}',
-    GAME + ' > canvas#cv{width:' + field(1.6667) + '}',
+    GAME + ' > canvas{grid-column:1;grid-row:1/span 30;align-self:start;position:sticky;top:6px;' + field(1.4545) + ';height:auto;max-width:none;margin:0}',
+    GAME + ' > canvas#cv{' + field(1.6667) + '}',
     GAME + '::before{content:"";grid-column:2;order:0;height:40px}',
     GAME + ' > .fsbar{display:none}',
     GAME + ' > #clkS,' + GAME + ' > #situation,' + GAME + ' > #sit{order:1;margin:0 0 4px!important;font-size:13px!important;line-height:1.3}',
@@ -35,6 +40,16 @@
     GAME + ' > .qb-aud .qb-aud-head{flex:1 1 100%;flex-direction:row;justify-content:flex-start;align-items:center}',
     GAME + ' > .qb-aud .qb-aud-card{flex:1 1 40%;width:auto;min-height:36px;padding:5px 6px;justify-content:center}' + GAME + ' > .qb-aud .qb-aud-card svg,' + GAME + ' > .qb-aud .qb-aud-card small{display:none}',
     GAME + ' > #msg{order:7;min-height:0;margin:0 0 6px;font-size:13px;line-height:1.4}' + GAME + ' > #covNote{order:8;font-size:12px}'
+  ].join('') + '}' +
+  // Low screens (small phones, or the address bar showing): everything in the column a little lower.
+  '@media (orientation:landscape) and (max-height:350px){' + [
+    GAME + '::before{height:34px}',
+    GAME + ' > #clkS,' + GAME + ' > #situation,' + GAME + ' > #sit{margin:0 0 2px!important;font-size:12px!important;line-height:1.2}',
+    GAME + ' > .stats{gap:0 8px;margin:0 0 2px}' + GAME + ' > .stats b{font-size:13px}',
+    GAME + ' > .clock,' + GAME + ' > .bar{margin:2px 0 5px}',
+    GAME + ' > #go,' + GAME + ' > .acts #go{min-height:40px;padding:4px 8px}' + GAME + ' > #go{margin:0 0 5px}',
+    GAME + ' > .acts,' + GAME + ' > .row{gap:5px;margin:0 0 5px}' + GAME + ' > .acts .btn:not(#go),' + GAME + ' > .row .btn{min-height:36px;padding:3px 6px}',
+    GAME + ' > .qb-aud{gap:4px;margin:0 0 5px;padding:4px 26px 5px 6px}' + GAME + ' > .qb-aud .qb-aud-head{font-size:12px;line-height:1.1}' + GAME + ' > .qb-aud .qb-aud-card{min-height:32px;padding:2px 5px;font-size:12px}'
   ].join('') + '}';
   document.head.appendChild(css);
 
