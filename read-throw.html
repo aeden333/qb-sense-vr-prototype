@@ -696,7 +696,8 @@ function protectionReport() {
   // The gap he came through, counted from the ball: A inside the guard, B inside the tackle, then the edge.
   const gapOf = (id) => { const x = plan[id].via[0], s = x < 0 ? 'left' : 'right'; return Math.abs(x) < A_LANE ? `through the ${s} A gap` : Math.abs(x) < 4.2 ? `through the ${s} B gap` : `off the ${s} edge`; };
   const cameFree = now.free.map((id) => `${who(id)} came free ${gapOf(id)}`).join(', and ');
-  const showed = ['LB1', 'LB2'].every((id) => start[id][1] < 3.5);
+  // Showing blitz means close to the line and near the middle, not out wide over a split receiver.
+  const showed = ['LB1', 'LB2'].every((id) => start[id][1] < 3.5 && Math.abs(start[id][0]) < 5);
   if (!now.blitzers.length && showed) return { right: now.side && !now.rbStaysIn ? null : true,
     text: `Protection: you ${SAY[sit.slide]}. Both linebackers showed blitz and both dropped out, so only four rushed.${now.side && !now.rbStaysIn ? ` The slide left your ${now.side < 0 ? 'right' : 'left'} tackle alone, but you could not know that before the snap.` : ''}` };
   if (!now.blitzers.length) {
@@ -705,7 +706,7 @@ function protectionReport() {
     return { right: false, text: `Protection: you ${SAY[sit.slide]}, but nobody blitzed. That left your ${now.side < 0 ? 'right' : 'left'} tackle alone, and his end got home sooner.`,
       fix: 'With nobody showing blitz and the back out on a route, leave the line alone.' };
   }
-  const names = now.blitzers.map(who).join(' and '), right = now.free.length === least;
+  const names = now.blitzers.map((id) => `${who(id)}, coming ${gapOf(id)}`).join(', and '), right = now.free.length === least;
   // The clue: how close to the line he stood, against where his position normally plays.
   const normal = (id) => (/^LB/.test(id) ? 4.5 : id === 'Nickel' ? 5 : /^CB/.test(id) ? 7 : 11);
   const close = now.blitzers.find((id) => start[id][1] < normal(id) - 1);
@@ -713,10 +714,10 @@ function protectionReport() {
   const best = ['left', 'right', 'none'].filter((c) => options[c].free.length === least);
   // Both sides showed blitz and only one came: nothing gave it away, so a wrong guess is not a mistake.
   const from = now.blitzers.every((id) => start[id][0] < 0) ? -1 : now.blitzers.every((id) => start[id][0] > 0) ? 1 : 0;
-  const decoy = close && from && ['LB1', 'LB2', 'Nickel', 'SS', 'FS'].find((id) => !now.blitzers.includes(id) && start[id][0] * from < 0 && start[id][1] < normal(id) - 1 && start[id][1] < start[close][1] + 0.6);
+  const decoy = close && from && ['LB1', 'LB2', 'Nickel', 'SS', 'FS'].find((id) => !now.blitzers.includes(id) && start[id][0] * from < 0 && Math.abs(start[id][0]) < 7 && start[id][1] < normal(id) - 1 && start[id][1] < start[close][1] + 0.6);
   if (decoy && now.free.length) return { right: null, text: `Protection: a disguise. ${who(decoy).replace(/^t/, 'T')} and ${who(close)} both showed blitz, and only one came: ${cameFree}. You could not know that before the snap. When both sides show, know your quick throw.` };
   if (decoy && !now.free.length) return { right: true, text: `Protection: you ${SAY[sit.slide]}, and ${Object.values(now.blockedBy).includes('RB') ? 'the back' : 'the line'} picked up ${names}. Both sides showed blitz and only one came, so also know your quick throw.` };
-  if (now.side && right && !Object.keys(now.olPickup).length && best.length > 1) return { right: false, text: `Protection: you slid away from the blitz by ${names}. The back stayed in and saved you.${clue}`,
+  if (now.side && right && !Object.keys(now.olPickup).length && best.length > 1) return { right: false, text: `Protection: you slid away from ${names}. The back stayed in and saved you.${clue}`,
     fix: 'Slide toward the side the blitz comes from, so the back is free to help elsewhere.' };
   if (right && !now.free.length) {
     const by = [...new Set(Object.values(now.blockedBy))].map((o) => (o === 'RB' ? 'the back' : 'the line')).join(' and ');
