@@ -18,14 +18,16 @@
     + '#lineCalls .btn[data-call],#hudActs #lineCalls .btn[data-call]{margin:0;border-radius:0;border-left-width:0}'
     + '#lineCalls .btn[data-call=left],#hudActs #lineCalls .btn[data-call=left]{border-radius:8px 0 0 8px;border-left-width:1px}#lineCalls .btn[data-call=auto],#hudActs #lineCalls .btn[data-call=auto]{border-radius:0 8px 8px 0}'
     + '#lineCalls .btn.on,#hudActs #lineCalls .btn.on{background:#facc15;border-color:#facc15;color:#0a1628}'
-    + '#hudActs .line-chip.open{border-color:#facc15;color:#fde68a}.line-chip{display:none}'
+    + '#hudActs .line-chip.open{border-color:#facc15;color:#fde68a}.line-chip,.chip-break{display:none}'
     + '@media(max-width:1100px),(pointer:coarse){#lineCalls i{display:none}#hudActs #lineCalls .btn{padding:9px 12px}}'
     + '@media ' + PHONE + '{'
     + '#hudActs .line-chip{display:inline-block}#hudActs .acts{gap:6px}#hudActs .btn{padding:10px 12px}'
     + '#hudActs:not(.open-line) #lineCalls,#hudActs:not(.open-aud) .qb-aud{display:none}'
     + '#hudActs #lineCalls{order:-1;flex:1 1 100%;justify-content:center}#hudActs #lineCalls .btn{padding:11px 13px}'
-    + '#hudActs #fsHint{display:none}'
-    + '#go{order:0}}';
+    // The cards open at once and solid, and the row under them never moves whatever the call is.
+    + '#hudActs .qb-aud{animation:none;opacity:1}#hudActs .chip-line{min-width:118px;text-align:center}'
+    + '#hudActs #fsHint{display:none}#hudActs #fg{font-size:0}#hudActs #fg::after{content:"Field goal";font-size:12px}}'
+    + '@media(max-width:560px){#hudActs .acts{max-width:330px}#hudActs #to,#hudActs #sp,#hudActs #fg{order:2}#hudActs .chip-break{display:block;flex:1 1 100%;height:0;order:1}}';
   document.head.append(style);
   [['left', '◀ Slide', 'Q', 'Slide the line left'], ['none', 'No slide', 'X', 'Every lineman stays on his own man'], ['right', 'Slide ▶', 'E', 'Slide the line right'], ['auto', 'Auto', '', 'The line sorts out the blitz by itself']].forEach(function (c) {
     var b = document.createElement('button');
@@ -55,10 +57,13 @@
   }
   var audChip = chip('aud'), lineChip = chip('line');
   audChip.textContent = 'Audible';
-  row.querySelector('#go').after(audChip, lineChip);
+  lineChip.classList.add('chip-line');
+  var gap = document.createElement('span');
+  gap.className = 'chip-break';
+  row.querySelector('#go').after(audChip, lineChip, gap);
   row.append(box);
   // The key in "Timeout (M)" means nothing on a phone.
-  if (matchMedia('(pointer:coarse)').matches || phone.matches) row.querySelectorAll('#to,#sp,#fg').forEach(function (b) { b.textContent = b.textContent.replace(/ \([A-Z]\)$/, ''); });
+  if (matchMedia('(pointer:coarse)').matches || phone.matches) row.querySelectorAll('#to,#sp').forEach(function (b) { b.textContent = b.textContent.replace(/ \([A-Z]\)$/, ''); });
 
   function focusView() { if (typeof window.focus3d === 'function') window.focus3d(); }
   function open(what) {
