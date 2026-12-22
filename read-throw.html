@@ -3258,7 +3258,7 @@ function stopReel() {
 // Where the ball meets the player who gets it, carried along with him: his hands go there, and the ball comes in
 // from there.
 function catchPoint(thrown) {
-  const ball = thrown.path.at(thrown.at), him = spotsAt(Math.min(play.frames.length - 1, (thrown.release + thrown.at) / STEP))[thrown.by];
+  const ball = thrown.path.at(thrown.at), him = drawnAt(Math.min(play.frames.length - 1, (thrown.release + thrown.at) / STEP))[thrown.by];
   return world(ball.x - him[0], ball.d - him[1]).setY(ball.y).add(everyone[thrown.by].position);
 }
 const handSpot = new THREE.Vector3();
@@ -3653,24 +3653,71 @@ function spotsAt(index) {
 // each moment only depends on the ones before it, so nothing jumps.
 const MOVES = ['yaw', 'vx', 'vz', 'ax', 'az', 'phase', 'engaged', 'near'];
 let motion = {};
+// The paths turn corners and stop on the spot; a body has weight. What is drawn is each path evened out over a
+// quarter of a second either way, so everybody needs a step or two to stop, start and cut. (How the play is decided
+// still comes from the paths themselves; the two are never more than about half a yard apart.)
+function weigh(n, R, value) {
+  const out = [];
+  for (const axis of [0, 1]) {
+    let now = new Float32Array(n);
+    for (let i = 0; i < n; i++) now[i] = value(i, axis);
+    for (let pass = 0; pass < 2; pass++) {
+      const next = new Float32Array(n), at = (i) => now[i < 0 ? 0 : i >= n ? n - 1 : i];
+      let sum = 0;
+      for (let k = -R; k <= R; k++) sum += at(k);
+      for (let i = 0; i < n; i++) { next[i] = sum / (2 * R + 1); sum += at(i + R + 1) - at(i - R); }
+      now = next;
+    }
+    out.push(now);
+  }
+  return out;
+}
+// Two players cannot be in the same place: where paths run together (tight man coverage), they are drawn shoulder
+// to shoulder.
+const ELBOW_ROOM = 0.66; // yards
+function apart(paths, n) {
+  const ids = Object.keys(paths), tackle = play.throw && (play.throw.tackle || play.throw.flagPull), moved = {};
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const a = paths[ids[i]], b = paths[ids[j]], pair = tackle && [ids[i], ids[j]].includes(tackle.by) && [ids[i], ids[j]].includes(tackle.carrier), side = a[0][0] < 0 ? 0.12 : -0.12;
+    for (let f = 0; f < n; f++) {
+      const x = b[0][f] - a[0][f], d = b[1][f] - a[1][f];
+      if (x >= ELBOW_ROOM || x <= -ELBOW_ROOM || d >= ELBOW_ROOM || d <= -ELBOW_ROOM) continue;
+      let room = ELBOW_ROOM - Math.hypot(x, d);
+      if (room <= 0) continue;
+      // The tackler does get to the ball carrier.
+      if (pair) room *= THREE.MathUtils.clamp((tackle.at - f * STEP) / 0.5, 0, 1);
+      const l = Math.hypot(x + side, d) || 1;
+      for (const [id, sign] of [[ids[i], -1], [ids[j], 1]]) { const m = moved[id] || (moved[id] = [new Float32Array(n), new Float32Array(n)]); m[0][f] += sign * (x + side) / l * room / 2; m[1][f] += sign * d / l * room / 2; }
+    }
+  }
+  for (const id in moved) { const soft = weigh(n, 9, (f, axis) => moved[id][axis][f]); for (let f = 0; f < n; f++) { paths[id][0][f] += soft[0][f]; paths[id][1][f] += soft[1][f]; } }
+  return paths;
+}
+function drawnAt(index) {
+  if (motion.frames !== play.frames || motion.thrown !== play.throw || motion.length !== play.frames.length) learnMotion();
+  const low = Math.floor(index), high = Math.min(play.frames.length - 1, low + 1), part = index - low, spots = {};
+  for (const id in motion.by) { const [x, d] = motion.by[id].path; spots[id] = [x[low] + (x[high] - x[low]) * part, d[low] + (d[high] - d[low]) * part]; }
+  return spots;
+}
 const isLineman = (id) => id in MATCHUP || (id in BLOCKS && id !== 'RB');
 function learnMotion() {
   const frames = play.frames, first = frames[0], thrown = play.throw, plan = sit && sit.plan ? sit.plan() : {}, by = {}, YARD = 0.9144;
+  const paths = apart(Object.fromEntries(Object.keys(first).map((id) => [id, weigh(frames.length, 8, (i, axis) => frames[i][id][axis])])), frames.length), spot = (id, i) => [paths[id][0][i], paths[id][1][i]];
   for (const id of Object.keys(first)) {
     const r = runners[id], attack = id in offenceByName, line = isLineman(id), rivals = line ? (id in MATCHUP ? Object.keys(BLOCKS) : Object.keys(MATCHUP)).filter((o) => first[o]) : [];
     const list = new Float32Array(frames.length * MOVES.length), s = athletes.still(r.home, NUMBERS[id]), stays = id === 'RB' && sit && !(id in sit.routes), man = plan[id] && plan[id].type === 'man' ? plan[id].target : null;
     let eyes = !attack, since = 0;
     for (let i = 0; i < frames.length; i++) {
       if (i) {
-        const a = frames[i - 1][id], b = frames[i][id], vx = (b[0] - a[0]) * YARD / STEP, vz = -(b[1] - a[1]) * YARD / STEP, speed = Math.hypot(s.vx, s.vz) / YARD, dx = s.vx, dd = -s.vz;
+        const a = spot(id, i - 1), b = spot(id, i), vx = (b[0] - a[0]) * YARD / STEP, vz = -(b[1] - a[1]) * YARD / STEP, speed = Math.hypot(s.vx, s.vz) / YARD, dx = s.vx, dd = -s.vz;
         // A lineman is engaged while he has an opponent within reach.
         let near = 0, partner = null;
-        if (line) { let nearest = 1.6; for (const other of rivals) { const away = gap(b, frames[i][other]); if (away < nearest) { nearest = away; partner = other; } } if (partner) near = nearest * YARD; }
+        if (line) { let nearest = 1.6; for (const other of rivals) { const away = gap(b, spot(other, i)); if (away < nearest) { nearest = away; partner = other; } } if (partner) near = nearest * YARD; }
         const toQB = Math.atan2(-(QB_SPOT[0] - b[0]), QB_SPOT[1] - b[1]), heading = Math.atan2(-dx, dd);
         let want;
-        if (partner) want = Math.atan2(-(frames[i][partner][0] - b[0]), frames[i][partner][1] - b[1]);
+        if (partner) want = Math.atan2(-(spot(partner, i)[0] - b[0]), spot(partner, i)[1] - b[1]);
         // A blocker sets up facing the man he waits for, stepping back and sideways.
-        else if (line && attack) { let man = null, nearest = 7; for (const other of rivals) { const away = gap(b, frames[i][other]); if (away < nearest) { nearest = away; man = frames[i][other]; } } want = man ? Math.max(-1.1, Math.min(1.1, Math.atan2(-(man[0] - b[0]), man[1] - b[1]))) : r.home; }
+        else if (line && attack) { let rival = null, nearest = 7; for (const other of rivals) { const away = gap(b, spot(other, i)); if (away < nearest) { nearest = away; rival = spot(other, i); } } want = rival ? Math.max(-1.1, Math.min(1.1, Math.atan2(-(rival[0] - b[0]), rival[1] - b[1]))) : r.home; }
         else if (stays || (line && speed < 1.5)) want = r.home;
         else if (attack) want = speed > 1.4 ? heading : i * STEP > 1 ? toQB : r.home;
         else {
@@ -3685,7 +3732,7 @@ function learnMotion() {
       }
       for (let k = 0; k < MOVES.length; k++) list[i * MOVES.length + k] = s[MOVES[k]];
     }
-    by[id] = { list, man, now: { ...s } };
+    by[id] = { list, man, now: { ...s }, path: paths[id] };
   }
   motion = { frames, thrown, length: frames.length, by };
 }
@@ -3707,32 +3754,11 @@ function gazeOf(id, spot, frame, yaw) {
   }
   return gaze;
 }
-// Two players cannot be in the same place: where paths run together (tight man coverage), they are drawn shoulder
-// to shoulder. Only for the picture; the play itself is decided by the paths.
-const ELBOW_ROOM = 0.66; // yards
-function apart(spots) {
-  const ids = Object.keys(spots), out = {}, tackle = play.throw && (play.throw.tackle || play.throw.flagPull);
-  for (const id of ids) out[id] = spots[id];
-  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
-    const a = spots[ids[i]], b = spots[ids[j]], x = b[0] - a[0], d = b[1] - a[1];
-    if (Math.abs(x) >= ELBOW_ROOM || Math.abs(d) >= ELBOW_ROOM) continue;
-    const away = Math.hypot(x, d);
-    if (away >= ELBOW_ROOM) continue;
-    // The tackler does get to the ball carrier.
-    let room = ELBOW_ROOM - away;
-    if (tackle && [ids[i], ids[j]].includes(tackle.by) && [ids[i], ids[j]].includes(tackle.carrier)) room *= THREE.MathUtils.clamp((tackle.at - time) / 0.5, 0, 1);
-    // (A steady sidestep, so that nobody flips from one side to the other when the paths cross.)
-    const sx = x + (0.12 - Math.abs(x) * 0.18) * (a[0] < 0 ? 1 : -1), l = Math.hypot(sx, d) || 1, push = room / 2;
-    out[ids[i]] = [out[ids[i]][0] - sx / l * push, out[ids[i]][1] - d / l * push];
-    out[ids[j]] = [out[ids[j]][0] + sx / l * push, out[ids[j]][1] + d / l * push];
-  }
-  return out;
-}
 function show(t) {
   // A run after the catch can make the play longer than the usual eight seconds.
   time = Math.max(0, Math.min(play.duration || DURATION, t));
   const index = Math.min(play.frames.length - 1, time / STEP);
-  const frame = apart(spotsAt(index));
+  const frame = drawnAt(index);
   for (const [id, spot] of Object.entries(frame)) {
     const group = everyone[id], r = runners[id];
     group.position.copy(world(...spot));

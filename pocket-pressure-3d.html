@@ -472,8 +472,9 @@ if(R&&R.sack){if(!FIVE)opts.fall=Math.min(1,(t-R.sack.at)/.45);}
 if(R&&R.sack&&id===R.sack.by){opts.bow=.5;p.x+=(qb.x-p.x)*.1;p.d+=(qb.d-p.d)*.1;}
 players.animate(p,opts);}
 // The football: in the quarterback's hands, then in the air downfield.
-if(R&&R.thrown){const T=R.thrown,u=Math.min(1,(t-T.at-.18)/T.flight);if(u<0){football.position.copy(at(qb.x+.25,qb.d+.1,2.1));}else{const x=T.from.x+(T.to.x-T.from.x)*u,d=T.from.d+(T.to.d-T.from.d)*u;football.position.copy(at(x,d,2.0+Math.sin(Math.PI*u)*(2+T.flight*2.2)-u*.7));football.rotation.y=Math.atan2(-(T.to.x-T.from.x),T.to.d-T.from.d);}}
-else football.position.copy(at(qb.x+.05,qb.d-.25,1.25));
+if(R&&R.thrown){const T=R.thrown,u=Math.min(1,(t-T.at-.18)/T.flight);if(u<0){football.position.copy(at(qb.x+.25,qb.d+.1,2.1));}else{const x=T.from.x+(T.to.x-T.from.x)*u,d=T.from.d+(T.to.d-T.from.d)*u;football.position.copy(at(x,d,2.0+Math.sin(Math.PI*u)*(2+T.flight*2.2)-u*.7));football.rotation.set(0,Math.atan2(-(T.to.x-T.from.x),T.to.d-T.from.d),0);football.children[0].rotation.z=(t-T.at)*36;}}
+// On the ground in front of the center, then a low toss that turns once on its way back.
+else{const s=R?t:-1,u=Math.min(1,Math.max(0,s/.35)),from=at(0,.05,.1),to=at(qb.x+.05,qb.d-.25,1.25);football.position.lerpVectors(from,to,u);football.position.y+=.34*u*(1-u);football.rotation.set(-u*Math.PI*2,0,0);}
 placeCamera();
 }
 
