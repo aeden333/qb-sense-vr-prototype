@@ -152,7 +152,7 @@ const mobileInput=window.matchMedia('(any-pointer:coarse)').matches;
 // How much is drawn: realism.js decides (computers, phones, weak phones), for all 3D drills alike.
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobileInput,powerPreference:'high-performance'});
 renderer.setPixelRatio(window.qbPixelRatio(mobileInput?1.25:2));
-const smooth=window.qbSmooth(renderer);let drawnAt=0;
+const smooth=window.qbSmooth(renderer);let drawnAt=0,painted=false;
 const realism=window.qbRealism(THREE,renderer);
 renderer.setSize(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),false);
 const scene=new THREE.Scene();
@@ -581,13 +581,16 @@ pose(dt);
 const s=R.snapAt===null?0:t-R.snapAt;
 if(R.phase==='play'&&!R.ended&&((R.sack&&t>R.sack.at+.9)||(R.thrown&&t>R.thrown.at+.18+R.thrown.flight+.35)||s>3.6)){R.ended=true;record(R);end();}
 }else pose(0);
-renderer.render(scene,camera);}
+if(painted)renderer.render(scene,camera);}
 if(FIVE){QBRush.blitzWords();
 document.getElementById('introTells').innerHTML='In 5v5 a defender may only rush if he starts at least <b>7 yards</b> off the line (the orange marker), and nobody may block. So watch who backs up to the marker, and who takes his man. Call it right and the ball comes out to the open receiver.';
 document.querySelectorAll('.noneName').forEach(e=>e.textContent='No rush');document.querySelectorAll('#intro b').forEach(e=>{e.textContent=e.textContent.replace('No blitz','No rush');});}
 QBRush.bindSelect(document.getElementById('stylePick'));QBRush.keepStyle();
 const clock=new THREE.Clock();
-realism.guard();reset();resizeScene();animate();
+realism.guard();reset();resizeScene();
+// The graphics card prepares its paint in the background first, so the page does not freeze meanwhile.
+renderer.compileAsync(scene,camera).then(()=>{painted=true;},()=>{painted=true;});setTimeout(()=>{painted=true;},6000);
+animate();
 if(REPLAY_ID)window.qbReplayReady=loadSaved(REPLAY_ID);
 // For the automated checks.
 window.qbBlitz={LOOKS,newRep,step,snap,makeCall,cast,get rep(){return rep;},set rep(r){rep=r;},setLevel:(l)=>{level=l;},placeEveryone,get card(){return card;},get replay(){return replay;},

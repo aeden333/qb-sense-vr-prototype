@@ -1,7 +1,7 @@
 // QB Sense VR: the football players in every 3D drill (three.js r170).
 //
 // The players' shapes (pads, jersey with its folds, muscles, gloves, cleats, helmet with cage and visor) are
-// sculpted beforehand and kept in models/: two levels of detail for each kit. Colours, numbers, stripes and
+// sculpted beforehand and kept in models/: three levels of detail for each kit. Colours, numbers, stripes and
 // cloth are painted on by the graphics card, sharp at any distance. All players on the field are drawn
 // together, near ones finer than far ones, so a full 11 against 11 costs a handful of drawing steps.
 //
@@ -69,7 +69,7 @@
       }
     }
   }
-  var levelsFor = function (level) { return level === 'low' ? [3] : [2, 3]; };
+  var levelsFor = function (level) { return level === 'low' ? [3, 4] : [2, 3, 4]; };
   window.qbPlayerFiles = function (kit, level) {
     var names = levelsFor(level || (window.qbGraphicsLevel ? window.qbGraphicsLevel() : 'light')).concat('own').map(function (l) { return 'players-' + kit + '-' + l; });
     return Promise.all(names.map(function (name) { return shapes[name] || (shapes[name] = fetchShape(name)); })).then(function (list) { list.forEach(function (book, i) { shapes[names[i]] = book; }); });
@@ -93,7 +93,7 @@
     var leather = new THREE.CanvasTexture(canvas);
     leather.colorSpace = THREE.SRGBColorSpace;
     leather.anisotropy = realism.anisotropy;
-    spinner.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 16 * FINE).rotateX(Math.PI / 2), new THREE.MeshPhongMaterial({ map: leather, shininess: 38, specular: 0x4a4440, envMap: realism.room || null, combine: THREE.MixOperation, reflectivity: 0.05 })));
+    spinner.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 16 * FINE).rotateX(Math.PI / 2), new THREE.MeshPhongMaterial({ map: leather, shininess: 38, specular: 0x4a4440 })));
     // The laces: one long stitch and eight across, joined into one shape.
     var spots = [], normals = [], index = [];
     [[0.0055, 0.106, 0]].concat([-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].map(function (k) { return [0.029, 0.0048, k * 0.0135]; })).forEach(function (b) {
@@ -363,12 +363,13 @@
         inverses[m.name] = m.bind.map(function (b) { return new THREE.Matrix4().fromArray(b).invert(); });
       });
     });
-    if (HIGH) shapes['players-' + FILES + '-3'].meshes.forEach(function (m) { if (m.name !== 'helmet' || kit !== 'flag') group('cast-' + m.name, m, m.name === 'helmet', true); });
+    if (HIGH) [3, 4].forEach(function (level) { shapes['players-' + FILES + '-' + level].meshes.forEach(function (m) { if (m.name !== 'helmet' || kit !== 'flag') group('cast-' + m.name + level, m, m.name === 'helmet', true); }); });
     shapes['players-' + FILES + '-own'].meshes.forEach(function (m) { group(m.name, m, false); });
 
     // Who is on the field: a "ticket" for every body. "ghost" bodies throw a shadow but are not drawn.
-    // Up to how many metres away the finer shape is used, for the body and for the helmet.
-    var REACH = [HIGH ? 12 : 8, HIGH ? 9 : 5];
+    // Up to how many metres away the finest shape is used, for the body and for the helmet, and from where on the
+    // simplest one is (there his triangles would be smaller than the dots of the screen).
+    var REACH = [HIGH ? 9.5 : 7, HIGH ? 7.5 : 5, HIGH ? 18 : LOW ? 8 : 13];
     var tickets = [], whole = new THREE.Matrix4(), view = new THREE.Matrix4(), frustum = new THREE.Frustum(), ball = new THREE.Sphere(new THREE.Vector3(), 1.3), eye = new THREE.Vector3(), seen = [], byDistance = function (a, b) { return a.away - b.away; };
     // On the field: part of the scene, and nothing above him is hidden.
     var stage = null;
@@ -404,12 +405,13 @@
         if (t.own !== undefined) { for (k = 0; k < 2; k++) write(i, t.own + k, t.bones[k], inverses.skill[t.own + k], 1); enter(t.key, i, t.look.row); continue; }
         var wide = t.look.line ? t.look.bulk / 1.18 : t.look.bulk;
         for (k = 0; k < BONES; k++) write(i, k, t.bones[k], t.inverse[k], 1 + (wide - 1) * GIRTH[k]);
-        if (HIGH) { enter('cast-' + t.shape, i, t.look.row); if (kit !== 'flag') enter('cast-helmet', i, t.look.row); }
+        var plain = t.away > REACH[2] - (t.level === 4 ? 1 : 0) ? 4 : 3;
+        if (HIGH) { enter('cast-' + t.shape + plain, i, t.look.row); if (kit !== 'flag') enter('cast-helmet' + plain, i, t.look.row); }
         if (!t.inside || t.ghost) continue;
         // Near players finer than far ones; the edge is a little further out for a player who is already fine.
-        t.level = LOW ? 3 : t.away < REACH[0] + (t.level === 2 ? 1 : 0) ? 2 : 3;
+        t.level = !LOW && t.away < REACH[0] + (t.level === 2 ? 1 : 0) ? 2 : plain;
         enter(t.shape + t.level, i, t.look.row);
-        if (kit !== 'flag') enter('helmet' + (LOW || t.away > REACH[1] ? 3 : 2), i, t.look.row);
+        if (kit !== 'flag') enter('helmet' + (LOW || t.away > REACH[1] ? plain : 2), i, t.look.row);
       }
       bones.needsUpdate = true;
       for (key in groups) { var g = groups[key]; g.mesh.visible = g.count > 0; if (!g.count) continue; g.slots.needsUpdate = true; if (!g.mesh.castShadow) g.mesh.geometry.instanceCount = g.count; }

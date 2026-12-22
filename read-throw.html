@@ -377,6 +377,7 @@ const SITUATIONS = [
 const renderer = new THREE.WebGLRenderer({ antialias: window.qbGraphicsLevel() !== 'low', powerPreference: 'high-performance' });
 renderer.setPixelRatio(window.qbPixelRatio(2));
 const smooth = window.qbSmooth(renderer);
+let painted = false; // true once the graphics card has everything ready to draw (see the end of this file)
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 // The haze colour matches the night sky at the horizon, so distant stands fade into it.
@@ -915,7 +916,7 @@ function refresh() {
   }
   if (throwView) throwView.place();
   camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
+  if (painted) renderer.render(scene, camera);
 }
 
 // All the way round, with no limit to the sides. What he looked at during the rep is kept.
@@ -4958,9 +4959,18 @@ resize();
 realism.guard(() => refresh());
 toDrive({ type: 'ready' });
 // Used by automated checks.
-// Once the page is up, everything is drawn once, hidden things too, so that the graphics card already
-// has the running players and the throw when the ball is snapped. (Otherwise the first snap sticks.)
-setTimeout(() => {
+// The graphics card prepares its paint in the background, so the page does not freeze meanwhile. Then the first
+// picture is drawn, and shortly after it everything is drawn once, hidden things too, so that the running players
+// and the throw are ready when the ball is snapped. (Otherwise the first snap sticks.)
+function paintAll() {
+  if (painted) return;
+  painted = true;
+  refresh();
+  setTimeout(warmUp, 250);
+}
+renderer.compileAsync(scene, camera).then(paintAll, paintAll);
+setTimeout(paintAll, 6000);
+function warmUp() {
   window.qbThrowSound.prepare();
   if (playing) return;
   const hidden = [], culled = [];
@@ -4972,7 +4982,7 @@ setTimeout(() => {
   for (const o of hidden) o.visible = false;
   for (const o of culled) o.frustumCulled = true;
   refresh();
-}, 250);
+}
 window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
   current: () => sit,
   phase: () => phase,

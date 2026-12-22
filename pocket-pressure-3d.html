@@ -144,7 +144,7 @@ const mobileInput=window.matchMedia('(any-pointer:coarse)').matches;
 // How much is drawn: realism.js decides (computers, phones, weak phones), for all 3D drills alike.
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobileInput,powerPreference:'high-performance'});
 renderer.setPixelRatio(window.qbPixelRatio(mobileInput?1.25:2));
-const smooth=window.qbSmooth(renderer);let drawnAt=0;
+const smooth=window.qbSmooth(renderer);let drawnAt=0,painted=false;
 const realism=window.qbRealism(THREE,renderer);
 renderer.setSize(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),false);
 const scene=new THREE.Scene();
@@ -648,14 +648,17 @@ document.getElementById('time').textContent=(R.thrown?R.thrown.at:R.sack?R.sack.
 pose(dt);
 if(!R.ended&&((R.sack&&t>R.sack.at+.9)||(R.thrown&&t>R.thrown.at+.18+R.thrown.flight+.4))){R.ended=true;record(R);end();}
 }else pose(0);
-renderer.render(scene,camera);}
+if(painted)renderer.render(scene,camera);}
 if(FIVE){QBRush.pocketWords();
 const how='Nobody may block in 5v5, so a rusher comes free from 7 yards off the line. Stay alive until the ball comes out (the clock at the top): <b>wait until he is about 5 yards away, then step hard to the side</b>. At full speed he cannot turn with you. Two rushers: get outside one of them. You may not run past the line.';
 document.querySelector('#intro .desk').innerHTML='You are the quarterback in 5v5 flag. Move with <b>W/A/S/D</b> or the <b>arrow keys</b> (the mouse looks around). '+how+' V changes the view.';
 document.querySelector('#intro .touch-only').innerHTML='You are the quarterback in 5v5 flag. Move with the joystick (drag the field to look). '+how;}
 QBRush.bindSelect(document.getElementById('stylePick'));
 const clock=new THREE.Clock();
-realism.guard();reset();resizeScene();animate();
+realism.guard();reset();resizeScene();
+// The graphics card prepares its paint in the background first, so the page does not freeze meanwhile.
+renderer.compileAsync(scene,camera).then(()=>{painted=true;},()=>{painted=true;});setTimeout(()=>{painted=true;},6000);
+animate();
 if(REPLAY_ID)window.qbReplayReady=loadSaved(REPLAY_ID);
 // For the automated checks.
 window.qbPocket={newRep,step,cast,get rep(){return rep;},set rep(r){rep=r;},setLevel:(l)=>{level=l;},placeEveryone,ballOut,
