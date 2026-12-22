@@ -25,7 +25,7 @@
   var style = document.createElement('style');
   style.textContent = hidden.map(function (part) { return '.qb-app ' + part + '{display:none!important}'; }).join('') +
     '.qb-app-foot a{color:inherit;font-weight:800;margin:0 8px}.qb-app-note a{color:#14532D;font-weight:800}' +
-    '.qb-app-note{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#EEF2F7;color:#334155;font-size:13px;line-height:1.45;text-align:center}';
+    '.qb-app-note{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#0F1930;color:#D5DEEA;font-size:13px;line-height:1.45;text-align:center}';
   document.head.appendChild(style);
 
   if (!navigator.vibrate) {

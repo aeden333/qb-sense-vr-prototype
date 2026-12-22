@@ -323,6 +323,23 @@
         }, 0);
       });
     };
+
+    // The graphics card prepares its paint in the background, so the page does not freeze meanwhile. "done" is
+    // called once, when it is finished or after 6 seconds. (three.js has compileAsync for this, but that one never
+    // finishes when something is taken off the field in the meantime, such as the labels of a changed play.)
+    look.whenReady = function (scene, camera, done) {
+      var over = false;
+      function end() { if (!over) { over = true; done(); } }
+      function check() {
+        if (over) return;
+        var list = renderer.info.programs || [];
+        for (var i = 0; i < list.length; i++) if (list[i] && list[i].isReady && !list[i].isReady()) { setTimeout(check, 15); return; }
+        end();
+      }
+      setTimeout(end, 6000);
+      try { renderer.compile(scene, camera); } catch (e) { setTimeout(end, 0); return; }
+      setTimeout(check, 0);
+    };
     return look;
   };
 

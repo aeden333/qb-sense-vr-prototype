@@ -185,6 +185,7 @@
     .touch.drive.hud #coachBox{overflow:auto;max-height:calc(100dvh - 232px);text-align:left}
     .touch.drive.hud #result:has(#coachBox:not([hidden])) #resultText{display:none}
   }
+body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
 </style>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -209,7 +210,7 @@
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
 </head>
-<body>
+<body class="waiting">
 <div id="info" class="panel">
   <b id="title"></b>
   <div class="tip-desktop">Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag. <span class="tt-computer">After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob) to set the power, then let go to throw. <b>T</b> throws it away.</span></div>
@@ -4965,11 +4966,11 @@ toDrive({ type: 'ready' });
 function paintAll() {
   if (painted) return;
   painted = true;
+  document.body.classList.remove('waiting');
   refresh();
   setTimeout(warmUp, 250);
 }
-renderer.compileAsync(scene, camera).then(paintAll, paintAll);
-setTimeout(paintAll, 6000);
+realism.whenReady(scene, camera, paintAll);
 function warmUp() {
   window.qbThrowSound.prepare();
   if (playing) return;

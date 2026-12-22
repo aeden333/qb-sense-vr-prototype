@@ -13,7 +13,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0a1628;font-family:system-ui,Arial,sans-serif;color:#fff}
 .hidden{display:none !important}
 #game{position:fixed;inset:0}
-#scene{display:block;width:100%;height:100%;touch-action:none;background:#0b3d20}
+#scene{display:block;width:100%;height:100%;touch-action:none;background:#0a1628}
 .panel{position:fixed;z-index:7;background:rgba(10,22,40,.85);color:#fff;border-radius:10px;padding:10px 12px;font-size:13px}
 #info{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));max-width:360px;line-height:1.45}
 #title{font-size:15px}
@@ -68,6 +68,7 @@ body.result-on .pocket-joystick{display:none}
 .touch #info{max-width:min(320px,calc(100vw - 24px));font-size:12px;padding:8px 10px}
 .touch.live #info{max-width:calc(100vw - 24px)}
 @media (orientation:landscape) and (max-height:520px){.touch #intro{display:none}}
+body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>
@@ -84,7 +85,7 @@ body.result-on .pocket-joystick{display:none}
 <script src="home-screen.js"></script>
 <script src="mouse-speed.js"></script>
 </head>
-<body>
+<body class="waiting">
 <div id="game">
 <canvas id="scene" aria-label="3D pocket pressure field"></canvas>
 <div id="openTag" class="hidden"></div>
@@ -657,7 +658,7 @@ QBRush.bindSelect(document.getElementById('stylePick'));
 const clock=new THREE.Clock();
 realism.guard();reset();resizeScene();
 // The graphics card prepares its paint in the background first, so the page does not freeze meanwhile.
-renderer.compileAsync(scene,camera).then(()=>{painted=true;},()=>{painted=true;});setTimeout(()=>{painted=true;},6000);
+realism.whenReady(scene,camera,()=>{painted=true;document.body.classList.remove('waiting');});
 animate();
 if(REPLAY_ID)window.qbReplayReady=loadSaved(REPLAY_ID);
 // For the automated checks.

@@ -72,13 +72,13 @@ async function card(call) {
   const link = `https://qbsense.com/landing.html?ref=${encodeURIComponent(s.code)}`;
 
   const style = el('style', { textContent: `
-#inviteCard{margin:0 0 18px;padding:18px 20px;border-radius:12px;background:linear-gradient(135deg,#0A1628,#14532D);color:#fff}
+#inviteCard{margin:0 0 18px;padding:18px 20px;border-radius:12px;background:linear-gradient(135deg,#0A1628,#0C4660);color:#fff}
 #inviteCard h2{margin:0 0 6px;color:#FACC15;font-size:22px}
 #inviteCard p{margin:0 0 12px;color:#E5E7EB;line-height:1.45}
 #inviteCard .invite-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #inviteCard input{flex:1 1 260px;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0F172A;color:#fff;font-size:14px}
 #inviteCard button{padding:10px 16px;border:0;border-radius:8px;font-weight:800;cursor:pointer;background:#FACC15;color:#0A1628}
-#inviteCard button.ghost{background:#fff}
+#inviteCard button.ghost{background:transparent;color:#fff;border:1px solid #4A5F88}
 #inviteCard .invite-stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:#D1D5DB}
 #inviteCard .invite-stats b{color:#fff;font-size:18px;margin-right:4px}
 #inviteCard .invite-note{margin:10px 0 0;font-size:13px;color:#CBD5E1}` });
