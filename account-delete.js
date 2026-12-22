@@ -66,7 +66,7 @@ async function clearDevice({ uid, email }) {
 }
 
 // --- The part in Settings ---
-async function draw(user) {
+function draw(user) {
   if (section) { section.remove(); section = null; }
   if (!foot || !user) return;
   const has = (provider) => user.providerData.some((p) => p.providerId === provider);
@@ -82,7 +82,7 @@ async function draw(user) {
 <h3>Delete account</h3><button type="button" class="open">Delete my account</button>
 <div data-ask hidden><p>This deletes <b data-email></b> right away. It cannot be undone.</p><ul>
 <li>Your results, saved plays and invite rewards are deleted.</li>
-<li data-paid hidden>Your subscription ends now, and you are not billed again. The time that is left is not refunded. If you first paid less than 14 days ago, you can still get your money back: email hello@qbsense.com.</li>
+<li data-paid hidden>If you have a subscription, it ends now and you are not billed again. The time that is left is not refunded. If you first paid less than 14 days ago, you can still get your money back: email hello@qbsense.com.</li>
 <li data-team hidden>You leave your team. If you are its coach, your players keep their package, but nobody can manage the team.</li>
 <li>Payment records and quote requests are kept as long as our <a href="privacy.html">Privacy Policy</a> says.</li></ul>
 <input type="email" autocomplete="username" readonly hidden><input type="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password, to confirm">
@@ -95,7 +95,16 @@ async function draw(user) {
   find('[data-google]').hidden = !google;
   if (password && google) { find('[data-google]').textContent = 'Use Google instead'; find('[data-google]').className = 'quiet'; }
   const show = (on) => { ask.hidden = !on; open.hidden = on; input.value = ''; say(''); if (on) ask.scrollIntoView({ block: 'nearest' }); };
-  open.addEventListener('click', () => { show(true); if (window.qbTrack) window.qbTrack('account_delete_open', {}); });
+  open.addEventListener('click', async () => {
+    // What only concerns some players. Asked fresh each time: in the app a player may just have paid in Safari.
+    open.disabled = true;
+    const claims = await user.getIdTokenResult(true).then((r) => r.claims, () => ({ subscription: true, team: true }));
+    open.disabled = false;
+    find('[data-paid]').hidden = !claims.subscription;
+    find('[data-team]').hidden = !claims.team;
+    show(true);
+    if (window.qbTrack) window.qbTrack('account_delete_open', {});
+  });
   find('[data-keep]').addEventListener('click', () => show(false));
 
   async function remove(confirm) {
@@ -130,12 +139,7 @@ async function draw(user) {
     remove(() => reauthenticateWithPopup(user, provider));
   });
   foot.before(own);
-  // What only concerns some players: a subscription, a team.
-  try {
-    const { claims } = await user.getIdTokenResult();
-    find('[data-paid]').hidden = !claims.subscription;
-    find('[data-team]').hidden = !claims.team;
-  } catch (error) { find('[data-paid]').hidden = find('[data-team]').hidden = false; }
 }
 
-onAuthStateChanged(auth, (user) => { if (!finished) draw(user); });
+// After a deletion the message stays until somebody logs in again.
+onAuthStateChanged(auth, (user) => { if (user) finished = false; if (!finished) draw(user); });
