@@ -2,7 +2,7 @@
 // does not allow its sign-in inside an app (see app-mode.js, which links here with index.html?set-password).
 // "Forgot password" is not enough for them: the site cannot tell whether that email was really sent.
 import { getApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, EmailAuthProvider, GoogleAuthProvider, linkWithCredential, reauthenticateWithPopup } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, updatePassword, signInWithEmailAndPassword, reauthenticateWithPopup } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 const auth = getAuth(getApp());
 const box = document.querySelector('.qb-set-box'), foot = box && box.querySelector('.qb-set-foot');
@@ -48,16 +48,18 @@ function draw(user) {
     save.disabled = confirm.disabled = true;
     say('Saving…', true);
     try {
-      await linkWithCredential(user, EmailAuthProvider.credential(user.email, input.value));
+      // Not linkWithCredential: Firebase treats that as a new sign-up and refuses the email the account already has.
+      await updatePassword(user, input.value);
+      // Only say it is saved once logging in with it has really worked. It is the same account, so nothing else changes.
+      await signInWithEmailAndPassword(auth, user.email, input.value);
       if (window.qbTrack) window.qbTrack('password_added', {});
       done('Password saved. You can now log in with ');
       say('', true);
       return;
     } catch (error) {
-      if (error.code === 'auth/provider-already-linked') { done('Your account already has a password. Log in with '); say('', true); return; }
       // Firebase wants a fresh sign-in before it changes how someone logs in.
       if (error.code === 'auth/requires-recent-login') { save.hidden = true; confirm.hidden = false; say('One more step: confirm with Google that it’s you.', true); }
-      else say(ERRORS[error.code] || 'That did not work. Try again, or email hello@qbsense.com.');
+      else say(ERRORS[error.code] || `That did not work (${error.code || error.message}). Try again, or email hello@qbsense.com.`);
     }
     save.disabled = confirm.disabled = false;
   }
