@@ -291,7 +291,7 @@ function showView(){
 threeD=$('view3d').value==='3d';
 $('c').classList.toggle('hidden',threeD);$('clockBar').classList.toggle('hidden',threeD);$('wrap3d').classList.toggle('hidden',!threeD);
 document.querySelector('main').style.maxWidth=threeD?'1100px':'';
-if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'+(QBFlag.on?'&style='+QBFlag.style:'')}
+if(threeD&&!frame3d){frame3d=$('frame3d');frame3d.src='read-throw.html?drive=1'+(QBFlag.on?'&style='+QBFlag.style:'&calls=1')}
 }
 $('view3d').addEventListener('change',function(){if(phase==='setup')showView();else{$('view3d').value=threeD?'3d':'2d'}});
 // Opened with ?view=3d (from the home page's training plan): start in the 3D quarterback view. Without
@@ -380,6 +380,7 @@ showView();
 <script src="rep-review.js"></script>
 <script src="try-11.js"></script>
 <script src="play-pick.js"></script>
+<script src="line-calls.js"></script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>
 <script type="module" src="results-sync.js"></script>

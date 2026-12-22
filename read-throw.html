@@ -663,12 +663,28 @@ function setPlay(play) {
   workAhead();
 }
 // ---- Slide protection: before the snap the quarterback slides the line left or right, or leaves it (see protect()).
-// 11v11 Read & Throw only, not in the drives and not for guests. "Auto" hands the job back to the line.
-const callsLine = () => !FLAG && !DRIVE && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest');
+// 11v11 only, not for guests: in Read & Throw, and in the drives that ask for it (read-throw.html?drive=1&calls=1,
+// where the buttons sit on the drive's own page, see line-calls.js). "Auto" hands the job back to the line. A drive
+// starts on Auto until the player makes a call; each remembers its own setting.
+const DRIVE_CALLS = DRIVE && new URLSearchParams(location.search).has('calls');
+const callsLine = () => !FLAG && (!DRIVE || DRIVE_CALLS) && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest');
 function canSlide() { return callsLine() && Boolean(sit) && sit.classic === null; }
 // While the player calls the protection, half the one-sided blitzes come from away from the slot.
 function weakSide() { return callsLine() && !autoLine() && Math.random() < 0.5; }
-function autoLine() { try { return localStorage.getItem('qbsense_protection') === 'auto'; } catch (error) { return false; } }
+function autoLine() { try { return DRIVE ? localStorage.getItem('qbsense_protection_drive') !== 'on' : localStorage.getItem('qbsense_protection') === 'auto'; } catch (error) { return DRIVE; } }
+// A drive's page picks the coverage (play-calls.js), so some of its blitzes come through the A gap here instead.
+function driveCoverage(coverage, front) {
+  if (!callsLine() || autoLine() || front === 'three') return coverage;
+  const swap = { 'Cover 0': ['Double A-Gap', 0.4], 'Simulated Blitz': ['Double A-Gap', 0.4], 'Cover 1': ['A-Gap Blitz', 0.25] }[coverage];
+  return swap && Math.random() < swap[1] ? swap[0] : coverage;
+}
+// Tells the drive's page which buttons to show, whenever that changes.
+let lineTold = '';
+function tellLine() {
+  if (!DRIVE_CALLS) return;
+  const now = { type: 'line', show: phase === 'ready' && !driveOver && canSlide() && Boolean(sit.field), call: (sit && sit.slide) || 'auto' }, key = JSON.stringify(now);
+  if (key !== lineTold) { lineTold = key; toDrive(now); }
+}
 // The best read again: a blitzer the call leaves free means less time to throw.
 function reread(play) {
   play.best = bestRead(play);
@@ -676,7 +692,10 @@ function reread(play) {
 }
 function setSlide(call) {
   if (phase !== 'ready' || !canSlide()) return;
-  try { if (call === 'auto') localStorage.setItem('qbsense_protection', 'auto'); else localStorage.removeItem('qbsense_protection'); } catch (error) { /* only for this play, then */ }
+  try {
+    if (DRIVE) { if (call === 'auto') localStorage.removeItem('qbsense_protection_drive'); else localStorage.setItem('qbsense_protection_drive', 'on'); }
+    else if (call === 'auto') localStorage.setItem('qbsense_protection', 'auto'); else localStorage.removeItem('qbsense_protection');
+  } catch (error) { /* only for this play, then */ }
   // A copy: the rep before this one may be the same play, and its card keeps the call it was played with.
   sit = { ...sit, slide: call === 'auto' ? null : call };
   reread(sit);
@@ -715,6 +734,8 @@ function protectionReport() {
   // Both sides showed blitz and only one came: nothing gave it away, so a wrong guess is not a mistake.
   const from = now.blitzers.every((id) => start[id][0] < 0) ? -1 : now.blitzers.every((id) => start[id][0] > 0) ? 1 : 0;
   const decoy = close && from && ['LB1', 'LB2', 'Nickel', 'SS', 'FS'].find((id) => !now.blitzers.includes(id) && start[id][0] * from < 0 && Math.abs(start[id][0]) < 7 && start[id][1] < normal(id) - 1 && start[id][1] < start[close][1] + 0.6);
+  // A blitzer who came from his normal spot (the drives hide some of them) gave nothing away either.
+  if (!close && !right) return { right: null, text: `Protection: you ${SAY[sit.slide]}, and ${cameFree}. He blitzed from his normal spot, so nothing gave him away. Know your quick throw.` };
   if (decoy && now.free.length) return { right: null, text: `Protection: a disguise. ${who(decoy).replace(/^t/, 'T')} and ${who(close)} both showed blitz, and only one came: ${cameFree}. You could not know that before the snap. When both sides show, know your quick throw.` };
   if (decoy && !now.free.length) return { right: true, text: `Protection: you ${SAY[sit.slide]}, and ${Object.values(now.blockedBy).includes('RB') ? 'the back' : 'the line'} picked up ${names}. Both sides showed blitz and only one came, so also know your quick throw.` };
   if (now.side && right && !Object.keys(now.olPickup).length && best.length > 1) return { right: false, text: `Protection: you slid away from ${names}. The back stayed in and saved you.${clue}`,
@@ -735,7 +756,7 @@ let creepRun = 0;
 function creepBlitz(play) {
   cancelAnimationFrame(creepRun);
   // Simulated pressure already shows both linebackers at the line; creeping only the real rusher would give it away.
-  if (!DRIVE || FLAG || (play.classic !== null && play.classic !== undefined) || play.coverage === 'Simulated Blitz') return;
+  if (!DRIVE || FLAG || (play.classic !== null && play.classic !== undefined) || play.coverage === 'Simulated Blitz' || play.coverage === 'Double A-Gap') return;
   const plan = play.plan();
   const ids = Object.keys(plan).filter((id) => plan[id].type === 'rush' && !(id in FRONT) && defence[id] && play.back[id]);
   if (!ids.length) return;
@@ -2279,8 +2300,11 @@ function protect(setup, plan, start, call) {
   const rushing = (dl) => !(dl in plan) || plan[dl].type === 'rush';
   const blitzers = Object.keys(plan).filter((id) => plan[id].type === 'rush' && !(id in MATCHUP));
   const lane = (id) => (plan[id] && plan[id].via ? plan[id].via[0] : start[id][0]);
-  if (side && setup.front !== 'three') {
-    const line = side < 0 ? ['LT', 'LG', 'C'] : ['RT', 'RG', 'C'], ends = (side < 0 ? ['DE1', 'DT1'] : ['DE2', 'DT2']).filter(rushing);
+  // With three down the nose is the center's man, and both guards have nobody over them.
+  const three = setup.front === 'three';
+  if (three) matchup.DT1 = 'C';
+  if (side) {
+    const line = side < 0 ? ['LT', 'LG', 'C'] : ['RT', 'RG', 'C'], ends = (side < 0 ? ['DE1', 'DT1'] : ['DE2', three ? 'DT1' : 'DT2']).filter(rushing);
     const extra = blitzers.filter((b) => lane(b) * side > 0).sort((a, b) => gap(start[a], QB_SPOT) - gap(start[b], QB_SPOT)).slice(0, 3 - ends.length);
     // With nobody extra to take, everybody keeps his own man.
     if (extra.length) [...ends, ...extra].sort((a, b) => Math.abs(lane(b)) - Math.abs(lane(a))).forEach((id, i) => {
@@ -2288,7 +2312,7 @@ function protect(setup, plan, start, call) {
       if (id in MATCHUP) matchup[id] = o; else { blockedBy[id] = o; olPickup[o] = id; }
       used.add(o);
       // A blocker who takes the next man out has to be there first.
-      if (id in MATCHUP && MATCHUP[id] !== o) shift[o] = side * (o === 'C' ? 1.5 : 1.7);
+      if (id in MATCHUP && MATCHUP[id] !== o && !(three && o === 'C')) shift[o] = side * (o === 'C' ? 1.5 : 1.7);
     });
     // Everybody takes his first steps that way; the tackle on the far side is alone on his end.
     if (!shift.C) shift.C = side * 0.9;
@@ -2296,14 +2320,14 @@ function protect(setup, plan, start, call) {
   }
   // A lineman whose own man dropped into coverage takes a blitzer who comes right at him.
   for (const [dl, o] of Object.entries(MATCHUP)) {
-    if (rushing(dl) || used.has(o)) continue;
+    if ((rushing(dl) && !(three && dl === 'DT1')) || used.has(o) || (three && side)) continue;
     const b = blitzers.find((id) => !blockedBy[id] && Math.abs(lane(id) - BLOCKS[o][0]) < 2.5);
     if (b) { blockedBy[b] = o; olPickup[o] = b; used.add(o); }
   }
   const rbStaysIn = !('RB' in setup.routes);
   // No slide: the center, with nobody over him, takes a blitzer through the gap next to him. If two come he takes
   // the one the back is not standing behind.
-  if (!side) {
+  if (!side && !three) {
     const inA = blitzers.filter((b) => Math.abs(lane(b)) < A_LANE).sort((a, b) => lane(a) * (start.RB ? start.RB[0] : 0) - lane(b) * (start.RB ? start.RB[0] : 0));
     if (inA.length) { blockedBy[inA[0]] = 'C'; olPickup.C = inA[0]; used.add('C'); }
   }
@@ -3114,7 +3138,8 @@ function controls() {
   $('watch').disabled = !lastRep || phase === 'live' || phase === 'watch';
   $('away').disabled = phase !== 'live';
   document.documentElement.classList.toggle('live', phase === 'live');
-  $('protect').hidden = phase !== 'ready' || !canSlide();
+  $('protect').hidden = DRIVE || phase !== 'ready' || !canSlide();
+  tellLine();
   if (sit) for (const b of $('protect').querySelectorAll('button')) { const on = b.dataset.slide === (sit.slide || 'auto'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   updatePlayer();
   if (DRIVE && driveOver) $('snap').disabled = true;
@@ -4715,7 +4740,7 @@ function applySetup(s) {
   // The drive holds its game clock on the result card until the next play comes up.
   toDrive({ type: 'nextplay' });
   const concept = s.concept === 'random' ? randomOf(Object.keys(CONCEPTS)) : s.concept;
-  const coverage = s.coverage === 'random' ? randomOf(Object.keys(COVERAGES)) : s.coverage;
+  const coverage = driveCoverage(s.coverage === 'random' ? randomOf(Object.keys(COVERAGES)) : s.coverage, s.front);
   hideNumber = true;
   yaw = 0;
   pitch = -0.08;
@@ -4724,6 +4749,7 @@ function applySetup(s) {
   // x: where the ball sits across the field (0 the middle, ±HASH a hash), from the last play's result.
   const options = { field: { ball: s.ball, toGo: s.toGo, x: FIVE ? 0 : Number(s.x) || 0 }, sackBonus: s.sackBonus || 0, front: s.front, side: s.side, formation: s.formation };
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
+  options.weak = weakSide();
   const custom = s.customPlay && !FLAG ? customPlay(s.customPlay, coverage, options) : null;
   const scissors = /^Scissors\b/.test(concept);
   setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] || (FLAG && window.QBFlag.isMine(concept)) ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
@@ -4768,6 +4794,8 @@ addEventListener('message', (e) => {
     else if (phase === 'over' && pendingSetup) next();
   }
   else if (m.type === 'throwaway') throwAway();
+  // The drive's protection buttons (line-calls.js).
+  else if (m.type === 'slide' && ['left', 'right', 'none', 'auto'].includes(m.call)) setSlide(m.call);
   // From the drive's results screen: watch every play of the drive.
   else if (m.type === 'reel') startReel();
   else if (m.type === 'hud') document.documentElement.classList.toggle('hud', Boolean(m.on));
