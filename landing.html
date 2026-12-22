@@ -22,8 +22,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600&family=Montserrat:wght@300&display=swap">
 <script src="analytics.js" defer></script>
-<link rel="preload" as="image" href="images/lp-dusk-s.webp" media="(max-width: 760px)">
-<link rel="preload" as="image" imagesrcset="images/lp-dusk-m.webp 1360w, images/lp-dusk.webp 2000w" imagesizes="max(100vw, 160vh)" media="(min-width: 760.1px)">
+<link rel="preload" as="image" href="images/lp-dusk-s.webp" media="(max-width: 560px)">
+<link rel="preload" as="image" imagesrcset="images/lp-dusk-m.webp 1360w, images/lp-dusk.webp 2000w" imagesizes="max(100vw, 160vh)" media="(min-width: 560.1px)">
 <style>
 /* One evening of football, from the top of the page to the bottom: dusk in the hero, night in the middle,
    sunrise at the end. The game is shown at night; the human side (story, prices, team) is in daylight.
@@ -151,7 +151,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .cta-note { font-size: 1rem; line-height: 1.45; color: var(--muted); }
 .hero .cta-note { color: #E6EAF2; }
 .hero .app-link { color: #fff; }
-@media (max-width: 1079px) { .pick { flex-basis: 100%; justify-content: center; margin-left: 0; } }
+@media (max-width: 1079px) { .hero { min-height: max(100vh, 980px); min-height: max(100svh, 980px); } .pick { flex-basis: 100%; justify-content: center; margin-left: 0; } }
 /* The lights come on, then the play lights up. */
 .dim { background: #070B15; opacity: 0; animation: lights 1.5s linear both; }
 @keyframes lights { 0%, 12% { opacity: .58; } 20% { opacity: .26; } 30% { opacity: .36; } 100% { opacity: 0; } }
@@ -160,7 +160,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .df { animation-delay: 1.5s; }
 @keyframes lit { from { opacity: 0; } }
 
-@media (max-width: 760px) {
+@media (max-width: 560px) {
   .hero { min-height: 0; text-align: left; padding-bottom: 3.25rem; }
   .board { bottom: auto; height: min(77vw, 385px); overflow: hidden; }
   .board picture, .board .tall { inset: min(-11vw, -36px) 0 auto; width: 100%; height: auto; aspect-ratio: 1080 / 1000; }
@@ -261,7 +261,7 @@ blockquote { margin: 0; font: 500 clamp(1.3rem, 2.1vw, 1.65rem)/1.5 var(--body);
 @media (max-width: 1000px) { .mission { padding-bottom: 57vw; } }
 @media (max-width: 760px) {
   .scene { --h: 430px; }
-  .mission { text-align: left; padding-bottom: 310px; background: linear-gradient(#141B30, #2A3046 55%, #474D62); }
+  .mission { text-align: left; padding-bottom: clamp(310px, 80vw, 430px); background: linear-gradient(#141B30, #2A3046 55%, #474D62); }
   .mission .wrap { align-items: stretch; }
 }
 
@@ -434,7 +434,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
     </div>
     <div class="board" role="img" aria-label="Play diagram: three receiver routes against three defenders, quarterback in the pocket, two minutes left, down four.">
       <picture>
-        <source media="(max-width: 760px)" srcset="images/lp-dusk-s.webp">
+        <source media="(max-width: 560px)" srcset="images/lp-dusk-s.webp">
         <img src="images/lp-dusk.webp" srcset="images/lp-dusk-m.webp 1360w, images/lp-dusk.webp 2000w" sizes="max(100vw, 160vh)" alt="" width="2000" height="1250" fetchpriority="high">
       </picture>
       <div class="shade"></div>
