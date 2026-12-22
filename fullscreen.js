@@ -11,7 +11,7 @@
   'use strict';
   var root = document.documentElement;
   var touch = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 560;
-  var standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  var standalone = Boolean(window.qbApp) || window.navigator.standalone === true || window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   var supported = Boolean(root.requestFullscreen || root.webkitRequestFullscreen);
   function current() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   // anyDevice: also on computers (the drills' own full-screen 3D mode asks for it everywhere).

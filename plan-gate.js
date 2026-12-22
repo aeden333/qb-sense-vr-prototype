@@ -1060,6 +1060,8 @@ async function start() {
   // A parent who paid from parents.html has no account: their thank-you is on that page.
   if (fromCheckout && !user && localStorage.getItem('qbsense_parent_checkout')) { location.replace('parents.html?paid=1'); return; }
   apply(plan, user);
+  // Paid from the iPhone app: the checkout ran in Safari, where the player is not signed in.
+  if (fromCheckout && !user) banner('Thank you! Did you start in the QB Sense app? Go back to it now: your package is there.');
   trackPricingArrival(user, fromCheckout);
   if (fromCheckout && user) {
     banner('Confirming your payment…');
@@ -1076,6 +1078,34 @@ async function start() {
   }
 }
 
+// Inside the iPhone app (app-mode.js) the checkout opens in Safari, so the payment finishes outside this page.
+// Each time the player comes back to the app, look for the new package: a few times after a checkout they
+// started here, once after they sent the link to a parent. Nothing is shown while looking.
+let lookingForPackage = false;
+async function lookForPackage() {
+  const account = window.qbAccount;
+  if (lookingForPackage || !account || !account.uid || account.admin || account.plan !== 'none') return;
+  const recent = (time, days) => Date.now() - Number(time || 0) < days * 24 * 3600 * 1000;
+  let started = 0;
+  try { started = JSON.parse(localStorage.getItem('qbsense_checkout') || '{}').at; } catch (error) {}
+  const tries = recent(started, 1) ? 5 : recent(localStorage.getItem(ASKED_PARENT), 14) ? 1 : 0;
+  lookingForPackage = true;
+  try {
+    for (let i = 0; i < tries; i++) {
+      if (i) await new Promise((resolve) => setTimeout(resolve, 3000));
+      const { plan, user } = await readPlan(true);
+      if (!user) break;
+      if (plan === 'none') continue;
+      trackPurchase(plan, user);
+      if (!isHome) { location.reload(); break; } // a drill page: open it again without its lock
+      apply(plan, user);
+      banner(`You're on ${NAMES[plan]}. Enjoy your training!`);
+      break;
+    }
+  } catch (error) { /* no internet: the next time the app is opened */ }
+  lookingForPackage = false;
+}
+if (window.qbApp && window === window.top) window.addEventListener('qbappactive', lookForPackage);
 window.qbPlanReady = start().catch((error) => {
   console.warn('Package check failed:', error.message);
   // If the package cannot be read, treat it as no package; a reload tries again.

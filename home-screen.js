@@ -12,7 +12,7 @@
 // 3. Registers sw.js, which shows offline.html when there is no internet.
 (function () {
   'use strict';
-  if (window !== window.top) return;
+  if (window !== window.top || window.qbApp) return; // qbApp: already inside the iPhone app (app-mode.js)
   var KEY = 'qbsense_home_screen_ok';       // the message was answered in this browser
   var APP_KEY = 'qbsense_app_installed';    // the app was added from this browser (Android and computers)
   var script = document.currentScript;

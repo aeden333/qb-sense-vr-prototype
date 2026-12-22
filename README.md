@@ -40,3 +40,10 @@ No installation is required because this is a static HTML, CSS, and JavaScript p
 - Add user accounts and cloud saving.
 - Add coach-created playbooks and opponent scouting.
 - Add AI-generated defensive looks and performance insights.
+## Inside the iPhone app
+
+The iPhone app (its own project, `ios-app`, not in this repository) shows these pages and adds `QBSenseApp/<version>` to
+the browser name. Only then does each page load `app-mode.js`, which hides Google sign-in and everything that has not
+launched, and sets `window.qbApp`. Outside addresses (Stripe, `parents.html`, social links) are opened in Safari by the
+app. When the player returns, the app sends the page a `qbappactive` event and `plan-gate.js` looks for the new package.
+When something new is added that is not finished yet, hide it in `app-mode.js` too: Apple rejects unfinished parts.
