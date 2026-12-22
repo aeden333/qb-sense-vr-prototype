@@ -20,6 +20,7 @@ h2{text-transform:uppercase;margin:0 0 8px}
 .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:10px}
 .stats b{color:var(--navy);font-size:18px}
 .coach{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px;font-weight:700}
+.coach label,.coach select{max-width:100%}
 .coach select{padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px}
 .coach .btn{padding:9px 14px;font-size:12px}
 canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e;touch-action:manipulation}
@@ -328,7 +329,7 @@ if(!S.player){
 out.style.color='#14532D';
 try{
 var b=JSON.parse(localStorage.getItem('qbsense_progression_results')||'[]');
-b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,receivers:rcv});
+b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,receivers:rcv,style:window.QBFlag?QBFlag.style:'11v11'});
 localStorage.setItem('qbsense_progression_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
 out.textContent='Saved to your Results tab.';
 }catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}
