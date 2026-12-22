@@ -46,10 +46,21 @@
   #protect[hidden]{display:none}
   #protect b{margin-right:4px;color:#fde68a}
   #protect i{font-style:normal;opacity:.75}
+  /* One joined control, not four loose buttons. */
+  #protect button{margin:0 -6px 0 0;border-radius:0;border-left-width:0}
+  #protect button[data-slide=left]{border-radius:8px 0 0 8px;border-left-width:1px}
+  #protect button[data-slide=auto]{border-radius:0 8px 8px 0}
   #protect button.on{background:#facc15;border-color:#facc15;color:#0a1628}
+  /* In a drive on a phone the tips go after the first snap: the play's name stays. */
+  .touch.drive.hud.played #info > .tip-touch{display:none}
   .touch #protect{justify-content:center;flex-wrap:nowrap}
   .touch #protect i,.touch #protect b{display:none}
   .touch #protect button{padding:6px 9px;white-space:nowrap}
+  /* Phones held sideways: the calls share one row with Snap, so the bar covers less of the field. */
+  @media (orientation:landscape) and (max-height:500px){
+    .touch #protect{flex:0 0 auto;margin-right:6px}
+    .touch:not(.hud):not(.live) #bar:not(.open){left:auto;width:max-content;max-width:calc(100% - 16px)}
+  }
   #snap{background:#b45309;border-color:#f59e0b}
   #back{color:#fff;font-weight:700;padding:8px 4px}
   button:disabled{opacity:.4;cursor:default}
@@ -4651,7 +4662,7 @@ function snap() {
     worked = null;
     play.end = DURATION;
     document.activeElement.blur();
-    if (DRIVE) toDrive({ type: 'snapped' });
+    if (DRIVE) { toDrive({ type: 'snapped' }); document.documentElement.classList.add('played'); }
     run('live');
   } else if (phase === 'over') {
     if (reel) reel.waiting = false;
