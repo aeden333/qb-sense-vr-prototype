@@ -562,7 +562,7 @@
     function ready(r) {
       var base = r.body.userData.base, bones = r.body.userData.bones;
       for (var i = 0; i < bones.length; i++) { bones[i].position.copy(base[i].position); if (CHILD.indexOf(i) < 0 || i === 5 || i === 8) bones[i].quaternion.copy(base[i].quaternion); else bones[i].rotation.set(0, 0, 0); }
-      r.down = null;
+      r.down = null; r.flat = 0; r.air = 0;
     }
     // One leg through a sprinter's stride, from the landing: [part of the stride, forward, height of the ankle,
     // how far the toes point down].
@@ -599,16 +599,132 @@
       s.phase += dt * Math.max(speed / strideOf(speed, back, side), 1.9 * s.engaged);
       return s;
     }
-    var lean = new THREE.Quaternion(), tip = new THREE.Euler(0, 0, 0, 'YXZ'), spot3 = new THREE.Vector3(), undo = new THREE.Quaternion(), basisA = new THREE.Matrix4(), basisB = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), CLOSE = THIGH + SHIN - 0.006;
-    // Puts one hand at a point (in the body's space), with the elbow toward "hint".
+    var lean = new THREE.Quaternion(), tip3 = new THREE.Vector3(), tip = new THREE.Euler(0, 0, 0, 'YXZ'), spot3 = new THREE.Vector3(), undo = new THREE.Quaternion(), basisA = new THREE.Matrix4(), basisB = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), CLOSE = THIGH + SHIN - 0.006;
+    // Puts one hand at a point (in the body's space), with the elbow toward "hint". w: how much of the way it goes
+    // there from where it is. (The hand travels, not the angles: those can turn either way round, and would flip.)
+    var now1 = new THREE.Vector3(), now2 = new THREE.Vector3();
     function handTo(a, x, y, z, hx, hy, hz, w) {
+      if (w <= 0) return;
+      if (w < 1) {
+        now1.set(0, -UPPER, 0).applyQuaternion(a.arm.quaternion);
+        now2.set(0, -FORE, 0).applyQuaternion(a.elbow.quaternion); now2.y -= UPPER; now2.applyQuaternion(a.arm.quaternion).add(a.arm.position);
+        x = now2.x + (x - now2.x) * w; y = now2.y + (y - now2.y) * w; z = now2.z + (z - now2.z) * w;
+        // (In front of the shoulder, not through it.)
+        z -= Math.max(0, 0.36 - Math.hypot(x - a.arm.position.x, y - a.arm.position.y, z - a.arm.position.z));
+        var hl = Math.hypot(hx, hy, hz) || 1, part = w * w; now1.divideScalar(UPPER);
+        hx = now1.x + (hx / hl - now1.x) * part; hy = now1.y + (hy / hl - now1.y) * part; hz = now1.z + (hz / hl - now1.z) * part;
+      }
       var d = v1.set(x, y, z).sub(a.arm.position), L = Math.min(UPPER + FORE - 0.006, Math.max(0.16, d.length())); d.normalize();
       var cos = (L * L - UPPER * UPPER - FORE * FORE) / (2 * UPPER * FORE), e = Math.acos(Math.max(-1, Math.min(1, cos)));
       var u = v2.set(0, -(UPPER + FORE * Math.cos(e)), -FORE * Math.sin(e)).normalize(), b = v3.set(0, -1, 0).addScaledVector(u, u.y).normalize();
       var h = v4.set(hx, hy, hz).addScaledVector(d, -(hx * d.x + hy * d.y + hz * d.z)).normalize();
       basisA.makeBasis(u, b, new THREE.Vector3().crossVectors(u, b)).transpose(); basisB.makeBasis(d, h, new THREE.Vector3().crossVectors(d, h)).multiply(basisA);
       undo.setFromRotationMatrix(basisB);
-      if (w >= 1) { a.arm.quaternion.copy(undo); a.elbow.rotation.set(e, 0, 0); } else { a.arm.quaternion.slerp(undo, w); a.elbow.rotation.set(a.elbow.rotation.x + (e - a.elbow.rotation.x) * w, 0, 0); }
+      a.arm.quaternion.copy(undo); a.elbow.rotation.set(e, 0, 0);
+    }
+    // Puts one ankle at spot3 (in the body's space, measured from the hip), knee in front.
+    function legTo(L) {
+      var far = spot3.length(); if (far > CLOSE) spot3.multiplyScalar(CLOSE / far), far = CLOSE;
+      if (far < 0.2) far = 0.2;
+      var bend = -Math.acos(Math.max(-1, Math.min(1, (far * far - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN)))), A = THIGH + SHIN * Math.cos(bend), B = -SHIN * Math.sin(bend), z = Math.asin(Math.max(-0.95, Math.min(0.95, spot3.x / A)));
+      // (Kept within half a turn: other poses start from this angle, and would swing the leg a full circle otherwise.)
+      L.leg.rotation.set(wrap(Math.atan2(spot3.z, spot3.y) - Math.atan2(B, -A * Math.cos(z))), 0, z);
+      L.knee.rotation.set(bend, 0, 0);
+    }
+    // ---- On the ground. Poses that leave the run (a dive, a fall, a tackle, a hard stop) are drawn first and set on
+    // the grass afterwards, with these.
+    // How thick he is around a joint: [bone, metres]. Hips, chest, head, knees, ankles.
+    var THICK = [[0, 0.135], [1, 0.16], [2, 0.135], [4, 0.065], [7, 0.065], [5, 0.085], [8, 0.085]];
+    // rest: moves him up or down until the lowest part of him is "lift" metres above the grass, by a part w of the
+    // way. over: his hips and chest lie on something this high.
+    function rest(r, lift, w, over) {
+      if (w <= 0) return;
+      r.body.updateWorldMatrix(true, true);
+      var low = 9, bones = r.body.userData.bones;
+      THICK.forEach(function (p) { low = Math.min(low, bones[p[0]].matrixWorld.elements[13] - p[1] - (p[0] < 2 ? over || 0 : 0)); });
+      r.body.position.y += (lift - low) * w;
+    }
+    // clear: feet and hands that would be in the grass are put on it.
+    function clear(r, flat) {
+      var k = r.body.scale.y, i;
+      r.body.updateWorldMatrix(true, true);
+      for (i = 0; i < 2; i++) {
+        var L = r.legs[i], least = 0.09 - 0.025 * (flat || 0);
+        spot3.setFromMatrixPosition(L.foot.matrixWorld);
+        if (spot3.y < least) { spot3.y = least; r.body.worldToLocal(spot3).sub(L.leg.position); legTo(L); }
+      }
+      for (i = 0; i < 2; i++) {
+        var a = r.arms[i];
+        spot3.set(0, -FORE, 0).applyMatrix4(a.elbow.matrixWorld);
+        if (spot3.y >= 0.045) continue;
+        // The elbow stays on the side it is on, and off the grass too.
+        var deep = 0.045 - spot3.y;
+        tip3.setFromMatrixPosition(a.elbow.matrixWorld); tip3.y += 2 * deep;
+        r.body.worldToLocal(tip3).sub(a.arm.position);
+        spot3.y = 0.045; r.body.worldToLocal(spot3);
+        handTo(a, spot3.x, spot3.y, spot3.z, tip3.x, tip3.y, tip3.z, 1);
+      }
+    }
+    // armTo: an arm part of the way (w) to these angles.
+    function armTo(a, x, z, bend, w) {
+      if (w <= 0) return;
+      undo.setFromEuler(tip.set(x, 0, z));
+      tip3.set(0, -UPPER, 0).applyQuaternion(undo); spot3.set(0, -UPPER - FORE * Math.cos(bend), -FORE * Math.sin(bend)).applyQuaternion(undo).add(a.arm.position);
+      handTo(a, spot3.x, spot3.y, spot3.z, tip3.x, tip3.y, tip3.z, w);
+    }
+    // ---- A tackle: the tackler lowers his shoulder into the other one's hips, wraps his arms around him, and the
+    // two go down together, on the same fall. since: seconds since they met.
+    var FALLING = 0.5, part = function (x, from, to) { return smooth((x - from) / (to - from)); }, drop = function (u) { return u * u * (2.2 - 1.2 * u); };
+    function bend(joint, axis, to, w) { joint.rotation[axis] += (to - joint.rotation[axis]) * w; }
+    // Legs toward [hip forward, hip out, knee], for the left and the right one.
+    function legsTo(r, left, right, w) { for (var i = 0; i < 2; i++) { var l = r.legs[i], g = l.side < 0 ? left : right; bend(l.leg, 'x', g[0], w); bend(l.leg, 'z', l.side * g[1], w); bend(l.knee, 'x', -g[2], w); } }
+    // goDown: he is taken down, on his front ("forward") or on his back. ball: his right arm holds the ball.
+    function goDown(r, since, forward, ball) {
+      if (since < 0) return;
+      var u = Math.min(1, since / FALLING), down = drop(u), buckle = Math.sin(Math.PI * u), hit = part(since, 0, 0.18), body = r.body;
+      bend(body, 'x', forward ? -1.5 : 1.42, down); bend(body, 'z', 0, hit);
+      // His knees give way first. On his front his legs lie behind him; on his back the knees are up.
+      if (forward) legsTo(r, [0.02 + 0.45 * buckle, 0.1, 0.2 + 0.75 * buckle], [-0.04 + 0.3 * buckle, 0.16, 0.65 + 0.4 * buckle], hit);
+      else legsTo(r, [0.42 + 0.3 * buckle, 0.14, 0.75 + 0.4 * buckle], [0.72 + 0.2 * buckle, 0.18, 1.25], hit);
+      // A free arm breaks the fall.
+      for (var i = 0; i < (ball ? 1 : 2); i++) { var a = r.arms[i]; if (forward) armTo(a, 1.5 + 0.6 * down, a.side * 0.62, 0.95, hit); else armTo(a, -0.15 * down, a.side * 0.85, 0.45, hit); }
+      if (forward) body.rotateY(-0.3 * down);
+      r.flat = forward ? down : 0;
+      // Hit in the air, he comes down first.
+      rest(r, Math.max(0, r.air), part(since, 0, 0.12));
+      clear(r, down);
+    }
+    // wrapUp: the tackler. into: the way he comes in, fall: the way the other one goes down (yaws). him: that other
+    // one, who has to be posed first. lead: how long before they meet he gets ready for it.
+    var tackle1 = new THREE.Vector3(), tackle2 = new THREE.Vector3(), tackle3 = new THREE.Vector3();
+    function wrapUp(r, him, since, into, fall, forward, lead) {
+      if (since < -lead) return;
+      var ready = part(since, -lead, 0.28 - lead), u = clamp01(since / FALLING), down = drop(u), body = r.body, ix = -Math.sin(into), iz = -Math.cos(into), same = -Math.sin(fall) * ix - Math.cos(fall) * iz, i;
+      // Run into from the front by a man who keeps going forward, he has him by the legs, and off to one side.
+      var low = same < 0.1, side = Math.sin(fall - into) >= 0 ? 1 : -1, over = low ? 0 : 0.17 * clamp01((same - 0.1) / 0.5) * down;
+      body.rotation.y += wrap(into + (low ? side * 0.6 * down : 0) - body.rotation.y) * ready;
+      bend(body, 'x', -0.5 - (over ? 0.82 : 0.98) * down - (low ? 0.2 * (1 - down) : 0), ready); bend(body, 'z', 0, ready);
+      // Two more driving steps, then the legs trail.
+      legsTo(r, [0.02 + 0.25 * (1 - down), 0.12, 0.25 + 0.3 * (1 - down)], [-0.05 - 0.1 * (1 - down), 0.16, 0.5], part(since, -0.06, 0.2));
+      for (i = 0; i < 2; i++) { bend(r.arms[i].arm, 'x', 1.25, ready); bend(r.arms[i].arm, 'z', r.arms[i].side * 0.4, ready); bend(r.arms[i].elbow, 'x', 0.75, ready); }
+      r.flat = down;
+      rest(r, 0, part(since, -0.2, 0.05), over);
+      // His shoulder goes to the other one's hips (or knees), wherever those are by now.
+      var bones = him.body.userData.bones, hold = tackle1, chest = tackle2, close = part(since, 0.12 - lead, 0.38 - lead);
+      him.body.updateWorldMatrix(true, true); body.updateWorldMatrix(true, true);
+      hold.setFromMatrixPosition(bones[4].matrixWorld).add(tackle3.setFromMatrixPosition(bones[7].matrixWorld)).multiplyScalar(0.5);
+      if (!low) hold.lerp(tackle3.setFromMatrixPosition(bones[0].matrixWorld), 0.85);
+      chest.setFromMatrixPosition(r.trunk.matrixWorld);
+      var away = 0.3 - 0.06 * down, beside = side * (low ? 0.1 : 0.12 + 0.1 * (1 - Math.max(0, same)) * down);
+      body.position.x += (hold.x - ix * away - iz * beside - chest.x) * close;
+      body.position.z += (hold.z - iz * away + ix * beside - chest.z) * close;
+      body.updateWorldMatrix(true, false);
+      for (i = 0; i < 2; i++) {
+        var a = r.arms[i], at = tackle3.set(hold.x - iz * a.side * 0.17 + ix * 0.07, Math.max(0.06, hold.y + 0.02), hold.z + ix * a.side * 0.17 + iz * 0.07);
+        body.worldToLocal(at);
+        handTo(a, at.x, at.y, at.z, a.side, -0.5, 0.2, part(since, 0.2 - lead, 0.4 - lead));
+      }
+      clear(r, down);
     }
     // s: his state (see step). gaze: where his eyes go, as a yaw in the scene, or nothing. rusher: a defensive lineman.
     // bow: how much further he bends over, if at all.
@@ -618,10 +734,12 @@
       var amp = smooth(speed / 8.6) * 0.35 + clamp01(speed / 8.2) * 0.65, going = smooth(speed / 1.4), sway = Math.cos(TAU * (s.phase - 0.85));
       // How hard he speeds up or cuts: he leans into it, as anybody has to who does not want to fall over.
       // (Going backwards he keeps his weight over his toes.)
-      var af = -s.ax * n - s.az * c, as = s.ax * c - s.az * n, free = 1 - eng;
-      var pitch = Math.max(-0.26, Math.min(0.42, Math.atan(af / 9.8) * 0.62)) * free * (af < 0 ? 1 - 0.88 * smooth(0.3 - fwd) : 1) + 0.075 * amp * (1 - 1.6 * back) * free + eng * (rusher ? 0.2 : 0.02), roll = Math.max(-0.4, Math.min(0.4, Math.atan(as / 9.8) * 0.8)) * free;
+      var af = -s.ax * n - s.az * c, as = s.ax * c - s.az * n, free = 1 - eng, hard = Math.hypot(af, as);
+      // (Forward and sideways share one limit, so that the lean swings round in a sharp turn and does not flip over.)
+      if (hard > 7.5) { af *= 7.5 / hard; as *= 7.5 / hard; }
+      var pitch = Math.max(-0.26, Math.min(0.42, Math.atan(af / 9.8) * 0.62)) * free * (af < 0 ? 1 - 0.88 * smooth((2.4 - fwd) / 3.1) : 1) + 0.075 * amp * (1 - 1.6 * back) * free + eng * (rusher ? 0.2 : 0.02), roll = Math.max(-0.4, Math.min(0.4, Math.atan(as / 9.8) * 0.8)) * free;
       // How low the hips are, and how far the trunk is bent over them.
-      var cut = Math.min(1, Math.hypot(af, as) / 9), low = 0.012 + 0.03 * amp + 0.075 * (back + 0.8 * side) * going * free + 0.055 * cut * free + (1 - going) * 0.05 * free + eng * (rusher ? 0.12 : 0.13) + (rusher ? 0.07 * free : 0), hip = r.hips.position.y;
+      var cut = Math.min(1, hard / 9), low = 0.012 + 0.03 * amp + 0.075 * (back + 0.8 * side) * going * free + 0.055 * cut * free + (1 - going) * 0.05 * free + eng * (rusher ? 0.12 : 0.13) + (rusher ? 0.07 * free : 0), hip = r.hips.position.y;
       var stoop = 0.05 + 0.1 * amp + 0.3 * back * going * free + 0.2 * side * going * free + 0.12 * (1 - going) * free + eng * (rusher ? 0.42 : 0.2) + (rusher ? 0.24 * free : 0) + (bow || 0);
       body.rotation.set(-pitch, s.yaw, -roll);
       body.position.set(0, (0.955 - low + 0.02 * amp * Math.cos(2 * TAU * (s.phase - 0.36))) * scale - hip * scale, 0);
@@ -650,10 +768,7 @@
         // Sideways the feet stay apart instead of crossing.
         spot3.set(g * (wide + 0.1 * r.look.bulk - 0.1) + g * 0.02 + across * forward, h, -ahead * forward + 0.03 + (eng ? eng * g * 0.09 : 0) + (1 - going) * free * g * 0.07);
         spot3.multiplyScalar(1).sub(body.position).applyQuaternion(undo).divideScalar(scale).sub(L.leg.position);
-        var far = spot3.length(); if (far > CLOSE) spot3.multiplyScalar(CLOSE / far), far = CLOSE;
-        var bend = -Math.acos(Math.max(-1, Math.min(1, (far * far - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN)))), A = THIGH + SHIN * Math.cos(bend), B = -SHIN * Math.sin(bend), z = Math.asin(Math.max(-0.95, Math.min(0.95, spot3.x / A)));
-        L.leg.rotation.set(Math.atan2(spot3.z, spot3.y) - Math.atan2(B, -A * Math.cos(z)), 0, z);
-        L.knee.rotation.set(bend, 0, 0);
+        legTo(L);
         r.down[i] = dn;
       }
       // Arms: each goes with the other leg, elbows bent, hands from the hip pocket to the chin.
@@ -684,6 +799,8 @@
       for (var i = 0; i < 2; i++) {
         var l = r.legs[i], flat = -(l.leg.rotation.x + l.knee.rotation.x + r.body.rotation.x), point = r.down ? r.down[i] : 0;
         l.foot.rotation.x = Math.max(-1.1, Math.min(0.55, flat - point));
+        // Lying down, the toes point away from him.
+        if (r.flat) l.foot.rotation.x += (-0.75 - l.foot.rotation.x) * r.flat;
       }
       var stance = r.stance && r.stance.userData.stance;
       if (!stance || time >= 0.32) return;
@@ -733,6 +850,6 @@
       t.own = ARM[i]; t.key = i ? 'ownR' : 'ownL';
       return { upper: upper, lower: lower };
     }
-    return { look: look, running: running, arm: arm, standing: standing, stances: STANCES, stanceOf: stanceOf, ready: ready, still: still, step: step, move: move, handTo: handTo, hold: hold, settle: settle, shadow: shadow, ghost: ghost, lighten: lighten, join: join, level: LEVEL, squad: squad, reach: REACH };
+    return { look: look, running: running, arm: arm, standing: standing, stances: STANCES, stanceOf: stanceOf, ready: ready, still: still, step: step, move: move, handTo: handTo, armTo: armTo, rest: rest, clear: clear, goDown: goDown, wrapUp: wrapUp, hold: hold, settle: settle, shadow: shadow, ghost: ghost, lighten: lighten, join: join, level: LEVEL, squad: squad, reach: REACH };
   };
 })();

@@ -45,15 +45,15 @@
 
     // Poses a player for this frame. speed in m/s, yaw the way he faces, engaged: hands on an opponent (a block or a
     // rush move) who is "near" metres away, gaze: where his eyes go (a yaw), arms: optional { left: [shoulder, elbow],
-    // right: [...] } for a quarterback, bow: how much further he bends over, fall: 0 to 1 on his way to the ground.
+    // right: [...] } for a quarterback, bow: how much further he bends over, down: a sack, see below.
     const V = 0.9144;
-    function animate(p, { speed = 0, yaw = 0, engaged = false, near = 0, gaze = null, dt = 0, arms = null, bow = 0, fall = 0 }) {
+    function animate(p, { speed = 0, yaw = 0, engaged = false, near = 0, gaze = null, dt = 0, arms = null, bow = 0, down = null }) {
       const s = p.moving || (p.moving = athletes.still(yaw, p.look.number)), going = speed > 0.02 && p.vx !== undefined;
       athletes.step(s, going ? p.vx * V : 0, going ? -p.vd * V : 0, yaw, engaged ? near || 0.9 : 0, Math.min(dt, 0.1));
       athletes.ready(p);
       athletes.move(p, s, gaze === null ? yaw : gaze, !p.look.offence && p.low, bow);
       // Standing still he settles into his stance, and comes out of it as he starts to move.
-      const waits = engaged || fall > 0 || speed > 0.6 ? 0 : 1;
+      const waits = engaged || down || speed > 0.6 ? 0 : 1;
       p.still = dt > 0 ? p.still + (waits - p.still) * Math.min(1, dt * 9) : waits;
       if (p.still > 0.01) {
         athletes.hold(p, p.waiting, p.still);
@@ -66,11 +66,10 @@
         elbow.rotation.set(set[1], 0, 0);
       }
       athletes.settle(p, 9);
-      // Going down (a sack): the body tips over and drops.
-      if (fall > 0) {
-        p.body.rotation.x += (-1.45 - p.body.rotation.x) * fall;
-        p.body.position.y += (0.12 - p.body.position.y) * fall;
-      }
+      // A sack: the quarterback goes down, and the man who got him goes down with him. down: { since, forward } for
+      // the one, { since, him, into, fall } for the other (the quarterback has to be animated first).
+      if (down && down.him) athletes.wrapUp(p, down.him, down.since, down.into, down.fall, true, 0);
+      else if (down) athletes.goDown(p, down.since, down.forward, false);
     }
     return { build
 , animate, canvasTexture, lighten: athletes.lighten };
