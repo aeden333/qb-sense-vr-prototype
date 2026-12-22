@@ -672,11 +672,21 @@ function canSlide() { return callsLine() && Boolean(sit) && sit.classic === null
 // While the player calls the protection, half the one-sided blitzes come from away from the slot.
 function weakSide() { return callsLine() && !autoLine() && Math.random() < 0.5; }
 function autoLine() { try { return DRIVE ? localStorage.getItem('qbsense_protection_drive') !== 'on' : localStorage.getItem('qbsense_protection') === 'auto'; } catch (error) { return DRIVE; } }
-// A drive's page picks the coverage (play-calls.js), so some of its blitzes come through the A gap here instead.
-function driveCoverage(coverage, front) {
-  if (!callsLine() || autoLine() || front === 'three') return coverage;
-  const swap = { 'Cover 0': ['Double A-Gap', 0.4], 'Simulated Blitz': ['Double A-Gap', 0.4], 'Cover 1': ['A-Gap Blitz', 0.25] }[coverage];
-  return swap && Math.random() < swap[1] ? swap[0] : coverage;
+// A drive's page picks the coverage (play-calls.js), so some of its blitzes come through the A gap here instead,
+// from the same family: Cover 0 sends both linebackers, a simulated blitz neither, Cover 1 one of them. An audible
+// changes the play and not the defense, so until the snap the same call keeps the same look.
+let lastLook = null;
+function driveLook(s, coverage) {
+  const key = [s.coverage, s.ball, s.toGo, s.x, s.front].join('|');
+  if (lastLook && lastLook.key === key && !s.fresh && phase === 'ready') return lastLook;
+  lastLook = { key, coverage, weak: weakSide() };
+  if (callsLine() && !autoLine() && s.front !== 'three') {
+    const r = Math.random();
+    if (coverage === 'Cover 0' && r < 0.4) Object.assign(lastLook, { coverage: 'Double A-Gap', kind: 'both' });
+    else if (coverage === 'Simulated Blitz' && r < 0.4) Object.assign(lastLook, { coverage: 'Double A-Gap', kind: 'none' });
+    else if (coverage === 'Cover 1' && r < 0.25) Object.assign(lastLook, r < 0.125 ? { coverage: 'A-Gap Blitz' } : { coverage: 'Double A-Gap', kind: 'one' });
+  }
+  return lastLook;
 }
 // Tells the drive's page which buttons to show, whenever that changes.
 let lineTold = '';
@@ -766,7 +776,8 @@ function creepBlitz(play) {
   if (Math.random() >= 0.65) return;
   const start = performance.now() + 900 + Math.random() * 1200, walk = 2200;
   const step = (now) => {
-    if (sit !== play || phase !== 'ready') return;
+    // A slide call copies the play, with the same plan: he keeps coming.
+    if (!sit || sit.plan !== play.plan || phase !== 'ready') return;
     const w = Math.max(0, Math.min(1, (now - start) / walk)), e = w * w * (3 - 2 * w);
     for (const id of ids) defence[id].position.copy(world(from[id][0] + (to[id][0] - from[id][0]) * e, from[id][1] + (to[id][1] - from[id][1]) * e));
     refresh();
@@ -4740,7 +4751,7 @@ function applySetup(s) {
   // The drive holds its game clock on the result card until the next play comes up.
   toDrive({ type: 'nextplay' });
   const concept = s.concept === 'random' ? randomOf(Object.keys(CONCEPTS)) : s.concept;
-  const coverage = driveCoverage(s.coverage === 'random' ? randomOf(Object.keys(COVERAGES)) : s.coverage, s.front);
+  const look = driveLook(s, s.coverage === 'random' ? randomOf(Object.keys(COVERAGES)) : s.coverage), coverage = look.coverage;
   hideNumber = true;
   yaw = 0;
   pitch = -0.08;
@@ -4749,7 +4760,8 @@ function applySetup(s) {
   // x: where the ball sits across the field (0 the middle, ±HASH a hash), from the last play's result.
   const options = { field: { ball: s.ball, toGo: s.toGo, x: FIVE ? 0 : Number(s.x) || 0 }, sackBonus: s.sackBonus || 0, front: s.front, side: s.side, formation: s.formation };
   // A play from the user's playbook, sent by the drill page; falls back to the concept if it has no route.
-  options.weak = weakSide();
+  options.weak = look.weak;
+  options.kind = look.kind;
   const custom = s.customPlay && !FLAG ? customPlay(s.customPlay, coverage, options) : null;
   const scissors = /^Scissors\b/.test(concept);
   setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] || (FLAG && window.QBFlag.isMine(concept)) ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));

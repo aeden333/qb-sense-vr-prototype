@@ -12,14 +12,16 @@
   var style = document.createElement('style');
   style.textContent = '#hudActs{width:max-content}#lineCalls{display:flex;gap:6px;flex-wrap:nowrap}#lineCalls[hidden]{display:none}#lineCalls .btn{white-space:nowrap}'
     + '#lineCalls .btn.on,#hudActs #lineCalls .btn.on{background:#facc15;border-color:#facc15;color:#0a1628}'
-    + '@media(max-width:900px),(pointer:coarse){#lineCalls i{display:none}#hudActs #lineCalls .btn{padding:9px 10px}}'
+    + '@media(max-width:1100px),(pointer:coarse){#lineCalls i{display:none}#hudActs #lineCalls .btn{padding:9px 10px}}'
     + '@media(max-width:520px){#lineCalls{flex:1 1 100%;justify-content:center}#hudActs #lineCalls .btn{padding:11px 9px;font-size:11px}}';
   document.head.append(style);
-  [['left', '◀ Slide left', 'Q'], ['none', 'No slide', 'X'], ['right', 'Slide right ▶', 'E'], ['auto', 'Auto', '']].forEach(function (c) {
+  [['left', '◀ Slide', 'Q', 'Slide the line left'], ['none', 'No slide', 'X', 'Every lineman stays on his own man'], ['right', 'Slide ▶', 'E', 'Slide the line right'], ['auto', 'Auto', '', 'The line sorts out the blitz by itself']].forEach(function (c) {
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn ghost';
     b.dataset.call = c[0];
+    b.title = c[3];
+    b.setAttribute('aria-label', c[3]);
     b.innerHTML = c[1] + (c[2] ? '<i style="font-style:normal"> (' + c[2] + ')</i>' : '');
     b.addEventListener('click', function () { send(c[0]); });
     box.append(b);
