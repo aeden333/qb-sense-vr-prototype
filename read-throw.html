@@ -693,6 +693,12 @@ function protectionReport() {
   const SAY = { left: 'slid the line left', right: 'slid the line right', none: 'did not slide the line' };
   const DO = { left: 'slide left', right: 'slide right', none: 'leave the line alone' };
   const who = (id) => { const role = { LB: 'linebacker', CB: 'corner', Nickel: 'nickel', FS: 'safety', SS: 'safety' }[id.replace(/\d$/, '')] || 'defender'; return `the ${role} on the ${start[id][0] < 0 ? 'left' : 'right'}`; };
+  // The gap he came through, counted from the ball: A inside the guard, B inside the tackle, then the edge.
+  const gapOf = (id) => { const x = plan[id].via[0], s = x < 0 ? 'left' : 'right'; return Math.abs(x) < A_LANE ? `through the ${s} A gap` : Math.abs(x) < 4.2 ? `through the ${s} B gap` : `off the ${s} edge`; };
+  const cameFree = now.free.map((id) => `${who(id)} came free ${gapOf(id)}`).join(', and ');
+  const showed = ['LB1', 'LB2'].every((id) => start[id][1] < 3.5);
+  if (!now.blitzers.length && showed) return { right: now.side && !now.rbStaysIn ? null : true,
+    text: `Protection: you ${SAY[sit.slide]}. Both linebackers showed blitz and both dropped out, so only four rushed.${now.side && !now.rbStaysIn ? ` The slide left your ${now.side < 0 ? 'right' : 'left'} tackle alone, but you could not know that before the snap.` : ''}` };
   if (!now.blitzers.length) {
     if (!now.side) return { right: true, text: 'Protection: right call. Nobody blitzed, so the line did not need to slide.' };
     if (now.rbStaysIn || sit.front === 'three') return { right: true, text: `Protection: you ${SAY[sit.slide]} and nobody blitzed. It cost nothing this time${now.rbStaysIn ? ', because the back stayed in to help' : ''}.` };
@@ -708,16 +714,16 @@ function protectionReport() {
   // Both sides showed blitz and only one came: nothing gave it away, so a wrong guess is not a mistake.
   const from = now.blitzers.every((id) => start[id][0] < 0) ? -1 : now.blitzers.every((id) => start[id][0] > 0) ? 1 : 0;
   const decoy = close && from && ['LB1', 'LB2', 'Nickel', 'SS', 'FS'].find((id) => !now.blitzers.includes(id) && start[id][0] * from < 0 && start[id][1] < normal(id) - 1 && start[id][1] < start[close][1] + 0.6);
-  if (decoy && now.free.length) return { right: null, text: `Protection: a disguise. ${who(decoy).replace(/^t/, 'T')} and ${who(close)} both showed blitz, and only ${names} came. You could not know that before the snap. When both sides show, know your quick throw.` };
-  if (decoy && now.side === from) return { right: true, text: `Protection: you ${SAY[sit.slide]}, and the line picked up ${names}. Both sides showed blitz and only one came, so also know your quick throw.` };
+  if (decoy && now.free.length) return { right: null, text: `Protection: a disguise. ${who(decoy).replace(/^t/, 'T')} and ${who(close)} both showed blitz, and only one came: ${cameFree}. You could not know that before the snap. When both sides show, know your quick throw.` };
+  if (decoy && !now.free.length) return { right: true, text: `Protection: you ${SAY[sit.slide]}, and ${Object.values(now.blockedBy).includes('RB') ? 'the back' : 'the line'} picked up ${names}. Both sides showed blitz and only one came, so also know your quick throw.` };
   if (now.side && right && !Object.keys(now.olPickup).length && best.length > 1) return { right: false, text: `Protection: you slid away from the blitz by ${names}. The back stayed in and saved you.${clue}`,
     fix: 'Slide toward the side the blitz comes from, so the back is free to help elsewhere.' };
   if (right && !now.free.length) {
     const by = [...new Set(Object.values(now.blockedBy))].map((o) => (o === 'RB' ? 'the back' : 'the line')).join(' and ');
     return { right, text: `Protection: right call. You ${SAY[sit.slide]}, and ${by} picked up ${names}.${clue}` };
   }
-  if (right) return { right, text: `Protection: as good as it gets. You ${SAY[sit.slide]}, but they sent more than you can block, so ${now.free.map(who).join(' and ')} came free. That is when you throw hot.${clue}` };
-  return { right, text: `Protection: you ${SAY[sit.slide]}, and ${now.free.map(who).join(' and ')} came free.${clue}`,
+  if (right) return { right, text: `Protection: as good as it gets. You ${SAY[sit.slide]}, but they sent more than you can block, so ${cameFree}. That is when you throw hot.${clue}` };
+  return { right, text: `Protection: you ${SAY[sit.slide]}, and ${cameFree}.${clue}`,
     fix: `Protection: ${best.filter((c) => c !== 'none').concat(best.includes('none') ? ['none'] : []).map((c) => DO[c]).slice(0, best.includes('left') && best.includes('right') ? 2 : 1).join(' or ')} against that look${least ? ', and still be ready to throw hot' : ''}.` };
 }
 // Two-Minute Drill and Game Situations in 3D (11v11): a blitzer (a linebacker, the nickel, a corner, a safety)
@@ -936,7 +942,7 @@ function pickPlay() {
     return;
   }
   const c = $('conceptPick').value, v = $('coveragePick').value;
-  const coverage = v === 'random' ? randomOf(Object.keys(COVERAGES)) : v;
+  const coverage = v === 'random' ? randomOf(autoLine() ? Object.keys(COVERAGES) : coverageNames()) : v;
   hideNumber = v === 'random';
   yaw = 0;
   pitch = -0.08;
@@ -1011,7 +1017,7 @@ const toggleLabels = () => { showLabels = !showLabels; refresh(); };
 
 // Called once at the end of the script, after the concept and coverage tables exist.
 function fillMenus() {
-  for (const [id, names] of [['conceptPick', Object.keys(CONCEPTS)], ['coveragePick', Object.keys(COVERAGES)]]) {
+  for (const [id, names] of [['conceptPick', Object.keys(CONCEPTS)], ['coveragePick', coverageNames()]]) {
     $(id).append(new Option('Random', 'random'), ...names.map((n) => new Option(n, n)));
     // The user's own plays from the Playbook page, built or uploaded.
     // Each style has its own: the 5v5 ones are kept by flag-football.js, under their own names.
@@ -1548,7 +1554,43 @@ const WEAK = {
   dog: { note: 'Cover 1 with a linebacker blitz: man with one deep middle safety, and the right linebacker comes. Throw into the space he leaves.',
     back: { ...SITUATIONS[1].back, LB2: [2.9, 2.8] }, plan: () => ({ ...COVERAGES['Cover 1'].plan(false), LB2: { type: 'rush', via: [2.4, -0.5] } }) },
 };
-const coverFor = (name, options) => (options.weak && WEAK[options.dog ? 'dog' : name]) || (options.dog ? DOG : COVERAGES[name]);
+// Blitzes through the A gaps, on either side of the center: the shortest way to the quarterback. Only where the
+// player calls the protection. "looks": where the front lines up; the tackles widen to leave the gaps open.
+// Double A-Gap shows the same picture every time: both linebackers over the center. Both come, one comes, or none.
+const A_WIDE = { DT1: [-2.5, 0.8], DT2: [2.5, 0.8] };
+const A_BOTH = { ...A_WIDE, LB1: [-1.1, 2.4], LB2: [1.1, 2.4] };
+const A_SHELL = { CB1: [-19, 5], CB2: [19, 5], Nickel: [-11, 4.5], SS: [6, 6], FS: [0, 11] };
+// Man with one deep safety behind one A-gap linebacker; the other linebacker has the back.
+const oneInA = (side) => (rb) => ({ CB1: man('X', 0.35, 7.2, -0.8), CB2: man('Z', 0.35, 7.2, -0.8), Nickel: man('Slot', 0.25), SS: man('TE'), FS: zone(0, 18),
+  [side < 0 ? 'LB1' : 'LB2']: rush([side * 0.95, -0.6]), [side < 0 ? 'LB2' : 'LB1']: rb ? man('RB', 0.3, 7) : zone(-side * 1.5, 8) });
+const A_GAP = {
+  'A-Gap Blitz': (options) => { const side = options.weak ? 1 : -1; return {
+    note: `A-gap blitz: the ${side < 0 ? 'left' : 'right'} linebacker comes right past the center, with man coverage and one deep safety behind him. Throw quickly into the space he leaves.`,
+    back: { ...SITUATIONS[1].back, ...(side < 0 ? { LB1: [-1.2, 2.6] } : { LB2: [1.2, 2.6] }) }, looks: A_WIDE, plan: oneInA(side) }; },
+  'Double A-Gap': (options) => {
+    const r = Math.random(), kind = options.kind || (r < 0.4 ? 'both' : r < 0.7 ? 'one' : 'none');
+    if (kind === 'both') return { note: 'Double A-gap: both linebackers come past the center, with man coverage and nobody deep. You cannot block them all with the back out, so throw hot.',
+      back: { ...A_SHELL, LB1: [-1.1, 2.4], LB2: [1.1, 2.4] }, looks: A_BOTH,
+      plan: (rb) => ({ ...oneInA(-1)(false), LB2: rush([0.95, -0.6]), FS: rb ? man('RB', 0.2, 7.3) : zone(0, 16) }) };
+    if (kind === 'one') return { note: 'Double A-gap look: both linebackers show blitz, but only one comes. Man coverage with one deep safety behind it.',
+      back: { ...A_SHELL, LB1: [-1.1, 2.4], LB2: [1.1, 2.4] }, looks: A_BOTH, plan: oneInA(options.weak ? 1 : -1) };
+    return { note: 'Double A-gap look: both linebackers show blitz and both drop out. Four rush, with Cover 3 behind them. Take your normal reads.',
+      back: { ...A_SHELL, LB1: [-1.1, 2.4], LB2: [1.1, 2.4] }, looks: A_BOTH,
+      plan: () => ({ CB1: zone(-19, 17), CB2: zone(19, 17), FS: zone(0, 19), SS: zone(11, 7), Nickel: zone(-14, 6), LB1: zone(-4, 9, 6), LB2: zone(4, 9, 6) }) };
+  },
+};
+// The front of an A-gap look, whichever way the play runs. A linebacker who has a split-out man goes with him.
+function lineUpFront(play, cover) {
+  if (!cover.looks) return play;
+  const jobs = play.plan(), side = play.mirrored ? -1 : 1;
+  for (const [id, [x, d]] of Object.entries(cover.looks)) {
+    const job = jobs[id], away = job && job.type === 'man' && alignOf(play, job.target)[1] > -3;
+    if (!away) play.back[id] = [id.startsWith('LB') ? x * side : x, d];
+  }
+  return play;
+}
+const coverFor = (name, options) => (A_GAP[name] ? A_GAP[name](options) : options.weak && WEAK[options.dog ? 'dog' : name]) || (options.dog ? DOG : COVERAGES[name]);
+const coverageNames = () => [...Object.keys(COVERAGES), ...(callsLine() ? Object.keys(A_GAP) : [])];
 // The notes are written for the side the defense is drawn on; a play run the other way says it the other way round.
 const sided = (note, play) => (play.mirrored && !play.flag ? note.replace(/\b(left|right)\b/g, (w) => (w === 'left' ? 'right' : 'left')) : note);
 // Three-man fronts ("drop 8"): on these coverages the defense sometimes (about one snap in eight, as a
@@ -1634,6 +1676,7 @@ function makePlay(conceptName, coverageName, options = {}) {
     : formation !== '2x2' && x0 ? Math.random() < (x0 < 0 ? 0.8 : 0.2) : Math.random() < 0.5;
   if (toRight) mirrorPlay(play);
   play.note = sided(cover.note, play);
+  lineUpFront(play, cover);
   fitToHash(play);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${play.note}`;
@@ -1911,6 +1954,7 @@ function customPlay(saved, coverageName, options = {}) {
   applyFront(play, cover, options);
   play.formation = formationOf(play);
   alignDefence(play);
+  lineUpFront(play, cover);
   fitToHash(play);
   play.best = bestRead(play);
   play.answer = `${play.name}. Best read: ${receiverName(play, play.best.id)}, about ${play.best.top.toFixed(1)} yd from the nearest defender when thrown at ${play.best.when.toFixed(1)} s. ${play.note}`;
@@ -2222,6 +2266,8 @@ function flagZone(id, job, previous, older, setup, t, plan) {
   return { at: [aim.at[0] + Math.sin(t * 1.4 + seed) * 0.6, aim.at[1] + Math.sin(t * 0.9 + seed * 2) * 0.4], speed: job.speed };
 }
 
+// A rush lane closer to the ball than this is an A gap.
+const A_LANE = 1.6;
 // The quarterback's protection call (11v11): 'left' or 'right' slides the line that way, 'none' leaves it man on
 // man. Without a call (setup.slide not set) the line sorts the rush out by itself, in simulate() below.
 //   Slide: the tackle, the guard and the center on that side each take the next rusher from the outside in, so
@@ -2254,6 +2300,12 @@ function protect(setup, plan, start, call) {
     if (b) { blockedBy[b] = o; olPickup[o] = b; used.add(o); }
   }
   const rbStaysIn = !('RB' in setup.routes);
+  // No slide: the center, with nobody over him, takes a blitzer through the gap next to him. If two come he takes
+  // the one the back is not standing behind.
+  if (!side) {
+    const inA = blitzers.filter((b) => Math.abs(lane(b)) < A_LANE).sort((a, b) => lane(a) * (start.RB ? start.RB[0] : 0) - lane(b) * (start.RB ? start.RB[0] : 0));
+    if (inA.length) { blockedBy[inA[0]] = 'C'; olPickup.C = inA[0]; used.add('C'); }
+  }
   const left = blitzers.filter((b) => !blockedBy[b]).sort((a, b) => gap(start[a], QB_SPOT) - gap(start[b], QB_SPOT));
   if (rbStaysIn && left.length) blockedBy[left.shift()] = 'RB';
   return { side, matchup, blockedBy, olPickup, used, shift, blitzers, free: left, rbStaysIn };
@@ -2311,7 +2363,9 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   const [low, high] = FLAG ? (blitzers.length > 1 ? SACK_RANGE.double : SACK_RANGE.blitz) : freeRush ? SACK_RANGE.blitz : SACK_RANGE.noBlitz;
   // Rounded to a tenth, the precision shown on the clock.
   // A three-man rush takes longer to get home.
-  const rushArrives = Math.round((low + draw * (high - low) + (setup.sackBonus || 0) + thin + (setup.front === 'three' ? 0.4 : 0)) * 10) / 10;
+  // A free man through the A gap has the shortest way there.
+  const quick = real && blitzers.some((b) => !blockedBy[b] && plan[b].via && Math.abs(plan[b].via[0]) < A_LANE) ? -0.3 : 0;
+  const rushArrives = Math.round((low + quick + draw * (high - low) + (setup.sackBonus || 0) + thin + (setup.front === 'three' ? 0.4 : 0)) * 10) / 10;
   // In 5v5 the pass clock ends the play if nobody rushes, and no rush takes longer than that.
   const sack = !FLAG ? rushArrives : blitz ? Math.min(PASS_CLOCK - 0.2, rushArrives) : PASS_CLOCK + (SEVEN ? setup.sackBonus || 0 : 0);
   const deepest = setup.depthLimit ?? Infinity;
