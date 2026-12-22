@@ -1105,9 +1105,15 @@ async function lookForPackage() {
   } catch (error) { /* no internet: the next time the app is opened */ }
   lookingForPackage = false;
 }
-if (window.qbApp && window === window.top) window.addEventListener('qbappactive', lookForPackage);
+
 window.qbPlanReady = start().catch((error) => {
   console.warn('Package check failed:', error.message);
   // If the package cannot be read, treat it as no package; a reload tries again.
   apply('none', auth.currentUser);
 });
+
+// On coming back, and once when a page opens: iOS may have closed the app or its page while the player was paying.
+if (window.qbApp && window === window.top) {
+  window.addEventListener('qbappactive', lookForPackage);
+  window.qbPlanReady.then(lookForPackage);
+}
