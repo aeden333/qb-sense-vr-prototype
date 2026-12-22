@@ -4,7 +4,8 @@
 //
 // Inside the app:
 //  - window.qbApp is true: home-screen.js and fullscreen.js then leave out "add QB Sense to your home screen".
-//  - Google sign-in is hidden: Google does not allow it inside an app's own web view. Email works.
+//  - Google sign-in is hidden: Google does not allow it inside an app's own web view. Email works, and
+//    account-password.js lets players who joined with Google set a password on the website.
 //  - Parts that have not launched (VR, haptic vest, Live Training, Coach Mode, Players, All-Pro and the
 //    group quote that includes it) are hidden: Apple does not accept unfinished parts in an app.
 //  - navigator.vibrate exists: it asks the app for a tap on the hand, which iPhones do not offer web pages.
@@ -23,7 +24,7 @@
     '#pricing .pr-notice', '#pricing .pr-compare', '#quoteCard', '.footer-social', '.qb-app-hide'];
   var style = document.createElement('style');
   style.textContent = hidden.map(function (part) { return '.qb-app ' + part + '{display:none!important}'; }).join('') +
-    '.qb-app-foot a{color:inherit;font-weight:800;margin:0 8px}' +
+    '.qb-app-foot a{color:inherit;font-weight:800;margin:0 8px}.qb-app-note a{color:#14532D;font-weight:800}' +
     '.qb-app-note{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#EEF2F7;color:#334155;font-size:13px;line-height:1.45;text-align:center}';
   document.head.appendChild(style);
 
@@ -45,7 +46,7 @@
     if (!button) return;
     var note = document.createElement('p');
     note.className = 'qb-app-note';
-    note.textContent = 'Made your account with Google? Tap Log in, enter that email and tap “Forgot password?” to set a password for the app.';
+    note.innerHTML = 'Joined with Google? <a href="index.html?set-password">Set a password</a> in Safari first, then log in here with your email.'; // the app opens this link in Safari
     button.after(note);
     all('.auth-features span', function (chip) { if (/coach mode/i.test(chip.textContent)) hide(chip); });
   }

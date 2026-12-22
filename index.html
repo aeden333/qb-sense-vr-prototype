@@ -1767,7 +1767,7 @@ document.getElementById("signupForm").addEventListener("submit",async e=>{e.prev
 }});
 document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Logging in...");try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);setMessage("Logged in successfully!","#14532D");}catch(error){const code=error&&error.code;setMessage(["auth/network-request-failed","auth/too-many-requests","auth/user-disabled","auth/invalid-email"].includes(code)?authError(error):"Incorrect email or password.");}});
 document.getElementById("googleSignIn").addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#14532D");try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}});
-document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#14532D");try{await sendPasswordResetEmail(auth,email);setMessage("Password reset email sent. Check your inbox.","#14532D");}catch(error){setMessage(authError(error));}});
+document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#14532D");try{await sendPasswordResetEmail(auth,email);setMessage("If this email has a password here, a reset link is on its way. It can take a few minutes, so check spam too. Joined with Google? "+(window.qbApp?"See the note above.":"Use Continue with Google instead."),"#14532D");}catch(error){setMessage(authError(error));}});
 onAuthStateChanged(auth,user=>{if(user){showApp(user);}else{showLogin();}window.qbLaunchDone();});
 window.logoutQB=async function(){await signOut(auth);};
 </script>
@@ -1775,6 +1775,7 @@ window.logoutQB=async function(){await signOut(auth);};
 <script type="module" src="quote-request.js"></script>
 <script type="module" src="team.js"></script>
 <script type="module" src="team-stats.js"></script>
+<script type="module" src="account-password.js"></script>
 <script type="module" src="results-sync.js"></script>
 <script type="module" src="referral.js"></script>
 </body>

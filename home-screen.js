@@ -209,7 +209,7 @@
     // Not for guests trying the free drill (read-throw.html?guest=1): the home screen icon opens the
     // sign-in page, and an iPhone home screen app keeps its own storage (the guest's reps would be lost).
     // They are asked once they have an account.
-    if ((!apple && !android) || /guest=/.test(location.search) || read(KEY)) return;
+    if ((!apple && !android) || /guest=|set-password/.test(location.search) || read(KEY)) return;
     if (!signInShowing()) { show(true); return; }
     var timer = setInterval(function () {
       if (!signInShowing()) { clearInterval(timer); if (!read(KEY)) show(true); }
