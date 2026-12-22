@@ -16,12 +16,30 @@ if(!pricing||document.getElementById('checkoutCard'))return;
 var plans={starter:{name:'Rookie',trial:3,price:20,link:'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03',yearPrice:200,yearLink:'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04'},pro:{name:'Varsity',trial:3,price:30,link:'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05',yearPrice:300,yearLink:'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06'},team:{name:'All-Pro',price:75,link:'',comingSoon:true}};
 // Packages that cannot be bought yet. All-Pro includes VR headset training and rental, which have not
 // launched: it stays visible with "Coming soon" and no way to buy it. Remove comingSoon when VR launches
-// (and reactivate its Stripe payment link, which stays deactivated until then).
+// (and reactivate its Stripe payment link, which stays deactivated until then), and add it to the packages below.
 var card=document.createElement('div');
-card.id='checkoutCard';card.className='card';card.style.scrollMarginTop='120px';
-card.innerHTML='<h2>Start your subscription</h2><p>Select your plan below or use a Choose button above. Hardware offers remain visible for reference, but cannot be purchased yet.</p><div class="field"><label for="checkoutPlan">Choose your plan</label><select id="checkoutPlan"><option value="">Select a plan</option><option value="starter">Rookie — $20/month</option><option value="pro">Varsity — $30/month</option><option value="team" disabled>All-Pro — coming soon</option></select></div><div id="checkoutDetails"></div><div class="field"><label for="checkoutBilling">Billing period</label><select id="checkoutBilling"><option value="monthly">Monthly</option><option value="annual">Yearly — 2 months free</option></select></div><div class="field"><label for="checkoutHeadset">VR headset rental — Coming soon</label><select id="checkoutHeadset" disabled><option>Coming soon — unavailable for purchase</option></select></div><div class="field"><label for="checkoutVest">Haptic vest — Coming soon</label><select id="checkoutVest" disabled><option>Coming soon — unavailable for purchase</option></select></div><div id="checkoutTotal" class="price-total" aria-live="polite"></div><p id="checkoutStatus" role="status"></p><button type="button" class="btn primary" id="checkoutButton" disabled>Continue to secure checkout</button>';
+card.id='checkoutCard';card.className='card';card.style.scrollMarginTop='calc(88px + env(safe-area-inset-top,0px))';
+// Kept short on purpose: package, monthly or yearly, price, button. What each package holds is on the cards above.
+function option(group,value,name,note,on){return '<label><input type="radio" name="'+group+'" value="'+value+'"'+(on?' checked':'')+'><span><b>'+name+'</b><small>'+note+'</small></span></label>';}
+// The first paragraph is replaced in the iPhone app (app-mode.js).
+card.innerHTML='<h2></h2><p class="ck-intro">Pick a package, then monthly or yearly.</p>'+
+'<fieldset class="ck-pick" id="checkoutPlan"><legend>Package</legend>'+option('checkoutPlan','starter','Rookie','All 2D drills')+option('checkoutPlan','pro','Varsity','2D and 3D drills')+'</fieldset>'+
+'<fieldset class="ck-pick" id="checkoutBilling"><legend>Billing period</legend>'+option('checkoutBilling','monthly','Monthly','Cancel anytime',true)+option('checkoutBilling','annual','Yearly','2 months free')+'</fieldset>'+
+'<div id="checkoutTotal" class="ck-total" aria-live="polite"></div><p id="checkoutStatus" role="status"></p><button type="button" class="btn primary" id="checkoutButton" disabled>Continue to secure checkout</button>'+
+'<p class="ck-fine">Renews automatically until you cancel. New subscribers can get a full refund within 14 days of their first payment. Tax may be added at checkout.</p>';
 pricing.appendChild(card);
-var billing=card.querySelector('#checkoutBilling');
+// A group of choices, used like a menu: value, "change", focus.
+function group(id){
+var box=card.querySelector('#'+id);
+return {
+get value(){var on=box.querySelector('input:checked');return on?on.value:'';},
+set value(v){box.querySelectorAll('input').forEach(function(input){input.checked=input.value===v;});},
+note:function(v,words){box.querySelector('input[value="'+v+'"]').parentNode.querySelector('small').textContent=words;},
+addEventListener:function(type,run){box.addEventListener(type,run);},
+focus:function(options){(box.querySelector('input:checked')||box.querySelector('input')).focus(options);}
+};
+}
+var billing=group('checkoutBilling');
 // The price and Stripe payment link for the chosen billing period (yearly when the plan has one).
 function choice(selected){var yearly=billing.value==='annual'&&selected.yearLink;return yearly?{price:selected.yearPrice,link:selected.yearLink,period:'year',note:' (2 months free)',trial:selected.trial}:{price:selected.price,link:selected.link,period:'month',note:'',trial:selected.trial,first:offer?selected.price*(100-offer.percent)/100:null};}
 // The limited offer (api/offer.js): a share off the first month for the first buyers, monthly packages
@@ -57,7 +75,7 @@ if(!line){line=document.createElement('div');line.className='offer-price';line.s
 line.textContent='$'+plans[key].price*(100-offer.percent)/100+' for your first month';
 });
 }
-var plan=card.querySelector('#checkoutPlan'),details=card.querySelector('#checkoutDetails'),total=card.querySelector('#checkoutTotal'),button=card.querySelector('#checkoutButton'),status=card.querySelector('#checkoutStatus');
+var plan=group('checkoutPlan'),total=card.querySelector('#checkoutTotal'),button=card.querySelector('#checkoutButton'),status=card.querySelector('#checkoutStatus');
 var sources={};
 pricing.querySelectorAll('.price-card').forEach(function(source){
 var tier=source.querySelector('.price-tier');
@@ -69,23 +87,30 @@ var choose=source.querySelector('button');
 if(choose&&plans[key].comingSoon){choose.disabled=true;choose.textContent='Coming soon';choose.title='All-Pro launches with VR training. Rookie and Varsity are available now.';return;}
 if(choose)choose.addEventListener('click',function(event){event.preventDefault();plan.value=key;update();card.scrollIntoView({behavior:'smooth',block:'start'});plan.focus({preventScroll:true});});
 });
-function update(){
-details.replaceChildren();
-var selected=plans[plan.value];
-if(selected&&selected.comingSoon){total.textContent=selected.name+' is coming soon, with VR training.';status.textContent='All-Pro cannot be bought yet. Choose Rookie or Varsity.';button.disabled=true;return;}
-if(!selected){total.textContent='Select a plan to see your price.';status.textContent=PAYMENTS_ON?'Choose a software plan to continue to secure checkout.':PAUSED_TEXT;button.disabled=true;return;}
-var source=sources[plan.value];
-if(source){
-var heading=document.createElement('h3');heading.textContent=selected.name+' — existing plan details';details.appendChild(heading);
-var features=source.querySelector('.price-features');if(features)details.appendChild(features.cloneNode(true));
-var offers=source.querySelector('.price-total');
-if(offers){var label=document.createElement('p');label.textContent='Pricing information from your plan card (reference only; hardware is coming soon):';details.appendChild(label);details.appendChild(offers.cloneNode(true));}
+// One line of the price box: when, how much, and what comes after.
+function line(when,amount,note){
+var row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('span'),sum=document.createElement('b');
+label.textContent=when;sum.textContent=amount;value.appendChild(sum);
+if(note)value.appendChild(document.createTextNode(' '+note));
+row.appendChild(label);row.appendChild(value);total.appendChild(row);
 }
+function update(){
+var selected=plans[plan.value],account=window.qbAccount,admin=Boolean(account&&account.admin),has=admin||Boolean(account&&account.plan&&account.plan!=='none');
+total.replaceChildren();
+// Someone who already has a package gets no free days: say what they have instead of a price they would not get.
+card.querySelector('h2').textContent=has?'Your subscription':'Start your '+plans.starter.trial+' free days';
+card.querySelector('.ck-intro').hidden=has;
+billing.note('monthly',selected?'$'+selected.price+'/month':'Cancel anytime');
+billing.note('annual',selected?'$'+selected.yearPrice+'/year, 2 months free':'2 months free');
+if(has&&PAYMENTS_ON){total.textContent=admin?'Nothing to pay with this account.':'You already have '+(plans[account.plan]?plans[account.plan].name:'a package')+'. To change or cancel it, use Manage subscription.';status.textContent='';button.disabled=!selected||!selected.link;return;}
+if(!selected){total.textContent='Pick a package to see your price.';status.textContent=PAYMENTS_ON?'':PAUSED_TEXT;button.disabled=true;return;}
 var pick=choice(selected);
-total.textContent=selected.name+' — '+(pick.trial?pick.trial+' days free, then ':'')+(pick.first!=null?'$'+pick.first+' for your first month, then ':'')+'$'+pick.price+'/'+pick.period+pick.note+', software only. No headset or vest included.';
+if(pick.trial)line('Today','$0');
+if(pick.first!=null)line(pick.trial?'After '+pick.trial+' free days':'Today','$'+pick.first,'for your first month, then $'+pick.price+'/'+pick.period);
+else line(pick.trial?'After '+pick.trial+' free days':'Today','$'+pick.price+'/'+pick.period);
 if(!PAYMENTS_ON){button.disabled=true;status.textContent=PAUSED_TEXT;return;}
 button.disabled=!pick.link;
-status.textContent=pick.link?(pick.trial?'You will go to Stripe’s secure checkout. Nothing is charged today: the first payment is after '+pick.trial+' days, and you can cancel before then.':'You will go to Stripe’s secure checkout to pay.'):'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
+status.textContent=pick.link?(pick.trial?'You enter your card on Stripe’s secure page. Cancel before the '+pick.trial+' days end and you pay nothing.':'You will go to Stripe’s secure checkout to pay.'):'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
 }
 plan.addEventListener('change',update);billing.addEventListener('change',update);
 // The checkout carries the player's account id, so the webhook (api/stripe-webhook.js) can put the

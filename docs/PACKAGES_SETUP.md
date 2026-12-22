@@ -76,7 +76,7 @@ For each of the three payment links (Rookie, Varsity, All-Pro): Stripe dashboard
 The site then waits a few seconds for the webhook and unlocks the package.
 
 **Yearly pricing.** Rookie and Varsity can also be paid yearly, at 10 months' price (2 months free):
-Rookie $200/year and Varsity $300/year. The checkout's "Billing period" menu picks the link: `yearLink`
+Rookie $200/year and Varsity $300/year. The checkout's "Billing period" choice picks the link: `yearLink`
 and `yearPrice` on each plan in `pricing-checkout.js` (test links ending `EQ06` for Rookie and `EQ07` for
 Varsity). Both yearly links already use the same **After payment** redirect. All-Pro has no yearly price yet.
 The webhook knows the yearly amounts too (20000 and 30000 cents in `PLAN_BY_AMOUNT`). If you change a
@@ -149,10 +149,10 @@ Existing subscriptions and the webhook are not affected.
 
 ## All-Pro: not on sale until VR launches
 
-All-Pro is shown as "Coming soon" and cannot be bought: its Choose button is disabled, the checkout menu
-lists it as unavailable, and `pricing-checkout.js` refuses it (`comingSoon: true` on the `team` plan).
+All-Pro is shown as "Coming soon" and cannot be bought: its Choose button is disabled, the checkout
+does not list it, and `pricing-checkout.js` refuses it (`comingSoon: true` on the `team` plan).
 Keep its Stripe payment link deactivated as well. When VR training and the headset rental launch, remove
-`comingSoon` from the `team` plan, reactivate the All-Pro payment link, and add the refundable headset deposit ($250, $150 per vest; see the
+`comingSoon` from the `team` plan, add All-Pro to the packages in the checkout card, reactivate the All-Pro payment link, and add the refundable headset deposit ($250, $150 per vest; see the
 rental rules in `terms.html#vr-rental`).
 
 ## 14-day refunds
