@@ -7,16 +7,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Team Playbook | QB Sense VR</title>
 <style>
-:root{--navy:#0A1628;--green:#14532D;--green2:#1F7A45;--bg:#F3F5F8;--muted:#5B6B7C;--border:#E2E8F0;--ink:#111827;--cyan:#3BE7F2;
+:root{--navy:#0A1628;--green:#14532D;--green2:#1F7A45;--bg:#0E1626;--muted:#A9B8CE;--border:#2A3A58;--ink:#F4F1EA;--cyan:#3BE7F2;
  --short:#38BDF8;--mid:#F59E0B;--deep:#EF4444;--block:#94A3B8}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);font-family:system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink)}
+body{margin:0;background:var(--bg);font-family:system-ui,"Segoe UI",Arial,sans-serif;color:var(--chalk)}
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 header h1{margin:0;font-size:20px;font-weight:900;text-transform:uppercase}
 header a{color:#fff;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-decoration:none;border:1px solid rgba(255,255,255,.4);padding:8px 12px;border-radius:6px}
 main{max-width:1180px;margin:0 auto;padding:18px 16px 56px}
 /* Page intro and the three steps */
-.pb-hero{background:linear-gradient(135deg,#0A1628 0%,#12305A 60%,#14532D 100%);color:#fff;border-radius:16px;padding:22px 24px;margin-bottom:16px;position:relative;overflow:hidden}
+.pb-hero{background:linear-gradient(135deg,#0A1628 0%,#12305A 60%,#0C4660 100%);color:#fff;border-radius:16px;padding:22px 24px;margin-bottom:16px;position:relative;overflow:hidden}
 .pb-hero h2{margin:0 0 6px;font-size:26px;letter-spacing:.02em}
 .pb-hero p{margin:0;color:#CBD5E1;max-width:640px;line-height:1.5}
 .pb-steps{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
@@ -27,29 +27,29 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 56px}
 .pb-step small{display:block;color:#CBD5E1;font-weight:500;font-size:12px}
 /* Tabs */
 .pb-tabs{position:sticky;top:58px;z-index:20;display:flex;gap:6px;background:var(--bg);padding:8px 0 10px;margin-bottom:6px;overflow-x:auto}
-.pb-tab{flex:1 0 auto;border:1px solid var(--border);background:#fff;color:var(--navy);border-radius:999px;padding:11px 18px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
-.pb-tab[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.pb-tab{flex:1 0 auto;border:1px solid var(--border);background:var(--panel);color:var(--chalk);border-radius:999px;padding:11px 18px;font-weight:800;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.pb-tab[aria-selected="true"]{background:var(--navy);color:#fff;border-color:#4A5F88}
 .pb-tab .count{background:var(--cyan);color:var(--navy);border-radius:999px;padding:1px 8px;font-size:12px}
 .pb-panel[hidden]{display:none}
 /* Cards */
-.card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(10,22,40,.04),0 6px 18px rgba(10,22,40,.05)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.35)}
 h2{margin:0 0 8px;font-size:19px;text-transform:uppercase;letter-spacing:.02em}
 h3{margin:18px 0 8px;font-size:15px}
 .card > p,.hint{color:var(--muted);line-height:1.5;margin:0 0 12px}
-label{display:block;font-size:13px;font-weight:700;color:#334155;margin:12px 0 5px}
+label{display:block;font-size:13px;font-weight:700;color:#d5deea;margin:12px 0 5px}
 label:has(input[type=checkbox]){display:inline-flex;align-items:center;gap:6px;font-weight:600;margin-right:14px}
-.btn{background:var(--green);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;font-size:14px;letter-spacing:.02em}
-.btn:hover{background:var(--green2)}
-.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--border)}
-.btn.ghost:hover{background:#F1F5F9}
-.btn.danger{background:#fff;color:#B91C1C;border:1px solid #FECACA}
-.btn.danger:hover{background:#FEF2F2}
+.btn{background:var(--ball);color:#0A1628;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;font-size:14px;letter-spacing:.02em}
+.btn:hover{background:var(--ball)}
+.btn.ghost{background:var(--panel);color:var(--chalk);border:1px solid var(--border)}
+.btn.ghost:hover{background:#253454}
+.btn.danger{background:var(--panel);color:#fca5a5;border:1px solid #8A3F4E}
+.btn.danger:hover{background:#38222F}
 .btn.big{width:100%;justify-content:center;padding:15px;font-size:15px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 #status,#convertStatus,#aiStatus,#flagStatus{font-weight:700;min-height:22px;margin:10px 0;line-height:1.45}
 .hidden{display:none}
-.pdf-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:#fff}
-select,input{padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;width:100%;background:#fff;color:var(--ink);font-family:inherit}
+.pdf-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+select,input{padding:10px 12px;border:1px solid #3A4D72;border-radius:10px;font-size:14px;width:100%;background:var(--panel);color:var(--chalk);font-family:inherit}
 select:focus,input:focus{outline:2px solid var(--cyan);outline-offset:1px;border-color:transparent}
 #aiCanvas{display:none}
 .ai-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin:12px 0}
@@ -57,17 +57,17 @@ select:focus,input:focus{outline:2px solid var(--cyan);outline-offset:1px;border
 .pb-build{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
 .pb-field{position:sticky;top:122px}
 .pb-field .card{padding:14px}
-#playPreview{width:100%;height:auto;border-radius:10px;background:#14532D;margin:0;touch-action:none;cursor:grab;display:block}
+#playPreview{width:100%;height:auto;border-radius:10px;background:var(--ball);margin:0;touch-action:none;cursor:grab;display:block}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 2px 2px}
 .legend i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .two label{margin-top:0}
 /* One row per player */
 #routeRows{display:grid;gap:8px;margin-top:6px}
-.route-row{display:grid;grid-template-columns:64px 1fr 1fr .8fr;gap:8px;align-items:center;background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:8px}
+.route-row{display:grid;grid-template-columns:64px 1fr 1fr .8fr;gap:8px;align-items:center;background:#111B2F;border:1px solid var(--border);border-radius:12px;padding:8px}
 .route-row b{display:grid;place-items:center;height:34px;border-radius:9px;background:#FFD700;color:var(--navy);font-size:12px}
 .route-row select{padding:8px 10px}
-details.more{border:1px solid var(--border);border-radius:12px;padding:0 14px;margin-top:12px;background:#fff}
+details.more{border:1px solid var(--border);border-radius:12px;padding:0 14px;margin-top:12px;background:var(--panel)}
 details.more>summary{cursor:pointer;font-weight:800;padding:13px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
 details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::after{content:"+";font-size:20px;color:var(--muted)}
@@ -84,26 +84,26 @@ details.more h3:first-child{display:none}
 .pb-style{margin-top:16px;background:rgba(255,255,255,.12)}
 .pb-style .btn{color:#fff;padding:10px 20px}
 .pb-style .btn:hover{background:rgba(255,255,255,.16)}
-.pb-style .btn.on{background:var(--cyan);color:var(--navy)}
+.pb-style .btn.on{background:var(--cyan);color:#0A1628}
 #flagField{width:100%;height:auto;border-radius:10px;display:block;touch-action:none;cursor:crosshair}
 .flag-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 8px}
 .flag-tools .btn{padding:9px 12px;font-size:13px}
 #flagTip{margin:0;font-size:13px}
 #flagRows{display:grid;gap:8px}
 .flag-row{grid-template-columns:44px 1fr 1fr 1fr}
-.flag-row.on{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy)}
+.flag-row.on{border-color:#4A5F88;box-shadow:0 0 0 1px var(--navy)}
 .flag-row b{cursor:pointer}
 .flag-row .btn{padding:8px;font-size:12.5px;justify-content:center}
 .flag-row input{padding:8px 10px}
 .pb-build.hidden{display:none}
 /* My plays */
 .plays-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.seg{display:inline-flex;background:#EEF2F7;border-radius:999px;padding:4px;gap:4px}
-.seg .btn{border-radius:999px;padding:9px 14px;background:transparent;color:var(--navy);border:0}
-.seg .btn.on{background:var(--navy);color:#fff}
+.seg{display:inline-flex;background:#111B2F;border-radius:999px;padding:4px;gap:4px}
+.seg .btn{border-radius:999px;padding:9px 14px;background:transparent;color:var(--chalk);border:0}
+.seg .btn.on{background:var(--route);color:#0A1628}
 .play-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.play-tile{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
-.play-tile canvas{width:100%;display:block;background:#14532D}
+.play-tile{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column}
+.play-tile canvas{width:100%;display:block;background:var(--ball)}
 .play-tile .meta{padding:10px 12px;flex:1}
 .play-tile .meta b{display:block;font-size:15px}
 .play-tile .meta small{color:var(--muted)}
@@ -111,19 +111,19 @@ details.more h3:first-child{display:none}
 .play-tile .acts .btn{padding:7px 12px;font-size:12px}
 /* The plays AI found on one page */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid var(--border);background:#F8FAFC;color:var(--navy);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+.chip{border:1px solid var(--border);background:#111B2F;color:var(--chalk);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
 .chip small{color:var(--muted);font-weight:500;margin-left:4px}
-.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip.on{background:var(--navy);color:#fff;border-color:#4A5F88}
 .chip.on small{color:#CBD5E1}
 .c-pick{border-color:var(--cyan)}
 #flagPicker{grid-column:1/-1;margin-bottom:0}
-.empty{border:2px dashed #CBD5E1;border-radius:14px;padding:28px;text-align:center;color:var(--muted)}
+.empty{border:2px dashed #3A4D72;border-radius:14px;padding:28px;text-align:center;color:var(--muted)}
 .empty .btn{margin-top:12px}
 /* PDF upload */
-.drop{display:block;border:2px dashed #CBD5E1;border-radius:14px;padding:22px;text-align:center;cursor:pointer;background:#F8FAFC;margin:0 0 12px}
-.drop:hover{border-color:var(--green2);background:#F0FDF4}
+.drop{display:block;border:2px dashed #3A4D72;border-radius:14px;padding:22px;text-align:center;cursor:pointer;background:#111B2F;margin:0 0 12px}
+.drop:hover{border-color:var(--route);background:#17303B}
 .drop input{display:none}
-.drop strong{display:block;font-size:15px;color:var(--navy)}
+.drop strong{display:block;font-size:15px;color:var(--chalk)}
 .drop span{color:var(--muted);font-size:13px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 @media (max-width:900px){
@@ -156,6 +156,9 @@ details.more h3:first-child{display:none}
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="night.css?v=1">
 </head>
 <body>
 <header><span class="qb-brand" aria-label="QB Sense VR"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span><h1>Team Playbook</h1><a href="index.html#drills">Back to drills</a></header>
@@ -188,7 +191,7 @@ details.more h3:first-child{display:none}
 </div>
 <div class="pb-controls">
 <div class="card c-pick hidden" id="aiPicker">
-<p class="hint" id="aiPickerTitle" style="margin:0 0 10px;color:var(--navy);font-weight:700"></p>
+<p class="hint" id="aiPickerTitle" style="margin:0 0 10px;color:var(--chalk);font-weight:700"></p>
 <div class="chips" id="aiPickerList"></div>
 </div>
 <div class="card c-name">
@@ -224,7 +227,7 @@ details.more h3:first-child{display:none}
 <!-- The 5v5 and 7v7 builder (flag-playbook.js): three receivers and the center on the 25-yard-wide flag field, or five receivers on the full width. -->
 <div class="pb-build hidden" id="flagBuild" data-for="5v5 7v7">
 <div class="card c-pick hidden" id="flagPicker">
-<p class="hint" id="flagPickerTitle" style="margin:0 0 10px;color:var(--navy);font-weight:700"></p>
+<p class="hint" id="flagPickerTitle" style="margin:0 0 10px;color:var(--chalk);font-weight:700"></p>
 <div class="chips" id="flagPickerList"></div>
 </div>
 <div class="pb-field">
@@ -319,9 +322,9 @@ details.more h3:first-child{display:none}
 <script>
 function $(i){return document.getElementById(i)}
 var savedRecord=null,objectUrl=null,customPositions=[null,null,null,null,null],dragIndex=-1;
-function setStatus(msg,good){var s=$('status');s.textContent=msg;s.style.color=good?'#14532D':'#DC2626'}
+function setStatus(msg,good){var s=$('status');s.textContent=msg;s.style.color=good?'#86EFAC':'#FCA5A5'}
 // Messages show where the user is: on the PDF tab (AI convert) or under the Save button.
-function setConvert(msg,good){var s=$(!$('panel-pdf').hidden?'aiStatus':'convertStatus');s.textContent=msg;s.style.color=good?'#14532D':'#DC2626'}
+function setConvert(msg,good){var s=$(!$('panel-pdf').hidden?'aiStatus':'convertStatus');s.textContent=msg;s.style.color=good?'#86EFAC':'#FCA5A5'}
 // The three tabs. The address keeps the open tab (#build, #plays, #pdf), so Back and reload return to it.
 function showTab(name){
  if(['build','plays','pdf'].indexOf(name)<0)name='build';

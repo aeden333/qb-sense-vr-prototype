@@ -1,0 +1,105 @@
+/* The night look of the app: the landing page's navy, cyan and amber, and its type, for every page behind it.
+   Linked after each page's own styles. The colours themselves are in those styles; this file holds what all pages
+   share: type, buttons, bars, fields, and the pictures from the 3D game (images/night-hero.jpg, images/drill-*.jpg). */
+:root {
+  --field: #0E1626; --panel: #16213A; --line: #2A3A58; --chalk: #F4F1EA; --route: #2EC4E6; --ball: #F2A33A; --night: #0A1628;
+  --display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --body: "Barlow", "Segoe UI", Arial, sans-serif;
+  color-scheme: dark;
+}
+html { background: var(--field); }
+body { font-family: var(--body); color: var(--chalk); }
+body :where(*) { font-family: inherit; }
+body h1, body h2, body h3, body h4, body .btn, body nav button, body .badge, body .stat, body .price-amount, body .drill-num, body .dr-name b, body .rs-kpi b, body .rs-score b, body .rp-stat b, body .pl-fold-title, body .qb-tabs a, body .hm-week b {
+  font-family: var(--display); letter-spacing: .01em;
+}
+body h2, body h3, body h4 { text-wrap: balance; }
+body .hero h2, body .pr-hero h2, body .pricing-hero h2 { font-weight: 800; letter-spacing: 0; line-height: .98; }
+body .hero h2 { font-size: clamp(38px, 6.4vw, 66px); }
+body .rs-hero h2 { font-size: 30px; font-weight: 800; text-transform: uppercase; }
+body .card h2, body .card h3, body .rs-card h3, body .cm-step h3 { font-size: 21px; font-weight: 700; letter-spacing: .015em; }
+body .stat { font-size: 40px; font-weight: 800; }
+body .label, body .rs-kicker { letter-spacing: .12em; }
+
+/* Top bar and menu */
+body > header, body header { background: rgba(10, 22, 40, .92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+body nav button, body .qb-tabs a { background: transparent; border-color: transparent; color: #C4D0E2; font-size: 17px; font-weight: 700; letter-spacing: .035em; border-radius: 8px; padding: 9px 14px; }
+body nav button:hover, body .qb-tabs a:hover { color: var(--chalk); background: rgba(46, 196, 230, .1); border-color: transparent; }
+body nav button.active, body .qb-tabs a.active, body .qb-tabs a[aria-current] { background: rgba(46, 196, 230, .14); color: #7FE3F7; border-color: rgba(46, 196, 230, .55); }
+
+/* Buttons: amber for what to do next, an outline for the rest */
+body .btn { font-size: 16px; font-weight: 700; letter-spacing: .045em; border-radius: 8px; }
+body .btn.primary, body .cm-send, body .lv-start, body .rp-latest, body .hm-last a, body #pricing .featured .btn.primary {
+  background: var(--ball) !important; color: #0A1628 !important; box-shadow: 0 6px 18px rgba(242, 163, 58, .18);
+}
+body .btn.primary:hover, body .cm-send:hover, body .lv-start:hover, body .rp-latest:hover, body .hm-last a:hover, body #pricing .featured .btn.primary:hover { background: #FFB95C !important; }
+body .btn:active { transform: translateY(1px); }
+body .rp-latest small { color: #3A2A10; }
+body .rp-latest i { background: #0A1628; color: var(--ball); }
+body .badge, body .vr-badge { background: rgba(46, 196, 230, .14); color: #7FE3F7; border: 1px solid rgba(46, 196, 230, .5); font-size: 14px; letter-spacing: .08em; }
+body .hm-num, body .cm-num { background: rgba(46, 196, 230, .14); color: #7FE3F7; }
+body .hm-drill:first-child .hm-num { background: var(--ball); color: #0A1628; }
+body .bar span, body .rs-badge .rs-bar span { background: var(--route); }
+body #home .stat-card:nth-child(2) .bar span { background: linear-gradient(90deg, #4ADE80, #2EC4E6); }
+:where(body) :focus-visible { outline: 3px solid var(--ball); outline-offset: 2px; }
+
+/* Cards */
+body .card, body .stat-card, body .rs-card, body .rs-kpi, body .price-card, body .dr-card, body .pl-player, body .rp-drill, body .hm-app { box-shadow: 0 10px 30px rgba(0, 0, 0, .22); }
+body #home .stat-card:hover, body .hm-drill:hover, body #drills .dr-card:hover { border-color: rgba(46, 196, 230, .6); box-shadow: 0 16px 36px rgba(0, 0, 0, .4); }
+
+/* Fields */
+body input::placeholder, body textarea::placeholder { color: #8493AC; opacity: 1; }
+body input:focus, body select:focus, body textarea:focus { border-color: var(--route); }
+body input[type=checkbox], body input[type=radio] { accent-color: var(--route); }
+
+/* The banner on Home: the line of scrimmage, seconds before the snap */
+body .hm-hero { min-height: 400px; background: linear-gradient(90deg, rgba(8, 15, 28, .9) 0%, rgba(8, 15, 28, .62) 40%, rgba(8, 15, 28, .12) 66%, rgba(8, 15, 28, .45) 100%), url("images/night-hero.jpg") 30% 45% / cover no-repeat #0A1628; border: 1px solid var(--line); }
+body .hm-hero:before { background: none; }
+body .hm-hero:after { height: 4px; background: linear-gradient(90deg, var(--ball), var(--route)); }
+body .hm-panel { background: rgba(10, 20, 37, .74); border-color: rgba(127, 227, 247, .28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+body .hm-hero p, body .hm-line { text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+
+/* Signing in: the same picture, far darker */
+body .field-bg { background: linear-gradient(180deg, rgba(8, 15, 28, .82), rgba(8, 15, 28, .62) 50%, rgba(8, 15, 28, .9)), url("images/night-hero.jpg") 45% 50% / cover no-repeat; }
+body .field-bg > * { display: none; }
+body .login-wrap .card { background: rgba(22, 33, 58, .9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body .login-wrap input { background: #0F1930; }
+
+/* The drills: a picture from each */
+body #drills .dr-top { height: 150px; background-size: cover; background-position: center 30%; }
+body #drills .dr-top:before { background: linear-gradient(180deg, rgba(8, 15, 28, .55), rgba(8, 15, 28, 0) 45%, rgba(22, 33, 58, .95)); }
+body #drills .dr-t4 { background-image: url("images/drill-two.jpg"); }
+body #drills .dr-t5 { background-image: url("images/drill-game.jpg"); }
+body #drills .dr-t6 { background-image: url("images/drill-read.jpg"); }
+body #drills .dr-t1 { background-image: url("images/drill-blitz.jpg"); }
+body #drills .dr-t2 { background-image: url("images/drill-pocket.jpg"); }
+body #drills .dr-t3 { background-image: url("images/drill-red.jpg"); }
+body #drills .dr-t7 { background-image: url("images/drill-order.jpg"); }
+body #drills .dr-icon { display: none; }
+body #drills .dr-top .drill-num, body #drills .dr-top .tag { background: rgba(8, 15, 28, .78); }
+body .dr-name b { font-size: 23px; font-weight: 700; }
+
+@media (max-width: 640px) {
+  body .hm-hero { min-height: 0; background: linear-gradient(180deg, rgba(8, 15, 28, .7) 0%, rgba(8, 15, 28, .72) 55%, rgba(8, 15, 28, .55) 100%), url("images/night-hero.jpg") 33% 50% / cover no-repeat #0A1628; }
+  body .stat { font-size: 32px; }
+  body #drills .dr-top { height: 140px; }
+}
+@media (prefers-reduced-motion: reduce) { body .btn, body .card, body .dr-card, body .stat-card, body .hm-drill { transition: none; } }
+
+/* Plain links, and the label on the plan somebody has */
+:where(a:not([class])), :where(a:not([class]):visited) { color: #7FE3F7; }
+body .qb-current { align-self: flex-start; }
+
+/* The sign-up screen on the front of the app */
+body #authOverlay > div:nth-child(2) > div:first-child { background: linear-gradient(180deg, rgba(8, 15, 28, .86), rgba(8, 15, 28, .6) 45%, rgba(8, 15, 28, .92)), url("images/night-hero.jpg") 40% 45% / cover no-repeat !important; }
+body #authOverlay > div:nth-child(2) > div:nth-child(2) { display: none; }
+body #authOverlay h1 { letter-spacing: -.015em !important; }
+body #authOverlay h1 span { color: var(--ball) !important; }
+body #authOverlay .auth-card { background: rgba(22, 33, 58, .93) !important; border-color: rgba(255, 255, 255, .16) !important; }
+body #authOverlay button[type="submit"] { background: var(--ball) !important; color: #0A1628 !important; font-size: 17px !important; }
+body #authOverlay button[type="submit"]:hover { background: #FFB95C !important; }
+
+/* Menus and file buttons that the browser would colour itself */
+body select { background-color: #0F1930; color: var(--chalk); border: 1px solid #3A4D72; border-radius: 7px; }
+body input[type="file"]::file-selector-button { background: #223150; color: var(--chalk); border: 1px solid #3A4D72; border-radius: 6px; padding: 7px 12px; margin-right: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+body input[type="range"] { accent-color: var(--route); }

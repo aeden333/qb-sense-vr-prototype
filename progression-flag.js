@@ -63,7 +63,7 @@
     st.press = st.rushOn ? (cfg.built.rushers > 1 ? 2600 : 3150) + (10 - level) * 150 : RULES.passClock * 1000 + (SEVEN ? (10 - level) * 150 : 0);
     st.t0 = Date.now(); st.on = true; st.done = false;
     $('repN').textContent = S.rep; $('go').disabled = true; $('clk').style.width = '100%';
-    $('msg').style.color = '#111827'; $('covNote').textContent = '';
+    $('msg').style.color = '#F4F1EA'; $('covNote').textContent = '';
     $('msg').textContent = cfg.name + ' vs ' + st.cvg + '. Read ' + seq(cfg.n) + '. Who is the first open receiver?';
   };
   var baseFinish = finish;

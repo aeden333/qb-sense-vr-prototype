@@ -7,27 +7,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Progression Reads | QB Sense VR</title>
 <style>
-:root{--navy:#0A1628;--green:#14532D;--bg:#F6F7F9;--muted:#5B6B7C;--border:#E2E8F0}
-body{margin:0;background:var(--bg);font-family:system-ui,Arial,sans-serif;color:#111827}
+:root{--navy:#0A1628;--green:#14532D;--bg:#0E1626;--muted:#A9B8CE;--border:#2A3A58}
+body{margin:0;background:var(--bg);font-family:system-ui,Arial,sans-serif;color:var(--chalk)}
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;gap:16px;align-items:center}
 header a{color:#9CA3AF;text-decoration:none}
 main{max-width:760px;margin:0 auto;padding:18px 14px 48px}
-.card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
 h2{text-transform:uppercase;margin:0 0 8px}
-.btn{background:var(--green);color:#fff;border:0;border-radius:6px;padding:12px 18px;font-weight:800;cursor:pointer;text-transform:uppercase;text-decoration:none;display:inline-block}
+.btn{background:var(--ball);color:#0A1628;border:0;border-radius:6px;padding:12px 18px;font-weight:800;cursor:pointer;text-transform:uppercase;text-decoration:none;display:inline-block}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--border)}
+.btn.ghost{background:var(--panel);color:var(--chalk);border:1px solid var(--border)}
 .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:10px}
-.stats b{color:var(--navy);font-size:18px}
+.stats b{color:var(--chalk);font-size:18px}
 .coach{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px;font-weight:700}
 .coach label,.coach select{max-width:100%}
 .coach select{padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px}
 .coach .btn{padding:9px 14px;font-size:12px}
 canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e;touch-action:manipulation}
-.clock{height:8px;background:#E5E7EB;border-radius:4px;overflow:hidden;margin:10px 0}
-.clock span{display:block;height:100%;width:100%;background:var(--green)}
+.clock{height:8px;background:#2A3A58;border-radius:4px;overflow:hidden;margin:10px 0}
+.clock span{display:block;height:100%;width:100%;background:var(--ball)}
 #msg{font-weight:800;min-height:24px;margin:8px 0}
-#covNote{font-size:13px;color:#5B6B7C;min-height:18px;margin-bottom:8px}
+#covNote{font-size:13px;color:var(--muted);min-height:18px;margin-bottom:8px}
 .hidden{display:none}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
@@ -38,6 +38,9 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="night.css?v=1">
 </head>
 <body>
 <header><a href="index.html#drills">&larr; Drills</a><span class="qb-brand" aria-label="QB Sense VR"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span></header>
@@ -58,7 +61,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <label>Coverage <select id="cov"><option>Random</option><optgroup label="Man"><option>Man</option><option>Cover 0</option><option>Cover 1</option></optgroup><optgroup label="Zone"><option>Cover 2</option><option>Tampa 2</option><option>Cover 3</option><option>Cover 3 Cloud</option><option>Cover 4</option><option>Cover 6</option></optgroup></select></label>
 <label><input type="checkbox" id="rush" checked> Pass rush</label>
 </div>
-<p id="modeNote" style="font-size:13px;color:#5B6B7C"></p>
+<p id="modeNote" style="font-size:13px;color:var(--muted)"></p>
 <p><b>Level: <span id="lvlVal">1</span>/10</b><br><input type="range" id="lvl" min="1" max="10" value="1"></p>
 <small>Level 10 = real pass-rush timing. Levels 1-9 add training time. With the pass rush on, you have about 2.70 seconds at Level 10 before the rush gets home. Each level below 10 adds 0.15 seconds of training time. With the pass rush off, the rep ends as a read timeout, not a sack. The Random concept button picks one 4 or 5 receiver concept for the session. Your score is saved to the Results tab. If players have been added to the Players tab, you can pick one to save the session to the Players tab instead.</small>
 <p><button class="btn" id="start">Start session</button></p>
@@ -248,7 +251,7 @@ st.t0=Date.now();st.on=true;st.done=false;
 $('repN').textContent=S.rep;
 $('go').disabled=true;
 $('clk').style.width='100%';
-$('msg').style.color='#111827';
+$('msg').style.color='#F4F1EA';
 $('covNote').textContent='';
 $('msg').textContent=cfg.name+' vs '+st.cvg+'. Read '+seq(n)+'. Who is the first open receiver?';
 }
@@ -258,11 +261,11 @@ var el=Date.now()-st.t0,rt=(el/1000).toFixed(1);
 st.fz=Math.min(el,st.press);st.on=false;st.done=true;
 var m=$('msg');
 if(p===-1){S.sacks++}else{S.times.push(el/1000)}
-if(p===st.ans){S.correct++;m.textContent='Correct! #'+(st.ans+1)+' ('+st.rn[st.ans]+') was the first open receiver ('+rt+'s).';m.style.color='#14532D'}
-else if(p===-1){m.textContent='Sacked! The rush got home. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#DC2626'}
-else if(p===-2){m.textContent='Read timeout. No rush, but you ran out of time. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#B45309'}
-else if(p>=0&&st.cov[p]===false){S.correct++;m.textContent='Completion to an open receiver: #'+(p+1)+' ('+st.rn[p]+'). Next level: #'+(st.ans+1)+' ('+st.rn[st.ans]+') was open first.';m.style.color='#14532D'}
-else{m.textContent='Missed. #'+(p+1)+' was '+(st.cov[p]?'covered':'open but not first')+'. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#DC2626'}
+if(p===st.ans){S.correct++;m.textContent='Correct! #'+(st.ans+1)+' ('+st.rn[st.ans]+') was the first open receiver ('+rt+'s).';m.style.color='#6EE7A0'}
+else if(p===-1){m.textContent='Sacked! The rush got home. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCA5A5'}
+else if(p===-2){m.textContent='Read timeout. No rush, but you ran out of time. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCD34D'}
+else if(p>=0&&st.cov[p]===false){S.correct++;m.textContent='Completion to an open receiver: #'+(p+1)+' ('+st.rn[p]+'). Next level: #'+(st.ans+1)+' ('+st.rn[st.ans]+') was open first.';m.style.color='#6EE7A0'}
+else{m.textContent='Missed. #'+(p+1)+' was '+(st.cov[p]?'covered':'open but not first')+'. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCA5A5'}
 $('covNote').textContent=COVNOTE[st.cvg]||'';
 $('okN').textContent=S.correct;$('rt').textContent=p===-1?'-':rt+'s';
 $('go').disabled=false;
@@ -326,19 +329,19 @@ $('dTip').textContent=acc>=80&&S.level<10?'Strong session. Try level '+(S.level+
 var date=new Date().toISOString(),at=Number(avg.toFixed(2));
 var out=$('dSave');
 if(!S.player){
-out.style.color='#14532D';
+out.style.color='#6EE7A0';
 try{
 var b=JSON.parse(localStorage.getItem('qbsense_progression_results')||'[]');
 b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,receivers:rcv,style:window.QBFlag?QBFlag.style:'11v11'});
 localStorage.setItem('qbsense_progression_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
 out.textContent='Saved to your Results tab.';
-}catch(e){out.textContent='Could not save on this device.';out.style.color='#DC2626'}
+}catch(e){out.textContent='Could not save on this device.';out.style.color='#FCA5A5'}
 $('dLink').textContent='Open Results tab';$('dLink').href='index.html#results';
 return}
 var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:S.player.coachEmail,playerId:S.player.id,date:date,drill:'Progression Reads',score:acc,decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Progression Reads ('+cname+'), level '+S.level+', coverage '+S.cvSel+', pass rush '+(st.rush?'on':'off')+', '+S.total+' reps'};
 $('dLink').textContent='Open Players tab';$('dLink').href='index.html#players';
 out.textContent='Saving...';out.style.color='#5B6B7C';
-saveSession(rec).then(function(){out.textContent='Saved to '+S.player.name+' on the Players tab.';out.style.color='#14532D'}).catch(function(){out.textContent='Could not save to the Players tab.';out.style.color='#DC2626'});
+saveSession(rec).then(function(){out.textContent='Saved to '+S.player.name+' on the Players tab.';out.style.color='#6EE7A0'}).catch(function(){out.textContent='Could not save to the Players tab.';out.style.color='#FCA5A5'});
 }
 function setMode(m){
 if(m==='rand'){S.rand=true;applyCfg('fv');$('modeNote').textContent='A new 4 or 5 receiver concept is picked at random on every rep.';return}

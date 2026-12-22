@@ -171,7 +171,7 @@
   canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
 
   // ---------------------------------------------------------------- Saving
-  function say(text, good) { $('flagStatus').textContent = text; $('flagStatus').style.color = good ? '#14532D' : '#DC2626'; }
+  function say(text, good) { $('flagStatus').textContent = text; $('flagStatus').style.color = good ? '#86EFAC' : '#FCA5A5'; }
   $('flagSave').addEventListener('click', function () {
     var name = $('flagName').value.trim();
     if (!name) { say('Give the play a name first.', false); $('flagName').focus(); return; }

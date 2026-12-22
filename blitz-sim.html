@@ -6,29 +6,29 @@
 <meta name='viewport' content='width=device-width, initial-scale=1'>
 <title>QB Sense VR - Blitz Recognition</title>
 <style>
-:root{--navy:#0A1628;--green:#14532D;--green-2:#166534;--gold:#F59E0B;--bg:#F6F7F9;--muted:#5B6B7C;--border:#E2E8F0}
-*{box-sizing:border-box;font-family:'Archivo',system-ui,Arial,sans-serif}
-body{margin:0;background:var(--bg);color:#111827}
+:root{--navy:#0A1628;--green:#14532D;--green-2:#166534;--gold:#F59E0B;--bg:#0E1626;--muted:#A9B8CE;--border:#2A3A58}
+*{box-sizing:border-box;font-family:Barlow,"Segoe UI",Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--chalk)}
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 header h1{margin:0;font-size:20px;font-weight:900;text-transform:uppercase}
 header a{color:#fff;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-decoration:none;border:1px solid rgba(255,255,255,.4);padding:8px 12px;border-radius:6px}
 main{max-width:860px;margin:0 auto;padding:16px 14px 40px}
-.card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
 .card h2{margin:0 0 8px;font-size:20px;font-weight:900;text-transform:uppercase}
-.btn{border:0;border-radius:6px;padding:13px 18px;font-weight:800;font-size:13px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;background:var(--green);color:#fff;text-decoration:none;display:inline-block;text-align:center}
-.btn:hover{background:var(--green-2)}
+.btn{border:0;border-radius:6px;padding:13px 18px;font-weight:800;font-size:13px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;background:var(--ball);color:#0A1628;text-decoration:none;display:inline-block;text-align:center}
+.btn:hover{background:#FFB95C}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--border)}
+.btn.ghost{background:var(--panel);color:var(--chalk);border:1px solid var(--border)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .row .btn{flex:1;min-width:110px}
-canvas{width:100%;height:auto;border-radius:10px;display:block;background:#14532D}
+canvas{width:100%;height:auto;border-radius:10px;display:block;background:var(--ball)}
 .stats{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
-.stats b{color:var(--navy);font-size:16px}
-.bar{height:8px;background:#E5E7EB;border-radius:3px;overflow:hidden;margin:8px 0}
-.bar span{display:block;height:100%;width:100%;background:var(--green)}
+.stats b{color:var(--chalk);font-size:16px}
+.bar{height:8px;background:#2A3A58;border-radius:3px;overflow:hidden;margin:8px 0}
+.bar span{display:block;height:100%;width:100%;background:var(--ball)}
 #msg{min-height:44px;font-size:14px;line-height:1.5;margin-top:8px}
-.good{color:var(--green);font-weight:800}
-.bad{color:#DC2626;font-weight:800}
+.good{color:var(--route);font-weight:800}
+.bad{color:#fca5a5;font-weight:800}
 input[type=range]{width:100%;max-width:360px}
 .hidden{display:none}
 </style>
@@ -39,13 +39,16 @@ input[type=range]{width:100%;max-width:360px}
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="night.css?v=1">
 </head>
 <body>
 <header><span class="qb-brand" aria-label="QB Sense VR"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span><h1>Blitz Recognition</h1><a href='index.html#drills'>Back to drills</a></header>
 <main>
 <div id='setup' class='card'>
 <h2>Read the blitz</h2>
-<p><label><b>Style</b> <select id='stylePick' title='11v11 football or 5v5 flag football' style='width:auto;padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:#fff;color:#111827'><option value='11v11'>11v11</option><option value='5v5'>5v5 flag</option></select></label></p>
+<p><label><b>Style</b> <select id='stylePick' title='11v11 football or 5v5 flag football' style='width:auto;padding:8px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:#0F1930;color:#F4F1EA'><option value='11v11'>11v11</option><option value='5v5'>5v5 flag</option></select></label></p>
 <p data-intro>Study the defense before the snap. Blitzers show a gold lean arrow pointing at the QB. Pick where the pressure is coming from, or choose No blitz, before time runs out. You get 10 reps per session.</p>
 <p><b>Level: <span id='lvlVal'>1</span>/10</b><br><input type='range' id='lvl' min='1' max='10' value='1'></p>
 <small>Level 1 = longest timer, blitzers circled, clear arrows. Level 10 = shortest timer, faint arrows, and decoy defenders creeping toward the line.</small>

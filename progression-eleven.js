@@ -84,7 +84,7 @@
     st.press = st.rushOn ? Math.max(1500, 2700 + (10 - level) * 150 - blitz * 250) : 5000;
     st.t0 = Date.now(); st.on = true; st.done = false;
     $('repN').textContent = S.rep; $('go').disabled = true; $('clk').style.width = '100%';
-    $('msg').style.color = '#111827'; $('covNote').textContent = '';
+    $('msg').style.color = '#F4F1EA'; $('covNote').textContent = '';
     $('msg').textContent = cfg.name + ' vs ' + st.cvg + '. Read ' + seq(n) + '. Who is the first open receiver?';
   };
 

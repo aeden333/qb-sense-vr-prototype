@@ -21,7 +21,7 @@
   function margin() { return G.us - G.them; }
   function one(list) { return list[Math.floor(Math.random() * list.length)]; }
   function say(text, colour) { $('msg').style.color = colour; $('msg').textContent = text; }
-  var GREEN = '#14532D', AMBER = '#B45309', RED = '#DC2626';
+  var GREEN = '#6EE7A0', AMBER = '#FCD34D', RED = '#FCA5A5';
 
   // ---------------------------------------------------------------- Downs and score
   // The line to gain, in yards to the goal line: midfield, and past it the goal line itself.
