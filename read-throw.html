@@ -1647,7 +1647,7 @@ const COVERAGES = {
     back: { CB1: [-19, 3], CB2: [19, 3], FS: [-9, 13], SS: [9, 13], Nickel: [-11, 3], ...NORMAL_LB },
     plan: (rb) => ({ CB1: man('X', 0.35, 7.2, -0.6), CB2: man('Z', 0.35, 7.2, -0.6), Nickel: man('Slot', 0.3), LB2: man('TE', 0.3, 6.8),
       LB1: rb ? man('RB', 0.3, 7) : zone(0, 6), FS: zone(0, 19, 6.4), SS: zone(1, 10, 6.4) }) },
-  'Corner Blitz': { note: 'Corner blitz: the left corner blitzes off the edge, the safety on that side rotates over the top to his deep third. Throw hot to where the corner left.',
+  'Corner Blitz': { note: 'Corner blitz: the left corner blitzes off the edge, the safety on that side rotates over the top to his deep third. Throw hot to the spot the corner came from.',
     back: { CB1: [-17, 4], CB2: [19, 7], FS: [-9, 13], SS: [9, 13], Nickel: [-10, 5], ...NORMAL_LB },
     plan: () => ({ CB1: rush([-8, -1.5]), FS: zone(-17, 17, 6.6), SS: zone(0, 19, 6.2), CB2: zone(19, 17), Nickel: zone(-17, 5, 6.6, 0.2),
       LB1: zone(-1.5, 8), LB2: zone(9, 7, 6.2) }) },
@@ -1664,7 +1664,7 @@ const WEAK = {
     back: { CB1: [-19, 7], CB2: [19, 7], FS: [-8, 13], SS: [8, 11], Nickel: [-10, 4.5], LB1: [-2, 2], LB2: [2, 2] },
     plan: () => ({ LB2: rush([2.4, -0.5]), LB1: zone(0.5, 8, 5.5, 0.3), DE1: zone(-5, 6, 5.4, 0.2), Nickel: zone(-13, 7),
       CB1: zone(-19, 18), CB2: zone(19, 18), FS: zone(0, 19, 6.2), SS: zone(10, 7, 6, 0.2) }) },
-  'Corner Blitz': { note: 'Corner blitz: the right corner blitzes off the edge, the safety on that side rotates over the top to his deep third. Throw hot to where the corner left.',
+  'Corner Blitz': { note: 'Corner blitz: the right corner blitzes off the edge, the safety on that side rotates over the top to his deep third. Throw hot to the spot the corner came from.',
     back: { CB1: [-19, 7], CB2: [17, 4], FS: [-9, 13], SS: [9, 13], Nickel: [-10, 5], ...NORMAL_LB },
     plan: () => ({ CB2: rush([8, -1.5]), SS: zone(17, 17, 6.6), FS: zone(0, 19, 6.2), CB1: zone(-19, 17), Nickel: zone(-14, 7),
       LB1: zone(-1.5, 8), LB2: zone(13, 6, 6.6, 0.2) }) },
@@ -1682,7 +1682,7 @@ const oneInA = (side) => (rb) => ({ CB1: man('X', 0.35, 7.2, -0.8), CB2: man('Z'
   [side < 0 ? 'LB1' : 'LB2']: rush([side * 0.95, -0.6]), [side < 0 ? 'LB2' : 'LB1']: rb ? man('RB', 0.3, 7) : zone(-side * 1.5, 8) });
 const A_GAP = {
   'A-Gap Blitz': (options) => { const side = options.weak ? 1 : -1; return {
-    note: `A-gap blitz: the ${side < 0 ? 'left' : 'right'} linebacker comes right past the center, with man coverage and one deep safety behind him. Throw quickly into the space he leaves.`,
+    note: `A-gap blitz: the ${side < 0 ? 'left' : 'right'} linebacker comes straight past the center, with man coverage and one deep safety behind him. Throw quickly into the space he leaves.`,
     back: { ...SITUATIONS[1].back, ...(side < 0 ? { LB1: [-1.2, 2.6] } : { LB2: [1.2, 2.6] }) }, looks: A_WIDE, plan: oneInA(side) }; },
   'Double A-Gap': (options) => {
     const r = Math.random(), kind = options.kind || (r < 0.4 ? 'both' : r < 0.7 ? 'one' : 'none');

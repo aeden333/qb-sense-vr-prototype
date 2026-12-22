@@ -2285,7 +2285,7 @@ qbLang.add({
 
   // Single words in the drills
   "Level": "Nivel",
-  "Throw hot to where the corner right.": "Lanza rápido (hot) a donde estaba el corner.",
+  "Throw hot to the spot the corner came from.": "Lanza rápido (hot) a donde estaba el corner.",
   "Field goal": "Gol de campo",
   "Two drags cross over the middle.": "Dos drags se cruzan por el centro.",
   "In man coverage the traffic frees one; in zone they settle in the holes.": "Contra hombre a hombre, el tráfico libera a uno; contra zona, se acomodan en los huecos.",
@@ -2295,10 +2295,8 @@ qbLang.add({
   "# yd": "# yd",
 
   // A-gap blitz
-  "A-gap blitz: the left linebacker comes right past the center, with man coverage and one deep safety behind him.": "A-gap blitz: el linebacker izquierdo entra pegado al centro; detrás hay cobertura hombre a hombre y un safety profundo.",
-  "A-gap blitz: the right linebacker comes right past the center, with man coverage and one deep safety behind him.": "A-gap blitz: el linebacker derecho entra pegado al centro; detrás hay cobertura hombre a hombre y un safety profundo.",
-  "A-gap blitz: the left linebacker comes left past the center, with man coverage and one deep safety behind him.": "A-gap blitz: el linebacker izquierdo entra pegado al centro; detrás hay cobertura hombre a hombre y un safety profundo.",
-  "A-gap blitz: the right linebacker comes left past the center, with man coverage and one deep safety behind him.": "A-gap blitz: el linebacker derecho entra pegado al centro; detrás hay cobertura hombre a hombre y un safety profundo.",
+  "A-gap blitz: the left linebacker comes straight past the center, with man coverage and one deep safety behind him.": "A-gap blitz: el linebacker izquierdo entra pegado al centro; detrás hay cobertura hombre a hombre y un safety profundo.",
+  "A-gap blitz: the right linebacker comes straight past the center, with man coverage and one deep safety behind him.": "A-gap blitz: el linebacker derecho entra pegado al centro; detrás hay cobertura hombre a hombre y un safety profundo.",
   "Throw quickly into the space he leaves.": "Lanza rápido al espacio que deja libre.",
 
   // The replay's own button (the same word as a football play)
