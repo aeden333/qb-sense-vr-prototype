@@ -35,6 +35,8 @@ clearTimeout(timer);
 var o=data&&data.offer;
 offer=PAYMENTS_ON&&o&&o.left>0&&o.percent>0&&/^[A-Z0-9]+$/.test(o.code)?o:null;
 showOffer();update();
+// A press is still waiting for the account: update() has just cleared what it says.
+if(waiting&&waiting===plan.value+billing.value)showWaiting();
 });
 }
 function showOffer(){
@@ -91,11 +93,32 @@ plan.addEventListener('change',update);billing.addEventListener('change',update)
 // Stripe customer portal instead of starting a second subscription.
 // Analytics (analytics.js): checkout_click only when the player is sent to Stripe, checkout_blocked {reason} when a press stops first.
 function track(name,extra){try{if(window.qbTrack)window.qbTrack(name,Object.assign({plan_name:plan.value,transport_type:'beacon'},extra||{}));}catch(e){}}
+// plan-gate.js reads the account and its package a moment after the page opens or the player logs in. Until then
+// window.qbAccount is empty, which does not mean signed out: wait for its "qbplan" event. Null when it takes too long.
+function knownAccount(){
+if(window.qbAccount)return Promise.resolve(window.qbAccount);
+return new Promise(function(done){
+var timer=setTimeout(finish,15000);
+function finish(){clearTimeout(timer);window.removeEventListener('qbplan',finish);done(window.qbAccount||null);}
+window.addEventListener('qbplan',finish);
+});
+}
+var presses=0,waiting='';
+function showWaiting(){button.disabled=true;status.textContent='Opening checkout…';}
 button.addEventListener('click',async function(){
 var selected=plans[plan.value];if(!selected||!selected.link||selected.comingSoon)return;
 if(!PAYMENTS_ON){status.textContent=PAUSED_TEXT;track('checkout_blocked',{reason:'paused'});return;}
-var account=window.qbAccount;
-if(!account||!account.uid){status.textContent='Sign in before choosing a package.';track('checkout_blocked',{reason:'signed_out'});return;}
+var press=++presses,picked=plan.value+billing.value,account=window.qbAccount;
+// False once the player pressed again, chose something else or left this tab: then do not take them to the payment.
+function wanted(){return press===presses&&picked===plan.value+billing.value&&pricing.classList.contains('active');}
+if(!account){
+waiting=picked;showWaiting();
+account=await knownAccount();
+waiting='';update();showManage();
+if(!wanted())return;
+if(!account){status.textContent='Your account is still loading. Check your internet connection, then press the button again.';track('checkout_blocked',{reason:'loading'});return;}
+}
+if(!account.uid){status.textContent='Sign in before choosing a package.';track('checkout_blocked',{reason:'signed_out'});return;}
 if(account.admin){status.textContent=ADMIN_TEXT;track('checkout_blocked',{reason:'admin'});return;}
 if(account.plan&&account.plan!=='none'){
 status.textContent='You already have a package. To change or cancel it, use Manage subscription.';track('checkout_blocked',{reason:'has_package'});
@@ -104,8 +127,10 @@ return;
 }
 // The last spots can go while this page is open: check again, and show the normal price before paying.
 if(choice(selected).first!=null){
-button.disabled=true;status.textContent='Opening checkout…';
+waiting=picked;showWaiting();
 await loadOffer();
+waiting='';update();
+if(!wanted())return;
 if(!offer){track('checkout_blocked',{reason:'offer_gone'});status.textContent='The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.';return;}
 }
 try{
