@@ -3600,10 +3600,12 @@ function carrierPose(r, thrown) {
   }
   const m = !down && (thrown.moves || []).find((x) => time >= x.at && time < x.at + x.dur);
   if (!m) return;
+  // His body turns from the way he was running into the way he runs out of it.
   const u = (time - m.at) / m.dur, bump = Math.sin(Math.PI * u);
+  const hold = Math.min(ease(Math.min(1, u / 0.25)), 1 - ease(Math.max(0, (u - 0.3) / 0.7))), face = turnTo(r.body.rotation.y, m.face, hold);
   if (m.kind === 'juke') {
     // Plant the outside foot wide, drop the hips and lean into the new direction, eyes downfield.
-    r.body.rotation.y = m.face;
+    r.body.rotation.y = face;
     r.body.rotation.z += (-m.side * 0.38 - r.body.rotation.z) * bump;
     r.body.position.y -= 0.14 * bump;
     for (const { leg, knee, side } of r.legs) {
@@ -3611,13 +3613,13 @@ function carrierPose(r, thrown) {
       knee.rotation.x -= 0.5 * bump;
     }
   } else if (m.kind === 'spin') {
-    r.body.rotation.y = m.face - m.side * Math.PI * 2 * ease(u);
+    r.body.rotation.y = face - m.side * Math.PI * 2 * ease(u);
     r.body.position.y -= 0.1 * bump;
     for (const { knee } of r.legs) knee.rotation.x -= 0.45 * bump;
     for (const { arm, side } of r.arms) if (side < 0) arm.rotation.z = -0.4 - 0.7 * bump;
   } else {
     // Dead leg: sit down hard on the brakes, one foot out in front, then go.
-    r.body.rotation.y = m.face;
+    r.body.rotation.y = face;
     r.body.rotation.x += (0.16 - r.body.rotation.x) * bump;
     r.body.position.y -= 0.2 * bump;
     for (const { leg, knee, side } of r.legs) {
@@ -4008,7 +4010,7 @@ function throwAway() {
 
 // After the catch the ball carrier keeps running until he is tackled, steps out of bounds or
 // scores. He heads for the goal line, cutting away from the nearest tacklers and away from the
-// sideline; every defender chases him on an angle (aiming where he is going, not where he is),
+// sideline, but never more sideways than forward: after a fake he gets straight back upfield; every defender chases him on an angle (aiming where he is going, not where he is),
 // linemen more slowly. The first defender to reach him makes the tackle. The run is written into
 // the play's frames, so it shows in 3D, in slow motion and in replays.
 const CARRIER_SPEED = 7.2, TACKLE_REACH = 1.05, PURSUIT_DELAY = 0.2, MAX_PLAY = 30, GET_UP = 0.85;
@@ -4019,6 +4021,10 @@ const TACKLE_FEET = 1.1, TACKLE_HOLD = 0.8, LUNGE_SPEED = 8.8;
 // How long a diving player is still travelling after the ball arrives, before he lands.
 const AIRBORNE = 0.25;
 const MAX_MOVES = 2, MOVE_RANGE = 3.2, MOVE_SUCCESS = 0.3, BEATEN_FOR = 1.4;
+// He runs to score: at most this much sideways for every yard upfield, and less for a moment after a fake.
+const CUT = 0.65, CUT_AFTER = 0.3, SQUARE_UP = 0.35;
+// Out of a fake he accelerates: this much faster, for this long.
+const BURST = 1.12, BURST_TIME = 0.9;
 // He starts to turn back from the sideline this far from the middle of the field.
 const STAY_IN = FIVE ? 9.5 : 21;
 const pursuitSpeed = (id) => (FRONT_FOUR.includes(id) ? 5.6 : /^LB/.test(id) ? 7.1 : 7.7);
@@ -4050,7 +4056,9 @@ function runToTackle(thrown) {
     if (a && (a.kind === 'dive' || a.kind === 'fall')) a.kind = 'stretch';
   }
   const roll = (n) => { const v = Math.sin(n * 127.1 + spot[0] * 311.7 + spot[1] * 74.7 + catchAt * 19.19) * 43758.5453; return v - Math.floor(v); };
-  let move = null, rest = 0;
+  let move = null, rest = 0, square = 0, burst = 0;
+  // Beaten or on the ground: nobody he has to run away from.
+  const out = (id, k) => beaten[id] > k || (lying[id] && k * STEP < lying[id].up);
   let k = first;
   while (!end && (k - first) * STEP < MAX_PLAY) {
     k++;
@@ -4062,12 +4070,15 @@ function runToTackle(thrown) {
     let want = [0, 1];
     if (t < getUp) { want = [0, 0]; vel = [0, 0]; }
     for (const id of chasers) {
+      if (out(id, k)) continue;
       const away = [at[0] - prev[id][0], at[1] - prev[id][1]], dist = Math.hypot(...away) || 0.01;
-      if (dist < 8 && prev[id][1] > at[1] - 3) { const push = 5 / (dist * dist); want[0] += away[0] / dist * push; want[1] += Math.max(0, away[1] / dist) * push * 0.3; }
+      if (dist < 8 && prev[id][1] > at[1] - 1) { const push = 5 / (dist * dist); want[0] += away[0] / dist * push; want[1] += Math.max(0, away[1] / dist) * push * 0.3; }
     }
     // (Measured across the field, so it works with the ball on a hash.)
     const across = at[0] + ballX(sit);
-    if (Math.abs(across) > STAY_IN) want[0] -= Math.sign(across) * (Math.abs(across) - STAY_IN) * 0.4;
+    if (Math.abs(across) > STAY_IN) want[0] = (want[0] * across > 0 ? 0 : want[0]) - Math.sign(across) * (Math.abs(across) - STAY_IN) * 0.4;
+    const cut = (t < square ? CUT_AFTER : CUT) * want[1];
+    want[0] = Math.max(-cut, Math.min(cut, want[0]));
     if (t < getUp) now[carrier] = at;
     else {
       if (!move && moves.length < MAX_MOVES && t > 0.3 && t >= rest) {
@@ -4078,9 +4089,15 @@ function runToTackle(thrown) {
         }
         if (threat) {
           const kind = Object.keys(MOVE_TIME)[Math.floor(roll(k) * 3)];
-          // Cut away from the defender, unless that means running out of bounds.
+          // Cut away from the defender, unless that means running out of bounds. With the defender right in
+          // front of him, he takes the side with more room, and the middle of the field if it is about even.
           let side = at[0] >= prev[threat.id][0] ? 1 : -1;
-          if (Math.abs(at[0] + ballX(sit) + side * 3) > WIDTH / 2 - 2) side = -side;
+          if (Math.abs(at[0] - prev[threat.id][0]) < 1.2) {
+            const room = (s) => Math.min(WIDTH / 2 - s * across, ...chasers.filter((id) => id !== threat.id && !out(id, k) && prev[id][1] > at[1] - 1 && (prev[id][0] - at[0]) * s > 0).map((id) => gap(prev[id], at)));
+            const inside = across > 0 ? -1 : 1;
+            side = room(-inside) > room(inside) + 2 ? -inside : inside;
+          }
+          if (Math.abs(across + side * 3) > WIDTH / 2 - 2) side = -side;
           move = { kind, at: k * STEP, dur: MOVE_TIME[kind], side, on: threat.id, fooled: roll(k + 7) < MOVE_SUCCESS,
             face: Math.atan2(-vel[0], vel[1]), spot: at.slice() };
           moves.push(move);
@@ -4090,13 +4107,13 @@ function runToTackle(thrown) {
           }
         }
       }
-      let pace = CARRIER_SPEED, grip = 5;
+      let pace = CARRIER_SPEED * (t < burst ? BURST : 1), grip = t < square ? 9 : 5;
       if (move) {
         const u = (k * STEP - move.at) / move.dur;
-        if (u >= 1) { rest = t + 0.5; move = null; }
-        // Juke: a hard step sideways. Spin: turning around the contact. Dead leg: brake, then burst.
-        else if (move.kind === 'juke') { want = [move.side, 0.45]; grip = 11; }
-        else if (move.kind === 'spin') { want = [move.side * 0.5, 1]; pace *= 0.75; }
+        if (u >= 1) { rest = t + 0.5; square = t + SQUARE_UP; burst = t + BURST_TIME; move = null; }
+        // Juke: a hard step sideways, then upfield. Spin: turning around the contact. Dead leg: brake, then burst.
+        else if (move.kind === 'juke') { want = u < 0.5 ? [move.side, 0.6] : [move.side * 0.15, 1]; grip = 11; }
+        else if (move.kind === 'spin') { want = [move.side * 0.4, 1]; pace *= 0.75; }
         else { pace *= u < 0.55 ? 0.2 : 1.15; grip = 10; }
       }
       const len = Math.hypot(...want) || 1;
