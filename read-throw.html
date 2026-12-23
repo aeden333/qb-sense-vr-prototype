@@ -15,6 +15,9 @@
   .panel{position:fixed;background:rgba(10,22,40,.85);color:#fff;border-radius:10px;padding:10px 12px;font-size:13px}
   #bar{left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   #info{left:12px;top:12px;max-width:340px;line-height:1.45}
+  /* While the defense is being read nothing lies over it: the play's name is on the play card, the controls are on the
+     Call the play screen (play-pick.js). The panel is back with the coverage or the answer. */
+  #info.reading:has(#answer[hidden]){display:none}
   button{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:8px 10px;font:inherit;font-weight:700;cursor:pointer}
   button.on{background:#166534;border-color:#22c55e}
   #bar label{display:flex;align-items:center;gap:4px}
@@ -53,8 +56,6 @@
   #protect button[data-slide=left]{border-radius:8px 0 0 8px;border-left-width:1px}
   #protect button[data-slide=auto]{border-radius:0 8px 8px 0}
   #protect button.on{background:#facc15;border-color:#facc15;color:#0a1628}
-  /* In a drive on a phone the tips go after the first snap: the play's name stays. */
-  .touch.drive.hud.played #info > .tip-touch{display:none}
   .touch #protect{justify-content:center;flex-wrap:nowrap}
   .touch #protect i,.touch #protect b{display:none}
   .touch #protect button{padding:6px 9px;white-space:nowrap}
@@ -112,23 +113,16 @@
   .touch #pause{min-width:72px}
   .touch #seek{height:32px}
   #error{left:12px;right:12px;top:40%;display:none;text-align:center}
-  /* Phones and tablets (html.touch, set below for touch screens and small windows): short touch
-     instructions, a compact bar (Drills, Snap, More) with the other options behind More, and big
-     throw buttons while the ball is live. The play card and the instructions share the top. */
-  .tip-touch,.touch-only{display:none}
+  /* Phones and tablets (html.touch, set below for touch screens and small windows): a compact
+     bar (Drills, Snap, More) with the other options behind More, and big throw buttons while the ball is live. */
+  .touch-only{display:none}
   /* Computers (html.computer: the main pointer is a mouse or trackpad) throw with the keys, so the throw buttons are
      hidden, also when the window is small (the 3D view inside a drive), and the tips name the keys. */
   .computer #throw,.computer #touchPass,.computer #lob,.computer #away{display:none!important}
-  .tt-computer{display:none}
-  .computer .tt-computer{display:inline}
-  .computer .tt-phone,.computer .rotate-tip{display:none}
-  .touch .tip-desktop{display:none}
-  .touch .tip-touch{display:block}
   .touch .touch-only{display:inline-block}
   .touch .panel{font-size:13px;box-sizing:border-box}
   .touch #info{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));max-width:calc(100vw - min(46vw,250px) - 24px);padding:8px 10px;line-height:1.35}
   .touch #info .setting{display:none}
-  .touch.live #info .tip-touch{display:none}
   .touch #info.open .setting{display:flex}
   .touch #info .setting input{width:90px}
   .touch #playcard{right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:min(46vw,250px);padding:6px 8px;font-size:12px}
@@ -161,7 +155,6 @@
      corner (under the right thumb), the play card and instructions shrink, and the result card fits
      between the top and bottom without covering the clock. */
   @media (orientation: landscape) and (max-height: 520px) {
-    .touch .rotate-tip{display:none}
     .touch #info{font-size:12px;padding:6px 9px;max-width:calc(100vw - min(30vw,210px) - 24px)}
     .touch #playcard{width:min(30vw,210px);font-size:11px}
     .touch #bar{left:auto;right:max(8px,env(safe-area-inset-right));max-width:min(600px,72vw);padding:6px;gap:5px;justify-content:flex-end}
@@ -214,10 +207,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="flag-football.js"></script>
 </head>
 <body class="waiting">
-<div id="info" class="panel">
+<div id="info" class="panel reading">
   <b id="title"></b>
-  <div class="tip-desktop">Move the mouse to look around: left and right to scan the field, up and down to look deeper or shorter (or use the ← → ↑ ↓ arrows). On a touchscreen, drag. <span class="tt-computer">After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob) to set the power, then let go to throw. <b>T</b> throws it away.</span></div>
-  <div class="tip-touch"><span class="tt-phone">Drag to look around. After the snap, hold <b>Bullet</b>, <b>Touch</b> or <b>Lob</b> to set the power, then let go to throw: the ring turns green on your receiver's spot.</span><span class="tt-computer">Move the mouse to look around. After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob), then let go to throw. <b>T</b> throws it away.</span> <span class="rotate-tip">Turn your phone sideways for a wider view.</span></div>
   <div class="setting">Your height: <input id="height" type="range" min="160" max="205" value="185"> <span id="heightText">185 cm</span></div>
   <div class="setting">Field of view: <input id="fov" type="range" min="40" max="75" value="55"> <span id="fovText">natural</span></div>
   <div class="setting" data-mouse-speed style="display:none"></div>
@@ -301,6 +292,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="stadium.js?v=3"></script>
 <script src="replays.js"></script>
 <script src="play-pick.js"></script>
+<script src="how-to.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
@@ -631,9 +623,8 @@ const $ = (id) => document.getElementById(id);
 let throwView = null;
 // The live map on a phone held upright (field-map.js; null on computers and tablets, and for a saved replay). lockOn: the receiver tapped
 // on it ({ id }), whom the view follows until the player drags, taps elsewhere, throws or turns the phone, or a
-// spot on the field ({ x, d }), where the view only turns to. fieldMapSit: the play it last drew. fieldMapReps: the
-// plays snapped with it, for the tip under it (how it works, then, in a drive, that sideways shows more).
-let lockOn = null, turning = 0, fieldMapSit = null, fieldMapReps = 0, fieldMapLive = false;
+// spot on the field ({ x, d }), where the view only turns to. fieldMapSit: the play it last drew.
+let lockOn = null, turning = 0, fieldMapSit = null;
 const fieldMap = window.qbFieldMap && !REPLAY_ID ? window.qbFieldMap({ width: WIDTH, look: (id) => turnTowards({ id }), aim: (x, d) => turnTowards({ x, d }) }) : null;
 function turnTowards(target) {
   if (target.id && (!lockOn || lockOn.id !== target.id) && window.qbTrack) window.qbTrack('map_look', { when: phase === 'live' ? 'play' : 'before' });
@@ -667,14 +658,11 @@ function turnStep() {
 function drawFieldMap() {
   const on = Boolean(sit) && !topView && (phase === 'ready' || phase === 'live') && fieldMap.fits();
   document.documentElement.classList.toggle('mapped', on);
-  if (!on) { lockOn = null; fieldMapLive = false; fieldMap.hide(); return; }
-  if (phase === 'live' && !fieldMapLive) fieldMapReps++;
-  fieldMapLive = phase === 'live';
+  if (!on) { lockOn = null; fieldMap.hide(); return; }
   const at = (p) => { const [x, d] = yards(p); return { x, d }; }, blocks = sit.blockers || [];
   const runs = (p) => Boolean(sit.routes[p.userData.name]) && !blocks.includes(p.userData.name);
   fieldMap.draw({
     title: $('title').textContent, clock: phase === 'live' ? $('clock').textContent : '',
-    tip: phase !== 'ready' ? '' : !fieldMapReps ? 'Tap a receiver on the map to look at him. To throw, hold Bullet, Touch or Lob until the ring is green.' : DRIVE && fieldMapReps === 1 ? 'Turn your phone sideways to see more.' : '',
     fresh: sit !== fieldMapSit, ballX: ballX(sit), toGo: firstDownLine.visible ? -firstDownLine.position.z / YD : null, goal: endLine - 10,
     eye: { x: 0, d: -5 }, yaw, wide: 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect), locked: lockOn && lockOn.id,
     others: offence.filter((p) => p.visible && !runs(p)).map(at), defence: Object.values(defence).filter((p) => p.visible).map(at),
@@ -933,6 +921,7 @@ function refreshSoon() {
 }
 function refresh() {
   if (throwView && play && phase !== 'ready') placeBall();
+  $('info').classList.toggle('reading', !sit || hideNumber);
   if (sit) setText('title', hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`);
   $('view').classList.toggle('on', topView);
   $('labels').classList.toggle('on', showLabels);
@@ -1055,7 +1044,7 @@ function callThePlay(concepts, make, run, { fill = [], labels = null } = {}) {
   // When the page opens there is no play yet, and the 3D scene needs one: the first box's play goes in under
   // the cover (which hides the field) until the player picks.
   if (!sit && plays[list[0]]) run(plays[list[0]]);
-  window.QBPick.choose({ options: list, draw, labels, mine, ball: 0 },(name) => { run(plays[name] || make(name)); refresh(); });
+  window.QBPick.choose({ options: list, draw, labels, mine, ball: 0, controls: true },(name) => { run(plays[name] || make(name)); refresh(); });
   return true;
 }
 function pickPlay() {
@@ -5142,6 +5131,8 @@ if (REPLAY_ID) {
   if (ASKED.get('from') === 'clip') { $('back').href = 'index.html#results'; $('back').textContent = '← Results'; }
   pickPlay();
 } else randomSituation();
+// The controls once before the first play, when the Call the play screen did not come up with them.
+if (!DRIVE && !REPLAY_ID && window.QBPick && !window.QBPick.isOpen()) window.QBHowTo.once('throwing', window.QBPick.controls());
 resize();
 realism.guard(() => refresh());
 toDrive({ type: 'ready' });

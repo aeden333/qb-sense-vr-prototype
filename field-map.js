@@ -30,10 +30,7 @@
       '#fieldMap .fm-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '#fieldMap .fm-head span{flex:none;color:#FDE68A;font-weight:700;font-variant-numeric:tabular-nums}' +
       '#fieldMap canvas{flex:1 1 0;min-height:0;display:block;width:100%;border-radius:0;background:#14532d}' +
-      '#fieldMapTip{margin-top:6px;padding:7px 11px;border-radius:10px;background:rgba(10,22,40,.88);color:#E2E8F0;' +
-      'font:500 13px/1.35 system-ui,-apple-system,Arial,sans-serif}' +
-      '#fieldMapTip[hidden]{display:none}' +
-      // The map has the title, the clock and the play's routes; the look-around text is in the tip under it.
+      // The map has the title, the clock and the play's routes; how it works is on the Call the play screen (play-pick.js).
       '.mapped #playcard,.mapped #clock,.mapped #info:not(:has(#answer:not([hidden]))){display:none!important}' +
       '.mapped #info{top:calc(max(8px,env(safe-area-inset-top)) + 31dvh + 8px)!important;max-width:calc(100vw - 16px)!important}' +
       '.mapped #info > :not(#answer){display:none!important}' +
@@ -48,10 +45,7 @@
     card.setAttribute('role', 'group');
     card.setAttribute('aria-label', 'Map of the field. Tap a receiver to look at him.');
     card.innerHTML = '<div class="fm-head"><b></b><span></span></div><canvas></canvas>';
-    var tip = document.createElement('div');
-    tip.id = 'fieldMapTip';
-    tip.hidden = true;
-    box.append(card, tip);
+    box.append(card);
     document.body.append(box);
     var title = card.querySelector('b'), clock = card.querySelector('span'), canvas = card.querySelector('canvas'), g = canvas.getContext('2d');
     var half = options.width / 2, w = 0, h = 0, ratio = 1, deep = NEAR, spots = [], ballX = 0;
@@ -80,15 +74,13 @@
     // Players past the top of the map stay on its edge.
     function place(p, r) { return [Math.max(r, Math.min(w - r, px(p.x + ballX))), Math.max(r + 1, Math.min(h - r - 1, py(p.d)))]; }
 
-    // state: { title, clock, tip, ballX, toGo, goal, eye: {x, d}, yaw, wide, locked, others: [{x, d}], defence: [{x, d}],
+    // state: { title, clock, ballX, toGo, goal, eye: {x, d}, yaw, wide, locked, others: [{x, d}], defence: [{x, d}],
     //          receivers: [{id, name, colour, x, d, route: [[x, d], ...] or null}], fresh }
     function draw(state) {
       last = state;
       if (box.hidden) { box.hidden = false; measure(); }
       if (state.fresh) deep = NEAR;
       text(title, state.title); text(clock, state.clock);
-      if (tip.hidden !== !state.tip) tip.hidden = !state.tip;
-      if (state.tip) text(tip, state.tip);
       if (canvas.clientHeight !== h || canvas.clientWidth !== w) measure();
       if (!w || !h) return;
       ballX = state.ballX;

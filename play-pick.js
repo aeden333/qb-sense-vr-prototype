@@ -2,6 +2,7 @@
 // play is run; the defense is still the drill's own call, drawn before the boxes show, so a pick cannot give
 // it away (the boxes cover the field while they are up). Tap a box, or press 1, 2 or 3.
 //   QBPick.choose({ options: [names], labels: {name: 'shown text'}, sub: 'situation line' }, onPick)
+// Before a play in 3D the controls stand under the boxes, so that they do not lie over the defense at the line.
 // Used by Read & Throw (read-throw.html), the drives (Two-Minute, Game Situations: hooked below) and
 // Red-Zone and Progression Reads (hooked below), in 2D and 3D and in every style.
 (function () {
@@ -33,6 +34,9 @@
       + '.qb-pick-tag{position:absolute;top:16px;right:16px;padding:2px 7px;border:1px solid rgba(125,211,252,.5);border-radius:999px;background:rgba(8,20,38,.82);font-style:normal;color:#7DD3FC;font:700 10px/1.4 system-ui,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}'
       + '.qb-pick p.qb-pick-last{display:block;width:fit-content;margin:0 auto 18px;max-width:640px;padding:9px 16px;border:1px solid rgba(148,163,184,.18);border-radius:12px;background:rgba(19,35,61,.7);color:#E2E8F0;font-size:14px;line-height:1.45}'
       + '.qb-pick p.qb-pick-note{margin:18px 0 0;color:#64748B;font-size:13px}'
+      + '.qb-pick p.qb-pick-how{max-width:640px;margin:14px auto 0;color:#94A3B8;font-size:14px;line-height:1.5;text-wrap:pretty}.qb-pick p.qb-pick-how b{color:#E2E8F0}'
+      + '.qb-how-up{display:none}@media (orientation:portrait){.qb-how-up{display:inline}.qb-how-side{display:none}}'
+      + '.qb-pick p.qb-pick-how+p.qb-pick-how{margin-top:4px}'
       + '.qb-pick kbd{display:inline-block;min-width:18px;margin:0 2px;padding:1px 6px;border:1px solid #334155;border-bottom-width:2px;border-radius:6px;background:#0F1B30;color:#CBD5E1;font:600 12px/1.5 system-ui,Arial,sans-serif}'
       + '@keyframes qbPickIn{from{opacity:0}to{opacity:1}}@keyframes qbPickUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'
       + '@media (prefers-reduced-motion:reduce){.qb-pick-in,.qb-pick button{animation:none;transition:none}}'
@@ -105,6 +109,18 @@
     } catch (error) { return null; }
   }
 
+  // The controls of the 3D view, for a phone or a computer: under the boxes, and on the how-to card (how-to.js). A phone
+  // held upright has the field map (field-map.js) and other words, which change as it is turned.
+  function controls() {
+    css();
+    var line = document.createElement('p'), drag = "Drag to look around. After the snap, hold <b>Bullet</b>, <b>Touch</b> or <b>Lob</b> to set the power, then let go to throw: the ring turns green on your receiver's spot.";
+    line.className = 'qb-pick-how';
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) line.innerHTML = 'Move the mouse to look around. After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob), then let go to throw. <b>T</b> throws it away.';
+    else if (Math.min(screen.width, screen.height) >= 600) line.innerHTML = drag;
+    else line.innerHTML = '<span class="qb-how-side">' + drag + '</span><span class="qb-how-up">Tap a receiver on the map to look at him. To throw, hold Bullet, Touch or Lob until the ring is green.</span>';
+    return line;
+  }
+
   function close() {
     if (!open) return;
     window.removeEventListener('keydown', open.keys, true);
@@ -168,6 +184,14 @@
       inner.append(last);
     }
     inner.append(eye, title, sub, row, note);
+    if (o.controls || window.threeD === true) inner.append(controls());
+    // The drives' other keys (they stood over the field before).
+    if (window.threeD === true && /^(twominute-sim|game-scenarios)$/.test(page) && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      var more = document.createElement('p');
+      more.className = 'qb-pick-how';
+      more.textContent = 'Space: snap   ·   V: top view of the play   ·   W: watch your last rep';
+      inner.append(more);
+    }
     cover.append(inner);
     // In full screen only the full-screen element is shown, so the boxes go inside it, and move with it when
     // the drill goes in or out of full screen while they are up (a 3D drive goes full screen as it starts).
@@ -218,7 +242,7 @@
     return out;
   }
 
-  window.QBPick = { choose: choose, close: close, three: three, linesOf2d: linesOf2d, linesOfFlag: linesOfFlag, isOpen: function () { return Boolean(open); } };
+  window.QBPick = { choose: choose, close: close, controls: controls, three: three, linesOf2d: linesOf2d, linesOfFlag: linesOfFlag, isOpen: function () { return Boolean(open); } };
 
   // ---------------------------------------------------------------- Hooks for the drill pages
   // Loaded last on a drill page, after every script that replaces nextPlay or startRep.
@@ -659,10 +683,16 @@
       mode.value = 'rand';
       if (typeof window.setMode === 'function') { try { window.setMode('rand'); } catch (error) {} }
     }
+    // A rep without the boxes: in 3D the controls come once, on a card of their own, after the drill has gone full screen.
+    var plain = function (self, args) {
+      var out = baseStart.apply(self, args);
+      if (window.threeD === true && window.QBHowTo) setTimeout(function () { window.QBHowTo.once('throwing', controls()); }, 0);
+      return out;
+    };
     window.startRep = function () {
       var S = window.S, self = this, args = arguments;
       if (S && S.mine && mode) return ownRep(S, self, args);
-      if (!S || !S.rand || S.mine || !mode) return baseStart.apply(self, args);
+      if (!S || !S.rand || S.mine || !mode) return plain(self, args);
       var labels = {}, pool = [];
       Array.prototype.forEach.call(mode.options, function (op) {
         if (op.value === 'rand' || op.value === 'p3' || op.disabled) return;
@@ -708,7 +738,7 @@
     var ownRep = function (S, self, args) {
       var flag = Boolean(window.QBFlag && window.QBFlag.on);
       var plays = flag ? window.QBFlag.myKeys() : (typeof window.savedPlays === 'function' ? window.savedPlays() : []);
-      if (!plays.length) return baseStart.apply(self, args);
+      if (!plays.length) return plain(self, args);
       var ids = plays.map(function (p, i) { return flag ? p : 'own:' + i; });
       var labels = {}, draw = {}, fill = [];
       Array.prototype.forEach.call(mode.options, function (op) {

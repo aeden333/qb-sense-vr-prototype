@@ -67,6 +67,8 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 @media(max-width:760px){#rzBar{gap:10px;padding-left:12px}#rzInfo{padding-right:10px}#rzSpot{font-size:14px}#rzBar #msg{font-size:12px}}
 .how summary{cursor:pointer;font-weight:800;color:#86efac;padding:6px 0}
 .how p{margin:6px 0 0}
+/* While a drill runs, its introduction steps aside, so the field moves up. */
+.card:has(>h2):has(~#game:not(.hidden)){display:none}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>
@@ -433,7 +435,7 @@ if(FLAG){concept=S.mode;side=cfg.flag.side;custom=null}
 to3d({type:'setup',fresh:true,concept:concept,side:side,coverage:st.cvg,customPlay:custom,ball:st.d,toGo:dist==='Goal'?st.d:Math.min(+dist,st.d),sackBonus:bonus});
 $('repN').textContent=S.rep;$('sit').textContent=ord(down)+' & '+dist+' at the '+st.d+'-yard line'+(FLAG&&st.d<=QBFlag.RULES.noRun?' (no-run zone)':'');
 $('go').disabled=true;$('ta').disabled=true;$('sc').disabled=true;
-$('msg').style.color='#F4F1EA';$('covNote').textContent='';$('msg').textContent=(TOUCH?'Tap Snap to start. ':'Click the 3D view and press Space to snap. ')+'Throw to the first open receiver, or throw it away if nobody is open.';$('snap3d').hidden=false;
+$('msg').style.color='#F4F1EA';$('covNote').textContent='';$('msg').textContent='';$('snap3d').hidden=false;
 rzSpot=ord(down)+' & '+dist+' at the '+st.d;renderBar();
 focus3d();
 }
@@ -461,7 +463,7 @@ addEventListener('message',function(e){
 if(!frame3d||e.source!==frame3d.contentWindow||e.origin!==location.origin||!e.data||e.data.source!=='qb3d')return;
 var m=e.data;
 if(m.type==='ready'){ready3d=true;var q=queued3d;queued3d=[];q.forEach(to3d)}
-else if(m.type==='snapped'){if(!threeD||st.done||st.live3d)return;$('snap3d').hidden=true;st.live3d=true;$('ta').disabled=false;$('msg').style.color='#F4F1EA';$('msg').textContent='Ball snapped. Find the first open receiver.'}
+else if(m.type==='snapped'){if(!threeD||st.done||st.live3d)return;$('snap3d').hidden=true;st.live3d=true;$('ta').disabled=false;$('msg').style.color='#F4F1EA';$('msg').textContent=''}
 else if(m.type==='result'){if(st.live3d)result3d(m)}
 // The button on the 3D result card: the next rep, or the results after the last one.
 else if(m.type==='next'){if(st.done&&!$('go').disabled&&!$('game').classList.contains('hidden'))$('go').click()}
@@ -523,6 +525,7 @@ showView();
 <script src="eleven-cover.js"></script>
 <script src="redzone-eleven.js"></script>
 <script src="back-button.js"></script>
+<script src="how-to.js"></script>
 <script src="play-pick.js"></script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>

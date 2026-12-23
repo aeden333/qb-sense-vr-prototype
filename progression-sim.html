@@ -30,6 +30,8 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 #msg{font-weight:800;min-height:24px;margin:8px 0}
 #covNote{font-size:13px;color:var(--muted);min-height:18px;margin-bottom:8px}
 .hidden{display:none}
+/* While a drill runs, its introduction steps aside, so the field moves up. */
+.card:has(>h2):has(~#game:not(.hidden)){display:none}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>

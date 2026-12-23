@@ -21,8 +21,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1628;font-family:sy
 #hud{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 2px}
 #hud b{font-size:15px;font-variant-numeric:tabular-nums}
 #msg{font-weight:700;color:#fde68a;margin-top:2px}
-#intro{margin-top:6px}
-#intro b{color:#facc15}
+#howTo{margin:6px 0 0;padding:0;border:0;background:none;color:#7dd3fc;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.touch #howTo{padding:8px 0}
 .setting{display:flex;align-items:center;gap:6px;margin-top:6px}
 .setting input[type=range]{width:120px}
 #bar{left:12px;right:12px;width:fit-content;margin:0 auto;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;max-width:calc(100vw - 24px)}
@@ -36,6 +36,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1628;font-family:sy
 body.live .setup,body.live #start,body.result-on #start,body.replay-mode .setup,body.replay-mode #start{display:none !important}
 .touch.live #bar{display:none}
 body:not(.live) .pocket-joystick{display:none}
+/* During a rep: only the numbers, and what the rush does. */
+body.live #title,#msg:empty{display:none}
 .pocket-stick-help,body:not(.touch) .pocket-joystick{display:none}
 #countdown{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,22,40,.82);color:#fff;font-size:72px;font-weight:900;z-index:5;pointer-events:none;text-align:center}
 #countdown small{display:block;font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1;margin-top:10px}
@@ -68,7 +70,6 @@ body.result-on .pocket-joystick{display:none}
 /* Phones: a smaller info panel, and held sideways an even more compact one. */
 .touch #info{max-width:min(320px,calc(100vw - 24px));font-size:12px;padding:8px 10px}
 .touch.live #info{max-width:calc(100vw - 24px)}
-@media (orientation:landscape) and (max-height:520px){.touch #intro{display:none}}
 body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
@@ -87,6 +88,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <!-- On a phone held upright a screen asks the player to turn it. -->
 <script src="rotate-hint.js?v=5"></script>
 <script src="mouse-speed.js"></script>
+<script src="how-to.js"></script>
 </head>
 <body class="waiting">
 <div id="game">
@@ -111,7 +113,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <b id="title">3D Pocket Pressure</b>
 <div id="hud"><span>Time <b id="time">0.0s</b></span><span>Pressure <b id="pressure">0%</b></span><span>Best <b id="best">0%</b></span></div>
 <div id="msg" role="status">Press Space to snap the ball.</div>
-<div id="intro" class="setup">
+<button type="button" id="howTo" class="setup">How it works</button>
+<div id="intro" hidden>
 <div class="desk">You are the quarterback in the shotgun, and the rush is coming. Move in the pocket with <b>W/A/S/D</b> or the <b>arrow keys</b> (the mouse looks around) and stay alive until the ball comes out (the clock at the top). Edge rush: <b>step up</b>. Pressure up the middle: <b>slide</b> away from it. A blitzer nobody blocks: move away, the ball comes out hot. V changes the view.</div>
 <div class="touch-only">You are the quarterback in the shotgun, and the rush is coming. Move with the joystick (drag the field to look) and stay alive until the ball comes out (the clock at the top). Edge rush: <b>step up</b>. Pressure up the middle: <b>slide</b> away from it.</div>
 </div>
@@ -600,7 +603,7 @@ document.getElementById('time').textContent='0.0s';document.getElementById('pres
 document.getElementById('openTag').classList.add('hidden');
 document.getElementById('msg').textContent=touchUI?'Tap Start rep to snap the ball.':'Press Space to snap the ball.';}
 function beginRep(){clock.getDelta();rep=newRep();rep.rec=[];rep.look=[];rep.recT=0;rep.view=view;placeEveryone();playing=true;enableMovement(true);
-document.getElementById('msg').textContent=rep.hot?'Blitz! An extra rusher is coming free: the ball comes out hot.':touchUI?'Catch the snap, drop, and feel the rush. Hold a movement button to step up, slide, or drop back. Do not cross the line of scrimmage.':'Catch the snap, drop, and feel the rush. W/A/S/D or the arrows to step up, slide or drop back.';}
+document.getElementById('msg').textContent=rep.hot?'Blitz! An extra rusher is coming free: the ball comes out hot.':'';}
 function start(){if(countdownTimer!==null){clearInterval(countdownTimer);countdownTimer=null;}hideCard();if(focusMode&&window.qbFullscreen)window.qbFullscreen.enter();level=Number(document.getElementById('level').value);playing=false;reset();document.body.classList.add('live');
 resizeScene();document.getElementById('msg').textContent='Get ready. Movement starts after the countdown.';
 const countdown=document.getElementById('countdown');const number=document.getElementById('countdownNumber');let remaining=3;number.textContent=remaining;countdown.style.display='grid';
@@ -666,6 +669,11 @@ if(FIVE){QBRush.pocketWords();
 const how='Nobody may block in 5v5, so a rusher comes free from 7 yards off the line. Stay alive until the ball comes out (the clock at the top): <b>wait until he is about 5 yards away, then step hard to the side</b>. At full speed he cannot turn with you. Two rushers: get outside one of them. You may not run past the line.';
 document.querySelector('#intro .desk').innerHTML='You are the quarterback in 5v5 flag. Move with <b>W/A/S/D</b> or the <b>arrow keys</b> (the mouse looks around). '+how+' V changes the view.';
 document.querySelector('#intro .touch-only').innerHTML='You are the quarterback in 5v5 flag. Move with the joystick (drag the field to look). '+how;}
+// How it works: a card before the first rep, and again from the panel. Nothing of it lies over the field.
+// 5v5 has rules of its own, so its card comes once too.
+const howName='pocket-pressure-3d'+(FIVE?'-5v5':''),howText=()=>document.querySelector(touchUI?'#intro .touch-only':'#intro .desk');
+document.getElementById('howTo').addEventListener('click',e=>{e.currentTarget.blur();QBHowTo.show(howName,howText());});
+if(!REPLAY_ID)QBHowTo.once(howName,howText());
 QBRush.bindSelect(document.getElementById('stylePick'));
 const clock=new THREE.Clock();
 realism.guard();reset();resizeScene();

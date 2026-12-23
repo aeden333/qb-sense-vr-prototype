@@ -65,10 +65,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 #hudActs #go{background:#b45309;border-color:#f59e0b}
 /* Only buttons that can be used now; throwing it away lives in the 3D view's own throw buttons. */
 #hudActs .btn:disabled,#hudActs #ta{display:none}
-#fsHint{font-size:12px;color:#e2e8f0;background:rgba(10,22,40,.6);padding:4px 10px;border-radius:999px;white-space:nowrap}
-#fsHint:empty{display:none}
 /* Keyboard shortcuts mean nothing on a phone or tablet. */
-@media (pointer:coarse){#fsHint{display:none!important}}
 
 /* Broadcast-style scoreboard across the bottom of the full-screen 3D view. */
 #scoreboard{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;width:min(940px,calc(100% - 24px));height:58px;
@@ -122,6 +119,8 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 @media(max-width:760px){#scoreboard{height:50px;grid-template-columns:1fr 1fr .9fr 1.2fr}.sb-name{font-size:16px}.sb-score{font-size:24px;min-width:44px}.sb-time{font-size:22px;min-width:54px}.sb-qtr{display:none}.sb-dd{font-size:16px}.sb-ball{font-size:10px}.sb-flag{font-size:17px}}
 /* Phones: room for both scores, and the down and spot on one line each. */
 @media(max-width:520px){#hudActs{width:max-content}#hudActs .btn{padding:11px 14px}#scoreboard{grid-template-columns:1fr 1fr auto auto}.sb-team{gap:4px;padding-left:11px}.sb-poss{display:none}.sb-name{font-size:14px;letter-spacing:.02em}.sb-to{left:11px}.sb-to i{width:9px}.sb-score{font-size:21px;min-width:34px}.sb-clock{padding:0 8px;gap:5px}.sb-time{font-size:19px;min-width:44px}.sb-down{padding:0 9px}.sb-dd{font-size:14px;white-space:nowrap}.sb-ball{white-space:nowrap}}
+/* While a drill runs, its introduction steps aside, so the field moves up. */
+.card:has(>h2):has(~#game:not(.hidden)){display:none}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>
@@ -176,7 +175,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <div id="msg">Get ready.</div>
 <div id="covNote"></div>
 <div id="hudTop" class="hidden"></div>
-<div id="hudActs" class="hidden"><div id="fsHint"></div></div>
+<div id="hudActs" class="hidden"></div>
 <div id="scoreboard" class="hidden" role="status" aria-label="Scoreboard">
 <div class="sb-team sb-us"><span class="sb-poss" title="Your ball"></span><span class="sb-name">QBS</span><span class="sb-to" id="sbToUs" title="Your timeouts"><i></i><i></i><i></i></span><span class="sb-score" id="sbUs">0</span></div>
 <div class="sb-team sb-them"><span class="sb-poss"></span><span class="sb-name">OPP</span><span class="sb-to" title="Their timeouts"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="sb-score" id="sbThem">0</span></div>
@@ -665,7 +664,6 @@ $('sbRun').classList.toggle('off',!live);
 setText('sbDown',phase==='end'?'Final':ordn(G.down)+' & '+((G.ball<=10&&G.toGo>=G.ball)?'Goal':G.toGo));
 setText('sbBall',phase==='end'?(G.result||''):'Ball on '+spot(G.ball));
 var tos=$('sbToUs').children;for(var i=0;i<tos.length;i++)tos[i].classList.toggle('on',i<G.timeouts);
-setText('fsHint',fsHint());
 }
 // Only touches the page when the text actually changes (this runs every frame).
 function setText(id,v){var el=$(id),s=String(v);if(el.textContent!==s)el.textContent=s}
@@ -695,11 +693,6 @@ $('scoreboard').classList.toggle('hidden',!on);
 renderSB();
 // The 3D view switches to its minimal layout.
 to3d({type:'hud',on:on});
-}
-// One line of keys for what can be done right now.
-function fsHint(){
-// During the play the 3D view shows its own throw buttons, so no hint then.
-return phase==='pre'?'Space: snap   ·   V: top view of the play   ·   W: watch your last rep':'';
 }
 function enterFull(){
 if(!threeD)return;

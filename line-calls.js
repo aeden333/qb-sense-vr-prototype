@@ -26,7 +26,7 @@
     + '#hudActs #lineCalls{order:-1;flex:1 1 100%;justify-content:center}#hudActs #lineCalls .btn{padding:11px 13px}'
     // The cards open at once and solid, and the row under them never moves whatever the call is.
     + '#hudActs .qb-aud{animation:none;opacity:1}#hudActs .chip-line{min-width:118px;text-align:center}'
-    + '#hudActs #fsHint{display:none}#hudActs #fg{font-size:0}#hudActs #fg::after{content:"Field goal";font-size:12px}}'
+    + '#hudActs #fg{font-size:0}#hudActs #fg::after{content:"Field goal";font-size:12px}}'
     + '@media(max-width:560px){#hudActs .acts{max-width:330px}#hudActs #to,#hudActs #sp,#hudActs #fg{order:2}#hudActs .chip-break{display:block;flex:1 1 100%;height:0;order:1}}';
   document.head.append(style);
   [['left', '◀ Slide', 'Q', 'Slide the line left'], ['none', 'No slide', 'X', 'Every lineman stays on his own man'], ['right', 'Slide ▶', 'E', 'Slide the line right'], ['auto', 'Auto', '', 'The line sorts out the blitz by itself']].forEach(function (c) {

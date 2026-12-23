@@ -21,8 +21,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1628;font-family:sy
 #hud{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 2px}
 #hud b{font-size:15px;font-variant-numeric:tabular-nums}
 #msg{font-weight:700;color:#fde68a;margin-top:2px}
-#intro{margin-top:6px}
-#intro b{color:#facc15}
+#howTo{margin:6px 0 0;padding:0;border:0;background:none;color:#7dd3fc;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.touch #howTo{padding:8px 0}
 .setting{display:flex;align-items:center;gap:6px;margin-top:6px}
 .setting input[type=range]{width:120px}
 #bar{left:12px;right:12px;width:fit-content;margin:0 auto;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;max-width:calc(100vw - 24px)}
@@ -68,7 +68,6 @@ body.result-on .pocket-joystick{display:none}
 /* Phones: a smaller info panel, and held sideways an even more compact one. */
 .touch #info{max-width:min(320px,calc(100vw - 24px));font-size:12px;padding:8px 10px}
 .touch.live #info{max-width:calc(100vw - 24px)}
-@media (orientation:landscape) and (max-height:520px){.touch #intro{display:none}}
 /* The four calls, in the bar while you read the defense; on a phone they stay up during the read. */
 #bar .call{background:#7c2d12;border-color:#f97316;min-width:96px}
 #bar .call kbd{font:inherit;opacity:.75;margin-left:4px}
@@ -76,10 +75,13 @@ body:not(.reading) .call{display:none}
 .touch.live.reading #bar{display:flex}
 .touch #bar .call{min-height:52px;min-width:0;flex:1 1 40%;font-size:15px}
 .touch.reading #bar{left:8px;right:8px;width:auto}
+/* Held sideways the four calls share one row, so they leave the line of scrimmage in view. */
+@media (orientation:landscape) and (max-height:520px){.touch #bar .call{flex:1 1 20%}.touch.reading #bar{flex-wrap:nowrap}}
 .touch.reading #bar>:not(.call){display:none !important}
 #openTag.urgent{background:#b91c1c}
-/* On a phone the snap clock sits under the info panel, clear of the call buttons. */
-.touch.live #openTag{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 110px)}
+/* While you read the defense nothing lies over it: the snap clock is at the top, the calls are on the buttons. */
+body.live.reading #info{display:none}
+.touch.live #openTag{bottom:auto;top:max(12px,env(safe-area-inset-top))}
 body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
@@ -98,6 +100,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <!-- On a phone held upright a screen asks the player to turn it. -->
 <script src="rotate-hint.js?v=5"></script>
 <script src="mouse-speed.js"></script>
+<script src="how-to.js"></script>
 <body class="waiting">
 <div id="game">
 <canvas id="scene" aria-label="3D blitz recognition field"></canvas>
@@ -115,7 +118,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <b id="title">3D Blitz Recognition</b>
 <div id="hud"><span>Snap <b id="time">0.0s</b></span><span>Streak <b id="streak">0</b></span><span>Best <b id="best">0</b></span></div>
 <div id="msg" role="status">Press Space to come to the line.</div>
-<div id="intro" class="setup">
+<button type="button" id="howTo" class="setup">How it works</button>
+<div id="intro" hidden>
 <div class="desk">You are the quarterback at the line in the shotgun. Before the snap clock runs out, read the defense (move the mouse to look around) and call where the pressure is coming from: <b>← Left</b>, <b>↑ Middle</b>, <b>→ Right</b> or <b>↓ No blitz</b> (W/A/S/D work too). <span id="introTells">Watch the linebackers' feet and depth, the nickel and the corners, and how many safeties stay deep. Call it right and the ball comes out hot. V changes the view.</span></div>
 <div class="touch-only">You are the quarterback at the line in the shotgun. Before the snap clock runs out, read the defense (drag the field to look around) and tap where the pressure is coming from: <b>Left</b>, <b>Middle</b>, <b>Right</b> or <b>No blitz</b>. Call it right and the ball comes out hot.</div>
 </div>
@@ -598,6 +602,11 @@ if(painted)renderer.render(scene,camera);}
 if(FIVE){QBRush.blitzWords();
 document.getElementById('introTells').innerHTML='In 5v5 a defender may only rush if he starts at least <b>7 yards</b> off the line (the orange marker), and nobody may block. So watch who backs up to the marker, and who takes his man. Call it right and the ball comes out to the open receiver.';
 document.querySelectorAll('.noneName').forEach(e=>e.textContent='No rush');document.querySelectorAll('#intro b').forEach(e=>{e.textContent=e.textContent.replace('No blitz','No rush');});}
+// How it works: a card before the first rep, and again from the panel. Nothing of it lies over the field.
+// 5v5 has rules of its own, so its card comes once too.
+const howName='blitz-3d'+(FIVE?'-5v5':''),howText=()=>document.querySelector(touchUI?'#intro .touch-only':'#intro .desk');
+document.getElementById('howTo').addEventListener('click',e=>{e.currentTarget.blur();QBHowTo.show(howName,howText());});
+if(!REPLAY_ID)QBHowTo.once(howName,howText());
 QBRush.bindSelect(document.getElementById('stylePick'));QBRush.keepStyle();
 const clock=new THREE.Clock();
 realism.guard();reset();resizeScene();
