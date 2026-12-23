@@ -1118,6 +1118,28 @@ async function lookForPackage() {
   lookingForPackage = false;
 }
 
+// Moving up from Rookie to Varsity happens on Stripe's page, often on a parent's phone, and the package kept here can be
+// up to an hour old. So a Rookie player's newest one is asked for in the background; only a better one changes anything.
+let askedForUpgrade = 0;
+let touched = false; // a tap or a key: on a drill page the player may be in the middle of a play
+['pointerdown', 'keydown'].forEach((type) => window.addEventListener(type, () => { touched = true; }, { capture: true, once: true }));
+async function lookForUpgrade() {
+  const account = window.qbAccount;
+  if (window !== window.top || !account || !account.uid || account.admin || account.team || account.plan !== 'starter') return;
+  if (Date.now() - askedForUpgrade < 20000) return;
+  askedForUpgrade = Date.now();
+  try {
+    const { plan, user, team } = await readPlan(true);
+    if (window.qbAccount !== account || !user || user.uid !== account.uid || LEVEL[plan] <= LEVEL[account.plan]) return;
+    if (!isHome) { // a drill page: open it again without its lock, or leave a started drill alone (the next page is right)
+      if (!touched || document.querySelector('.qb-lock')) location.reload();
+      return;
+    }
+    apply(plan, user, team);
+    banner(`You're on ${NAMES[plan]}. Enjoy your training!`);
+  } catch (error) { /* no internet: asked again on the next page */ }
+}
+
 // Logging in, signing up and logging out on index.html do not load the page again, so there the page is shown anew
 // each time the signed-in player changes. Without this it kept treating a new player as signed out (checkout refused,
 // free version for paying players), and someone who logged in after another player as that other player.
@@ -1134,11 +1156,19 @@ function showPlayer() {
     console.warn('Package check failed:', error.message);
     // If the package cannot be read, treat it as no package; a reload tries again.
     if (current()) apply('none', auth.currentUser);
-  }).then(() => { if (inApp) lookForPackage(); }); // iOS may have closed the app or its page while the player was paying
+  }).then(() => {
+    if (inApp) lookForPackage(); // iOS may have closed the app or its page while the player was paying
+    lookForUpgrade();
+  });
 }
 
 const inApp = window.qbApp && window === window.top;
 if (inApp) window.addEventListener('qbappactive', lookForPackage);
+// Back from Stripe's page: look on the home page, or where a lock is in the way. Never in the middle of a drill.
+function backAgain() { if (document.visibilityState === 'visible' && (isHome || document.querySelector('.qb-lock'))) lookForUpgrade(); }
+document.addEventListener('visibilitychange', backAgain);
+window.addEventListener('pageshow', (event) => { if (event.persisted) backAgain(); });
+if (inApp) window.addEventListener('qbappactive', backAgain);
 
 window.qbPlanReady = new Promise((ready) => {
   // Firebase calls this once when the page opens, then each time another player, or nobody, is signed in.
