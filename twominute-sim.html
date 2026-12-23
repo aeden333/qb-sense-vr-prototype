@@ -462,7 +462,7 @@ if(!st.cov[i]){
 if(st.extra>0)G.pressureComp++;
 m.style.color='#6EE7A0';
 m.textContent=(first?'Right read. ':'Completion to an open receiver. Next level: '+nameOf(st.ans)+' was open first. ')+'Caught on the '+R.n+'. He runs until a defender touches him.';
-startYac(i,p)
+stands('cheer');startYac(i,p)
 }else if(Math.random()<0.35){
 G.ints++;G.forced++;m.style.color='#FCA5A5';m.textContent='Forced into coverage and intercepted.';
 after({t:'int'})
@@ -672,7 +672,11 @@ setText('fsHint',fsHint());
 function setText(id,v){var el=$(id),s=String(v);if(el.textContent!==s)el.textContent=s}
 var flagTimer=null;
 // kind: '' gold (good news), 'bad' red, 'info' dark.
+// The stands answer to the big moments. In the 3D view they already did, except to kicks and downs.
+var STANDS={'Touchdown':'roar','Field goal is good':'roar','You win':'roar','Try is good':'cheer','Sack':'groan','Intercepted':'groan','No good':'groan','Turnover on downs':'groan'};
+function stands(kind){if(kind&&window.qbCrowd)qbCrowd.react(kind)}
 function sbFlag(text,kind,stay){
+if(!threeD||/goal|good|downs|win/i.test(text))stands(STANDS[text]);
 var f=$('sbFlag');f.textContent=text;f.className='sb-flag show'+(kind?' '+kind:'');
 clearTimeout(flagTimer);
 if(!stay)flagTimer=setTimeout(function(){f.classList.remove('show')},2600);

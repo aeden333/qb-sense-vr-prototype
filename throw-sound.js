@@ -60,13 +60,15 @@
     tone.start(t);
     tone.stop(t + length + 0.05);
   }
+  // "cheer" and "gasp" are for when the real crowd (crowd-sound.js) is off.
   var SOUNDS = {
     throw: function () { hiss(0.7, 500, 2200, 1.2, 0.05, 0.24); },
     caught: function () { hiss(0.9, 1800, 700, 0.8, 0.003, 0.09); thump(0.7, 170, 80, 0.12); },
     cheer: function () { hiss(0.3, 700, 1000, 0.6, 0.35, 1.7); },
     deflected: function () { hiss(0.8, 2600, 1200, 0.9, 0.003, 0.07); },
     ground: function () { thump(0.6, 110, 55, 0.14); hiss(0.2, 500, 300, 0.7, 0.004, 0.1); },
-    intercepted: function () { hiss(0.9, 1800, 700, 0.8, 0.003, 0.09); thump(0.7, 170, 80, 0.12); hiss(0.3, 600, 260, 0.8, 0.2, 1.2, 0.1); },
+    intercepted: function () { hiss(0.9, 1800, 700, 0.8, 0.003, 0.09); thump(0.7, 170, 80, 0.12); },
+    gasp: function () { hiss(0.3, 600, 260, 0.8, 0.2, 1.2, 0.1); },
     hit: function () { thump(0.9, 130, 45, 0.2); hiss(0.5, 900, 300, 0.7, 0.004, 0.14); }
   };
   var BUZZ = { throw: 18, caught: 35, deflected: 25, intercepted: [45, 50, 45], hit: 60 };

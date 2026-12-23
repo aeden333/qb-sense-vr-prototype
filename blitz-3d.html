@@ -423,7 +423,7 @@ steer(p,r.x+inside*(hot?-1.4:.8),r.d+(hot?3.2:1.1),8.4,16,dt);}}
 for(const id of WR){const p=cast[id],pts=R.routes[id];const dd=ran(s);const [x,d]=along(pts,dd);p.vx=(x-p.x)/Math.max(dt,1e-3);p.vd=(d-p.d)/Math.max(dt,1e-3);p.x=x;p.d=d;}
 separate([...OL,...DL,...Object.keys(L.blitz),'QB']);
 // ---- The throw, and the sack: a free blitzer who gets his hands on the quarterback first.
-if(!R.sack&&!R.thrown){for(const id of Object.keys(L.blitz)){const p=cast[id];if(!p.partner&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';break;}}}
+if(!R.sack&&!R.thrown){for(const id of Object.keys(L.blitz)){const p=cast[id];if(!p.partner&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';stands('groan');break;}}}
 if(!R.sack&&!R.thrown&&t>=R.plan.at){const r=cast[R.plan.to],far=Math.hypot(r.x-qb.x,r.d-qb.d),flight=.15+far/22;const fut=along(R.routes[R.plan.to],ran(t+flight-R.snapAt));
 const k=R.plan.kind;const outcome=k==='hot'||k==='onTime'?'complete':k==='falseHot'?(Math.random()<.3?'intercepted':'incomplete'):'incomplete';
 R.thrown={at:t,target:R.plan.to,kind:k,outcome,flight,from:{x:qb.x+.3,d:qb.d},to:{x:fut[0],d:fut[1]}};}
@@ -562,7 +562,9 @@ function saveRep(R,score,grade){
 const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:R.right?1:0,total:1,
 ...(FIVE?{style:'5v5'}:{}),avgTime:R.callAt===null?null:Number(R.callAt.toFixed(2)),concept:R.look.name,coverage:ANSWERS[R.look.answer],call:R.call||'none made',result:TITLES[grade].replace(/^\S+\s/,''),grade:grade};
 try{const all=JSON.parse(localStorage.getItem('qbsense_blitz3d_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_blitz3d_results',JSON.stringify(list.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();}catch(e){}}
-function end(){const R=rep;playing=false;if(realism.rest()){realism.sun.castShadow=false;players.lighten();}enableCalls(false);
+// The stands (crowd-sound.js) answer to the play.
+function stands(kind){if(window.qbCrowd)window.qbCrowd.react(kind);}
+function end(){const R=rep;playing=false;if(R.thrown){if(R.thrown.outcome==='intercepted')stands('groan');else if(R.right&&R.thrown.outcome==='complete')stands('cheer');}if(realism.rest()){realism.sun.castShadow=false;players.lighten();}enableCalls(false);
 const grade=gradeOf(R),score=scoreOf(grade);saveRep(R,score,grade);
 streak=R.right?streak+1:0;if(streak>best){best=streak;localStorage.setItem(BEST_KEY,String(best));}
 document.body.classList.remove('live');

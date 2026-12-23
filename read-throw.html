@@ -4323,6 +4323,7 @@ function runToTackle(thrown) {
   // Where the ball is dead across the field (from the ball), for the next snap's spot.
   thrown.endX = fallTo[0];
   thrown.td = end.kind === 'td';
+  thrown.scoredAt = whistle;
   thrown.oob = end.kind === 'out';
   thrown.tackledBy = end.by ? end.by.replace(/\d$/, '') : '';
   thrown.gain = thrown.td ? goal : Math.round(fallTo[1]);
@@ -4788,19 +4789,22 @@ function summary() {
   controls();
 }
 
+// The stands (crowd-sound.js) answer to a play, not to its replay. Says whether the crowd is on.
+function stands(kind) { const crowd = window.qbCrowd; return Boolean(crowd && (recorded ? crowd.level() > 0 : crowd.react(kind))); }
 // The sounds of everything that happened between the last picture and this one.
 function soundsSince(before) {
   const t = play.throw, passed = (at) => before < at && time >= at, sound = window.qbThrowSound.play;
-  if (!t) { if (passed(play.sack)) sound('hit'); return; }
+  if (!t) { if (passed(play.sack)) { sound('hit'); stands('groan'); } return; }
   if (before <= t.release && time > t.release) sound('throw');
   const there = t.release + t.at;
   if (passed(there)) {
-    if (t.outcome === 'complete') { sound('caught'); if (!t.note || !t.note.bad) sound('cheer'); }
-    else if (t.outcome === 'intercepted') sound('intercepted');
+    if (t.outcome === 'complete') { sound('caught'); if ((!t.note || !t.note.bad) && !stands('cheer')) sound('cheer'); }
+    else if (t.outcome === 'intercepted') { sound('intercepted'); if (!stands('groan')) sound('gasp'); }
     else if (t.outcome === 'deflected' || t.by || t.drop) sound('deflected');
     else sound('ground');
   }
   if (t.tackle && passed(t.tackle.at)) sound('hit');
+  if (t.td && passed(t.scoredAt)) stands('roar');
 }
 function tick(now) {
   if (!playing) return;
