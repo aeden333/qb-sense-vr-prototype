@@ -92,6 +92,11 @@
       return [[x, y]].concat((r.p || []).map(function (q) { return [x + Number(q[0]), y + Number(q[1])]; }));
     });
   }
+  // One of the user's own 11v11 plays: a route counts from the line as it was drawn (yardsBehind in playbook.js, and in
+  // redzone-sim.html, which does not load that file).
+  function linesOfOwn(play) {
+    return linesOf2d({ r: ((play && play.r) || []).map(function (r) { return Object.assign({}, r, { y: window.yardsBehind(r.y) * 5 }); }) });
+  }
   // A 5v5 or 7v7 concept from flag-football.js, the way the drills build it.
   function linesOfFlag(name, coverage, ball) {
     try {
@@ -262,9 +267,9 @@
     // Each box's play is built once, drawn on the box, and is the play that runs if it is tapped (buildPlay
     // and QBFlag.build hand it back while "forced" is set), so the card and the snap always match.
     var scale = function () { return Number(window.ROUTE_SIDE_SCALE) || 1; };
-    var sides = function (play) {
+    var sides = function (play, own) {
       var k = scale();
-      return linesOf2d(play).map(function (l) { var x = l[0][0]; return l.map(function (p) { return [x + (p[0] - x) * k, p[1]]; }); });
+      return (own ? linesOfOwn : linesOf2d)(play).map(function (l) { var x = l[0][0]; return l.map(function (p) { return [x + (p[0] - x) * k, p[1]]; }); });
     };
     // The user's own plays (drawn or uploaded on the Playbook page): when the drive is running them, the boxes are
     // three of them, and built-in concepts fill in when there are fewer than three.
@@ -291,10 +296,10 @@
       });
       var nowName = String((st.play && st.play.name) || 'My play');
       out.labels['own:now'] = nowName;
-      out.draw['own:now'] = sides(st.play);
+      out.draw['own:now'] = sides(st.play, true);
       var others = plays.filter(function (p) { return p.name !== st.play.name; });
       var ids = others.map(function (p, i) { return 'own:' + i; });
-      others.forEach(function (p, i) { out.team['own:' + i] = p; out.labels['own:' + i] = String(p.name || 'My play ' + (i + 1)); out.draw['own:' + i] = sides(p); });
+      others.forEach(function (p, i) { out.team['own:' + i] = p; out.labels['own:' + i] = String(p.name || 'My play ' + (i + 1)); out.draw['own:' + i] = sides(p, true); });
       out.options = three(function () { return ids[Math.floor(Math.random() * ids.length)]; }, fill, 'own:now');
       out.options.forEach(function (n) { if (n.indexOf('own:') === 0) out.mine[n] = true; });
       var c3 = cards(out.options.filter(function (n) { return n.indexOf('own:') !== 0; }), call);
@@ -725,7 +730,7 @@
         try {
           var i = ids.indexOf(id);
           if (flag) { var made = linesOfFlag(id, null, 12); if (made) draw[id] = made.lines; return; }
-          if (i >= 0) { draw[id] = linesOf2d(plays[i]); return; }
+          if (i >= 0) { draw[id] = linesOfOwn(plays[i]); return; }
           var cfg = (window.CON || {})[id], routes = cfg && (cfg.routes || cfg.fixed);
           if (cfg && routes) draw[id] = routes.map(function (r, k) { var x = cfg.sx[k], y = cfg.sy[k] || 0; return [[x, y]].concat(r.map(function (q) { return [x + q[0], y + q[1]]; })); });
         } catch (error) {}

@@ -26,8 +26,9 @@
     if (menu && ![].some.call(menu.options, function (o) { return o.text === name; })) { var o = document.createElement('option'); o.textContent = name; menu.appendChild(o); }
   });
 
-  // The receivers in yards: x right of the ball, d past the line (a back is behind it).
-  function receivers() { return cfg.sx.map(function (x, i) { return { id: 'R' + i, x: (x - X0) / SXY, d: -cfg.sy[i] / PX }; }); }
+  // The receivers in yards: x right of the ball, d past the line (a back is behind it). In the user's own plays they are not
+  // always drawn where they stand, so those say it themselves (cfg.off).
+  function receivers() { return cfg.sx.map(function (x, i) { return { id: 'R' + i, x: (x - X0) / SXY, d: -(cfg.off ? cfg.off[i] : cfg.sy[i] / PX) }; }); }
   function build() {
     // Near the goal line every deep zone stops at the back of the end zone.
     var floor = st.d + 8, tight = st.d <= 12 ? Math.max(0.55, Math.min(1, 0.45 + st.d * 0.045)) : 1;

@@ -680,7 +680,7 @@ function drawFieldMap() {
     others: offence.filter((p) => p.visible && !runs(p)).map(at), defence: Object.values(defence).filter((p) => p.visible).map(at),
     receivers: offence.filter(runs).map((p) => {
       const id = p.userData.name, points = sit.routes[id];
-      return { id, name: id === 'Slot' ? 'S' : id, colour: '#' + (ROUTE_COLOURS[id] || 0xffffff).toString(16).padStart(6, '0'), ...at(p), route: phase !== 'ready' ? null : sit.classic !== null ? points : [alignOf(sit, id), ...points] };
+      return { id, name: inBackfield(sit, id) ? 'RB' : id === 'Slot' ? 'S' : id, colour: '#' + (ROUTE_COLOURS[id] || 0xffffff).toString(16).padStart(6, '0'), ...at(p), route: phase !== 'ready' ? null : sit.classic !== null ? points : [alignOf(sit, id), ...points] };
     }),
   });
   fieldMapSit = sit;
@@ -730,7 +730,7 @@ function setPlay(play) {
   // Receivers and the back line up for this play (a custom play uses the user's formation).
   for (const p of offence) {
     const id = p.userData.name;
-    if (ELIGIBLE.includes(id)) p.position.copy(world(...alignOf(play, id)));
+    if (ELIGIBLE.includes(id)) { p.position.copy(world(...alignOf(play, id))); nameTag(p, play); }
   }
   teStance(play);
   creepBlitz(play);
@@ -866,13 +866,21 @@ function creepBlitz(play) {
   };
   creepRun = requestAnimationFrame(step);
 }
+// The name over a receiver's head: his own, or RB for a second back in one of the user's own plays.
+function nameTag(p, play) {
+  const { name, tag } = p.userData, back = offence.find((o) => o.userData.name === 'RB');
+  if (!back || back === p) return;
+  tag.userData.map = tag.userData.map || tag.material.map;
+  tag.material.map = inBackfield(play, name) ? back.userData.tag.material.map : tag.userData.map;
+}
 // The tight end's stance for this play: down in a three-point stance when he lines up next to the tackle
 // (inline, about 5 yards from the ball), up in a receiver's stance when he is split out (trips, bunch,
 // empty, a custom formation), more than 5.7 yards from the ball.
 function teStance(play) {
   const te = offence.find((p) => p.userData.name === 'TE');
   if (!te || !te.userData.split) return;
-  const splitOut = Math.abs(alignOf(play, 'TE')[0]) > 5.7;
+  // (in the user's own plays he can be a second back, who does not put a hand on the ground either)
+  const splitOut = Math.abs(alignOf(play, 'TE')[0]) > 5.7 || inBackfield(play, 'TE');
   const { inline, split } = te.userData;
   const chosen = splitOut ? split : inline, other = splitOut ? inline : split;
   let r = null;
@@ -935,8 +943,8 @@ function refresh() {
   // The shadows follow the play downfield.
   if (throwView) realism.shadowsAround(Math.min(world(0, 20).z, football.position.z + 8));
   for (const p of [...offence, ...Object.values(defence), quarterback]) {
-    // Line names would hide the secondary, so they only show in the top view.
-    p.userData.tag.visible = showLabels && (p !== quarterback || topView) && (topView || !(p.userData.blocker || p.userData.name === 'RB'));
+    // Line names, and those of the backs, would hide the secondary, so they only show in the top view.
+    p.userData.tag.visible = showLabels && (p !== quarterback || topView) && (topView || !(p.userData.blocker || p.userData.name === 'RB' || (sit && offence.includes(p) && inBackfield(sit, p.userData.name))));
   }
   // The top view shows the whole width of the field (both sidelines) and from 20 yards behind the line
   // to 36 yards past it, so deep routes and deep safeties stay in view, whatever the window shape.
@@ -2012,8 +2020,9 @@ function oldMenuPath(r) {
 }
 // Turns a saved play into a 3D play against a coverage. Receivers are matched to the five 3D players:
 // a back behind the quarterback is the running back; on the line, the widest left is X and the widest
-// right is Z, and the others are the Slot, the tight end and (if he is free) the running back.
-// Players the drawing does not use stay in to block. Returns null if the play has no pass route.
+// right is Z, and the others are the Slot, the tight end and (if he is free) the running back. A second
+// back is the tight end if he is free. Players the drawing does not use, and those it keeps in, block.
+// Returns null if the play has no pass route.
 function customPlay(saved, coverageName, options = {}) {
   const cover = coverFor(coverageName, options) || COVERAGES['Cover 3'];
   // Depth is positive behind the line; plays saved before the Playbook fix could store a back negative.
@@ -2025,22 +2034,26 @@ function customPlay(saved, coverageName, options = {}) {
   const take = (id, entry) => { ids[entry.k] = id; free.delete(id); };
   const backs = eligible.filter((e) => e.y >= 30).sort((a, b) => a.k - b.k);
   if (backs.length) take('RB', backs[0]);
-  const line = eligible.filter((e) => !(e.k in ids)).sort((a, b) => a.x - b.x);
+  const line = eligible.filter((e) => !(e.k in ids) && e.y < 30).sort((a, b) => a.x - b.x);
   if (line.length) take('X', line.shift());
   if (line.length) take('Z', line.pop());
   // The others from the outside in, so the Slot is the #2 receiver (next to a wideout) and the nickel
   // lines up over him, as against the drill's own formations.
   for (const e of line.sort((a, b) => Math.abs(b.x) - Math.abs(a.x))) { const id = ['Slot', 'TE', 'RB'].find((n) => free.has(n)); if (id) take(id, e); }
+  for (const e of backs.slice(1)) { const id = ['TE', 'Slot', 'X', 'Z'].find((n) => free.has(n)); if (id) take(id, e); }
   const align = {}, routes = {}, routeNames = {}, order = [];
   // Line-up spots in yards: [across, depth]. On the line, the widest player each side is on the
-  // line of scrimmage and the others a step off it; a back sits about five yards deep.
+  // line of scrimmage and the others a step off it; a back sits about five yards deep. Whoever was drawn
+  // off the line stands that far off it, and the man in front of him (a stack, the point of a bunch) is on it.
   const lined = list.filter((e) => e.k in ids && e.y < 30).map((e) => e.x);
   const widestLeft = Math.min(...lined), widestRight = Math.max(...lined);
+  const leads = (e) => list.some((o) => o.y > 0 && o.y < 30 && Math.abs(o.x - e.x) < 3.5);
+  const backDepth = (y) => -Math.min(7, Math.max(4, y / 9));
   for (const e of list) {
     const id = ids[e.k];
     if (!id) continue;
     const onLine = e.y < 30;
-    const depth = onLine ? (e.y > 0 ? -1.4 : (e.x === widestLeft || e.x === widestRight ? -0.5 : -1.4)) : -Math.min(7, Math.max(4, e.y / 9));
+    const depth = !onLine ? backDepth(e.y) : e.y > 0 ? -Math.min(2.4, Math.max(1.4, e.y / 5)) : e.x === widestLeft || e.x === widestRight || leads(e) ? -0.5 : -1.4;
     align[id] = [e.x, depth];
     // Route points relative to his spot: five pixels per yard both ways, downfield positive here. Their depth counts
     // from where the drawing has him, not from the step he is moved off the line: 12 yards drawn are 12 yards run.
@@ -2052,15 +2065,18 @@ function customPlay(saved, coverageName, options = {}) {
     routeNames[id] = String(e.r.n || 'Route').toLowerCase();
     order.push(id);
   }
+  // A back who was drawn to stay in and block stands where he was drawn: he is the running back, unless that one runs a route.
+  const kept = [...list.filter((e) => isBlocker(e.r)), ...(Array.isArray(saved.blockers) ? saved.blockers : []).map((r) => ({ x: playbookX(r.x), y: Math.abs(Number(r.y) || 0) }))]
+    .filter((e) => e.y >= 30).map((e) => [e.x, backDepth(e.y)]);
+  if (!('RB' in routes)) align.RB = kept.shift() || alignment('RB');
   // Unused receivers and receivers drawn as blockers stay in and block: they stand at the line.
-  const spareSpots = [[4.9, -0.6], [-4.9, -0.6], [6.4, -1.2], [-6.4, -1.2]];
+  const spareSpots = [...kept, [4.9, -0.6], [-4.9, -0.6], [6.4, -1.2], [-6.4, -1.2]];
   for (const id of ['TE', 'Slot', 'Z', 'X']) {
     if (id in routes) continue;
     const spot = spareSpots.shift();
     align[id] = spot;
     routes[id] = [spot.slice(), spot.slice()];
   }
-  if (!('RB' in routes)) align.RB = alignment('RB');
   // Slide the corners and the nickel over the receivers they line up against.
   const back = { ...cover.back };
   const over = (def, id) => { if (back[def] && order.includes(id)) back[def] = [align[id][0], back[def][1]]; };
@@ -2138,7 +2154,9 @@ function bestRead(play) {
   return best || most;
 }
 const RECEIVER = SEVEN ? { X: 'X', H: 'H', Y: 'Y', Z: 'Z', RB: 'Running back' } : FIVE ? { X: 'X', Y: 'Y', Z: 'Z', C: 'Center' } : { X: 'X', Slot: 'Slot', Z: 'Z', TE: 'Tight end', RB: 'Running back' };
-const receiverName = (play, id) => (play.routeNames[id] ? `${RECEIVER[id]} (${play.routeNames[id]})` : RECEIVER[id]);
+// In the user's own plays anybody in the backfield is a running back.
+const inBackfield = (play, id) => Boolean(play.custom) && alignOf(play, id)[1] <= -3;
+const receiverName = (play, id) => { const who = RECEIVER[inBackfield(play, id) ? 'RB' : id]; return play.routeNames[id] ? `${who} (${play.routeNames[id]})` : who; };
 
 // ---------------------------------------------------------------- The play diagram
 // Before the snap each route is painted on the grass, like a play drawn on a whiteboard: a coloured
@@ -2196,7 +2214,9 @@ function drawRoutes(play) {
 }
 // The same play as an overhead diagram in the corner, like a coach's play card.
 function drawPlayCard(play, pathOf) {
-  const ids = Object.keys(play.routes);
+  // Whoever stays in to block in the user's own play has no route: only his spot is shown, in grey, a back's as "RB".
+  const held = play.custom ? ELIGIBLE.filter((id) => !play.order.includes(id)) : [];
+  const ids = Object.keys(play.routes).filter((id) => !held.includes(id));
   const deepest = Math.max(10, ...ids.flatMap((id) => pathOf(id).map((p) => p[1])));
   const top = Math.min(32, deepest + 2), bottom = -7;
   const W = 240, H = 170, sx = (x) => ((x + WIDTH / 2) / WIDTH * (W - 12) + 6).toFixed(1), sy = (d) => (H - 8 - (d - bottom) / (top - bottom) * (H - 16)).toFixed(1);
@@ -2207,6 +2227,11 @@ function drawPlayCard(play, pathOf) {
   svg += `<line x1="6" x2="${W - 6}" y1="${sy(0)}" y2="${sy(0)}" stroke="#60a5fa" stroke-width="2"/>`;
   for (const x of SEVEN ? [0] : FIVE ? [] : [-3.2, -1.6, 0, 1.6, 3.2]) svg += `<rect x="${sx(x) - 3}" y="${sy(-0.6) - 3}" width="6" height="6" fill="#cbd5e1"/>`;
   svg += `<circle cx="${sx(0)}" cy="${sy(-5)}" r="4" fill="#f59e0b"/>`;
+  for (const id of held) {
+    const [x, d] = alignOf(play, id), way = x < 0 ? -1 : 1;
+    svg += `<circle cx="${sx(x)}" cy="${sy(d)}" r="4.5" fill="#94a3b8" stroke="#0f172a"/>`;
+    if (inBackfield(play, id)) svg += `<text x="${+sx(x) + way * 8}" y="${+sy(d) + 3.5}" text-anchor="${way < 0 ? 'end' : 'start'}" font-size="10" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0f172a" stroke-width="2.5">RB</text>`;
+  }
   const placed = [];
   for (const id of ids) {
     const path = pathOf(id), [x0, d0] = path[0], [xe, de] = path[path.length - 1];
@@ -2590,8 +2615,8 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
       if (id in setup.routes) return;
       // In 7v7 the center snaps the ball and stays where he is.
       if (SEVEN) { now[id] = start[id].slice(); return; }
-      // In a play run to the other side the back lines up on the left, so he blocks on that side.
-      const spot = id === 'RB' && setup.mirrored ? [-home[0], home[1]] : called && called.shift[id] ? [home[0] + called.shift[id], home[1] - 0.3] : home;
+      // In a play run to the other side, or drawn that way, the back lines up on the left, so he blocks on that side.
+      const spot = id === 'RB' && (setup.custom ? start.RB[0] < 0 : setup.mirrored) ? [-home[0], home[1]] : called && called.shift[id] ? [home[0] + called.shift[id], home[1] - 0.3] : home;
       if (id === 'RB' && pickup && t > 0.35) {
         // Step up and meet the blitzer between him and the quarterback.
         const rusher = previous[pickup], toward = [QB_SPOT[0] - rusher[0], QB_SPOT[1] - rusher[1]], len = Math.hypot(...toward) || 1;

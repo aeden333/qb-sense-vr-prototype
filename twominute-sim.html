@@ -267,7 +267,7 @@ function nextPlay(){
 // Situational play call and coverage for this snap (play-calls.js): down, distance, field, clock and score.
 st.call=QBCalls.pick({ball:G.ball,down:G.down,toGo:G.toGo,clock:G.clock,deficit:-G.deficit},CONCEPTS.map(function(c){return c.name}),ALLCOV);
 var np;do{np=pickPlay()}while(np===st.play);
-st.play=np;st.pv=true;
+st.play=np;st.pv=true;QBX=ballOf(np);
 st.cvg=st.call.coverage;st.extra=st.call.blitz;
 var none=Math.random()<0.25,tries=0,has;
 while(true){
@@ -307,7 +307,8 @@ function dot(x,y,l){
 g.fillStyle='#DC2626';g.beginPath();g.arc(x,y,11,0,7);g.fill();
 if(l){g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText(l,x,y+4)}
 }
-function pts(i){var R=st.play.r[i],a=[[R.x,LOSY+R.y]];for(var k=0;k<R.p.length;k++){a.push([sideX(R.x,R.p[k][0]),Math.max(10,LOSY+R.y+R.p[k][1])])}return a}
+// In the user's own plays (Playbook page) a route counts from the line as it was drawn, wherever the player is shown (ownSpot).
+function pts(i){var R=st.play.r[i],own=st.play.own,from=LOSY+(own?yardsBehind(R.y)*PX:R.y),a=[own?ownSpot(R,LOSY):[R.x,LOSY+R.y]];for(var k=0;k<R.p.length;k++){a.push([sideX(R.x,R.p[k][0]),Math.max(10,from+R.p[k][1])])}return a}
 function rpos(i,p){
 var a=pts(i),L=0,s=[];
 for(var k=1;k<a.length;k++){var d=Math.hypot(a[k][0]-a[k-1][0],a[k][1]-a[k-1][1]);s.push(d);L+=d}
@@ -364,7 +365,7 @@ var al=align(true);
 al.cd.concat(al.sf,al.lb).forEach(function(o){dot(o.x,o.y)});
 g.strokeStyle='rgba(255,255,255,.5)';g.setLineDash([6,6]);g.lineWidth=2;
 for(i=0;i<st.play.r.length;i++){var a2=pts(i);g.beginPath();g.moveTo(a2[0][0],a2[0][1]);for(var k2=1;k2<a2.length;k2++)g.lineTo(a2[k2][0],a2[k2][1]);g.stroke()}
-g.setLineDash([]);
+g.setLineDash([]);drawBlockers(g,blockersOf(st.play,LOSY));
 for(j=0;j<st.play.r.length;j++){var s0=pts(j)[0];g.fillStyle='#fff';g.beginPath();g.arc(s0[0],s0[1],15,0,7);g.fill();g.fillStyle='#0A1628';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText(readLabel(st.play,j),s0[0],s0[1]+5);g.fillStyle='#fff';g.font='11px sans-serif';g.fillText(st.play.r[j].n,s0[0],s0[1]+30)}
 g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='left';g.fillText('Play call: '+st.play.name+'  |  Read the defense. The coverage is not labeled.',10,H-12)
 }
@@ -378,6 +379,7 @@ g.fillText(st.play.name,10,H-12);
 var engine=typeof drawDefense==='function';if(engine)drawDefense(el,p);else{var al2=align(false);
 al2.sf.concat(al2.lb).forEach(function(o){dot(o.x,o.y)})}
 var scan=Math.min(st.play.r.length-1,Math.floor((el/(st.dur*0.5))*st.play.r.length));
+drawBlockers(g,blockersOf(st.play,LOSY));
 for(j=0;j<st.play.r.length;j++){
 var r=rpos(j,p);if(!engine){var d=dpos(j,p);
 dot(d.x,d.y,'D')}

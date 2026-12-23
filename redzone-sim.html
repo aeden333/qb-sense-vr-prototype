@@ -205,15 +205,24 @@ function $(i){return document.getElementById(i)}
 function cl(p){return p<0?0:p>1?1:p}
 function ord(n){return n===1?'1st':n===2?'2nd':n===3?'3rd':'4th'}
 // The user's own 11v11 plays (Playbook page), drawn at this drill's scale: 12 pixels a yard across and 10 deep.
-// They are stored at 5 pixels a yard; a back stands behind or beside the quarterback.
+// They are stored at 5 pixels a yard; a back stands behind or beside the quarterback. A route counts from the line as it
+// was drawn ("from", in yards), wherever the player is shown. yardsBehind and drawBlockers are those of playbook.js, which
+// this page does not load.
+function yardsBehind(y){y=Math.abs(Number(y)||0);return y<30?y/5:Math.max(4,Math.min(7,y/9))}
+function drawBlockers(g,list){list.forEach(function(at){g.fillStyle='#94A3B8';g.beginPath();g.arc(at[0],at[1],15,0,7);g.fill();g.fillStyle='#0A1628';g.font='bold 12px sans-serif';g.textAlign='center';g.fillText(at[2]?'RB':'B',at[0],at[1]+4)})}
 function ownCfg(play){
 var far=typeof ROUTE_SIDE_SCALE==='number'?ROUTE_SIDE_SCALE:2.4;
-var rs=play.r.slice(0,5).map(function(r){var x=Math.max(20,Math.min(620,Number(r.x)||320)),y=Math.abs(Number(r.y)||0),near=Math.abs(x-320)<45;
-if(y>=30)y=near?115:75;else if(y>0&&near){x=x<320?265:375;y=75}else y=Math.min(y*2,20);
-return {x:x,y:y,n:String(r.n||'Route').replace(/^./,function(c){return c.toUpperCase()}),k:{Q:'Q',M:'X',D:'V'}[r.c]||'Q',raw:r.p}});
-// The linemen are drawn wide apart here, so anybody on the line stands outside the tackles, in the order he was drawn.
-[-1,1].forEach(function(side){var at=150;rs.filter(function(r){return r.y<30&&(side<0?r.x<320:r.x>=320)}).sort(function(a,b){return (a.x-b.x)*side}).forEach(function(r){var x=Math.max(at,(r.x-320)*side);at=x+38;r.x=320+side*Math.min(300,x)})});
-return {name:play.name||'My play',own:true,sx:rs.map(function(r){return r.x}),sy:rs.map(function(r){return r.y}),lab:rs.map(function(r){return r.n}),kinds:rs.map(function(r){return r.k}),routes:rs.map(function(r){return r.raw.map(function(pt){return [Math.max(14-r.x,Math.min(626-r.x,Number(pt[0])*far)),Number(pt[1])*2]})}),note:'Your own play. Read '+rs.map(function(r,i){return r.n+' (#'+(i+1)+')'}).join(', then ')+'.'};
+function seat(r){var x=Math.max(20,Math.min(620,Number(r.x)||320)),y=Math.abs(Number(r.y)||0),near=Math.abs(x-320)<45,from=yardsBehind(y),back=y>=30,off=back?from:Math.min(1.9,from);
+if(back)y=near?115:75;else if(y>0&&near){x=x<320?265:375;y=75;off=4}else y=Math.min(y*2.4,29);
+return {x:x,y:y,from:from,off:off,back:back,n:String(r.n||'Route').replace(/^./,function(c){return c.toUpperCase()}),k:{Q:'Q',M:'X',D:'V'}[r.c]||'Q',raw:r.p}}
+var rs=play.r.slice(0,5).map(seat),held=(Array.isArray(play.blockers)?play.blockers:[]).slice(0,5-rs.length).map(seat),all=rs.concat(held);
+// Two backs one behind the other: the one in front stands beside the quarterback.
+var deep=all.filter(function(r){return r.back&&r.y===115}).sort(function(a,b){return b.from-a.from});
+deep.slice(1).forEach(function(r){if(Math.abs(r.x-deep[0].x)<32){r.x=deep[0].x<=320?375:265;r.y=75}});
+// The linemen are drawn wide apart here, so anybody on the line stands outside the tackles, in the order he was drawn. Two men
+// side by side need room; one off the line stays behind or next to his teammate as he was drawn (a stack, a bunch).
+[-1,1].forEach(function(side){var set=[];all.filter(function(r){return r.y<30&&(side<0?r.x<320:r.x>=320)}).sort(function(a,b){return (a.x-b.x)*side||a.y-b.y}).forEach(function(r){var was=(r.x-320)*side,x=Math.max(150,was);set.forEach(function(o){x=Math.max(x,o.at+(Math.abs(o.y-r.y)<14?38:Math.min(24,was-o.was)))});set.push({at:x,was:was,y:r.y});r.x=320+side*Math.min(300,x)})});
+return {name:play.name||'My play',own:true,sx:rs.map(function(r){return r.x}),sy:rs.map(function(r){return r.y}),off:rs.map(function(r){return r.off}),held:held.map(function(r){return [r.x,r.y,r.back]}),lab:rs.map(function(r){return r.n}),kinds:rs.map(function(r){return r.k}),routes:rs.map(function(r){return r.raw.map(function(pt){return [Math.max(14-r.x,Math.min(626-r.x,Number(pt[0])*far)),Number(pt[1])*2+r.from*10-r.y]})}),note:'Your own play. Read '+rs.map(function(r,i){return r.n+' (#'+(i+1)+')'}).join(', then ')+'.'};
 }
 // The number of receivers sets the answers after them: throw it away, then scramble.
 function useCfg(c){cfg=c;RECV=c.sx.length;AWAY=RECV;RUN=FLAG?-9:RECV+1}
@@ -275,6 +284,7 @@ if(st.lane){g.strokeStyle='#4ADE80';g.lineWidth=4;g.setLineDash([8,6]);g.beginPa
 else{g.fillStyle='#B91C1C';g.beginPath();g.arc(qx+st.side*45,qy-50,12,0,7);g.fill();g.fillStyle='#fff';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('SPY',qx+st.side*45,qy-46)}
 }
 var scan=Math.min(n-1,Math.floor(el/500));
+if(cfg.held)drawBlockers(g,cfg.held.map(function(b){return [b[0],st.los+b[1],b[2]]}));
 for(var j=0;j<n;j++){
 var r=rpos(j,p);
 if(live){var d=dpos(j,p);g.fillStyle='#DC2626';g.beginPath();g.arc(d.x,d.y,11,0,7);g.fill();g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('D',d.x,d.y+4)}
