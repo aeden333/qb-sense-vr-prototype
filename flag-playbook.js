@@ -23,7 +23,7 @@
   var COLOUR = Draw.COLOUR;
   // The players: in 5v5 index 0 to 2 are the receivers and 3 is the center; in 7v7 all five are receivers. "read" is his place in the progression.
   // A route is one of the menu's, or 'drawn' (with an empty path: he has none yet).
-  var men = [], chosen = 0, editing = -1, opened = '', mode = 'draw', stroke = null, held = null, tapped = [], tap = 0, told = '', undo;
+  var men = [], chosen = 0, editing = -1, opened = '', mode = 'draw', stroke = null, held = null, moved = false, tapped = [], tap = 0, told = '', undo;
   // The built-in play it was started from ('' for none), and whether the side with more receivers is the right one.
   var begun = '', right = false;
 
@@ -152,7 +152,7 @@
     box.querySelectorAll('.tile').forEach(function (b) { var on = NAMES[b.dataset.route] === now; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     box.style.setProperty('--c', COLOUR[chosen]);
   }
-  function tip() { $('flagTip').textContent = mode === 'move' ? 'Drag a player to move him.' : mode === 'read' ? 'Tap the players in the order you read them.' : told || 'Start on a player and draw his route. Or tap him, then tap a route.'; }
+  function tip() { $('flagTip').textContent = mode === 'move' ? 'Drag a player to move him. Behind the line works too: a bunch, a stack or two backs.' : mode === 'read' ? 'Tap the players in the order you read them.' : told || 'Start on a player and draw his route. Or tap him, then tap a route.'; }
   function people() { Draw.people($('flagMen'), inOrder().map(function (i) { return { man: i, on: i === chosen, colour: COLOUR[i], number: men[i].read + 1, name: nameOf(men[i]) }; })); }
   function refresh() {
     ['draw', 'move', 'read'].forEach(function (k) { var b = $('flagMode-' + k); b.classList.toggle('on', mode === k); b.setAttribute('aria-pressed', mode === k); });
@@ -193,12 +193,22 @@
   function half(v) { return Math.round(v * 2) / 2; }
   function move(i, p) {
     if (men[i].center) return;
-    // Always from where he stood when the finger came down: a route that is pushed against the sideline comes back whole.
     if (!held) held = JSON.stringify(men[i]);
-    var m = men[i] = JSON.parse(held), x = onField(half((p[0] - X0) / SX)), d = Math.max(-6, Math.min(-0.5, half((LOS - p[1]) / PY))), dx = x - m.x, dd = d - m.d;
+    // Close to straight behind a teammate he stands exactly behind him.
+    var x = onField(half((p[0] - X0) / SX)), same = men.filter(function (m, j) { return j !== i && !m.center && Math.abs(m.x - x) < 0.6; }).sort(function (a, b) { return Math.abs(a.x - x) - Math.abs(b.x - x); })[0];
+    moved = true; put(i, same ? same.x : x, Math.max(-6, Math.min(-0.5, half((LOS - p[1]) / PY)))); draw();
+  }
+  // Always from where he stood when the finger came down: a route that is pushed against the sideline comes back whole.
+  function put(i, x, d) {
+    var m = men[i] = JSON.parse(held), dx = x - m.x, dd = d - m.d;
     m.x = x; m.d = d; $('flagFormation').value = '';
     if (m.route === 'drawn') m.path = m.path.map(function (q) { return [Math.round(onField(q[0] + dx) * 10) / 10, Math.round((q[1] + dd) * 10) / 10]; }); else refit(m);
-    draw();
+  }
+  // Let go on top of a teammate, the center or the quarterback, he takes the nearest free spot.
+  function settle(i) {
+    var others = men.filter(function (m, j) { return j !== i; }).map(function (m) { return [m.x, m.d]; }).concat([[0, -5]], flag.seven ? [[0, -0.3]] : []);
+    var q = Draw.free([men[i].x, men[i].d], others, flag.seven ? 2 : 1.5, function (q) { return Math.abs(q[0]) <= EDGE && q[1] >= -6 && q[1] <= -0.5 && Math.abs(q[0]) >= 1; });
+    put(i, q[0], q[1]);
   }
   function choose(i) {
     if (mode === 'read') {
@@ -221,7 +231,8 @@
   Draw.gestures(canvas, { high: HIGH, mode: function () { return mode; }, chosen: function () { return chosen; },
     men: function () { return men.map(spot); }, dots: function () { return onScreen(men[chosen]).slice(1); }, pick: choose,
     stroke: function (i, line) { clearInterval(beat); stroke = { i: i, line: line.map(function (p) { return [Math.max(px(-EDGE), Math.min(px(EDGE), p[0])), Math.max(3, Math.min(HIGH - 10, p[1]))]; }) }; draw(); },
-    drawn: function (i, line, size) { stroke = null; drawn(i, line, size); }, pull: pull, move: move, done: changed, cancel: function () { back(undo.last()); } });
+    drawn: function (i, line, size) { stroke = null; drawn(i, line, size); }, pull: pull, move: move,
+    done: function () { if (moved) settle(chosen); moved = false; changed(); }, cancel: function () { moved = false; back(undo.last()); } });
   ['draw', 'move', 'read'].forEach(function (m) { $('flagMode-' + m).addEventListener('click', function () { setMode(mode === m && m !== 'draw' ? 'draw' : m); }); });
   $('flagMen').addEventListener('click', function (e) { var b = e.target.closest('[data-man]'); if (b) { choose(Number(b.dataset.man)); note(); } });
   $('flagRoutes').addEventListener('click', function (e) { var b = e.target.closest('[data-route]'); if (!b) return; var m = men[chosen]; m.route = b.dataset.route; m.flip = false; m.label = ''; refit(m); told = ''; changed(); });

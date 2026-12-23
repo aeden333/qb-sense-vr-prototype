@@ -12,8 +12,20 @@ var DEFAULT_PLAYS = [
    or a wheel looks as wide as it really is; the stored points (and the 3D drills) are unchanged. */
 var ROUTE_SIDE_SCALE=2.4;
 function sideX(x,dx){return Math.max(8,Math.min(632,Number(x)+Number(dx)*ROUTE_SIDE_SCALE))}
+/* How many yards behind the line a player with the stored depth "y" is: five pixels a yard while he is a receiver (on the
+   line or up to three yards off it), and from 30 on the backfield, four to seven yards deep. The builder, the 2D drives
+   and the 3D drills all go by this, and a route counts from there. */
+function yardsBehind(y){y=Math.abs(Number(y)||0);return y<30?y/5:Math.max(4,Math.min(7,y/9))}
 function isShallowRoute(route){return route&&route.assignment!=='block'&&/\b(shallow|drag)\b/i.test(String(route.n||''))}
-function shallowRouteDepth(route,pixelsPerYard,editor){if(!isShallowRoute(route)||!Array.isArray(route.p))return route;var y=Number(route.y)||0,depth=editor?y-1.5*pixelsPerYard:-y-1.5*pixelsPerYard;route.p=route.p.map(function(p){return [p[0],depth]});return route}
+/* The stored depth of a route that stays a yard and a half past the line, for a player who starts at "y". */
+function shallowDepth(y,pixelsPerYard){y=Math.abs(Number(y)||0);return -(y<30?y:Math.round(yardsBehind(y)*pixelsPerYard*10)/10)-1.5*pixelsPerYard}
+function shallowRouteDepth(route,pixelsPerYard){if(!isShallowRoute(route)||!Array.isArray(route.p))return route;var depth=shallowDepth(route.y,pixelsPerYard);route.p=route.p.map(function(p){return [p[0],depth]});return route}
+/* The player's own plays in the 2D drives, at five pixels a yard. A route counts from the line as it was drawn. A man off the
+   line is shown clear of the one in front of him, so both can be seen. Whoever stays in to block is no target, so he is not
+   among the numbered receivers: he is drawn in grey. */
+function ownSpot(route,los){var y=Math.abs(Number(route.y)||0);return [Number(route.x),los+(y<30?Math.min(28,y*2):y)]}
+function blockersOf(play,los){return play&&play.own&&Array.isArray(play.blockers)?play.blockers.map(function(r){return ownSpot(r,los).concat(Math.abs(Number(r.y)||0)>=30)}):[]}
+function drawBlockers(g,list){list.forEach(function(at){g.fillStyle='#94A3B8';g.beginPath();g.arc(at[0],at[1],15,0,7);g.fill();g.fillStyle='#0A1628';g.font='bold 12px sans-serif';g.textAlign='center';g.fillText(at[2]?'RB':'B',at[0],at[1]+4)})}
 /* A "swing/flat/wheel left or right" route goes that way on the field. Plays saved before this was fixed
    could have it mirrored (a back behind the quarterback swinging the wrong way); this turns them around.
    Only the exact paths the Playbook menu made are repaired: a path drawn by hand always runs as drawn. */
@@ -38,18 +50,20 @@ function presetDepth(route){if(!route||!Array.isArray(route.p))return route;var 
 /* Stored depth "y" is positive behind the line. Plays saved with the back set to Behind QB or QB left/right
    before this was fixed stored it negative (in front of the line); this puts those backs back behind it. */
 function behindLine(route){if(route&&Number(route.y)<0)route.y=-Number(route.y);return route}
-function shallowPlaybook(data){if(data&&Array.isArray(data.plays))data.plays.forEach(function(play){if(Array.isArray(play.r))play.r.forEach(function(route){routeWay(route);wheelWide(route);behindLine(route);presetDepth(route);shallowRouteDepth(route,5,false)})});return data}
+function shallowPlaybook(data){if(data&&Array.isArray(data.plays))data.plays.forEach(function(play){if(Array.isArray(play.r))play.r.forEach(function(route){routeWay(route);wheelWide(route);behindLine(route);presetDepth(route);shallowRouteDepth(route,5)})});return data}
 function getTeamPlaybook(){try{var raw=localStorage.getItem('qbsense_team_playbook');if(!raw)return null;var data=JSON.parse(raw);if(!data||!Array.isArray(data.plays)||!data.plays.length)return null;return shallowPlaybook(data)}catch(e){return null}}
 function saveTeamPlaybook(data){localStorage.setItem('qbsense_team_playbook',JSON.stringify(shallowPlaybook(data)))}
 function clearTeamPlaybook(){localStorage.removeItem('qbsense_team_playbook')}
 function isTeamPlaybookActive(){return localStorage.getItem('qbsense_team_playbook_active')==='true'}
 function setTeamPlaybookActive(active){localStorage.setItem('qbsense_team_playbook_active',active?'true':'false')}
 function getPlay(concept){var team=getTeamPlaybook();if(team&&isTeamPlaybookActive()){var match=team.plays.filter(function(p){return !concept||String(p.concept||p.name||'').toLowerCase().indexOf(String(concept).toLowerCase())>=0});if(match.length)return match[Math.floor(Math.random()*match.length)]}var pool=DEFAULT_PLAYS;if(concept){var fallback=pool.filter(function(p){return String(p.name).toLowerCase().indexOf(String(concept).toLowerCase())>=0});if(fallback.length)pool=fallback}return pool[Math.floor(Math.random()*pool.length)]}
-/* Shallow depth applies to every source; other automatic corrections remain preset-only. */
+/* The ball of an own play lies where it was drawn, on a hash or in the middle. */
+function ballOf(play){var x=play&&play.own&&play.ballPlacement?Number(play.ballPlacement.x):320;return x>=60&&x<=580?x:320}
+/* Shallow depth applies to every built-in play, whatever the source; own plays run as drawn (getTeamPlaybook has seen to theirs). */
 document.addEventListener('DOMContentLoaded',function(){
 if(!document.getElementById('playbookSource')||typeof window.nextPlay!=='function'||!window.st)return;
 var original=window.nextPlay;
-window.nextPlay=function(){var result=original.apply(this,arguments);var play=window.st.play;if(!play||!Array.isArray(play.r))return result;var auto=document.getElementById('playbookSource').value==='auto';play.r.forEach(function(route){if(!Array.isArray(route.p))return;if(isShallowRoute(route)){shallowRouteDepth(route,window.PX||5,false);return}if(!auto)return;var name=String(route.n).toLowerCase();if(name==='out'){var depth=-10*window.PX-route.y;route.p=route.p.map(function(p){return [p[0],depth]});return}if(name!=='slant')return;var inward=route.x<320?1:-1;route.p=route.p.map(function(p){return [Math.abs(p[0])*inward,p[1]]})});return result};
+window.nextPlay=function(){var result=original.apply(this,arguments);var play=window.st.play;if(!play||play.own||!Array.isArray(play.r))return result;var auto=document.getElementById('playbookSource').value==='auto';play.r.forEach(function(route){if(!Array.isArray(route.p))return;if(isShallowRoute(route)){shallowRouteDepth(route,window.PX||5);return}if(!auto)return;var name=String(route.n).toLowerCase();if(name==='out'){var depth=-10*window.PX-route.y;route.p=route.p.map(function(p){return [p[0],depth]});return}if(name!=='slant')return;var inward=route.x<320?1:-1;route.p=route.p.map(function(p){return [Math.abs(p[0])*inward,p[1]]})});return result};
 });
 /* The 11v11 editor of the Playbook page. The field, the small pictures and Undo come from play-draw.js. The play itself
    is kept in the menus of "Exact spots and yards" (spot, route and read of every player) and in the lists below, so AI
@@ -62,11 +76,11 @@ var $=function(id){return document.getElementById(id)};
 /* Of every player: his own path (null: the one from the menu), a name of his own for it, his place in the read, and what
    the menus cannot show of a loaded play. */
 var paths=[null,null,null,null,null],labels=['','','','',''],reads=[0,1,2,3,4],kept=[null,null,null,null,null];
-var editing=-1,opened='',chosen=0,mode='draw',ballYard=50,stroke=null,held=null,tapped=[],tap=0,told='',undo;
+var editing=-1,opened='',chosen=0,mode='draw',ballYard=50,stroke=null,held=null,moved=false,tapped=[],tap=0,told='',undo;
 /* The built-in play it was started from, whether it is still as built, and the side its main routes go to. */
 var begun=null,asBuilt=false,strongRight=true;
 var originalRouteData=window.routeData;
-window.routeData=function(side,route,custom){var r=originalRouteData(side,route==='block'?'slant':route,custom);if(route==='block'){r.n='Block';r.p=[];r.c='B';r.assignment='block';r.eligibleTarget=false}else shallowRouteDepth(r,5,true);return r};
+window.routeData=function(side,route,custom){var r=originalRouteData(side,route==='block'?'slant':route,custom);if(route==='block'){r.n='Block';r.p=[];r.c='B';r.assignment='block';r.eligibleTarget=false}else shallowRouteDepth(r,5);return r};
 var originalNormalizeRoute=window.normalizeRoute;
 if(typeof originalNormalizeRoute==='function')window.normalizeRoute=function(value){return String(value||'').trim().toLowerCase()==='block'?'block':originalNormalizeRoute(value)};
 /* The route menus also have "Block", and a dash for a player who has no route yet. */
@@ -100,19 +114,20 @@ function place(b){if(!Number.isFinite(b))return;ballYard=Math.max(1,Math.min(99,
 /* ---- The players and their routes */
 function blocking(i){return Boolean($('route'+i)&&$('route'+i).value==='block')}
 function base(i){return window.routeData($('side'+i).value,$('route'+i).value,window.customPositions[i])}
-function points(i){if(blocking(i))return [];var r=base(i),p=paths[i]===null?r.p:paths[i];if(labels[i].trim())r.n=labels[i].trim();return isShallowRoute(r)?p.map(function(pt){return [pt[0],r.y-7.5]}):p}
+function points(i){if(blocking(i))return [];var r=base(i),p=paths[i]===null?r.p:paths[i];if(labels[i].trim())r.n=labels[i].trim();return isShallowRoute(r)?p.map(function(pt){return [pt[0],shallowDepth(r.y,5)]}):p}
 function edit(i){if(paths[i]===null)paths[i]=points(i).map(function(p){return p.slice()});return paths[i]}
 function menuName(i){var s=$('route'+i);return s.selectedOptions[0]?s.selectedOptions[0].text:''}
 function nameOf(i){return blocking(i)?'Block':!points(i).length?'':labels[i].trim()||menuName(i)}
 function setPlace(i,x,y){window.customPositions[i]={x:x,y:y};$('side'+i).value='custom'}
 function isBack(i){return Math.abs(base(i).y)>=30}
+/* What his circle says: his number in the read, or what he is when he stays in to block. */
+function badge(i){return !blocking(i)?String(readNumber(i)):isBack(i)?'RB':'B'}
 
 /* ---- The field: 640 wide (12 pixels a yard), 16 pixels a yard deep, the line 31 yards from the top.
-   A spot behind the line is stored in two scales: five pixels a yard, and from 30 on the backfield, which the 3D drills
-   put 4 to 7 yards deep. "behind" gives the yards. */
-var HIGH=640,LINE=496,DEEP=16;
-function behind(y){y=Math.abs(Number(y)||0);return y<30?Math.min(3.9,y/5):4+(y-30)*2.9/32}
-function stored(d){return d<4?d*5:30+(d-4)*32/2.9}
+   "behind" gives the yards behind the line of a stored depth, "depthOf" the stored depth of so many yards. */
+var HIGH=640,LINE=496,DEEP=16,behind=yardsBehind;
+function depthOf(yards){return yards===4?30:tenth(yards*(yards<4?5:9))}
+function tenth(n){return Math.round(n*10)/10}
 function spot(i){var r=base(i);return [r.x,LINE+behind(r.y)*DEEP]}
 function onField(r,pt){return [sideX(r.x,pt[0]),LINE+(behind(r.y)+pt[1]/5)*DEEP]}
 function routeOnField(i){var r=base(i);return [spot(i)].concat(points(i).map(function(pt){return onField(r,pt)}))}
@@ -126,14 +141,14 @@ function render(){
  Draw.grass(g,u,{high:HIGH,line:LINE,deep:DEEP,left:3,right:637,hashes:[190,450],goal:100-ballYard});
  g.fillStyle='#64748B';for(var k=-2;k<=2;k++)g.fillRect(x+k*22-8,LINE+3,16,14);
  g.fillStyle='#9A5B2C';g.beginPath();g.ellipse(x,LINE,7*u,4.2*u,0,0,7);g.fill();g.lineWidth=u;g.strokeStyle='#fff';g.stroke();
- Draw.other(g,u,[x,LINE+5*DEEP],11,'#F59E0B','QB','#0A1628');
  var order=each(function(i){return i}).filter(function(i){return i!==chosen});if(chosen<count())order.push(chosen);
  order.forEach(function(i){if(stroke&&stroke.i===i)return;var s=spot(i);
   if(blocking(i)){g.strokeStyle=Draw.BLOCK;g.lineWidth=3*u;g.beginPath();g.moveTo(s[0],s[1]);g.lineTo(s[0],s[1]-22*u);g.moveTo(s[0]-7*u,s[1]-22*u);g.lineTo(s[0]+7*u,s[1]-22*u);g.stroke()}
   else Draw.route(g,u,routeOnField(i),Draw.COLOUR[i],i===chosen&&mode!=='read',i===chosen&&mode==='draw')});
+ Draw.other(g,u,[x,LINE+5*DEEP],11,'#F59E0B','QB','#0A1628');
  if(stroke)Draw.live(g,u,stroke.line,Draw.COLOUR[stroke.i],Math.max(0,Math.round((LINE-stroke.line[stroke.line.length-1][1])/DEEP)));
  else if(wait){var s=spot(chosen),way=s[0]<320?1:-1;Draw.hint(g,u,[s,[s[0],LINE-12*DEEP],[s[0]+way*9*12,LINE-12*DEEP]],pulse)}
- order.forEach(function(i){var reading=mode==='read';g.globalAlpha=reading&&tapped.indexOf(i)<0?.55:1;Draw.man(g,u,spot(i),blocking(i)?Draw.BLOCK:Draw.COLOUR[i],blocking(i)?'B':String(readNumber(i)),reading?tapped.indexOf(i)>=0:i===chosen);g.globalAlpha=1});
+ order.forEach(function(i){var reading=mode==='read';g.globalAlpha=reading&&tapped.indexOf(i)<0?.55:1;Draw.man(g,u,spot(i),blocking(i)?Draw.BLOCK:Draw.COLOUR[i],badge(i),reading?tapped.indexOf(i)>=0:i===chosen);g.globalAlpha=1});
  $('playbookPlacementNote').textContent='Ball / LOS: '+(ballYard===50?'50-yard line':ballYard<50?'own '+ballYard:'opponent '+(100-ballYard))+' — '+$('playbookHash').selectedOptions[0].text+'. Formation and route distances follow the LOS. Placement is saved as metadata; Game Situations drive setup is unchanged.';
 }
 window.drawPreview=render;
@@ -148,7 +163,7 @@ window.pbThumb=function(box,play){
  (play.blockers||[]).concat((play.r||[]).slice().reverse()).forEach(function(r){
   var block=r.assignment==='block',at=[Number(r.x),LINE+behind(r.y)*DEEP],colour=block?Draw.BLOCK:Draw.COLOUR[seat.indexOf(r)%5];
   if(!block&&Array.isArray(r.p))Draw.route(g,u,Draw.clip([at].concat(r.p.map(function(pt){return onField(r,[Number(pt[0])||0,Number(pt[1])||0])})),top+12),colour);
-  Draw.man(g,u,at,colour,block?'B':String(play.r.indexOf(r)+1))});
+  Draw.man(g,u,at,colour,!block?String(play.r.indexOf(r)+1):Math.abs(Number(r.y))>=30?'RB':'B')});
 };
 /* An empty play shows how it works: a fingertip pulls a route out of the first player, until somebody draws. */
 var pulse=1,beat=0;
@@ -192,8 +207,21 @@ function rename(i,path){
  var was=labels[i].trim(),name;if(was&&was!=='Route'&&!KEY[was])return;
  name=whichRoute(i,path);if(name)setName(i,name);else if(isShallowRoute({n:nameOf(i)})||/hitch|curl|sit|stick|whip|comeback|check/i.test(nameOf(i)))setName(i,'');
 }
-/* Behind the line there are three places in the drills: on it, a step off it, or in the backfield. */
-function moveMan(i,p){var d=Math.max(0,Math.min(7,(p[1]-LINE)/DEEP));d=d<.7?0:d<2.7?1.4:Math.max(4,d);setPlace(i,Math.round(Math.max(20,Math.min(620,p[0]))),d?-Math.round(stored(d)):0);$('formation').value='custom';render()}
+/* A player goes where he is pulled, in half yards: on the line, one to three yards off it (a bunch, a stack), or into the
+   backfield, four to seven yards deep. Close to straight behind a teammate or the ball he stands exactly behind it. */
+function moveMan(i,p){
+ var d=Math.round(Math.max(0,Math.min(7,(p[1]-LINE)/DEEP))*2)/2,x=Math.max(20,Math.min(620,p[0]));
+ d=d<1?(p[1]-LINE)/DEEP<.6?0:1:d===3.5?p[1]-LINE<3.5*DEEP?3:4:d;
+ var same=each(function(j){return j===i?null:base(j).x}).concat(320).filter(function(v){return v!==null&&Math.abs(v-x)<7}).sort(function(a,b){return Math.abs(a-x)-Math.abs(b-x)});
+ setPlace(i,same.length?same[0]:Math.round(x),d?-depthOf(d):0);$('formation').value='custom';moved=true;render()}
+/* Let go on top of a teammate, the quarterback or the line, he takes the nearest free spot. The quarterback's place is kept
+   free on the hash and in the middle too: 3D and Red-Zone Decisions have the ball there, whatever the play says. */
+function settle(i){
+ var r=base(i),qb=[320,qbX()].map(function(x){return (x-320)/12}),men=each(function(j){return j===i?null:[(base(j).x-320)/12,-behind(base(j).y)]}).filter(Boolean);
+ var q=Draw.free([(r.x-320)/12,-behind(r.y)],men.concat(qb.map(function(x){return [x,-5]})),2,function(q){
+  var d=-q[1];return Math.abs(q[0])<=25&&(d===0||d>=1&&d<=3||d>=4&&d<=7)&&qb.every(function(x){var side=Math.abs(q[0]-x);return side>=5.2||d>=2&&(side>=1.5||d>=7)})});
+ setPlace(i,Math.round(q[0]*12+320),q[1]?-depthOf(-q[1]):0);
+}
 function turned(name){return name.replace(/left|right/gi,function(w){var o=w.toLowerCase()==='left'?'right':'left';return w[0]===w[0].toUpperCase()?o[0].toUpperCase()+o.slice(1):o})}
 /* His route the other way. */
 function turnRoute(i){
@@ -206,7 +234,7 @@ function turnRoute(i){
 /* Puts a player somewhere else with his route. On the other side of the ball the route is turned around. */
 function goTo(i,x,y){
  var r=base(i),turn=(r.x<320)!==(x<320),own=paths[i],up=(behind(r.y)-behind(y))*5;
- if(own)paths[i]=own.map(function(pt){var dx=turn?-pt[0]:pt[0];return [Math.max((8-x)/ROUTE_SIDE_SCALE,Math.min((632-x)/ROUTE_SIDE_SCALE,dx)),pt[1]+up]});
+ if(own)paths[i]=own.map(function(pt){var dx=turn?-pt[0]:pt[0];return [Math.max((8-x)/ROUTE_SIDE_SCALE,Math.min((632-x)/ROUTE_SIDE_SCALE,dx)),up?tenth(pt[1]+up):pt[1]]});
  if(turn){$('route'+i).value=turned($('route'+i).value);labels[i]=turned(labels[i])}
  setPlace(i,x,y);
 }
@@ -217,9 +245,11 @@ function flip(){
 }
 
 /* ---- Formations and built-in plays (route-layout.js) */
-var MORE=[{name:'2x2 Tight Left',wr4:[{x:190},{x:220},{x:450},{x:570}]},{name:'2x2 Tight Right',wr4:[{x:70},{x:190},{x:420},{x:450}]},{name:'Empty',back:false,wr4:[{x:70},{x:150,y:7},{x:230,y:7},{x:480,y:7},{x:570}]}];
+var MORE=[{name:'Two Backs',backs:2,wr4:[{x:90},{x:450},{x:550}]},{name:'2x2 Tight Left',wr4:[{x:190},{x:220},{x:450},{x:570}]},{name:'2x2 Tight Right',wr4:[{x:70},{x:190},{x:420},{x:450}]},{name:'Empty',back:false,wr4:[{x:70},{x:150,y:7},{x:230,y:7},{x:480,y:7},{x:570}]}];
 function key(name){return name.toLowerCase().replace(/ /g,'-')}
 function form(){var v=$('formation').value;return FORMATIONS.concat(MORE).filter(function(f){return key(f.name)===v})[0]||null}
+/* The places on the line. With two backs the side with two receivers is the strong one; the other formations say it in their name. */
+function places(f){return f.backs===2&&!strongRight?f.wr4.map(function(s){return {x:640-s.x,y:s.y}}):f.wr4}
 /* The built-in plays as this formation and side show them. They are made once, because some of it is chance: a picture
    is exactly the play it loads. */
 var shelf={key:'',plays:{}};
@@ -227,8 +257,10 @@ function builtIn(){
  var f=form()||FORMATIONS[0],k=f.name+strongRight;if(shelf.key===k)return shelf.plays;
  shelf={key:k,plays:{}};
  Object.keys(LAYOUT).forEach(function(name){
-  for(var tries=0,p;tries<60;tries++){p=buildPlay({name:name,rb:[{n:'Checkdown',p:[[0,-20]],c:'Q'}]},f);var lead=p.r.filter(function(r){return r.role==='s1'})[0],back=p.r.filter(function(r){return r.role==='rb'})[0];if(f.back===false||(lead.x>320)===strongRight&&(back.x>320)!==strongRight)break}
+  for(var tries=0,p;tries<60;tries++){p=buildPlay({name:name,rb:[{n:'Checkdown',p:[[0,-20]],c:'Q'}]},{wr4:places(f)});var lead=p.r.filter(function(r){return r.role==='s1'})[0],back=p.r.filter(function(r){return r.role==='rb'})[0];if(f.back===false||(lead.x>320)===strongRight&&(back.x>320)!==strongRight)break}
   if(f.back===false)p.r=p.r.filter(function(r){return r.role!=='rb'});
+  /* The second back stands on the other side of the quarterback and runs to the flat there. */
+  if(f.backs===2)p.r.push({n:strongRight?'Flat Right':'Flat Left',x:640-back.x,y:back.y,p:[[strongRight?70:-70,-25]],c:'Q',role:'rb2'});
   shelf.plays[name]=p});
  return shelf.plays;
 }
@@ -246,14 +278,15 @@ function lineUp(){
  var f=form();told='';if(!f){changed();return}
  if(/Left|Right/.test(f.name)&&!/Tight/.test(f.name))strongRight=/Right/.test(f.name);
  if(begun&&asBuilt){loadBuiltIn(begun);changed();return}
- var men=each(function(i){return {i:i,x:base(i).x,back:isBack(i)}}).sort(function(a,b){return a.x-b.x}),backs=men.filter(function(m){return m.back}),onLine=men.filter(function(m){return !m.back});
- if(f.back===false){onLine=men;backs=[]}
- else if(!backs.length&&onLine.length>4){var last=onLine.filter(function(m){return m.i===4})[0]||onLine[2];backs=[last];onLine=onLine.filter(function(m){return m!==last})}
- var slots=f.wr4.slice().sort(function(a,b){return a.x-b.x});
+ var men=each(function(i){return {i:i,x:base(i).x,back:isBack(i)}}).sort(function(a,b){return a.x-b.x}),slots=places(f).slice().sort(function(a,b){return a.x-b.x});
+ /* Who stands in the backfield: whoever is there already, then the fifth player, then whoever is nearest to the ball. */
+ var near=men.slice().sort(function(a,b){return b.back-a.back||(b.i===4)-(a.i===4)||Math.abs(a.x-320)-Math.abs(b.x-320)}),want=f.back===false?0:f.backs||(men.length>4||near[0].back?1:0);
+ var backs=near.slice(0,want).sort(function(a,b){return a.x-b.x}),onLine=men.filter(function(m){return backs.indexOf(m)<0});
  while(slots.length>onLine.length)slots.splice(Math.floor(slots.length/2),1);
  var left=slots.filter(function(s){return s.x<320}).length;
  onLine.slice(0,slots.length).forEach(function(m,k){goTo(m.i,slots[k].x,-(slots[k].y||0))});
- if(backs[0])goTo(backs[0].i,left*2===slots.length?(base(backs[0].i).x>320?355:285):left*2>slots.length?355:285,-30);
+ if(want===2)backs.forEach(function(m,k){goTo(m.i,k?355:285,-30)});
+ else if(want)goTo(backs[0].i,left*2===slots.length?(base(backs[0].i).x>320?355:285):left*2>slots.length?355:285,-30);
  changed();
 }
 
@@ -283,16 +316,15 @@ function routes(){
  box.querySelectorAll('.tile').forEach(function(b){var on=b.querySelector('span').textContent.toLowerCase().replace(/-/g,' ')===now;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
  box.style.setProperty('--c',blocking(i)?Draw.BLOCK:Draw.COLOUR[i]);
 }
-function men(){Draw.people($('playMen'),inOrder().map(function(i){return {man:i,on:i===chosen,colour:blocking(i)?Draw.BLOCK:Draw.COLOUR[i],number:blocking(i)?'B':readNumber(i),name:nameOf(i)}}))}
-function tip(){$('playTip').textContent=mode==='move'?'Drag a player to move him.':mode==='read'?'Tap the players in the order you read them.':told||'Start on a player and draw his route. Or tap him, then tap a route.'}
+function men(){Draw.people($('playMen'),inOrder().map(function(i){return {man:i,on:i===chosen,colour:blocking(i)?Draw.BLOCK:Draw.COLOUR[i],number:badge(i),name:nameOf(i)}}))}
+function tip(){$('playTip').textContent=mode==='move'?'Drag a player to move him. Behind the line works too: a bunch, a stack or two backs.':mode==='read'?'Tap the players in the order you read them.':told||'Start on a player and draw his route. Or tap him, then tap a route.'}
 /* The boxes stay while only the numbers change, so a tap from one box into the next one works the first time. */
 function yardsList(){
  var i=chosen,r=base(i),p=points(i),block=blocking(i),box=$('routeEditorPoints'),key=block?'block':'points '+p.length;
  ['routeEditorUndo','routeEditorDepth','routeEditorWidth','routeEditorScale'].forEach(function(id){$(id).disabled=block||!p.length});
  if(box.dataset.key!==key){box.dataset.key=key;box.innerHTML=block?'<p class="hint">Block assignment: no pass-route points.</p>':'<p class="hint">Each point: horizontal yards from receiver; depth yards from line of scrimmage.</p>'+p.map(function(pt,k){return '<div class="yard-row"><span>Point '+(k+1)+'</span><input aria-label="Point '+(k+1)+' horizontal yards" data-point="'+k+'" data-axis="0" type="number" step="0.1"><input aria-label="Point '+(k+1)+' depth yards" data-point="'+k+'" data-axis="1" type="number" step="0.1"></div>'}).join('')}
- box.querySelectorAll('[data-point]').forEach(function(e){var pt=p[e.dataset.point];e.value=e.dataset.axis==='0'?round(pt[0]/5):round(-behind(r.y)-pt[1]/5)});
+ box.querySelectorAll('[data-point]').forEach(function(e){var pt=p[e.dataset.point];e.value=e.dataset.axis==='0'?tenth(pt[0]/5):tenth(-behind(r.y)-pt[1]/5)});
 }
-function round(n){return Math.round(n*10)/10}
 function freeName(){var team=getTeamPlaybook();return Draw.freeName(begun,team?team.plays:[])}
 function refresh(){
  addBlockOptions();addReads();if(chosen>=count())chosen=0;
@@ -331,7 +363,7 @@ Draw.gestures(canvas,{high:HIGH,mode:function(){return mode},chosen:function(){r
  stroke:function(i,line){clearInterval(beat);stroke={i:i,line:line.map(function(p){return [Math.max(8,Math.min(632,p[0])),Math.max(3,Math.min(HIGH-14,p[1]))]})};render()},
  drawn:function(i,line,size){stroke=null;drawn(i,line,size)},
  pull:pull,move:moveMan,
- done:changed,cancel:function(){back(undo.last())}});
+ done:function(){if(moved)settle(chosen);moved=false;changed()},cancel:function(){moved=false;back(undo.last())}});
 ['draw','move','read'].forEach(function(m){$('playMode-'+m).addEventListener('click',function(){setMode(mode===m&&m!=='draw'?'draw':m)})});
 $('playMen').addEventListener('click',function(e){var b=e.target.closest('[data-man]');if(b){choose(Number(b.dataset.man));note()}});
 $('playRoutes').addEventListener('click',function(e){var b=e.target.closest('[data-route]');if(!b)return;var i=chosen,o=offer(i,b.dataset.route);$('route'+i).value=o.key;paths[i]=o.path;labels[i]=o.label;kept[i]=o.path?{c:'Q'}:null;asBuilt=false;told='';changed()});
@@ -370,7 +402,7 @@ $('savePlay').addEventListener('click',function(){
   r.playerIndex=i;r.playerLabel=i===4?'RB 5':'WR '+(i+1);
   if(blocking(i)){r.y=-r.y;r.p=[];blockers.push(r);continue}
   if(!points(i).length){chosen=i;setMode('draw');tell('Receiver '+readNumber(i)+' has no route yet. Draw one, tap one, or let him block.',false);return}
-  r.p=points(i).map(function(pt){return pt.slice()});r.y=-r.y;if(labels[i].trim())r.n=labels[i].trim();shallowRouteDepth(r,5,false);routes.push(r)}
+  r.p=points(i).map(function(pt){return pt.slice()});r.y=-r.y;if(labels[i].trim())r.n=labels[i].trim();shallowRouteDepth(r,5);routes.push(r)}
  routes.sort(function(a,b){return reads[a.playerIndex]-reads[b.playerIndex]});
  if(!routes.length){tell('Keep at least one pass route for this passing drill. Blockers do not count as targets.',false);return}
  try{
@@ -401,15 +433,16 @@ window.pbDeleted=function(i){
 function clear(){paths=[null,null,null,null,null];labels=['','','','',''];reads=[0,1,2,3,4];kept=[null,null,null,null,null];begun=null;asBuilt=false;stroke=null;told='';setEditing(-1);addBlockOptions();addReads()}
 function midfield(){$('playbookHash').value='middle';ballYard=50;syncBall()}
 window.pbResetEditor=function(){clear();midfield()};
-window.pbSetPath=function(i,at,label){if(label!==undefined)labels[i]=String(label||'');if(Array.isArray(at)&&at.length){var deep=behind(base(i).y);paths[i]=at.map(function(p){return [p[0]*5,-(p[1]+deep)*5]})}};
+window.pbSetPath=function(i,at,label){if(label!==undefined)labels[i]=String(label||'');if(Array.isArray(at)&&at.length){var deep=behind(base(i).y);paths[i]=at.map(function(p){return [p[0]*5,tenth(-(p[1]+deep)*5)]})}};
 window.pbOpened=function(){chosen=0;mode='draw';refresh();undo.start();show()};
 /* An empty play: everybody lined up, nobody with a route yet, and the back stays in to block. */
 function blank(look){
  if(editing>=0)$('playName').value='';$('playConcept').value='';$('receiverCount').value='5';window.customPositions.fill(null);window.buildRows();
  $('formation').value=look||key(FORMATIONS[0].name);if(!form())$('formation').value=key(FORMATIONS[0].name);
- clear();var f=form();
- f.wr4.forEach(function(s,i){setPlace(i,s.x,-(s.y||0));paths[i]=[];$('route'+i).value=''});
- if(f.back!==false){var left=f.wr4.filter(function(s){return s.x<320}).length;setPlace(4,left>2?355:285,-30);$('route4').value='block'}
+ clear();var f=form(),line=places(f);
+ line.forEach(function(s,i){setPlace(i,s.x,-(s.y||0));paths[i]=[];$('route'+i).value=''});
+ if(f.backs===2){setPlace(3,355,-30);paths[3]=[];$('route3').value=''}
+ if(f.back!==false){var left=line.filter(function(s){return s.x<320}).length;setPlace(4,left>2?355:285,-30);$('route4').value='block'}
  chosen=0;mode='draw';
 }
 window.pbNewPlay=function(){$('playName').value='';blank();midfield();window.setConvert('',true);changed()};

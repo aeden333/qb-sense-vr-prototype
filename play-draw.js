@@ -250,6 +250,19 @@
     return name + ', ' + deep + (deep === 1 ? ' yard' : ' yards') + ' deep. Pull a dot to change it.';
   }
 
+  // Where a player stands who was let go at p: there, or on the nearest free spot. Everything in yards. Nobody comes closer than
+  // "least" to one of the others (men), and fits(q) says where the rules let somebody stand. Rather behind a teammate than beside him.
+  function free(p, men, least, fits) {
+    function ok(q) { return fits(q) && men.every(function (m) { return gap(q, m) > least - 0.05; }); }
+    if (ok(p)) return p;
+    var best = p, far = Infinity;
+    for (var x = -6; x <= 6; x += 0.5) for (var d = -6; d <= 6; d += 0.5) {
+      var q = [p[0] + x, p[1] + d], cost = Math.hypot(x * 1.1, d);
+      if (cost < far && ok(q)) { far = cost; best = q; }
+    }
+    return best;
+  }
+
   // The players to tap, in the order they are read. The buttons stay the same ones and only their text changes: a tap on one
   // of them first ends the name that is being typed, and a new button under the finger would swallow that tap.
   function people(box, list) {
@@ -396,5 +409,5 @@
     return out;
   }
 
-  window.QBDraw = { COLOUR: COLOUR, BLOCK: BLOCK, clean: clean, name: routeName, pen: pen, grass: grass, clip: clip, route: route, man: man, other: other, live: live, hint: hint, says: says, people: people, gestures: gestures, history: history, icon: icon, card: card, BLANK: BLANK, into: into, freeName: freeName };
+  window.QBDraw = { COLOUR: COLOUR, BLOCK: BLOCK, clean: clean, name: routeName, pen: pen, grass: grass, clip: clip, route: route, man: man, other: other, live: live, hint: hint, says: says, free: free, people: people, gestures: gestures, history: history, icon: icon, card: card, BLANK: BLANK, into: into, freeName: freeName };
 })();

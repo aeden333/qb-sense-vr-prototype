@@ -892,6 +892,8 @@ qbLang.add({
   "Playbook sections": "Sections du playbook",
   "PDF & AI convert": "PDF et conversion IA",
   "Drag a player to move him": "Fais glisser un joueur pour le déplacer",
+  "Behind the line works too: a bunch, a stack or two backs": "Aussi derrière la ligne : un bunch, un stack ou deux running backs",
+  "Two Backs": "Deux running backs",
   "Play name": "Nom du jeu",
   "Blank play": "Jeu vide",
   "Formation": "Formation",
