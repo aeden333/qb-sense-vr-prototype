@@ -7,6 +7,7 @@
 //   qbsense_throw_help_level  strong | normal | off (throw-help.js)
 //   qbsense_throw_camera on | off (throw-camera.js)
 //   qbsense_throw_sound  on | off (throw-sound.js)
+//   qbsense_crowd        off | low | mid | high (crowd-sound.js)
 //   qbsense_graphics     auto | high | light (realism.js; Auto and Light also forget the "too slow" marks)
 //   qbsense_lang         the language of the site (lang.js); "Reset to defaults" leaves it as it is
 (function () {
@@ -68,6 +69,7 @@
     { key: 'qbsense_throw_camera', label: 'After the throw', type: 'select', def: reduced() ? 'off' : 'on', options: [['on', 'Follow the ball'], ['off', 'Stay in QB view']] },
     { group: 'Sound and graphics' },
     { key: 'qbsense_throw_sound', label: 'Sound', type: 'select', def: 'on', options: [['on', 'On'], ['off', 'Off']], note: 'Sounds, and vibration on phones that have it.' },
+    { key: 'qbsense_crowd', label: 'Stadium crowd', type: 'select', def: 'mid', options: [['off', 'Off'], ['low', 'Quiet'], ['mid', 'Medium'], ['high', 'Loud']], note: 'The crowd in the background of every drill. It needs Sound to be on.' },
     { key: 'qbsense_graphics', label: 'Graphics', type: 'select', def: 'auto', options: [['auto', 'Auto'], ['high', 'High'], ['light', 'Light']], note: 'High has real shadows and reflections; Light is for phones and slower computers.' }
   ];
 
