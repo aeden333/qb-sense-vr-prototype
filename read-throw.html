@@ -2042,10 +2042,12 @@ function customPlay(saved, coverageName, options = {}) {
     const onLine = e.y < 30;
     const depth = onLine ? (e.y > 0 ? -1.4 : (e.x === widestLeft || e.x === widestRight ? -0.5 : -1.4)) : -Math.min(7, Math.max(4, e.y / 9));
     align[id] = [e.x, depth];
-    // Route points relative to his spot: five pixels per yard both ways, downfield positive here.
+    // Route points relative to his spot: five pixels per yard both ways, downfield positive here. Their depth counts
+    // from where the drawing has him, not from the step he is moved off the line: 12 yards drawn are 12 yards run.
+    const from = onLine ? -e.y / 5 : depth;
     const drawn = Array.isArray(e.r.p) && !oldMenuPath(e.r) ? routeWay(e.r.n, e.r.p).filter((pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) : [];
     routes[id] = drawn.length
-      ? drawn.map(([dx, dy]) => [THREE.MathUtils.clamp(e.x + Number(dx) / 5, -25.5, 25.5), Math.min(depth - Number(dy) / 5, depthLimit, MAX_DEPTH)])
+      ? drawn.map(([dx, dy]) => [THREE.MathUtils.clamp(e.x + Number(dx) / 5, -25.5, 25.5), Math.min(from - Number(dy) / 5, depthLimit, MAX_DEPTH)])
       : namedRoute(e.r.n, e.x, depth, !onLine).map(([x, d]) => [x, Math.min(d, depthLimit, MAX_DEPTH)]);
     routeNames[id] = String(e.r.n || 'Route').toLowerCase();
     order.push(id);

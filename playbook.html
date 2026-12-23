@@ -54,13 +54,38 @@ select,input{padding:10px 12px;border:1px solid #3A4D72;border-radius:10px;font-
 select:focus,input:focus{outline:2px solid var(--cyan);outline-offset:1px;border-color:transparent}
 #aiCanvas{display:none}
 .ai-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin:12px 0}
-/* Build a play: the field beside the controls on wide screens */
-.pb-build{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
-.pb-field{position:sticky;top:122px}
-.pb-field .card{padding:14px}
-#playPreview{width:100%;height:auto;border-radius:10px;background:var(--ball);margin:0;touch-action:none;cursor:grab;display:block}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 2px 2px}
-.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+/* Build a play: the field on the left stays in view, the pictures beside it. On phones: concept, field, routes, save. */
+.pb-build{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;gap:16px;align-items:start}
+.pb-build>*{grid-column:2;margin:0;min-width:0}
+.pb-build>.pb-field{grid-column:1;grid-row:1/span 5;position:sticky;top:122px}
+.pb-field .card{padding:14px;margin:0}
+/* A finger that starts on the grass scrolls the page; one that starts on a player or a dot draws (play-draw.js). */
+.pb-field canvas{display:block;width:100%;max-width:max(380px,calc(100vh - 300px));height:auto;margin:0 auto;border-radius:10px;background:#0A2415;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:crosshair}
+.pb-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.pb-modes .btn{justify-content:center;gap:7px;padding:10px 6px;font-size:14px;line-height:1.1;letter-spacing:.02em;background:#111B2F;color:var(--chalk);border:1px solid var(--border)}
+.pb-modes .btn i{font-style:normal;font-size:16px}
+.pb-modes .btn.on{background:var(--cyan);color:#0A1628;border-color:var(--cyan)}
+.pb-field .pb-tip{margin:10px 2px 0;font-size:14px;min-height:21px}
+/* Pictures to tap: concepts and routes. The concepts scroll in their own box, sideways on a phone. */
+.pb-strip{display:grid;gap:8px;padding:2px 2px 8px;scrollbar-width:thin;scrollbar-color:#3A4D72 transparent}
+.pb-strip.plays{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:252px;overflow-y:auto}
+.pb-strip.routes{grid-template-columns:repeat(auto-fill,minmax(70px,1fr));color:var(--c,#38BDF8);margin-top:10px}
+.tile{display:block;min-width:0;padding:4px;border:1px solid var(--border);border-radius:11px;background:#111B2F;color:inherit;font:600 12.5px/1.2 Barlow,system-ui,sans-serif;text-align:center;cursor:pointer}
+.tile svg{display:block;width:100%;height:auto;border-radius:7px}
+.tile span{display:block;padding:4px 1px 2px;color:var(--chalk);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb-strip.routes .tile{padding:4px 1px}
+.tile:hover{border-color:#4A5F88}
+.tile.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);background:#17303B}
+.pb-line{display:flex;gap:10px;align-items:flex-end;margin-top:8px}
+.pb-line>div,.pb-line>input{flex:1 1 0;min-width:0}
+.pb-line label{margin:0 0 5px}
+.pb-line .btn{flex:none;padding:10px 14px;font-size:14px}
+/* The players in the order they are read */
+.pb-men{display:flex;flex-wrap:wrap;gap:6px}
+.chip.man{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 5px}
+.chip.man b{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:var(--c);color:#0A1628;font-size:13px}
+.chip.man.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c);background:#17223C}
+.yard-row{display:grid;grid-template-columns:65px 1fr 1fr;gap:8px;align-items:center;margin:8px 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .two label{margin-top:0}
 /* One row per player */
@@ -74,28 +99,11 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::after{content:"+";font-size:20px;color:var(--muted)}
 details.more[open]>summary::after{content:"–"}
 details.more>section{padding-bottom:12px}
-details.more h3:first-child{display:none}
-/* The route editor under the field */
-#pbTools{border-top:1px solid var(--border);margin-top:12px;padding-top:4px}
-#pbTools h3:first-child{margin-top:10px}
-#pbTools>section>p:first-of-type{font-size:13px;color:var(--muted);line-height:1.5}
-#pbTools .btn{padding:9px 12px;font-size:13px}
-#pbTools input,#pbTools select{padding:8px 10px}
-/* 5v5 builder */
+/* 11v11, 7v7 or 5v5 */
 .pb-style{margin-top:16px;background:rgba(255,255,255,.12)}
 .pb-style .btn{color:#fff;padding:10px 20px}
 .pb-style .btn:hover{background:rgba(255,255,255,.16)}
 .pb-style .btn.on{background:var(--cyan);color:#0A1628}
-#flagField{width:100%;height:auto;border-radius:10px;display:block;touch-action:none;cursor:crosshair}
-.flag-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 8px}
-.flag-tools .btn{padding:9px 12px;font-size:13px}
-#flagTip{margin:0;font-size:13px}
-#flagRows{display:grid;gap:8px}
-.flag-row{grid-template-columns:44px 1fr 1fr 1fr}
-.flag-row.on{border-color:#4A5F88;box-shadow:0 0 0 1px var(--navy)}
-.flag-row b{cursor:pointer}
-.flag-row .btn{padding:8px;font-size:12.5px;justify-content:center}
-.flag-row input{padding:8px 10px}
 .pb-build.hidden{display:none}
 /* My plays */
 .plays-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -116,8 +124,7 @@ details.more h3:first-child{display:none}
 .chip small{color:var(--muted);font-weight:500;margin-left:4px}
 .chip.on{background:var(--navy);color:#fff;border-color:#4A5F88}
 .chip.on small{color:#CBD5E1}
-.c-pick{border-color:var(--cyan)}
-#flagPicker{grid-column:1/-1;margin-bottom:0}
+#aiPicker,#flagPicker{border-color:var(--cyan)}
 .empty{border:2px dashed #3A4D72;border-radius:14px;padding:28px;text-align:center;color:var(--muted)}
 .empty .btn{margin-top:12px}
 /* PDF upload */
@@ -127,26 +134,66 @@ details.more h3:first-child{display:none}
 .drop strong{display:block;font-size:15px;color:var(--chalk)}
 .drop span{color:var(--muted);font-size:13px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-@media (max-width:900px){
- .pb-controls{display:contents}
- .c-pick{order:0} .c-name{order:1} .c-lineup{order:2} .pb-field{order:3} .c-save{order:4}
- .pb-build{grid-template-columns:1fr}
- .pb-field{position:static}
+@media (max-width:900px) and (orientation:portrait),(max-width:640px){
+ .pb-build{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+ .pb-build>*,.pb-build>.pb-field{grid-column:1;grid-row:auto;position:static}
+ /* Nothing floats over the field while a play is built: "Back to drills" would hide a corner of it, and a finger that
+    lands there leaves the page. */
+ .building .pb-tabs,.building .qb-back{position:static}
+ .pb-field canvas{max-width:620px}
+ .pb-strip{overflow-x:auto;overscroll-behavior-x:contain}
+ .pb-strip.plays{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:114px;max-height:none;overflow-y:hidden}
+ .pb-strip.routes{grid-auto-flow:column;grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-columns:74px}
+ .pb-men{flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 6px;margin:0 -2px}
+ .pb-men .chip{flex:none}
+}
+/* Two columns in a small window: the four buttons under the field are narrow, so their picture stands above the text. */
+@media (min-width:641px) and (max-width:1060px) and (orientation:landscape),(min-width:901px) and (max-width:1060px){
+ .pb-modes{gap:5px}
+ .pb-modes .btn{flex-direction:column;gap:3px;padding:8px 2px;font-size:12.5px;letter-spacing:0}
+}
+/* A phone held sideways: the field as high as the screen, the rest beside it */
+@media (max-height:500px) and (orientation:landscape){
+ .pb-tabs,.building .qb-back{position:static}
+ .pb-build>.pb-field{top:6px}
+ .pb-field canvas{max-width:max(240px,calc(100vh - 100px))}
+ .pb-modes .btn{padding:10px 3px}
+ .pb-modes .btn i{display:none}
+ .pb-strip.plays{max-height:128px}
+}
+/* With room for it, the buttons stand beside the field too. */
+@media (max-height:500px) and (orientation:landscape) and (min-width:740px){
+ .pb-build{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+ .pb-field .card{display:grid;grid-template-columns:104px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:10px;padding:8px}
+ .pb-field canvas{grid-column:2;grid-row:1/span 2;max-width:calc(100vh - 28px);max-width:calc(100svh - 28px)}
+ .pb-modes{grid-template-columns:1fr;margin-top:0}
+ .pb-modes .btn{font-size:13px;padding:14px 4px}
+ .pb-field .pb-tip{font-size:12.5px;line-height:1.35;margin:8px 0 0}
 }
 @media (max-width:560px){
  main{padding:12px 12px 48px}
  .pb-hero{padding:18px}
  .pb-hero h2{font-size:21px}
- .pb-steps{gap:6px}
- .pb-step{flex:1 1 0;flex-direction:column;text-align:center;gap:6px;padding:10px 6px}
- .pb-step span{font-size:12px}
- .pb-step small{display:none}
+ /* The steps repeat the tabs, and the field should not start two screens down. */
+ .pb-hero p,.pb-steps{display:none}
+ /* The field and the routes to tap fit on one screen when the tabs scroll away. */
+ .pb-tabs{position:static}
+ .pb-style{margin-top:8px}
+ .pb-build{gap:12px}
+ .pb-build>.card{padding:14px 12px}
+ .pb-field .card{padding:8px}
+ .pb-modes{gap:5px;margin-top:8px}
+ .pb-modes .btn{flex-direction:column;gap:3px;padding:7px 2px;font-size:12.5px;letter-spacing:0}
+ .pb-field .pb-tip{margin:9px 4px 3px;font-size:13.5px}
+ .pb-strip{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
+ .pb-strip.plays{grid-auto-columns:108px}
+ /* The next route is always partly in view, so everybody sees that there are more. */
+ .pb-strip.routes{grid-auto-columns:min(74px,calc((100vw - 62px)/4.4))}
+ .pb-strip.routes .tile{font-size:min(12.5px,3.3vw)}
  .pb-tab{flex:1 1 0;padding:10px 6px;font-size:12.5px;gap:5px;white-space:normal;text-align:center;border-radius:14px}
  .two{grid-template-columns:1fr}
  .route-row{grid-template-columns:52px 1fr;}
  .route-row b{grid-row:span 3;height:100%}
- .flag-row{grid-template-columns:44px 1fr 1fr}
- .flag-row .btn,.flag-row input{grid-column:2/4}
  .ai-row{grid-template-columns:1fr}
 }
 </style>
@@ -182,82 +229,80 @@ details.more h3:first-child{display:none}
 </nav>
 
 <section class="pb-panel" id="panel-build" role="tabpanel" aria-labelledby="tab-build">
-<div class="pb-build" data-for="11v11">
-<div class="pb-field">
-<div class="card">
-<canvas id="playPreview" width="640" height="360"></canvas>
-<div class="legend"><span><i style="background:var(--short)"></i>Short</span><span><i style="background:var(--mid)"></i>Intermediate</span><span><i style="background:var(--deep)"></i>Deep</span><span><i style="background:#FFD700;width:10px;height:10px;border-radius:50%"></i>Drag a player to move him</span></div>
-<div id="pbTools"></div>
-</div>
-</div>
-<div class="pb-controls">
-<div class="card c-pick hidden" id="aiPicker">
+<!-- Both builders work the same way (play-draw.js): start with a concept, draw on the field or tap a route, save. -->
+<div data-for="11v11"><div class="card hidden" id="aiPicker">
 <p class="hint" id="aiPickerTitle" style="margin:0 0 10px;color:var(--chalk);font-weight:700"></p>
 <div class="chips" id="aiPickerList"></div>
+</div></div>
+<div class="pb-build" data-for="11v11">
+<div class="card c-start">
+<h2>1 · Start with a concept</h2>
+<div class="pb-strip plays" id="playConcepts"></div>
+<div class="pb-line"><div><label for="formation">Formation</label><select id="formation"><option value="2x2">2x2</option><option value="spread">Spread</option><option value="trips-left">Trips Left</option><option value="trips-right">Trips Right</option><option value="bunch-left">Bunch Left</option><option value="bunch-right">Bunch Right</option><option value="stack-left">Stack Left</option><option value="stack-right">Stack Right</option><option value="2x2-tight-left">2x2 Tight Left</option><option value="2x2-tight-right">2x2 Tight Right</option><option value="empty">Empty</option><option value="custom">Custom</option></select></div><button type="button" class="btn ghost" id="playFlip">⇄ Flip play</button></div>
 </div>
-<div class="card c-name">
-<h2>1 · Name the play</h2>
-<div class="two">
-<div><label for="playName">Play name</label><input id="playName" placeholder="Example: Team Mesh"></div>
-<div><label for="playConcept">Concept</label><input id="playConcept" placeholder="Example: Mesh"></div>
-</div>
-<div class="two" style="margin-top:12px">
-<div><label for="startFrom">Start from</label><select id="startFrom"><option value="">Blank play</option></select></div>
-<div><label for="startLook">Lined up in</label><select id="startLook"><option>2x2</option><option>Trips Right</option><option>Trips Left</option><option>Bunch Right</option><option>Bunch Left</option><option>Stack Right</option><option>Stack Left</option></select></div>
+<div class="pb-field">
+<div class="card">
+<canvas id="playPreview" width="640" height="640"></canvas>
+<div class="pb-modes"><button type="button" class="btn on" id="playMode-draw"><i>✏️</i><span>Draw route</span></button><button type="button" class="btn" id="playMode-move"><i>✋</i><span>Move players</span></button><button type="button" class="btn" id="playMode-read"><i>🔢</i><span>Read order</span></button><button type="button" class="btn" id="playUndo" disabled><i>↶</i><span>Undo</span></button></div>
+<p class="hint pb-tip" id="playTip" role="status"></p>
 </div>
 </div>
-<div class="card c-lineup">
-<h2>2 · Line them up</h2>
-<div class="two">
-<div><label for="formation">Formation</label><select id="formation"><option value="custom">Custom</option><option value="spread">Spread</option><option value="trips-left">Trips Left</option><option value="trips-right">Trips Right</option><option value="bunch-left">Bunch Left</option><option value="bunch-right">Bunch Right</option><option value="2x2-tight-left">2x2 Tight Left</option><option value="2x2-tight-right">2x2 Tight Right</option><option value="empty">Empty</option></select></div>
-<div><label for="receiverCount">Receivers</label><select id="receiverCount"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></div>
-</div>
-<h3>Spot, route and read for each player</h3>
-<div id="routeRows"></div>
-<div id="pbMore"></div>
+<div class="card c-route">
+<h2>2 · Draw or tap the routes</h2>
+<div class="pb-men" id="playMen"></div>
+<div class="pb-strip routes" id="playRoutes"></div>
+<div class="pb-line"><button type="button" class="btn ghost" id="playTurn">⇄ Other way</button><input id="routeEditorName" maxlength="40" placeholder="Route name (optional)" aria-label="Route name (optional)"></div>
 </div>
 <div class="card c-save">
 <h2>3 · Save it</h2>
-<p class="hint">Saved plays go to My plays and run in the drills.</p>
-<div id="convertStatus"></div>
-<button class="btn big" id="savePlay">Save play</button>
-<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="newPlay">Start a new play</button></div>
+<label for="playName" style="margin-top:0">Play name</label><input id="playName" maxlength="60" translate="no">
+<div id="convertStatus" role="status"></div>
+<button type="button" class="btn big" id="savePlay">Save play</button>
+<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="newPlay">Start a new play</button><button type="button" class="btn ghost" data-go="plays">My plays</button></div>
 </div>
+<details class="more c-exact"><summary>Exact spots and yards</summary><section>
+<div class="two">
+<div><label for="receiverCount">Receivers</label><select id="receiverCount"><option>2</option><option>3</option><option>4</option><option selected>5</option></select></div>
+<div><label for="playConcept">Concept</label><input id="playConcept" maxlength="60" translate="no"></div>
 </div>
+<h3>Spot, route and read for each player</h3>
+<div id="routeRows"></div>
+<h3>His route in yards</h3>
+<div id="pbYards"></div>
+<div id="pbPlacement"></div>
+</section></details>
 </div>
 <!-- The 5v5 and 7v7 builder (flag-playbook.js): three receivers and the center on the 25-yard-wide flag field, or five receivers on the full width. -->
-<div class="pb-build hidden" id="flagBuild" data-for="5v5 7v7">
-<div class="card c-pick hidden" id="flagPicker">
+<div data-for="5v5 7v7" class="hidden"><div class="card hidden" id="flagPicker">
 <p class="hint" id="flagPickerTitle" style="margin:0 0 10px;color:var(--chalk);font-weight:700"></p>
 <div class="chips" id="flagPickerList"></div>
+</div></div>
+<div class="pb-build hidden" id="flagBuild" data-for="5v5 7v7">
+<div class="card c-start">
+<h2>1 · Start with a concept</h2>
+<div class="pb-strip plays" id="flagConcepts"></div>
+<div class="pb-line"><div><label for="flagFormation">Formation</label><select id="flagFormation"></select></div><button type="button" class="btn ghost" id="flagFlip">⇄ Flip play</button></div>
 </div>
 <div class="pb-field">
 <div class="card">
 <canvas id="flagField" width="640" height="630"></canvas>
-<div class="flag-tools"><div class="seg"><button type="button" class="btn on" id="flagMove">Move players</button><button type="button" class="btn" id="flagDraw">Draw route</button></div><button type="button" class="btn ghost" id="flagUndo">Undo point</button><button type="button" class="btn ghost" id="flagClear">Clear route</button></div>
-<p class="hint" id="flagTip" role="status"></p>
+<div class="pb-modes"><button type="button" class="btn on" id="flagMode-draw"><i>✏️</i><span>Draw route</span></button><button type="button" class="btn" id="flagMode-move"><i>✋</i><span>Move players</span></button><button type="button" class="btn" id="flagMode-read"><i>🔢</i><span>Read order</span></button><button type="button" class="btn" id="flagUndo" disabled><i>↶</i><span>Undo</span></button></div>
+<p class="hint pb-tip" id="flagTip" role="status"></p>
 </div>
 </div>
-<div class="pb-controls">
-<div class="card c-name">
-<h2>1 · Name the play</h2>
-<label for="flagName" style="margin-top:0">Play name</label><input id="flagName" maxlength="40" placeholder="Example: Trips Center Post">
-<label for="flagStart">Start from</label><select id="flagStart"></select>
-</div>
-<div class="card c-lineup">
-<h2>2 · Line them up</h2>
-<label for="flagFormation" style="margin-top:0">Formation</label><select id="flagFormation"></select>
-<h3>Route and read for each player</h3>
-<div id="flagRows"></div>
+<div class="card c-route">
+<h2>2 · Draw or tap the routes</h2>
+<div class="pb-men" id="flagMen"></div>
+<div class="pb-strip routes" id="flagRoutes"></div>
+<div class="pb-line"><button type="button" class="btn ghost" id="flagTurn">⇄ Other way</button><input id="flagRouteName" maxlength="20" placeholder="Route name (optional)" aria-label="Route name (optional)"></div>
 <p class="hint" id="flagHint" style="margin:12px 0 0">The center snaps the ball, then runs a route too. Nobody may block.</p>
 </div>
 <div class="card c-save">
 <h2>3 · Save it</h2>
-<p class="hint">Saved plays go to My plays and run in the four drills that have a <span data-kind>5v5</span> style.</p>
+<label for="flagName" style="margin-top:0">Play name</label><input id="flagName" maxlength="40" translate="no">
 <div id="flagStatus" role="status"></div>
 <button type="button" class="btn big" id="flagSave">Save 5v5 play</button>
-<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="flagNew">Start a new play</button></div>
-</div>
+<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="flagNew">Start a new play</button><button type="button" class="btn ghost" data-go="plays">My plays</button></div>
 </div>
 </div>
 </section>
@@ -318,6 +363,7 @@ details.more h3:first-child{display:none}
 </section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="play-draw.js"></script>
 <script src="playbook.js"></script>
 <script src="route-layout.js"></script>
 <script>
@@ -330,29 +376,10 @@ function setConvert(msg,good){var s=$(!$('panel-pdf').hidden?'aiStatus':'convert
 function showTab(name){
  if(['build','plays','pdf'].indexOf(name)<0)name='build';
  ['build','plays','pdf'].forEach(function(t){$('panel-'+t).hidden=t!==name;$('tab-'+t).setAttribute('aria-selected',t===name?'true':'false')});
+ document.body.classList.toggle('building',name==='build');
  if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
  if(name==='build'&&window.drawPreview)window.drawPreview();
  if(name==='plays')renderPlays();
-}
-// A small drawing of a saved play: the line, each player and his route, colored by depth.
-function drawThumb(canvas,play){
- var g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,k=w/640,los=h-46;
- g.fillStyle='#14532D';g.fillRect(0,0,w,h);
- g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=1;
- for(var y=los-25;y>0;y-=25){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
- g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=2;g.beginPath();g.moveTo(0,los);g.lineTo(w,los);g.stroke();
- var cx=play.ballPlacement&&Number.isFinite(Number(play.ballPlacement.x))?Number(play.ballPlacement.x):320,shift=320-cx;
- g.fillStyle='#E2E8F0';for(var o=-2;o<=2;o++){g.fillRect(w/2+o*7-2.5,los+2,5,5)}
- g.beginPath();g.arc(w/2,los+16,3.5,0,Math.PI*2);g.fill();
- var color={D:'#EF4444',M:'#F59E0B',Q:'#38BDF8',B:'#94A3B8'};
- (play.blockers||[]).concat(play.r||[]).forEach(function(r){
-  var x=(Number(r.x)+shift)*k,y=los+Math.max(0,Number(r.y)||0)*k*0.55+3;
-  if(Array.isArray(r.p)&&r.p.length){
-   g.strokeStyle=color[r.c]||'#38BDF8';g.lineWidth=2;g.lineJoin='round';g.beginPath();g.moveTo(x,y);
-   r.p.forEach(function(pt){g.lineTo(x+Number(pt[0])*ROUTE_SIDE_SCALE*k,Math.max(3,y+Number(pt[1])*k))});g.stroke();
-  }
-  g.fillStyle=r.assignment==='block'?'#94A3B8':'#FFD700';g.beginPath();g.arc(x,y,4,0,Math.PI*2);g.fill();
- });
 }
 function escapeText(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 // My plays: one tile per saved play, with its drawing and a Delete button.
@@ -362,9 +389,9 @@ function renderPlays(){
  if(!plays.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1"><b>No plays yet.</b><br>Build one by hand, or AI convert a page of your PDF.<br><button class="btn" type="button" onclick="showTab(\'build\')">✏️ Build a play</button></div>';return}
  grid.innerHTML=plays.map(function(p,i){
   var n=(p.r||[]).length;
-  return '<div class="play-tile"><canvas width="440" height="230" data-i="'+i+'"></canvas><div class="meta"><b>'+escapeText(p.name||'Play '+(i+1))+'</b><small>'+escapeText(p.concept||'')+(p.concept?' · ':'')+n+' route'+(n===1?'':'s')+'</small></div><div class="acts"><button class="btn ghost" type="button" data-change="'+i+'">Edit</button><button class="btn danger" type="button" data-del="'+i+'">Delete</button></div></div>';
+  return '<div class="play-tile"><canvas width="440" height="300" data-i="'+i+'"></canvas><div class="meta"><b>'+escapeText(p.name||'Play '+(i+1))+'</b><small>'+escapeText(p.concept||'')+(p.concept?' · ':'')+n+' route'+(n===1?'':'s')+'</small></div><div class="acts"><button class="btn ghost" type="button" data-change="'+i+'">Edit</button><button class="btn danger" type="button" data-del="'+i+'">Delete</button></div></div>';
  }).join('');
- grid.querySelectorAll('canvas').forEach(function(c){drawThumb(c,plays[Number(c.dataset.i)])});
+ grid.querySelectorAll('canvas').forEach(function(c){window.pbThumb(c,plays[Number(c.dataset.i)])});
 }
 function deletePlay(i){
  var team=getTeamPlaybook();if(!team||!team.plays[i])return;
@@ -424,24 +451,6 @@ function buildRows(){
  $('routeRows').innerHTML=html;
  drawPreview();
 }
-function applyFormation(){
- var formation=$('formation').value;
- if(formation==='custom')return;
- $('receiverCount').value='5';
- customPositions=[null,null,null,null,null];
- buildRows();
- var alignments=[];
- if(formation==='spread')alignments=['left','right','left-hash','right-hash','behind-qb'];
- else if(formation==='trips-left')alignments=['left','left-hash','middle-left','right','behind-qb'];
- else if(formation==='trips-right')alignments=['left','middle-right','right-hash','right','behind-qb'];
- else if(formation==='bunch-left')alignments=['left','left-hash','middle-left','right','behind-qb'];
- else if(formation==='bunch-right')alignments=['left','middle-right','right-hash','right','behind-qb'];
- else if(formation==='2x2-tight-left')alignments=['left-hash','middle-left','right-hash','right','behind-qb'];
- else if(formation==='2x2-tight-right')alignments=['left','left-hash','middle-right','right-hash','behind-qb'];
- else if(formation==='empty')alignments=['left','right','left-hash','right-hash','middle'];
- for(var i=0;i<alignments.length;i++){$('side'+i).value=alignments[i]}
- drawPreview();
-}
 function routeData(side,route,custom){
 var x=side==='left'?70:side==='left-hash'?190:side==='middle-left'?220:side==='middle-right'?420:side==='right-hash'?450:side==='right'?570:side==='qb-left'?310:side==='qb-right'?330:320;
  // Editor depth: negative is behind the line (the field drawing and dragged players use the same), and
@@ -492,75 +501,8 @@ var x=side==='left'?70:side==='left-hash'?190:side==='middle-left'?220:side==='m
  else if(route==='dig'||route==='comeback'||route==='sail'||route==='cross'||route==='curl'||route==='sit')r.c='M';
  return r;
 }
-function drawPreview(){
- var canvas=$('playPreview');
- if(!canvas)return;
- var ctx=canvas.getContext('2d');
- ctx.clearRect(0,0,canvas.width,canvas.height);
- ctx.fillStyle='#14532D';ctx.fillRect(0,0,canvas.width,canvas.height);
- ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
- for(var line=60;line<canvas.height;line+=60){ctx.beginPath();ctx.moveTo(0,line);ctx.lineTo(canvas.width,line);ctx.stroke()}
- ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(canvas.width,300);ctx.stroke();
- ctx.fillStyle='#fff';ctx.font='bold 14px Arial';ctx.fillText('QB',305,332);
- ctx.beginPath();ctx.arc(320,315,10,0,Math.PI*2);ctx.fill();
- var n=Number($('receiverCount').value);
- for(var i=0;i<n;i++){
-  var side=$('side'+i)?$('side'+i).value:'middle';
-  var route=$('route'+i)?$('route'+i).value:'slant';
-  var play=routeData(side,route,customPositions[i]);
-  var startX=play.x,startY=300-play.y;
-  ctx.fillStyle=dragIndex===i?'#fff':'#FFD700';ctx.beginPath();ctx.arc(startX,startY,8,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#fff';ctx.font='bold 11px Arial';ctx.fillText(i===4?'RB':'WR'+(i+1),startX-12,startY-12);
-  ctx.strokeStyle=play.c==='D'?'#EF4444':play.c==='M'?'#F59E0B':'#38BDF8';ctx.lineWidth=3;
-  ctx.beginPath();ctx.moveTo(startX,startY);
-  for(var p=0;p<play.p.length;p++){ctx.lineTo(startX+play.p[p][0],startY+play.p[p][1])}
-  ctx.stroke();
- }
-}
-function canvasPoint(event){
- var canvas=$('playPreview'),rect=canvas.getBoundingClientRect();
- var clientX=event.touches?event.touches[0].clientX:event.clientX;
- var clientY=event.touches?event.touches[0].clientY:event.clientY;
- return {x:(clientX-rect.left)*(canvas.width/rect.width),y:(clientY-rect.top)*(canvas.height/rect.height)};
-}
-function findPlayer(point){
- var n=Number($('receiverCount').value),closest=-1,distance=25;
- for(var i=0;i<n;i++){
-  var side=$('side'+i)?$('side'+i).value:'middle';
-  var route=$('route'+i)?$('route'+i).value:'slant';
-  var play=routeData(side,route,customPositions[i]);
-  var x=play.x,y=300-play.y;
-  var d=Math.sqrt(Math.pow(point.x-x,2)+Math.pow(point.y-y,2));
-  if(d<distance){distance=d;closest=i}
- }
- return closest;
-}
-function startDrag(event){
- var point=canvasPoint(event);
- dragIndex=findPlayer(point);
- if(dragIndex>=0){event.preventDefault();drawPreview()}
-}
-function moveDrag(event){
- if(dragIndex<0)return;
- event.preventDefault();
- var point=canvasPoint(event);
- var x=Math.max(20,Math.min(620,point.x));
- var y=Math.max(300,Math.min(345,point.y));
- customPositions[dragIndex]={x:x,y:300-y};
- if($('side'+dragIndex)){$('side'+dragIndex).value='custom'}
- drawPreview();
-}
-function endDrag(){
- if(dragIndex>=0){dragIndex=-1;drawPreview()}
-}
-var preview=$('playPreview');
-preview.addEventListener('mousedown',startDrag);
-preview.addEventListener('mousemove',moveDrag);
-preview.addEventListener('mouseup',endDrag);
-preview.addEventListener('mouseleave',endDrag);
-preview.addEventListener('touchstart',startDrag,{passive:false});
-preview.addEventListener('touchmove',moveDrag,{passive:false});
-preview.addEventListener('touchend',endDrag);
+// The field, drawing on it and saving are in playbook.js (11v11) and flag-playbook.js (7v7 and 5v5).
+function drawPreview(){}
 // Changing the number of players keeps the spots and routes of those already there. (It used to put everybody
 // back on the same spot.) A new player gets the next open spot of the Spread formation.
 $('receiverCount').addEventListener('change',function(){
@@ -569,20 +511,6 @@ $('receiverCount').addEventListener('change',function(){
  var open=['left','right','left-hash','right-hash','behind-qb'].filter(function(side){return !kept.some(function(k){return k[0]===side})});
  for(i=0;$('side'+i);i++){$('side'+i).value=i<kept.length?kept[i][0]:open.shift()||'middle';if(i<kept.length)$('route'+i).value=kept[i][1]}
  drawPreview();
-});
-$('formation').addEventListener('change',applyFormation);
-$('routeRows').addEventListener('change',drawPreview);
-$('savePlay').addEventListener('click',function(){
- var name=$('playName').value.trim(),concept=$('playConcept').value.trim();
- if(!name||!concept){setConvert('Enter a play name and concept.',false);return}
- var n=Number($('receiverCount').value),routes=[];
- for(var i=0;i<n;i++)routes.push(routeData($('side'+i).value,$('route'+i).value,customPositions[i]));
- var team=getTeamPlaybook()||{name:'Team Playbook',plays:[]};
- team.plays.push({name:name,concept:concept,r:routes});
- saveTeamPlaybook(team);
- setTeamPlaybookActive(true);
- setConvert('Saved '+name+'. It is now in My plays.',true);
- update();
 });
 $('useTeam').addEventListener('click',function(){setTeamPlaybookActive(true);setStatus('Team plays active.',true);update()});
 $('useDefault').addEventListener('click',function(){setTeamPlaybookActive(false);setStatus('Using default plays.',true);update()});
@@ -699,7 +627,7 @@ function loadAiPlay(k){
   window.pbSetPath(i,hasPath(r)?r.path:null,same?'':label);
   if(hasPath(r))drawn.push((i===4?'RB 5':'WR '+(i+1))+(label?' ('+label+')':''));
  });
- drawPreview();
+ window.pbOpened();
  renderAiPicker(k);
  var message='Loaded '+(play.name||'the play')+' from page '+aiPage+'. Check the spots and routes, then save it.';
  if(drawn.length)message+=' Drawn from the page: '+drawn.join(', ')+'.';
@@ -766,8 +694,6 @@ $('aiConvert').addEventListener('click',async function(){
  }finally{button.disabled=false}
 });
 buildRows();
-// A new page starts in Spread, not with every receiver on the same spot.
-$('formation').value='spread';['left','right','left-hash','right-hash'].forEach(function(side,i){$('side'+i).value=side});
 getRecord().then(function(record){
  if(record&&record.data){
   record.file=new File([record.data],record.name||'team-playbook.pdf',{type:'application/pdf'});
@@ -785,37 +711,11 @@ $('playGrid').addEventListener('click',function(e){var b=e.target.closest('[data
  var c=e.target.closest('[data-change]'),team=c&&getTeamPlaybook(),i=c?Number(c.dataset.change):-1;
  if(team&&team.plays[i]){showTab('build');window.pbLoadPlay(team.plays[i],i);setConvert('Change what you like, then press Save changes.',true);document.querySelector('.pb-tabs').scrollIntoView({behavior:'smooth'})}
 });
-// Start from a built-in play (the concepts of Game Situations and the Two-Minute Drill, route-layout.js).
-$('startFrom').insertAdjacentHTML('beforeend',Object.keys(LAYOUT).map(function(n){return '<option>'+n+'</option>'}).join(''));
-function startFromBuiltIn(){
- var name=$('startFrom').value;if(!name)return;
- var form=FORMATIONS.filter(function(f){return f.name===$('startLook').value})[0]||FORMATIONS[0];
- window.pbLoadPlay(buildPlay({name:name,rb:[{n:'Checkdown',p:[[0,-20]],c:'Q'}]},form),-1);
- $('startFrom').value=name;$('playName').value='My '+name;$('playConcept').value=name;
- setConvert('Started from '+name+'. Change anything, then save it under your own name.',true);
-}
-$('startFrom').addEventListener('change',function(){if(this.value)startFromBuiltIn();else window.pbNewPlay()});
-$('startLook').addEventListener('change',startFromBuiltIn);
 $('newPlay').addEventListener('click',function(){window.pbNewPlay()});
 $('aiPickerList').addEventListener('click',function(e){var b=e.target.closest('[data-ai]');if(b)loadAiPlay(Number(b.dataset.ai))});
 $('pdfFile').addEventListener('change',function(){var f=this.files[0];$('pdfPick').textContent=f?'📄 '+f.name:'📄 Choose a PDF playbook'});
 window.addEventListener('hashchange',function(){showTab(location.hash.slice(1))});
-// The route editor and ball placement are added by playbook.js around the field; this puts the editor
-// under the field and ball placement in a fold under the players, so the page reads top to bottom.
-document.addEventListener('DOMContentLoaded',function(){
- var editor=$('routeEditorPlayer')&&$('routeEditorPlayer').closest('section');
- if(editor){
-  var intro=editor.querySelector('p');
-  if(intro){var how=document.createElement('details');how.className='more';how.innerHTML='<summary>How drawing works</summary>';var s=document.createElement('section');s.appendChild(intro);how.appendChild(s);editor.appendChild(how)}
-  $('pbTools').appendChild(editor);
- }
- var placement=$('playbookHash')&&$('playbookHash').closest('section');
- if(placement){
-  var fold=document.createElement('details');fold.className='more';fold.innerHTML='<summary>Ball placement &amp; offensive line</summary>';
-  fold.appendChild(placement);$('pbMore').appendChild(fold);
- }
- showTab(location.hash.slice(1));
-});
+document.addEventListener('DOMContentLoaded',function(){showTab(location.hash.slice(1))});
 </script>
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>

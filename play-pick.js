@@ -64,9 +64,10 @@
     var Y = function (y) { return Math.max(6, Math.min(H - 6, LOS + y * t)).toFixed(1); };
     var id = 'qbpk' + (++drawn), svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><defs>';
     COLOURS.forEach(function (c, i) { svg += '<marker id="' + id + 'm' + i + '" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="' + c + '"/></marker>'; });
-    // Turf with mowed stripes, faint yard lines with hash marks, and a soft glow on the routes.
+    // Turf with mowed stripes, faint yard lines with hash marks, and a soft glow on the routes. The glow covers the whole
+    // card: with a size of its own for each route, one that runs perfectly straight up the field would not be drawn at all.
     svg += '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a5c34"/><stop offset="1" stop-color="#0f3d22"/></linearGradient>';
-    svg += '<filter id="' + id + 'f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+    svg += '<filter id="' + id + 'f" filterUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
     svg += '</defs><rect width="' + W + '" height="' + H + '" fill="url(#' + id + 'g)"/>';
     for (var k = 0; k < W; k += 40) svg += '<rect x="' + k + '" width="20" height="' + H + '" fill="#fff" opacity=".025"/>';
     for (var yl = LOS - 22; yl > 0; yl -= 22) {

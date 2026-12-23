@@ -84,7 +84,7 @@ const dirty = () => { const s = state(); return s.owner === uid && MODES.some((m
 setInterval(() => { if (uid && status === 'on' && dirty()) { status = 'saving'; show(); run(syncNow); } }, 1500);
 
 function redraw() {
-  // The play being changed may have moved in the list, so what is in the editor becomes a new play.
+  // The play that is open in the builder may have moved in the list: the builder looks for it (playbook.js, flag-playbook.js).
   if (window.pbDeleted) window.pbDeleted(-1);
   const style = window.pbStyle ? window.pbStyle() : '11v11';
   if (window.pbShowStyle) window.pbShowStyle(style); else if (window.update) window.update();
