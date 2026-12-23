@@ -27,3 +27,60 @@
 }
 /* The slogan: no single word on a line of its own. */
 .logo p, body > footer, footer { text-wrap: balance; }
+/* Landing page, French and German: longer words for "Log in", so on small phones the name in the logo uses two lines. */
+@media (max-width: 440px) {
+  .top .brand-word:lang(fr), .top .brand-word:lang(de) { width: min-content; white-space: normal; line-height: 1.2; }
+  .top:lang(fr), .top:lang(de), .top .top-actions:lang(fr), .top .top-actions:lang(de) { gap: .4rem; }
+}
+/* Big headlines in French and German: room for the accents and dots on capital letters (É, Ü). */
+.hero h1:lang(fr), .hero h1:lang(de) { line-height: 1.04; }
+/* The app's top bar on phones, French and German: longer names for "Settings" and "Log out". */
+@media (max-width: 440px) {
+  header .qb-brand .w:lang(fr), header .qb-brand .w:lang(de) { width: min-content; white-space: normal; line-height: 1.25; }
+  body > header .vest:lang(fr), body > header .vest:lang(de) { grid-column: 1 / -1; }
+  .qb-head-btns:lang(fr), .qb-head-btns:lang(de) { gap: 6px; }
+  .qb-head-btns #settingsButton:lang(fr), .qb-head-btns #settingsButton:lang(de),
+  .qb-head-btns #logoutButton:lang(fr), .qb-head-btns #logoutButton:lang(de) { padding: 8px !important; letter-spacing: .02em !important; }
+}
+/* On the smallest phones every other language needs that room: only the ball of the logo. */
+@media (max-width: 350px) {
+  header .qb-brand .w { display: none; }
+  html body > header .vest { grid-column: 1 / -1; }
+  .qb-head-btns { gap: 6px; }
+  .qb-head-btns #settingsButton, .qb-head-btns #logoutButton { padding: 8px !important; letter-spacing: .02em !important; }
+}
+/* Two-Minute Drill, phone held upright, French: "1re et 10" is longer than "1st & 10", and both scores keep their room. */
+@media (max-width: 520px) {
+  #scoreboard .sb-dd:lang(fr) { font-size: 12.5px; }
+  #scoreboard .sb-ball:lang(fr) { max-width: 72px; }
+  #scoreboard .sb-down:lang(fr) { padding: 0 7px; }
+}
+/* Menus of the drill pages on phones, French and German: never wider than the card they stand in. */
+@media (max-width: 480px) {
+  main label select:lang(fr), main label select:lang(de) { max-width: calc(100vw - 66px); }
+}
+/* 3D Blitz and Pocket drills, phone held upright: the buttons at the bottom need more lines than in English, so the result card ends above them. */
+@media (max-width: 520px) and (orientation: portrait) {
+  body #resultPanel { max-height: calc(100% - 176px); }
+  body #resultPanel:lang(fr), body #resultPanel:lang(de) { max-height: calc(100% - 134px); }
+}
+/* The row of tabs on phones: the space between them is set so that the next tab is cut at the edge. That shows there are more (Pricing is the last one). */
+@media (max-width: 440px) {
+  body nav#mainNav:lang(de), body nav.qb-tabs:lang(de) { gap: 4px; }
+  body nav#mainNav:lang(de) button, body nav.qb-tabs:lang(de) a { padding-left: 9px; padding-right: 9px; }
+}
+@media (min-width: 405px) and (max-width: 440px) {
+  body nav#mainNav:lang(fr), body nav.qb-tabs:lang(fr) { gap: 11px; }
+  body nav#mainNav:lang(fr) button, body nav.qb-tabs:lang(fr) a { padding-left: 17px; padding-right: 17px; }
+}
+@media (max-width: 370px) {
+  body nav#mainNav:lang(es), body nav.qb-tabs:lang(es) { gap: 7px; }
+  body nav#mainNav:lang(es) button, body nav.qb-tabs:lang(es) a { padding-left: 12px; padding-right: 12px; }
+}
+/* Landing page on phones: the strip above the drawn play stays inside its card, with space between its parts. */
+@media (max-width: 440px) {
+  .page .scorebug:lang(es), .page .scorebug:lang(de) { font-size: 1.1rem; }
+}
+@media (max-width: 370px) {
+  .page .scorebug:lang(es), .page .scorebug:lang(de) { font-size: 1rem; }
+}

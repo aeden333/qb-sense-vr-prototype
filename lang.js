@@ -28,7 +28,7 @@
 (function () {
   'use strict';
   if (window.qbLang) return;
-  var LANGS = { en: 'English', es: 'Español' };
+  var LANGS = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch' };
   var TAG = { pt: 'pt-BR', zh: 'zh-CN' }; // the exact language, where the short code is not enough: Brazil, Simplified Chinese
   var STRIPE = { es: 'es-419', zh: 'zh' }; // Stripe's code for a language where it is another one (the payment page's "locale")
   var KEEP = '[translate="no"],#welcomeName';
@@ -271,7 +271,7 @@
     var any = false, lost = [], out = '';
     cut.parts.forEach(function (part, i) {
       var done = LETTERS.test(part) ? plan(part, base) : null;
-      if (done !== null) any = true; else { if (LETTERS.test(part)) lost.push(part); done = plain(part, base); }
+      if (done !== null) any = true; else { if (LETTERS.test(part)) lost.push(part); done = plain(part, base).replace(/ ?[:!?]$/, function (m) { return ways.marks[m] || m; }); }
       if (i < cut.between.length) done += cut.between[i] === ' ' && /[\u3000-\u30FF\uFF00-\uFFEF]$/.test(done) ? ways.join : ways.marks[cut.between[i]] || cut.between[i];
       out += done;
       base += count(part);

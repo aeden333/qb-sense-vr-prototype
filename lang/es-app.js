@@ -271,6 +271,7 @@ qbLang.add({
   "Recent sessions": "Sesiones recientes",
   "Your last #, newest first.": "Tus últimas #, la más reciente primero.",
   "Random plays": "Jugadas al azar",
+  "Random": "Al azar",
   "Mixed": "Varias",
   "#/# under pressure": "#/# bajo presión",
   "Ball out at # s": "Balón fuera a los # s",
