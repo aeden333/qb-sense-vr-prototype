@@ -33,7 +33,6 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>
-<script src="crowd-sound.js" defer></script>
 <script src="canvas-skin.js"></script>
 <link rel="stylesheet" href="/brand.css">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
@@ -269,8 +268,6 @@ var el=Date.now()-st.t0,rt=(el/1000).toFixed(1);
 st.fz=Math.min(el,st.press);st.on=false;st.done=true;
 var m=$('msg');
 if(p===-1){S.sacks++}else{S.times.push(el/1000)}
-// The stands answer: a cheer for a completion, an "ohhh" for a sack.
-if(window.qbCrowd&&(p===-1||p===st.ans||(p>=0&&st.cov[p]===false)))qbCrowd.react(p===-1?'groan':'cheer');
 if(p===st.ans){S.correct++;m.textContent='Correct! #'+(st.ans+1)+' ('+st.rn[st.ans]+') was the first open receiver ('+rt+'s).';m.style.color='#6EE7A0'}
 else if(p===-1){m.textContent='Sacked! The rush got home. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCA5A5'}
 else if(p===-2){m.textContent='Read timeout. No rush, but you ran out of time. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCD34D'}

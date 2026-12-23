@@ -70,7 +70,6 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>
-<script src="crowd-sound.js" defer></script>
 <script src="canvas-skin.js"></script>
 <link rel="stylesheet" href="/brand.css">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
@@ -338,8 +337,6 @@ if(!st.on||threeD)return;
 var el=elapsed();if(p>=0&&el>=st.press)p=st.rushOn?-1:-2;
 el=Math.min(el,st.press);var rt=(el/1000).toFixed(1);st.fz=el;st.on=false;st.done=true;updateClock(el);
 var m=$('msg');if(p===-1)S.sacks++;else if(p===-2)S.timeouts++;else S.times.push(el/1000);
-// The stands answer: a cheer for a completion, an "ohhh" for a sack or a ball into coverage.
-if(window.qbCrowd){if(p===-1||(p>=0&&p<RECV&&p!==st.ans&&st.cov[p]))qbCrowd.react('groan');else if(p>=0&&p<RECV&&(p===st.ans||st.cov[p]===false))qbCrowd.react('cheer')}
 if(p>=0&&p<RECV&&p!==st.ans&&st.cov[p]===false){S.correct++;m.style.color='#6EE7A0';m.textContent='Completion to an open receiver: #'+(p+1)+' ('+cfg.lab[p]+'). Next level: '+nameOf(st.ans)+' was the first read.'}
 else if(p===st.ans){S.correct++;m.style.color='#6EE7A0';m.textContent=st.ans>=0&&st.ans<RECV?'Correct! #'+(st.ans+1)+' ('+cfg.lab[st.ans]+') was the first open receiver ('+rt+'s).':st.ans===RUN?'Correct! Nobody was open and the lane was clear, so you scramble ('+rt+'s).':FLAG?'Correct! Nobody was open, so you throw it away ('+rt+'s).':'Correct! Nobody was open and a spy took the lane, so you throw it away ('+rt+'s).'}
 else{m.style.color='#FCA5A5';

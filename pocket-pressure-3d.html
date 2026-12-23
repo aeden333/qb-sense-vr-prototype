@@ -73,7 +73,6 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 </style>
 <script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
 <script src="analytics.js" defer></script>
-<script src="crowd-sound.js" defer></script>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -446,7 +445,7 @@ separate([...OL,...DL,...R.blitz.filter(b=>!DL.includes(b)),'QB']);
 for(const id of [...OL,...rushers]){const p=cast[id],w=was[id],g=Math.hypot(p.x-w[0],p.d-w[1]),top=(OL.includes(id)?6:id.startsWith('DT')?7:8)*dt;if(g>top){p.x=w[0]+(p.x-w[0])*top/g;p.d=w[1]+(p.d-w[1])*top/g;}}
 qb.d=Math.min(LINE_OF_SCRIMMAGE,qb.d);
 // ---- Sack: a free rusher gets his hands on the quarterback.
-if(!R.sack&&!R.thrown){for(const id of rushers){const p=cast[id];if(p.state==='free'&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';stands('groan');R.events.push('sack');break;}}}
+if(!R.sack&&!R.thrown){for(const id of rushers){const p=cast[id];if(p.state==='free'&&dist(p,qb)<1.02){R.sack={by:id,at:t};p.state='sack';R.events.push('sack');break;}}}
 }
 
 // ---------------------------------------------------------------- Ball out
@@ -616,9 +615,7 @@ const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().t
 survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,...(FIVE?{style:'5v5'}:{}),concept:(sacked?(FIVE?'Flag pulled at ':'Sacked at '):'Ball out at ')+survived.toFixed(1)+' s',result:result,grade:grade};
 try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();}catch(e){}
 }
-// The stands (crowd-sound.js) answer to the play.
-function stands(kind){if(window.qbCrowd)window.qbCrowd.react(kind);}
-function end(){const R=rep;playing=false;if(R.thrown)stands('cheer');if(realism.rest()){realism.sun.castShadow=false;players.lighten();}enableMovement(false);
+function end(){const R=rep;playing=false;if(realism.rest()){realism.sun.castShadow=false;players.lighten();}enableMovement(false);
 // Only pressure that came before the ball was out (or the sack) is part of the rep.
 if(R.pressure&&R.pressure.at>(R.thrown?R.thrown.at:R.sack.at))R.pressure=null;
 const grade=gradeOf(R),score=scoreOf(R,grade),sacked=grade==='sack',survived=sacked?R.sack.at:R.thrown.at;
