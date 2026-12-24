@@ -290,7 +290,7 @@ qbLang.add({
 
   // Film room
   "Film room": "Salle vidéo",
-  "Your last # drills in #D (Read & Throw, Two-Minute Drill, Red-Zone Decisions and Game Situations). Pick any rep to watch it again from the snap. Replays are kept in this browser on this device.": "Tes # derniers exercices en #D (Lire et lancer, Drive de deux minutes, Décisions en zone rouge et Situations de match). Choisis une rep pour la revoir depuis le snap. Les replays sont gardés dans ce navigateur, sur cet appareil.",
+  "Your last # drills in #D. Pick any rep to watch it again from the snap. Replays are kept in this browser on this device.": "Tes # derniers exercices en #D. Choisis une rep pour la revoir depuis le snap. Les replays sont gardés dans ce navigateur, sur cet appareil.",
   "No replays yet": "Pas encore de replays",
   "Finish a rep in a #D drill and it shows up here, ready to watch again.": "Termine une rep dans un exercice #D et elle apparaît ici, prête à revoir.",
   "Replays are not available": "Les replays ne sont pas disponibles",
