@@ -429,5 +429,21 @@ qbLang.add({
   "They can start a free day for you in a minute.": "Ils peuvent lancer un jour gratuit pour toi en une minute.",
   "You can start a free day for me here:": "Tu peux lancer un jour gratuit pour moi ici :",
   "Varsity: 1 day free": "Varsity : 1 jour gratuit",
-  "Try Varsity free for 1 day: every drill, 2D and 3D.": "Essaie Varsity gratuitement pendant 1 jour : tous les exercices, 2D et 3D."
+  "Try Varsity free for 1 day: every drill, 2D and 3D.": "Essaie Varsity gratuitement pendant 1 jour : tous les exercices, 2D et 3D.",
+  // What to work on, from the score of the throws (grades.js): coaching reports, Results and Progress
+  "Decision: Look for the man with the most space.": "Décision : cherche le receveur qui a le plus d’espace.",
+  "Decision: Some throws went to men without much space.": "Décision : certaines passes sont allées à des receveurs avec peu d’espace.",
+  "Decision: Most throws went to covered men.": "Décision : la plupart des passes sont allées à des receveurs couverts.",
+  "Look for the man with the most space.": "Cherche le receveur qui a le plus d’espace.",
+  "Go to your next read, or throw it away when nobody is open.": "Passe à ta lecture suivante, ou lance le ballon dehors si personne n’est libre.",
+  "Timing: Throw as he comes open: after his break, before the window closes.": "Timing : lance quand il se libère : après sa cassure, avant que la fenêtre se ferme.",
+  "Timing: You threw late.": "Timing : tu as lancé trop tard.",
+  "Timing: You threw early.": "Timing : tu as lancé trop tôt.",
+  "Let it go as he comes open, before the window closes.": "Lâche le ballon quand il se libère, avant que la fenêtre se ferme.",
+  "Wait until he makes his break.": "Attends qu’il fasse sa cassure.",
+  "Placement: Put the ball on him, or a little in front of him.": "Placement : mets le ballon sur lui, ou un peu devant lui.",
+  "Strong reads, timing and throws.": "Bonnes lectures, bon timing et bonnes passes.",
+  "Keep it up.": "Continue comme ça.",
+  "Get the ball out sooner, or throw it away.": "Lâche le ballon plus tôt, ou lance-le dehors.",
+  "Look for the open man before you throw it away.": "Cherche le receveur libre avant de lancer le ballon dehors."
 }, {decimal:',', thousands:'\u202F', marks:{':':'\u00A0:','!':'\u202F!','?':'\u202F?','; ':'\u202F; '}});

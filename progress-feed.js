@@ -7,7 +7,7 @@ function load(every){
       JSON.parse(localStorage.getItem(k[0])||'[]').forEach(function(r){
         if((r.email||'guest')===me){
           if(!every&&window.QBMode&&!QBMode.keep(r))return;
-          all.push({drill:drillLabel(k[1],r),date:r.date,level:r.level||1,acc:Number(r.accuracy)||0,time:r.avgTime!=null?Number(r.avgTime):null,pr:r.pressureResponse!=null?Number(r.pressureResponse):(r.pressureAtt?Number(r.pressureComp)/Number(r.pressureAtt)*100:null),concept:r.concept||'',cov:r.coverage||'',result:r.result||'',tot:Number(r.total)||0,pa:Number(r.passAtt)||0,pc:Number(r.passComp)||0,py:Number(r.passYds)||0,pt:Number(r.passTd)||0,pi:Number(r.passInt)||0,forced:Number(r.forced)||0,pAtt:Number(r.pressureAtt)||0,pComp:Number(r.pressureComp)||0});
+          all.push({drill:drillLabel(k[1],r),date:r.date,level:r.level||1,acc:Number(r.accuracy)||0,score:QBGrades.hasScore(r)?r.score:null,parts:r.parts||null,time:r.avgTime!=null?Number(r.avgTime):null,pr:r.pressureResponse!=null?Number(r.pressureResponse):(r.pressureAtt?Number(r.pressureComp)/Number(r.pressureAtt)*100:null),concept:r.concept||'',cov:r.coverage||'',result:r.result||'',tot:Number(r.total)||0,pa:Number(r.passAtt)||0,pc:Number(r.passComp)||0,py:Number(r.passYds)||0,pt:Number(r.passTd)||0,pi:Number(r.passInt)||0,forced:Number(r.forced)||0,pAtt:Number(r.pressureAtt)||0,pComp:Number(r.pressureComp)||0});
         }
       });
     }catch(e){}
@@ -27,7 +27,13 @@ function mk(tag,txt,attrs){
   if(attrs)for(var k in attrs)e.setAttribute(k,attrs[k]);
   return e;
 }
+// Sessions with a score (3D, since 2026-12-24) and the others: never averaged together.
+function scoredOf(list){return list.filter(function(a){return a.score!=null})}
+function scoreOf(a){return a.score}
+function accOf(a){return a.acc}
 function coachFocus(list){
+  var parts=QBGrades.partsOf(scoredOf(list).slice(-10));
+  if(parts)return QBGrades.focus(parts);
   var gs=list.filter(function(a){return a.drill.indexOf('Game Situations')===0}).slice(-10);
   if(!gs.length)return '';
   var acc=avg(gs.map(function(a){return a.acc}));
@@ -78,8 +84,8 @@ function homeRender(){
   });
 }
 // ---- Progress tab ----------------------------------------------------------------------------
-// The tab is drawn here from the saved results: a summary banner, this week's rings, the accuracy
-// chart, a coaching tip, a tile per drill and the latest sessions.
+// The tab is drawn here from the saved results: a summary banner, this week's rings, the score
+// chart (and an accuracy chart for the sessions without a score), a coaching tip, a tile per drill and the latest sessions.
 var NS='http://www.w3.org/2000/svg';
 function svgEl(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e}
 function addStyles(){
@@ -132,6 +138,8 @@ function addStyles(){
   var s=document.createElement('style');s.id='pgStyles';s.textContent=css;document.head.appendChild(s);
 }
 function grade(v){return v>=80?'pg-good':v>=60?'pg-ok':'pg-low'}
+// The same three colours for a score: A and B are good, C is OK.
+function gradeS(v){return v>=75?'pg-good':v>=60?'pg-ok':'pg-low'}
 // Days in a row with at least one session, ending today (or yesterday, if today has none yet).
 function streakOf(list){
   var days={};list.forEach(function(a){var d=new Date(a.date);days[d.toDateString()]=true});
@@ -148,29 +156,30 @@ function ring(value,max,label,text,color){
   box.appendChild(svg);box.appendChild(mk('div',label));
   return box;
 }
-function chart(list){
+// value: scoreOf (0 to 100) or accOf (percent).
+function chart(list,value,unit){
   var W=600,H=200,L=34,R=12,T=14,B=26,iw=W-L-R,ih=H-T-B;
-  var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Accuracy by session',style:'width:100%;height:auto;display:block'});
-  var defs=svgEl('defs',{}),g=svgEl('linearGradient',{id:'pgFill',x1:0,y1:0,x2:0,y2:1});
+  var svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':value===scoreOf?'Score by session':'Accuracy by session',style:'width:100%;height:auto;display:block'});
+  var defs=svgEl('defs',{}),g=svgEl('linearGradient',{id:value===scoreOf?'pgFillS':'pgFill',x1:0,y1:0,x2:0,y2:1});
   g.appendChild(svgEl('stop',{offset:'0%','stop-color':'#2EC4E6','stop-opacity':.35}));
   g.appendChild(svgEl('stop',{offset:'100%','stop-color':'#2EC4E6','stop-opacity':0}));
   defs.appendChild(g);svg.appendChild(defs);
   var y=function(v){return T+ih-(v/100)*ih},x=function(i){return L+(list.length<2?iw/2:i*iw/(list.length-1))};
   [0,25,50,75,100].forEach(function(v){
     svg.appendChild(svgEl('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:v%50?'#223150':'#2F4166'}));
-    var tx=svgEl('text',{x:L-6,y:y(v)+4,'text-anchor':'end','font-size':10,fill:'#A9B8CE'});tx.textContent=v+'%';svg.appendChild(tx);
+    var tx=svgEl('text',{x:L-6,y:y(v)+4,'text-anchor':'end','font-size':10,fill:'#A9B8CE'});tx.textContent=v+unit;svg.appendChild(tx);
   });
-  var pts=list.map(function(a,i){return[x(i),y(a.acc)]});
+  var pts=list.map(function(a,i){return[x(i),y(value(a))]});
   var line=pts.map(function(p,i){return(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ');
-  if(pts.length>1)svg.appendChild(svgEl('path',{d:line+' L'+pts[pts.length-1][0]+' '+(T+ih)+' L'+pts[0][0]+' '+(T+ih)+' Z',fill:'url(#pgFill)'}));
-  var mean=avg(list.map(function(a){return a.acc}));
+  if(pts.length>1)svg.appendChild(svgEl('path',{d:line+' L'+pts[pts.length-1][0]+' '+(T+ih)+' L'+pts[0][0]+' '+(T+ih)+' Z',fill:value===scoreOf?'url(#pgFillS)':'url(#pgFill)'}));
+  var mean=avg(list.map(value));
   svg.appendChild(svgEl('line',{x1:L,x2:W-R,y1:y(mean),y2:y(mean),stroke:'#F59E0B','stroke-width':1.5,'stroke-dasharray':'5 5'}));
-  var mt=svgEl('text',{x:L+6,y:mean>85?y(mean)+14:y(mean)-6,'font-size':10,'font-weight':800,fill:'#FBBF24',stroke:'#16213A','stroke-width':3,'paint-order':'stroke'});mt.textContent='Average '+Math.round(mean)+'%';svg.appendChild(mt);
+  var mt=svgEl('text',{x:L+6,y:mean>85?y(mean)+14:y(mean)-6,'font-size':10,'font-weight':800,fill:'#FBBF24',stroke:'#16213A','stroke-width':3,'paint-order':'stroke'});mt.textContent='Average '+Math.round(mean)+unit;svg.appendChild(mt);
   svg.appendChild(svgEl('path',{d:line,fill:'none',stroke:'#2EC4E6','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round'}));
   pts.forEach(function(p,i){
     var a=list[i],last=i===pts.length-1;
     var c=svgEl('circle',{cx:p[0],cy:p[1],r:last?6:4,fill:last?'#F2A33A':'#16213A',stroke:last?'#fff':'#2EC4E6','stroke-width':2});
-    var tt=svgEl('title',{});tt.textContent=new Date(a.date).toLocaleDateString()+' · '+a.drill+' · '+a.acc+'%';c.appendChild(tt);
+    var tt=svgEl('title',{});tt.textContent=new Date(a.date).toLocaleDateString()+' · '+a.drill+' · '+value(a)+unit;c.appendChild(tt);
     svg.appendChild(c);
   });
   if(list.length){
@@ -204,36 +213,44 @@ function render(){
     return;
   }
   if(!all.length){hero.appendChild(mk('p','No training data yet. Complete a drill to start tracking your progress.'));emptyState(sec);return}
-  var n=all.length,first=all.slice(0,Math.min(5,n)),last=all.slice(-Math.min(5,n));
-  var overall=Math.round(avg(all.map(function(a){return a.acc})));
-  var diff=Math.round(avg(last.map(function(a){return a.acc}))-avg(first.map(function(a){return a.acc})));
+  // The averages and the trend come from the sessions with a score once there is one, and from the accuracy until then.
+  var scored=scoredOf(all),S=scored.length>0,base=S?scored:all,val=S?scoreOf:accOf;
+  // The trend compares the first and the latest sessions, up to five each and never the same ones: from four sessions on.
+  var n=all.length,k=Math.min(5,Math.floor(base.length/2)),trend=k>=2,first=base.slice(0,k),last=base.slice(-k);
+  var overall=Math.round(avg(base.map(val)));
+  var diff=Math.round(avg(last.map(val))-avg(first.map(val)));
   var t=n+' session'+(n===1?'':'s')+' saved.';
-  if(n>=2)t+=' Your latest '+last.length+' sessions are '+(diff>=0?'up ':'down ')+Math.abs(diff)+' point'+(Math.abs(diff)===1?'':'s')+' on your first '+first.length+'.';
+  if(trend)t+=(S?' Your latest '+last.length+' scored sessions are ':' Your latest '+last.length+' sessions are ')+(diff>=0?'up ':'down ')+Math.abs(diff)+' point'+(Math.abs(diff)===1?'':'s')+' on your first '+first.length+'.';
   hero.appendChild(mk('p',t));
   var streak=streakOf(load(true)),kpis=mk('div',null,{'class':'pg-kpis'});
-  [[String(n),'Sessions'],[overall+'%','Avg accuracy'],[n>=2?(diff>=0?'▲ ':'▼ ')+Math.abs(diff):'–','Trend (points)',n>=2?(diff>=0?'pg-up':'pg-down'):''],[String(streak),'Day streak']].forEach(function(k){
+  [[String(n),'Sessions'],[S?overall+' · '+QBGrades.letter(overall)[0]:overall+'%',S?'Avg score':'Avg accuracy'],[trend?(diff>=0?'▲ ':'▼ ')+Math.abs(diff):'–','Trend (points)',trend?(diff>=0?'pg-up':'pg-down'):''],[String(streak),'Day streak']].forEach(function(k){
     var d=mk('div',null,{'class':'pg-kpi'}),b=mk('b',k[0]);if(k[2])b.className=k[2];d.appendChild(b);d.appendChild(mk('span',k[1]));kpis.appendChild(d);
   });
   hero.appendChild(kpis);
   var grid=mk('div',null,{'class':'pg-grid'}),left=mk('div'),right=mk('div');
   grid.appendChild(left);grid.appendChild(right);sec.appendChild(grid);
-  // Accuracy chart
-  var ch=mk('div',null,{'class':'pg-card'});
-  ch.appendChild(mk('h3','Accuracy by session'));
-  ch.appendChild(mk('p','Your last '+Math.min(30,n)+' session'+(n===1?'':'s')+'. The gold dot is your latest session.',{'class':'pg-sub'}));
-  ch.appendChild(chart(all.slice(-30)));
-  left.appendChild(ch);
+  // The score chart, then the accuracy of the sessions without a score
+  function chartCard(title,list,value,unit,note){
+    var ch=mk('div',null,{'class':'pg-card'}),k=Math.min(30,list.length);
+    ch.appendChild(mk('h3',title));
+    ch.appendChild(mk('p',note+(k===1?'Your last 1 session.':'Your last '+k+' sessions.')+' The gold dot is your latest session.',{'class':'pg-sub'}));
+    ch.appendChild(chart(list.slice(-30),value,unit));
+    left.appendChild(ch);
+  }
+  if(S)chartCard('Score by session',scored,scoreOf,'','Your 3D throws, out of 100. ');
+  var others=all.filter(function(a){return a.score==null});
+  if(others.length)chartCard('Accuracy by session',others,accOf,'%',S?'Older sessions and drills without a score. ':'');
   // This week
   var weekAgo=Date.now()-7*864e5;
   var wk=all.filter(function(a){return new Date(a.date).getTime()>=weekAgo});
   var prs=wk.filter(function(a){return a.pr!=null}).map(function(a){return a.pr}),prAvg=Math.round(avg(prs));
-  var wkAcc=wk.length?Math.round(avg(wk.map(function(a){return a.acc}))):0;
+  var wkBase=S?scoredOf(wk):wk,wkAcc=wkBase.length?Math.round(avg(wkBase.map(val))):0;
   var rc=mk('div',null,{'class':'pg-card'});
   rc.appendChild(mk('h3','This week'));
   rc.appendChild(mk('p','Goal: 10 sessions a week.',{'class':'pg-sub'}));
   var rings=mk('div',null,{'class':'pg-rings'});
   rings.appendChild(ring(wk.length,10,'Sessions',String(wk.length),'#2EC4E6'));
-  rings.appendChild(ring(wkAcc,100,'Accuracy',wk.length?wkAcc+'%':'–','#16A34A'));
+  rings.appendChild(ring(wkAcc,100,S?'Score':'Accuracy',wkBase.length?wkAcc+(S?'':'%'):'–','#16A34A'));
   rings.appendChild(ring(prAvg,100,'Pressure',prs.length?prAvg+'%':'–','#F59E0B'));
   rc.appendChild(rings);
   right.appendChild(rc);
@@ -247,16 +264,16 @@ function render(){
   var perDrill={};all.forEach(function(a){(perDrill[a.drill]=perDrill[a.drill]||[]).push(a)});
   var dc=mk('div',null,{'class':'pg-card'});
   dc.appendChild(mk('h3','By drill'));
-  dc.appendChild(mk('p','Average accuracy in each drill you have trained.',{'class':'pg-sub'}));
+  dc.appendChild(mk('p',S?'Your average score in each drill you have trained, or your accuracy where there is no score.':'Average accuracy in each drill you have trained.',{'class':'pg-sub'}));
   var tiles=mk('div',null,{'class':'pg-drills'});
   Object.keys(perDrill).sort(function(a,b){return perDrill[b].length-perDrill[a].length}).forEach(function(d){
-    var l=perDrill[d],ac=Math.round(avg(l.map(function(a){return a.acc}))),best=Math.max.apply(null,l.map(function(a){return a.acc}));
+    var l=perDrill[d],ls=scoredOf(l),sc=ls.length>0,use=sc?ls.map(scoreOf):l.map(accOf),ac=Math.round(avg(use)),best=Math.max.apply(null,use),unit=sc?'':'%';
     var tile=mk('div',null,{'class':'pg-drill'});tile.appendChild(mk('h4',d));
-    var row=mk('div',null,{'class':'row'});row.appendChild(mk('div',ac+'%',{'class':'big'}));
-    row.appendChild(mk('span',ac>=80?'Sharp':ac>=60?'Building':'Keep at it',{'class':'pg-pill '+grade(ac),style:'font-size:11px;min-width:0'}));
+    var row=mk('div',null,{'class':'row'});row.appendChild(mk('div',ac+(sc?' / 100':'%'),{'class':'big'}));
+    row.appendChild(sc?mk('span',QBGrades.letter(ac)[0],{'class':'pg-pill '+gradeS(ac),style:'min-width:0'}):mk('span',ac>=80?'Sharp':ac>=60?'Building':'Keep at it',{'class':'pg-pill '+grade(ac),style:'font-size:11px;min-width:0'}));
     tile.appendChild(row);
     var m=mk('div',null,{'class':'pg-meter'}),s=mk('span');s.style.width=ac+'%';m.appendChild(s);tile.appendChild(m);
-    tile.appendChild(mk('div',l.length+' session'+(l.length===1?'':'s')+' · best '+best+'%',{'class':'meta'}));
+    tile.appendChild(mk('div',l.length+' session'+(l.length===1?'':'s')+' · best '+best+unit,{'class':'meta'}));
     tiles.appendChild(tile);
   });
   dc.appendChild(tiles);
@@ -273,7 +290,7 @@ function render(){
     var chips=mk('div',null,{'class':'pg-chips'});
     ['Level '+a.level,a.concept,a.cov,a.result,a.forced?a.forced+' forced':'',a.pAtt?a.pComp+'/'+a.pAtt+' under pressure':''].forEach(function(c){if(c)chips.appendChild(mk('span',c,{'class':'pg-chip'}))});
     mid.appendChild(chips);it.appendChild(mid);
-    var sc=mk('div',null,{'class':'pg-score'});sc.appendChild(mk('span',a.acc+'%',{'class':'pg-pill '+grade(a.acc)}));
+    var sc=mk('div',null,{'class':'pg-score'});sc.appendChild(a.score!=null?mk('span',a.score+' · '+QBGrades.letter(a.score)[0],{'class':'pg-pill '+gradeS(a.score)}):mk('span',a.acc+'%',{'class':'pg-pill '+grade(a.acc)}));
     if(a.time!=null)sc.appendChild(mk('small','avg '+a.time.toFixed(1)+'s'));
     it.appendChild(sc);list.appendChild(it);
   });

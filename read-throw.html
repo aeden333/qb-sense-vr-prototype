@@ -218,6 +218,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="throw-camera.js"></script>
 <!-- The live map of the field on a phone held upright. -->
 <script src="field-map.js"></script>
+<!-- The letters and averages of the 0 to 100 score -->
+<script src="grades.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
 <script src="flag-football.js"></script>
@@ -4835,7 +4837,7 @@ function finish() {
     if (DRIVE || series) drillReps.push(lastRep);
     if (DRIVE) reportToDrive(thrown, rep);
     if (series) {
-      series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, score: rep.score, correct: rep.correct, outcome: thrown ? thrown.outcome : noThrow(), release: thrown ? thrown.release : null });
+      series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, score: rep.score, parts: partPoints(rep), off: rep.off || '', correct: rep.correct, outcome: thrown ? thrown.outcome : noThrow(), release: thrown ? thrown.release : null });
     }
     // Guest mode (plan-gate.js) counts reps played outside a series.
     window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: rep.correct } }));
@@ -4991,7 +4993,7 @@ function summary() {
   let saved = true;
   try {
     const record = { email: localStorage.getItem('qbsense_user') || 'guest', date: result.date, level: 1,
-      accuracy: Math.round(result.goodReads / result.total * 100), correct: result.goodReads, total: result.total, score: points,
+      accuracy: Math.round(result.goodReads / result.total * 100), correct: result.goodReads, total: result.total, ...window.QBGrades.saved(reps),
       avgTime: average === null ? null : Number(average.toFixed(2)),
       pressureAtt: withBlitz.length, pressureComp: good(withBlitz), concept: only(reps.map((r) => r.concept)), coverage: only(reps.map((r) => r.coverage)),
       completions: result.completions, interceptions: result.interceptions, sacks: result.sacks, ...(FLAG ? { style: window.QBFlag.style, passClocks: count('passclock') } : {}) };
@@ -5002,7 +5004,7 @@ function summary() {
   }
   $('resultTitle').textContent = 'Series summary';
   $('resultText').textContent = [
-    `Average score: ${points} / 100`,
+    `Average score: ${points} / 100 (${window.QBGrades.letter(points)[0]})`,
     `Good reps: ${result.goodReads} / ${reps.length}`,
     `Completions: ${result.completions} / ${reps.length}`,
     SEVEN ? `Interceptions: ${result.interceptions}   Throw clock ran out: ${count('passclock')}${result.sacks ? `   Sacks: ${result.sacks}` : ''}`
@@ -5287,11 +5289,16 @@ function applySetup(s) {
   setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] || (FLAG && window.QBFlag.isMine(concept)) ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
 }
 function driveNextLabel() { return hint(driveOver ? 'See results (Enter)' : 'Next play (Enter)'); }
+// The points per part by name, for the averages in the coaching report (grades.js); null without a throw to a receiver.
+function partPoints(rep) {
+  const parts = rep.parts.filter((p) => p[2]);
+  return parts.length ? Object.fromEntries(parts.map((p) => [p[0].toLowerCase(), p[1]])) : null;
+}
 function reportToDrive(thrown, rep) {
   toDrive({ type: 'result', outcome: thrown ? thrown.outcome : noThrow(), away: Boolean(thrown && thrown.away),
     gain: thrown && thrown.gain !== undefined ? thrown.gain : 0, td: Boolean(thrown && thrown.td), oob: Boolean(thrown && thrown.oob),
     time: thrown ? thrown.release : play.sack, grade: rep.grade, title: titleOf(rep.grade), score: rep.score,
-    correct: rep.correct,
+    correct: rep.correct, parts: partPoints(rep), off: rep.off || '',
     by: thrown && thrown.by ? thrown.by.replace(/\d$/, '') : '', concept: sit.concept, coverage: sit.coverage, note: sit.note || '', blitz: play.blitz,
     nextX: nextSpot(thrown) });
 }

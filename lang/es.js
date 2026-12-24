@@ -417,5 +417,21 @@ qbLang.add({
   "Live Training": "Entrenamiento en vivo",
   "Coming soon": "Próximamente",
   "Loading…": "Cargando…",
-  "@live Live Training": "En vivo"
+  "@live Live Training": "En vivo",
+  // What to work on, from the score of the throws (grades.js): coaching reports, Results and Progress
+  "Decision: Look for the man with the most space.": "Decisión: busca al receptor con más espacio.",
+  "Decision: Some throws went to men without much space.": "Decisión: algunos pases fueron a receptores con poco espacio.",
+  "Decision: Most throws went to covered men.": "Decisión: la mayoría de los pases fueron a receptores cubiertos.",
+  "Look for the man with the most space.": "Busca al receptor con más espacio.",
+  "Go to your next read, or throw it away when nobody is open.": "Pasa a tu siguiente lectura, o tira el balón fuera cuando nadie esté libre.",
+  "Timing: Throw as he comes open: after his break, before the window closes.": "Momento: lanza cuando queda libre: después de su corte y antes de que se cierre la ventana.",
+  "Timing: You threw late.": "Momento: lanzaste tarde.",
+  "Timing: You threw early.": "Momento: lanzaste demasiado pronto.",
+  "Let it go as he comes open, before the window closes.": "Suéltalo cuando queda libre, antes de que se cierre la ventana.",
+  "Wait until he makes his break.": "Espera a que haga su corte.",
+  "Placement: Put the ball on him, or a little in front of him.": "Precisión: pon el balón en él, o un poco por delante.",
+  "Strong reads, timing and throws.": "Buenas lecturas, buen momento y buenos pases.",
+  "Keep it up.": "Sigue así.",
+  "Get the ball out sooner, or throw it away.": "Suelta el balón antes, o tíralo fuera.",
+  "Look for the open man before you throw it away.": "Busca al receptor libre antes de tirar el balón fuera."
 });

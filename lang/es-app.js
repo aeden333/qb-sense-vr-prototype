@@ -628,5 +628,26 @@ qbLang.add({
   "One more step: confirm with Google that it's you.": "Un paso más: confirma con Google que eres tú.",
   "That did not work ({code}). Try again, or email hello@qbsense.com.": "No funcionó ({code!}). Inténtalo de nuevo o escribe a hello@qbsense.com.",
   "Google could not confirm it. Try again.": "Google no pudo confirmarlo. Inténtalo de nuevo.",
-  "Tap Continue with Google first. Then you can set your password.": "Primero toca Continuar con Google. Después puedes crear tu contraseña."
+  "Tap Continue with Google first. Then you can set your password.": "Primero toca Continuar con Google. Después puedes crear tu contraseña.",
+  // Sessions with a score from 0 to 100 (3D drills): Results and Progress
+  "Score # of # at level #.": "Puntuación: # de # en el nivel #.",
+  "Score # of # at level # against {coverage}.": "Puntuación: # de # en el nivel # contra {coverage}.",
+  "Average score": "Puntuación media",
+  "Avg score": "Puntuación media",
+  "Score": "Puntuación",
+  "Score # / #": "Puntuación: # / #",
+  "#% of reps": "#% de las reps",
+  "First session with a score": "Primera sesión con puntuación",
+  "Average score of your last # scored sessions, out of #.": "Puntuación media de tus últimas # sesiones con puntuación, sobre #.",
+  "Average score of your last # scored session, out of #.": "Puntuación media de tu última sesión con puntuación (#), sobre #.",
+  "Your latest # scored sessions are up # points on your first #.": "Tus últimas # sesiones con puntuación están # {punto|puntos} por encima de las primeras #.",
+  "Your latest # scored sessions are up # point on your first #.": "Tus últimas # sesiones con puntuación están # punto por encima de las primeras #.",
+  "Your latest # scored sessions are down # points on your first #.": "Tus últimas # sesiones con puntuación están # {punto|puntos} por debajo de las primeras #.",
+  "Your latest # scored sessions are down # point on your first #.": "Tus últimas # sesiones con puntuación están # punto por debajo de las primeras #.",
+  "Score by session": "Puntuación por sesión",
+  "Your 3D throws, out of #.": "Tus pases en 3D, sobre #.",
+  "Older sessions and drills without a score.": "Sesiones anteriores y ejercicios sin puntuación.",
+  "Your average score in each drill you have trained, or your accuracy where there is no score.": "Tu puntuación media en cada ejercicio que has entrenado, o tu precisión donde no hay puntuación.",
+  "Average #": "Promedio #",
+  "best #": "mejor: #"
 });

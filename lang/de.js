@@ -428,5 +428,21 @@ qbLang.add({
   "They can start a free day for you in a minute.": "Sie können in einer Minute einen Tag gratis für dich starten.",
   "You can start a free day for me here:": "Hier kannst du einen Tag gratis für mich starten:",
   "Varsity: 1 day free": "Varsity: 1 Tag gratis",
-  "Try Varsity free for 1 day: every drill, 2D and 3D.": "Teste Varsity 1 Tag gratis: alle Drills, 2D und 3D."
+  "Try Varsity free for 1 day: every drill, 2D and 3D.": "Teste Varsity 1 Tag gratis: alle Drills, 2D und 3D.",
+  // What to work on, from the score of the throws (grades.js): coaching reports, Results and Progress
+  "Decision: Look for the man with the most space.": "Entscheidung: Such den Receiver mit dem meisten Platz.",
+  "Decision: Some throws went to men without much space.": "Entscheidung: Einige Würfe gingen zu Receivern mit wenig Platz.",
+  "Decision: Most throws went to covered men.": "Entscheidung: Die meisten Würfe gingen zu gedeckten Receivern.",
+  "Look for the man with the most space.": "Such den Receiver mit dem meisten Platz.",
+  "Go to your next read, or throw it away when nobody is open.": "Geh zum nächsten Read, oder wirf den Ball weg, wenn niemand frei ist.",
+  "Timing: Throw as he comes open: after his break, before the window closes.": "Timing: Wirf, wenn er frei wird: nach seinem Cut und bevor sich das Fenster schließt.",
+  "Timing: You threw late.": "Timing: Du hast zu spät geworfen.",
+  "Timing: You threw early.": "Timing: Du hast zu früh geworfen.",
+  "Let it go as he comes open, before the window closes.": "Wirf, wenn er frei wird, bevor sich das Fenster schließt.",
+  "Wait until he makes his break.": "Warte, bis er seinen Cut macht.",
+  "Placement: Put the ball on him, or a little in front of him.": "Platzierung: Wirf den Ball auf ihn oder ein kleines Stück vor ihn.",
+  "Strong reads, timing and throws.": "Starke Reads, gutes Timing und gute Würfe.",
+  "Keep it up.": "Weiter so.",
+  "Get the ball out sooner, or throw it away.": "Wirf früher, oder wirf den Ball weg.",
+  "Look for the open man before you throw it away.": "Such den freien Receiver, bevor du den Ball wegwirfst."
 }, {decimal:',', thousands:'.', nouns:true});

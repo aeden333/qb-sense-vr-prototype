@@ -637,5 +637,26 @@ qbLang.add({
   "Try Varsity free for # day": "Essayer Varsity # jour gratuit",
   "Start your free day": "Commence ton jour gratuit",
   "After # free day": "Après # jour gratuit",
-  "Cancel within 24 hours and you pay nothing.": "Résilie dans les 24 heures et tu ne paies rien."
+  "Cancel within 24 hours and you pay nothing.": "Résilie dans les 24 heures et tu ne paies rien.",
+  // Sessions with a score from 0 to 100 (3D drills): Results and Progress
+  "Score # of # at level #.": "Score : # sur # au niveau #.",
+  "Score # of # at level # against {coverage}.": "Score : # sur # au niveau # contre {coverage}.",
+  "Average score": "Score moyen",
+  "Avg score": "Score moyen",
+  "Score": "Score",
+  "Score # / #": "Score : # / #",
+  "#% of reps": "#% des reps",
+  "First session with a score": "Première séance avec un score",
+  "Average score of your last # scored sessions, out of #.": "Score moyen de tes # dernières séances avec un score, sur #.",
+  "Average score of your last # scored session, out of #.": "Score moyen de ta dernière séance avec un score (#), sur #.",
+  "Your latest # scored sessions are up # points on your first #.": "Tes # dernières séances avec un score : # {point|points} de plus que les # premières.",
+  "Your latest # scored sessions are up # point on your first #.": "Tes # dernières séances avec un score : # point de plus que les # premières.",
+  "Your latest # scored sessions are down # points on your first #.": "Tes # dernières séances avec un score : # {point|points} de moins que les # premières.",
+  "Your latest # scored sessions are down # point on your first #.": "Tes # dernières séances avec un score : # point de moins que les # premières.",
+  "Score by session": "Score par séance",
+  "Your 3D throws, out of #.": "Tes passes en 3D, sur #.",
+  "Older sessions and drills without a score.": "Anciennes séances et exercices sans score.",
+  "Your average score in each drill you have trained, or your accuracy where there is no score.": "Ton score moyen dans chaque exercice que tu as fait, ou ta précision quand il n’y a pas de score.",
+  "Average #": "Moyenne #",
+  "best #": "record : #"
 });

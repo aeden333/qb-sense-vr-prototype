@@ -636,5 +636,26 @@ qbLang.add({
   "Try Varsity free for # day": "Varsity # Tag gratis testen",
   "Start your free day": "Starte deinen Gratis-Tag",
   "After # free day": "Nach # Tag gratis",
-  "Cancel within 24 hours and you pay nothing.": "Kündige innerhalb von 24 Stunden, und du zahlst nichts."
+  "Cancel within 24 hours and you pay nothing.": "Kündige innerhalb von 24 Stunden, und du zahlst nichts.",
+  // Sessions with a score from 0 to 100 (3D drills): Results and Progress
+  "Score # of # at level #.": "Punktzahl: # von # auf Level #.",
+  "Score # of # at level # against {coverage}.": "Punktzahl: # von # auf Level # gegen {coverage}.",
+  "Average score": "Durchschnittliche Punktzahl",
+  "Avg score": "Ø Punktzahl",
+  "Score": "Punktzahl",
+  "Score # / #": "Punktzahl: # / #",
+  "#% of reps": "#% der Reps",
+  "First session with a score": "Erste Einheit mit Punktzahl",
+  "Average score of your last # scored sessions, out of #.": "Durchschnittliche Punktzahl deiner letzten # Einheiten mit Punktzahl, von #.",
+  "Average score of your last # scored session, out of #.": "Punktzahl deiner letzten Einheit mit Punktzahl (#), von #.",
+  "Your latest # scored sessions are up # points on your first #.": "Deine letzten # Einheiten mit Punktzahl liegen # {Punkt|Punkte} über deinen ersten #.",
+  "Your latest # scored sessions are up # point on your first #.": "Deine letzten # Einheiten mit Punktzahl liegen # Punkt über deinen ersten #.",
+  "Your latest # scored sessions are down # points on your first #.": "Deine letzten # Einheiten mit Punktzahl liegen # {Punkt|Punkte} unter deinen ersten #.",
+  "Your latest # scored sessions are down # point on your first #.": "Deine letzten # Einheiten mit Punktzahl liegen # Punkt unter deinen ersten #.",
+  "Score by session": "Punktzahl pro Einheit",
+  "Your 3D throws, out of #.": "Deine 3D-Würfe, von #.",
+  "Older sessions and drills without a score.": "Ältere Einheiten und Drills ohne Punktzahl.",
+  "Your average score in each drill you have trained, or your accuracy where there is no score.": "Deine durchschnittliche Punktzahl in jedem Drill, den du trainiert hast, oder deine Genauigkeit, wenn es keine Punktzahl gibt.",
+  "Average #": "Durchschnitt #",
+  "best #": "Bestwert #"
 });
