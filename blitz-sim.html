@@ -47,6 +47,7 @@ input[type=range]{width:100%;max-width:360px}
 <script src="sideways.js"></script>
 <!-- On a phone held upright a screen asks the player to turn it. -->
 <script src="rotate-hint.js?v=6"></script>
+<script src="badges.js"></script>
 </head>
 <body>
 <header><span class="qb-brand" aria-label="QB Sense VR"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span><h1>Blitz Recognition</h1><a href='index.html#drills'>Back to drills</a></header>
@@ -194,7 +195,7 @@ function finish(){
  try{
   const r=JSON.parse(localStorage.getItem('qbsense_blitz_results')||'[]');
   r.push({email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:S.level,...(FIVE?{style:'5v5'}:{}),accuracy:acc,avgTime:Number(avg.toFixed(2))});
-  localStorage.setItem('qbsense_blitz_results',JSON.stringify(r.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
+  localStorage.setItem('qbsense_blitz_results',JSON.stringify(r.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();if(window.qbBadges)window.qbBadges.saved();
  }catch(e){}
 }
 $('lvl').addEventListener('input',()=>{$('lvlVal').textContent=$('lvl').value});

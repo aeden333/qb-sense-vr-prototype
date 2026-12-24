@@ -28,7 +28,7 @@ function safeUrl(u){try{var x=new URL(u,location.href);return x.protocol==='http
 function sameClip(a,b){return (a.email||'guest')===(b.email||'guest')&&a.date===b.date&&a.url===b.url}
 function target(){
 var sec=document.getElementById('results');if(!sec)return null;
-var top=document.getElementById('resultsTop');
+var top=document.getElementById('badgeWall')||document.getElementById('resultsTop');
 if(top)return{parent:top.parentNode,before:top.nextSibling};
 var main=document.getElementById('resultsMain')||sec;
 return{parent:main,before:null};

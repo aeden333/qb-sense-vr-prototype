@@ -50,6 +50,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <script src="sideways.js"></script>
 <!-- On a phone held upright a screen asks the player to turn it. -->
 <script src="rotate-hint.js?v=6"></script>
+<script src="badges.js"></script>
 </head>
 <body>
 <header><a href="index.html#drills">&larr; Drills</a><span class="qb-brand" aria-label="QB Sense VR"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span></header>
@@ -342,7 +343,7 @@ out.style.color='#6EE7A0';
 try{
 var b=JSON.parse(localStorage.getItem('qbsense_progression_results')||'[]');
 b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,receivers:rcv,style:window.QBFlag?QBFlag.style:'11v11'});
-localStorage.setItem('qbsense_progression_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
+localStorage.setItem('qbsense_progression_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();if(window.qbBadges)window.qbBadges.saved();
 out.textContent='Saved to your Results tab.';
 }catch(e){out.textContent='Could not save on this device.';out.style.color='#FCA5A5'}
 $('dLink').textContent='Open Results tab';$('dLink').href='index.html#results';

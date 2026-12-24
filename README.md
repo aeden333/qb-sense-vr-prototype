@@ -17,6 +17,7 @@ https://qbsense.com (the landing page; the app is at https://qbsense.com/index.h
 - Coach Mode to select defensive fronts, blitz side, and haptic intensity
 - Results screen with AI-style feedback
 - Progress tracking
+- 26 badges in four tiers, with a pop-up when a player earns one
 
 ## The installable app
 

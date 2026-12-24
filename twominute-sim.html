@@ -146,6 +146,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <script src="sideways.js"></script>
 <!-- On a phone held upright a screen asks the player to turn it. -->
 <script src="rotate-hint.js?v=6"></script>
+<script src="badges.js"></script>
 </head>
 <body>
 <main>
@@ -812,7 +813,7 @@ out.style.color='#6EE7A0';
 try{
 var b=JSON.parse(localStorage.getItem('qbsense_twominute_results')||'[]');
 b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:G.level,accuracy:acc,correct:G.correct,total:n,avgTime:at,pressureResponse:pr,coverage:'Random',concept:threeD?'Random plays (3D)':'Random plays',result:G.result,style:QBFlag.style,timeoutsLeft:G.timeouts,clockLeft:Math.round(G.clock),startClock:G.startClock,startTimeouts:G.startTimeouts,passAtt:G.att,passComp:G.comp,passYds:G.yds,passTd:G.td,passInt:G.ints,...QBGrades.saved(G.reps)});
-localStorage.setItem('qbsense_twominute_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();
+localStorage.setItem('qbsense_twominute_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();if(window.qbBadges)window.qbBadges.saved();
 out.textContent='Saved to your Progress history.';
 }catch(e){out.textContent='Could not save on this device.';out.style.color='#FCA5A5'}
 $('dLink').textContent='Open Progress tab';$('dLink').href='index.html#progress';

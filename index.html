@@ -253,19 +253,27 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 .rs-actions .btn{padding:8px 12px;font-size:11px}
 .rs-good{background:#1D4038!important;color:#86efac!important}.rs-ok{background:#40372B!important;color:#fcd34d!important}.rs-low{background:#4A2733!important;color:#fca5a5!important}
 .rs-empty{text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:12px;padding:18px;margin-top:14px}
-.rs-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.rs-badge{border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center;background:#111B2F}
-.rs-badge.on{background:linear-gradient(180deg,#3A3430,#16213A);border-color:#6E5A2C}
-.rs-medal{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 6px;border-radius:50%;font-size:11px;font-weight:900;background:#2A3A58;color:var(--muted)}
-.rs-badge.on .rs-medal{font-size:19px;background:radial-gradient(circle at 35% 30%,#FDE68A,#F59E0B);color:#78350F;box-shadow:0 2px 6px rgba(245,158,11,.4)}
-.rs-badge b{display:block;font-size:11.5px;color:var(--chalk);line-height:1.2}
-.rs-badge small{display:block;font-size:10px;color:var(--muted);margin-top:4px}
-.rs-badge .rs-bar{height:4px;background:#2A3A58;border-radius:99px;overflow:hidden;margin-top:6px}
-.rs-badge .rs-bar span{display:block;height:100%;background:var(--ball);border-radius:99px}
+/* Badges (badges.js, progress-metrics.js) */
+.rs-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.rs-group{margin:18px 0 8px;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#9DB0CC}
+.rs-badge{display:flex;flex-direction:column;align-items:center;min-width:0;border:1px solid var(--border);border-radius:14px;padding:12px 10px;text-align:center;background:#111B2F;color:var(--chalk);font:inherit;cursor:pointer;transition:transform .15s,border-color .15s}
+.rs-badge:hover{transform:translateY(-2px);border-color:rgba(46,196,230,.6)}
+.rs-badge.on{--g:214,138,72;border-color:rgba(var(--g),.5);background:radial-gradient(ellipse 90% 70% at 50% 25%,rgba(var(--g),.2),transparent 75%),#14203A}
+.rs-badge.t2{--g:190,208,232}.rs-badge.t3{--g:245,174,43}.rs-badge.t4{--g:72,200,240}
+.rs-medal{display:block;width:76px;margin-bottom:6px}.rs-medal svg{display:block;width:100%;height:auto}
+.rs-badge b{display:block;font-size:14px;color:var(--chalk);line-height:1.2}
+.rs-badge small{display:block;font-size:11.5px;color:#A9B8D0;margin-top:4px;line-height:1.35}
+.rs-badge .rs-got{color:#FDE68A;font-weight:700}.rs-badge .rs-3d{color:#7FE3F7;font-weight:700}
+.rs-bar{display:block;width:100%;height:5px;background:#2A3A58;border-radius:99px;overflow:hidden}
+.rs-badge .rs-bar{margin-top:8px}
+.rs-bar span{display:block;height:100%;background:var(--ball);border-radius:99px}
+.rs-near{display:grid;gap:8px}
+.rs-near .rs-badge{display:grid;grid-template-columns:54px minmax(0,1fr);column-gap:12px;align-items:start;text-align:left}
+.rs-near .rs-medal{width:54px;grid-row:1/span 5;margin:0}.rs-near .rs-badge>:not(.rs-medal){grid-column:2}
 .rs-trend b{font-size:30px;font-weight:900;color:var(--chalk);line-height:1}
 .rs-trend svg{width:100%;height:auto;display:block;margin-top:10px}
 @media(max-width:900px){.rs-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.rs-hero{flex-direction:column-reverse;align-items:flex-start;padding:20px}.rs-hero h2{font-size:21px}.rs-score{width:auto;display:flex;align-items:center;gap:12px}.rs-score svg{width:84px;height:84px}.rs-form{grid-template-columns:1fr}.rs-clip{grid-template-columns:40px minmax(0,1fr)}.rs-play{width:40px;height:40px}.rs-actions{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:640px){.rs-badges{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.rs-badges .rs-badge{padding:10px 6px}.rs-badges .rs-medal{width:64px}.rs-badges .rs-rule{display:none}.rs-hero{flex-direction:column-reverse;align-items:flex-start;padding:20px}.rs-hero h2{font-size:21px}.rs-score{width:auto;display:flex;align-items:center;gap:12px}.rs-score svg{width:84px;height:84px}.rs-form{grid-template-columns:1fr}.rs-clip{grid-template-columns:40px minmax(0,1fr)}.rs-play{width:40px;height:40px}.rs-actions{grid-column:1/-1;justify-content:flex-start}}
 /* Drills tab (drills-tab.js fills the stats) */
 .dr-hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between}
 .dr-hero .rs-main{flex:1 1 320px}
@@ -1756,7 +1764,7 @@ if(location.hash==='#progress'){go('progress');}
 </script>
 <script src="result-keys.js?v=3"></script>
 <script src="replays.js"></script><script src="results-feed.js"></script><script src="progress-feed.js"></script>
-<script src="progress-metrics.js"></script>
+<script src="badges.js"></script><script src="progress-metrics.js"></script>
 <script src="clip-review.js"></script>
 <script src="pricing-checkout.js"></script>
 <script src="training-plan.js"></script>

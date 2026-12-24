@@ -99,6 +99,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="home-screen.js"></script>
 <!-- On a phone held upright a screen asks the player to turn it. -->
 <script src="rotate-hint.js?v=6"></script>
+<script src="badges.js"></script>
 <script src="mouse-speed.js"></script>
 <script src="how-to.js"></script>
 <body class="waiting">
@@ -564,7 +565,7 @@ function scoreOf(grade){return{good:100,acceptable:80,bad:0,sack:0}[grade];}
 function saveRep(R,score,grade){
 const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:R.right?1:0,total:1,
 ...(FIVE?{style:'5v5'}:{}),avgTime:R.callAt===null?null:Number(R.callAt.toFixed(2)),concept:R.look.name,coverage:ANSWERS[R.look.answer],call:R.call||'none made',result:TITLES[grade].replace(/^\S+\s/,''),grade:grade};
-try{const all=JSON.parse(localStorage.getItem('qbsense_blitz3d_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_blitz3d_results',JSON.stringify(list.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();}catch(e){}}
+try{const all=JSON.parse(localStorage.getItem('qbsense_blitz3d_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_blitz3d_results',JSON.stringify(list.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();if(window.qbBadges)window.qbBadges.saved();}catch(e){}}
 function end(){const R=rep;playing=false;if(realism.rest()){realism.sun.castShadow=false;players.lighten();}enableCalls(false);
 const grade=gradeOf(R),score=scoreOf(grade);saveRep(R,score,grade);
 streak=R.right?streak+1:0;if(streak>best){best=streak;localStorage.setItem(BEST_KEY,String(best));}

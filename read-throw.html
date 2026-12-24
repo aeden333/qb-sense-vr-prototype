@@ -209,6 +209,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="fullscreen.js"></script>
 <script src="home-screen.js"></script>
 <script src="rotate-hint.js?v=6"></script>
+<script src="badges.js"></script>
 <script src="mouse-speed.js"></script>
 <script src="throw-help.js?v=2"></script>
 <script src="throw-sound.js"></script>
@@ -5018,6 +5019,7 @@ function summary() {
   replaySession = null;
   // Copy the new series to the player's account; it stays in the browser if this fails.
   if (saved && window.qbSyncResults) window.qbSyncResults();
+  if (saved && window.qbBadges) window.qbBadges.saved();
   // Guest mode (plan-gate.js) shows the sign-up card after the series.
   window.dispatchEvent(new CustomEvent('qbseriesdone', { detail: { goodReads: result.goodReads, total: reps.length } }));
   $('next').textContent = hint('Finish (Enter)');

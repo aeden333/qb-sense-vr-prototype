@@ -87,6 +87,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="home-screen.js"></script>
 <!-- On a phone held upright a screen asks the player to turn it. -->
 <script src="rotate-hint.js?v=6"></script>
+<script src="badges.js"></script>
 <script src="mouse-speed.js"></script>
 <script src="how-to.js"></script>
 </head>
@@ -616,7 +617,7 @@ function scoreOf(R,grade){if(grade==='sack')return Math.round(Math.min(60,R.sack
 function saveRep(survived,sacked,score,result,grade){
 const rec={email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:level,view:'3D',accuracy:score,correct:sacked?0:1,total:1,
 survived:Number(survived.toFixed(1)),sacked:sacked,pressureResponse:score,...(FIVE?{style:'5v5'}:{}),concept:(sacked?(FIVE?'Flag pulled at ':'Sacked at '):'Ball out at ')+survived.toFixed(1)+' s',result:result,grade:grade};
-try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();}catch(e){}
+try{const all=JSON.parse(localStorage.getItem('qbsense_pocket_results')||'[]');const list=Array.isArray(all)?all:[];list.push(rec);localStorage.setItem('qbsense_pocket_results',JSON.stringify(list.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();if(window.qbBadges)window.qbBadges.saved();}catch(e){}
 }
 function end(){const R=rep;playing=false;if(realism.rest()){realism.sun.castShadow=false;players.lighten();}enableMovement(false);
 // Only pressure that came before the ball was out (or the sack) is part of the rep.
