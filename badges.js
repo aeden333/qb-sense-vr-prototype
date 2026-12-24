@@ -26,7 +26,7 @@
     { id: 'reps2500', group: 'Training', tier: 4, icon: 'ball', mark: '2.5K', name: '2,500 Reps', rule: 'Complete 2,500 recorded reps.', goal: 2500, unit: 'reps', value: function (s) { return s.reps; } },
     { id: 'sessions10', group: 'Training', tier: 1, icon: 'check', mark: '10', name: '10 Sessions', rule: 'Complete 10 recorded sessions.', goal: 10, unit: 'sessions', value: function (s) { return s.sessions; } },
     { id: 'modes', group: 'Training', tier: 2, icon: 'three', name: 'Triple Threat', rule: 'Train in all three modes: 11v11, 7v7 and 5v5.', goal: 3, unit: 'modes', value: function (s) { return Object.keys(s.modes).length; } },
-    { id: 'drills', group: 'Training', tier: 3, icon: 'route', name: 'Full Playbook', rule: 'Play all 8 drills.', goal: 8, unit: 'drills', only3d: true, value: function (s) { return Object.keys(s.drills).length; } },
+    { id: 'drills', group: 'Training', tier: 3, icon: 'route', name: 'Full Playbook', rule: 'Play all 8 drills. Blitz counts in 2D and in 3D.', goal: 8, unit: 'drills', only3d: true, value: function (s) { return Object.keys(s.drills).length; } },
 
     { id: 'streak3', group: 'Streaks', tier: 1, icon: 'flame', mark: '3', name: '3-Day Streak', rule: 'Train 3 days in a row.', goal: 3, unit: 'days', value: function (s) { return s.streak; } },
     { id: 'streak7', group: 'Streaks', tier: 2, icon: 'flame', mark: '7', name: '7-Day Streak', rule: 'Train 7 days in a row.', goal: 7, unit: 'days', value: function (s) { return s.streak; } },

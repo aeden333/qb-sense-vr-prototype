@@ -468,6 +468,7 @@ qbLang.add({
   "Train in all three modes: 11v11, 7v7 and 5v5.": "Entraîne-toi dans les trois modes : 11v11, 7v7 et 5v5.",
   "Full Playbook": "Playbook complet",
   "Play all # drills.": "Joue les # exercices.",
+  "Blitz counts in #D and in #D.": "Le Blitz compte en #D et en #D.",
   "#-Day Streak": "# jours de suite",
   "Train # days in a row.": "Entraîne-toi # jours de suite.",
   "#%+ Accuracy": "#%+ de précision",
