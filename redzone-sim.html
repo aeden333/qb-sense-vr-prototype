@@ -101,7 +101,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <body>
 <header><a href="index.html#drills">&larr; Drills</a><span class="qb-brand" aria-label="QB Sense VR"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span></header>
 <main>
-<div class="card"><h2>Red-Zone Decisions</h2><p>Ten reps inside the 20. Read the receivers in order and throw to the first open one.</p><details class="how"><summary>How it works</summary><p id="introText">The field is short, the windows are tight and one bad throw costs points. Read the receivers in order and throw to the first open one. If nobody is open, scramble only when the lane is clear (a green arrow shows it). If a defender is spying the lane, throw the ball away. Never force it into coverage. A session is 10 reps.</p></details></div>
+<div class="card"><h2>Red-Zone Decisions</h2><p id="lead">Ten reps inside the 20. Read the receivers in order and throw to the first open one.</p><details class="how"><summary>How it works</summary><p id="introText">The field is short, the windows are tight and one bad throw costs points. Read the receivers in order and throw to the first open one. If nobody is open, scramble only when the lane is clear (a green arrow shows it). If a defender is spying the lane, throw the ball away. Never force it into coverage. A session is 10 reps.</p></details></div>
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
@@ -477,8 +477,18 @@ else if(m.type==='clear')clearField(!!m.on);
 // The button on the 3D result card: the next rep, or the results after the last one.
 else if(m.type==='next'){if(st.done&&!$('go').disabled&&!$('game').classList.contains('hidden'))$('go').click()}
 });
+// The 3D view scores the space of the man you throw to and the timing, whatever his number in the order. Its texts say
+// so; the 2D diagram asks for the first open receiver.
+var IN_ORDER=/Read the receivers in order and throw to the first open one\.|Throw the first open receiver\. Do not wait for a better one\./;
+function orderTexts(){
+[].concat($('lead'),$('introText'),[].slice.call($('cues').children)).forEach(function(e){
+if(!e.in2d&&IN_ORDER.test(e.textContent))e.in2d=e.textContent;
+if(e.in2d)e.textContent=threeD?e.in2d.replace(IN_ORDER,'Look for the man with the most space. Throw as he comes open: after his break, before the window closes.'):e.in2d;
+});
+}
 function showView(){
 threeD=$('view3d').value==='3d';
+orderTexts();
 $('c').classList.toggle('hidden',threeD);$('clockBar').classList.toggle('hidden',threeD);$('wrap3d').classList.toggle('hidden',!threeD);
 $('sc').classList.toggle('hidden',threeD);$('pressureLabel').classList.toggle('hidden',threeD);
 document.querySelector('main').style.maxWidth=threeD?'1100px':'';
