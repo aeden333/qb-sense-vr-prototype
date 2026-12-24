@@ -2308,7 +2308,8 @@ const everyone = { ...offenceByName, ...defence };
 // trailed all the way. An underneath defender sits just inside and under the nearest receiver in
 // his area. With nobody in his area he keeps shuffling and adjusting around his spot instead of
 // freezing. When a receiver leaves the area, the defender lets him go and returns to his zone.
-function zoneAim(id, job, previous, older, setup, t, plan, matchState = {}) {
+// eye (only for the safety alone in the deep middle, see "Looking off the safety"): where he thinks the ball will go.
+function zoneAim(id, job, previous, older, setup, t, plan, matchState = {}, eye = null) {
   if (FLAG) return flagZone(id, job, previous, older, setup, t, plan);
   // 5v5 zones carry their own size, since the field is half as wide.
   const deep = job.deep ?? job.d >= 15;
@@ -2342,7 +2343,7 @@ function zoneAim(id, job, previous, older, setup, t, plan, matchState = {}) {
       const has = zoneThreat(theirs, previous, older, setup, null);
       return Boolean(has) && has.id === rid;
     });
-  });
+  }, eye);
   if (threat) {
     // Leverage: inside, except a defender with an outside deep third, who stays over the top and outside
     // so a corner route breaking to the sideline runs into him.
@@ -2353,16 +2354,16 @@ function zoneAim(id, job, previous, older, setup, t, plan, matchState = {}) {
     // 2.5 by 13 yards, so a corner or a post breaking into a deep third at 12 yards is squeezed, not
     // watched from the landmark. Deeper landmarks (halves, quarters, prevent) keep the defender up to
     // 4 yards short of his landmark, so they still keep their bigger cushion.
-    if (deep) return { at: [rx + inside * 0.8, Math.max(11, rd + Math.min(6, Math.max(2.5, 6 - (rd - 7) * 0.6)), Math.min(job.d - 4, rd + 6))], speed: Math.max(job.speed, 7.6), lead };
+    if (deep) return { at: [leanTo(rx + inside * 0.8, eye), Math.max(11, rd + Math.min(6, Math.max(2.5, 6 - (rd - 7) * 0.6)), Math.min(job.d - 4, rd + 6))], speed: Math.max(job.speed, 7.6), lead };
     return { at: [rx + inside * 1.0, rd - 1.2], speed: Math.max(job.speed, 6.8), lead };
   }
   // Nobody to cover: keep moving around the landmark, reading the quarterback.
   const seed = [...id].reduce((s, c) => s + c.charCodeAt(0), 0);
-  return { at: [job.x + Math.sin(t * 1.4 + seed) * 0.9, job.d + Math.sin(t * 0.9 + seed * 2) * 0.5], speed: job.speed };
+  return { at: [leanTo(job.x + Math.sin(t * 1.4 + seed) * 0.9, eye), job.d + Math.sin(t * 0.9 + seed * 2) * 0.5], speed: job.speed };
 }
 
 // The receiver a zone defender takes in his area (null: nobody). skip: receivers someone else has.
-function zoneThreat(job, previous, older, setup, skip) {
+function zoneThreat(job, previous, older, setup, skip, eye = null) {
   const deep = job.deep ?? job.d >= 15;
   const half = job.half ?? (deep ? (Math.abs(job.x) < 4 ? 13 : 10) : 7);
   const below = job.reach ?? (deep ? (job.d <= 18 ? job.d - 5 : 10) : Math.max(7, job.d + 4)), above = job.reach ?? 6;
@@ -2380,7 +2381,7 @@ function zoneThreat(job, previous, older, setup, skip) {
     // Deep: the deepest receiver is the threat, favouring the one nearest his landmark across the field (an
     // outside third keeps the go route rather than drifting onto a seam half a yard deeper; the middle safety
     // barely minds). Underneath: the closest one.
-    const score = deep ? r[1] - (Math.abs(job.x) < 4 ? 0.15 : 0.4) * Math.abs(r[0] - job.x)
+    const score = deep ? r[1] - (Math.abs(job.x) < 4 ? 0.15 : 0.4) * Math.abs(r[0] - job.x) - (eye ? eye.sure * EYES.prefer * Math.abs(r[0] - eye.x) : 0)
       : -gap(r, [job.x, job.d]) + (curlFlat && r[1] < 5 && Math.sign(r[0]) === Math.sign(job.x) && (Math.abs(r[0]) > Math.abs(job.x) - 3
         || (older[rid] && (Math.abs(r[0]) - Math.abs(older[rid][0])) / (6 * STEP) > 3)) ? 6 : 0);
     if ((!threat || score > threat.score) && !(skip && skip(rid))) threat = { r, score, id: rid };
@@ -2447,7 +2448,22 @@ function protect(setup, plan, start, call) {
   return { side, matchup, blockedBy, olPickup, used, shift, blitzers, free: left, rbStaysIn };
 }
 
-// The whole play is computed at the snap, so that replays and slow motion are identical.
+// One step (STEP seconds) of a defender in space who runs at "v" and wants to be at "aim", at most "top" fast.
+function stepTowards(v, from, aim, top, lead = [0, 0], grip = 11) {
+  const dx = aim[0] - from[0], dd = aim[1] - from[1], far = Math.hypot(dx, dd);
+  // Ease off on arrival, so he settles on his spot instead of overshooting it.
+  const closing = Math.min(top, Math.sqrt(2 * grip * 0.6 * far));
+  let goal = far > 1e-6 ? [lead[0] + dx / far * closing, lead[1] + dd / far * closing] : lead.slice();
+  const size = Math.hypot(...goal);
+  if (size > top) goal = [goal[0] * top / size, goal[1] * top / size];
+  const cx = goal[0] - v[0], cd = goal[1] - v[1], change = Math.hypot(cx, cd), room = grip * STEP;
+  const k = change > room ? room / change : 1;
+  const now = [v[0] + cx * k, v[1] + cd * k];
+  return { v: now, at: [from[0] + now[0] * STEP, from[1] + now[1] * STEP] };
+}
+
+// The whole play is computed at the snap, so that replays and slow motion are identical. (One player can still
+// change his path during the play: the safety alone in the deep middle, who follows the quarterback's eyes.)
 function simulate(which = sit, draw = Math.random(), lineUp = null) {
   // A number means one of the four original situations (kept for the automated checks).
   const setup = typeof which === 'number' ? classicPlay(which) : which;
@@ -2531,18 +2547,10 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
   // Defenders in space have momentum: they speed up, slow down and change direction at a limited
   // rate, so a sharp cut by a receiver gains him a step, just like on a real field.
   const velocity = {};
-  const steer = (id, from, aim, top, lead = [0, 0], grip = 11) => {
-    const v = velocity[id] || [0, 0];
-    const dx = aim[0] - from[0], dd = aim[1] - from[1], far = Math.hypot(dx, dd);
-    // Ease off on arrival, so he settles on his spot instead of overshooting it.
-    const closing = Math.min(top, Math.sqrt(2 * grip * 0.6 * far));
-    let goal = far > 1e-6 ? [lead[0] + dx / far * closing, lead[1] + dd / far * closing] : lead.slice();
-    const size = Math.hypot(...goal);
-    if (size > top) goal = [goal[0] * top / size, goal[1] * top / size];
-    const cx = goal[0] - v[0], cd = goal[1] - v[1], change = Math.hypot(cx, cd), room = grip * STEP;
-    const k = change > room ? room / change : 1;
-    velocity[id] = [v[0] + cx * k, v[1] + cd * k];
-    return [from[0] + velocity[id][0] * STEP, from[1] + velocity[id][1] * STEP];
+  const steer = (id, from, aim, top, lead, grip) => {
+    const next = stepTowards(velocity[id] || [0, 0], from, aim, top, lead, grip);
+    velocity[id] = next.v;
+    return next.at;
   };
   // The blitzer the running back picks up, if he stays in (see the protection above).
   const rushers = Object.entries(plan).filter(([, job]) => job.type === 'rush').map(([id]) => id);
@@ -2744,6 +2752,72 @@ function simulate(which = sit, draw = Math.random(), lineUp = null) {
     return [id, job];
   }));
   return { frames, sack, blitz, jobs, stunt, front: setup.front || 'four', protection: { blockedBy, doubles, freeRush } };
+}
+
+// ---------------------------------------------------------------- Looking off the safety
+// The safety alone in the deep middle (Cover 1, and a little less in Cover 3) reads the quarterback's eyes. Look to
+// one side and he leans that way, a beat later; look back and he comes back, a beat later again. So a quarterback
+// can move him with his eyes and throw to the other side, and one who stares at his man brings the safety along.
+// He stays over the top of the deepest man either way: the eyes only decide how far to the side he plays, and
+// which of two deep men he favours. Everybody else plays as before.
+// delay: how long before he believes what he sees. settle: how gradually. turn: the same for coming back, once
+// his hips are open the other way. from, full: how far to the side the
+// quarterback has to look, in radians, before he starts to lean, and before he is sure. depth: where he reads the
+// line of sight. widest: he never goes to the sideline for a look. lean: the most he gives up, in yards.
+// first: a look to the side he already had at the snap counts from then on (seconds), or as soon as his eyes have come
+// back to the middle. Whoever clicks Snap has the mouse, and so his eyes, down to the left without meaning it.
+const EYES = { first: 0.7, delay: 0.35, settle: 0.25, turn: 0.7, from: 0.08, full: 0.3, depth: 18, widest: 14, share: 0.7, lean: 6, prefer: 0.35 };
+const leanTo = (x, eye) => (eye ? x + eye.sure * THREE.MathUtils.clamp((eye.x - x) * EYES.share, -EYES.lean, EYES.lean) : x);
+// The safety who reads the eyes on this play, or null.
+function eyeReader(setup) {
+  if (FLAG || (setup.classic !== null && setup.classic !== undefined)) return null;
+  const plan = setup.plan(), id = ['FS', 'SS'].find((k) => plan[k] && plan[k].type === 'zone' && (plan[k].deep ?? plan[k].d >= 15) && Math.abs(plan[k].x) < 4);
+  if (!id) return null;
+  return { id, plan, job: plan[id], pull: ['CB1', 'CB2'].some((k) => plan[k] && plan[k].type === 'man') ? 1 : 0.7 };
+}
+// Called at every moment of a new rep with where the quarterback looks now. What he sees now changes his path from
+// "delay" seconds on: the steps before that are already on the screen. While the play runs only his next second is
+// worked out; "whole" (the ball is thrown, or the rush gets home) does the rest of the play.
+function readEyes(whole = false) {
+  if (phase !== 'live' || recorded || !play || play.throw || play.eyes === null) return;
+  const looks = topView ? 0 : -yaw, last = play.frames.length - 1;
+  if (!play.eyes) {
+    const reader = isGuest() ? null : eyeReader(sit);
+    if (!reader) { play.eyes = null; return; }
+    play.eyes = { ...reader, start: Math.abs(looks) < EYES.from ? 0 : looks, angle: 0, known: Math.round(EYES.delay / STEP), sure: 0, x: 0, v: null, neutral: play.frames.map((f) => f[reader.id]) };
+    return;
+  }
+  const e = play.eyes, from = e.known + 1, to = Math.max(e.known, Math.min(last, Math.floor((time + EYES.delay) / STEP))), stop = whole ? last : Math.min(last, to + 60);
+  if (to < from && !whole) return;
+  if (e.start && (time >= EYES.first || Math.abs(looks) < EYES.from || looks * e.start < 0)) e.start = 0;
+  const before = e.angle, angle = e.start ? 0 : looks;
+  const see = (state, a) => {
+    const size = Math.abs(a), sure = ease(THREE.MathUtils.clamp((size - EYES.from) / (EYES.full - EYES.from), 0, 1)) * e.pull;
+    const x = THREE.MathUtils.clamp(Math.sign(a) * Math.tan(Math.min(1.3, size)) * (EYES.depth - QB_SPOT[1]), -EYES.widest, EYES.widest);
+    const back = sure < state.sure - 0.02 || (state.sure > 0.3 && x * state.x < 0), blend = 1 - Math.exp(-STEP / (back ? EYES.turn : EYES.settle));
+    return { sure: state.sure + (sure - state.sure) * blend, x: state.x + (x - state.x) * blend };
+  };
+  e.angle = angle;
+  let state = e, v = e.v, k = from;
+  for (; k <= stop; k++) {
+    state = see(state, k < to ? before + (angle - before) * (k - from + 1) / (to - from + 1) : angle);
+    // Until he has seen a look to the side he plays as planned.
+    if (!v && state.sure < 0.02) { play.frames[k][e.id] = e.neutral[k]; if (k === to) { e.sure = state.sure; e.x = state.x; } continue; }
+    const previous = play.frames[k - 1], older = play.frames[Math.max(0, k - 6)], t = k * STEP;
+    if (!v) { const a = play.frames[Math.max(0, k - 2)][e.id], b = previous[e.id]; v = [(b[0] - a[0]) / STEP, (b[1] - a[1]) / STEP]; }
+    const aim = zoneAim(e.id, e.job, previous, older, sit, t, e.plan, {}, state);
+    const next = stepTowards(v, previous[e.id], [aim.at[0], Math.min(aim.at[1], sit.depthLimit ?? Infinity)], aim.speed, aim.lead);
+    v = next.v;
+    // Nobody runs through him, and he runs through nobody.
+    for (const other in previous) if (other !== e.id && !FRONT_NAMES.has(other)) {
+      const p = play.frames[k][other], away = gap(next.at, p);
+      if (away < 0.65 && away > 1e-6) next.at = [p[0] + (next.at[0] - p[0]) / away * 0.65, p[1] + (next.at[1] - p[1]) / away * 0.65];
+    }
+    play.frames[k][e.id] = next.at;
+    if (k === to) { e.sure = state.sure; e.x = state.x; e.v = v; }
+  }
+  if (e.v && motion.again && motion.frames === play.frames) motion.again(e.id, from - 1, stop + 1, to);
+  e.known = to;
 }
 
 // A second body with moving legs and arms, shown while a player runs.
@@ -3842,11 +3916,12 @@ function learnMotion() {
   // Whoever has the ball blocks nobody, and nobody blocks him: he runs.
   const got = thrown && thrown.by && thrown.outcome !== 'deflected' ? Math.round((thrown.release + thrown.at) / STEP) : Infinity;
   const nearestTo = (id, others, i) => { let best = null, least = 1.6; for (const o of others) { const away = gap(spot(id, i), spot(o, i)); if (away < least) { least = away; best = o; } } return best; };
-  for (const id of Object.keys(first)) {
+  // from: a kept moment to go on from (instead of the snap). stop: the frame to end at. keep: the frame to keep a moment of.
+  const strides = (id, from = null, stop = frames.length, keep = -1) => {
     const r = runners[id], attack = id in offenceByName, line = isLineman(id), extra = !line && !FLAG && (attack ? blockers.includes(id) : rush.includes(id)), rivals = line || extra ? (attack ? rush : blockers) : [];
-    const list = new Float32Array(frames.length * MOVES.length), s = athletes.still(r.home, NUMBERS[id]), stays = id === 'RB' && sit && !(id in sit.routes), man = plan[id] && plan[id].type === 'man' ? plan[id].target : null;
-    let eyes = !attack, since = 0;
-    for (let i = 0; i < frames.length; i++) {
+    const list = from ? by[id].list : new Float32Array(frames.length * MOVES.length), s = from ? { ...from.s } : athletes.still(r.home, NUMBERS[id]), stays = id === 'RB' && sit && !(id in sit.routes), man = plan[id] && plan[id].type === 'man' ? plan[id].target : null;
+    let eyes = from ? from.eyes : !attack, since = from ? from.since : 0, kept = null;
+    for (let i = from ? from.i + 1 : 0; i < stop; i++) {
       if (i) {
         const a = spot(id, i - 1), b = spot(id, i), vx = (b[0] - a[0]) * YARD / STEP, vz = -(b[1] - a[1]) * YARD / STEP, speed = Math.hypot(s.vx, s.vz) / YARD, dx = s.vx, dd = -s.vz;
         // A lineman is engaged while he has an opponent within reach.
@@ -3870,22 +3945,37 @@ function learnMotion() {
         athletes.step(s, vx, vz, want, near, STEP);
       }
       for (let k = 0; k < MOVES.length; k++) list[i * MOVES.length + k] = s[MOVES[k]];
+      if (i === keep) kept = { i, s: { ...s }, eyes, since };
     }
     by[id] = { list, man, now: { ...s }, path: paths[id] };
-  }
+    return kept;
+  };
+  for (const id of Object.keys(first)) strides(id);
   motion = { frames, thrown, length: frames.length, by };
   // Where he looks, from the way he faces: his head follows at the speed of a neck, up to about 70 degrees.
-  const N = MOVES.length, LOOK = N - 1, ids = Object.keys(by), now = {}, looks = {};
-  for (const id of ids) now[id] = [0, 0];
-  for (let i = 0; i < frames.length; i++) {
-    for (const id of ids) { now[id][0] = paths[id][0][i]; now[id][1] = paths[id][1][i]; }
+  const N = MOVES.length, LOOK = N - 1, everybody = Object.keys(by), now = {};
+  for (const id of everybody) now[id] = [0, 0];
+  const heads = (ids, from = 0, stop = frames.length) => { const looks = {}; if (from) for (const id of ids) looks[id] = by[id].list[(from - 1) * N + LOOK]; for (let i = from; i < stop; i++) {
+    for (const id of everybody) { now[id][0] = paths[id][0][i]; now[id][1] = paths[id][1][i]; }
     for (const id of ids) {
       const list = by[id].list, yaw = list[i * N], turn = wrapped(gazeOf(id, now[id], now, yaw, i * STEP) - yaw);
       const want = THREE.MathUtils.clamp(turn, -1.2, 1.2) * (1 - ease(THREE.MathUtils.clamp((Math.abs(turn) - 2.2) / 0.7, 0, 1))), was = looks[id];
       looks[id] = was === undefined ? want : was + THREE.MathUtils.clamp((want - was) * 0.18, -0.12, 0.12);
       list[i * N + LOOK] = looks[id];
     }
-  }
+  } };
+  heads(everybody);
+  // One player's path has changed during the play (readEyes): only he is worked out again, and only from the first frame
+  // that is drawn differently (a path is drawn evened out, see weigh: 16 frames after "same" at the latest) to "stop".
+  // next: the "same" of the next time, so that it can go on from there.
+  let kept = null;
+  motion.again = (id, same, stop, next) => {
+    const first = Math.max(1, same - 15), a = Math.max(0, first - 16), soft = weigh(Math.min(frames.length, stop + 16) - a, 8, (i, axis) => frames[a + i][id][axis]);
+    for (let i = first; i < stop; i++) { paths[id][0][i] = soft[0][i - a]; paths[id][1][i] = soft[1][i - a]; }
+    const from = kept ? kept.i + 1 : 0;
+    kept = strides(id, kept, stop, Math.max(1, next - 16)) || kept;
+    heads([id], from, stop);
+  };
 }
 function motionOf(id, index) {
   if (motion.frames !== play.frames || motion.thrown !== play.throw || motion.length !== play.frames.length) learnMotion();
@@ -3960,6 +4050,7 @@ function show(t) {
   if (note) { $('callout').classList.toggle('good', note.good); $('callout').classList.toggle('bad', note.bad); }
   steer();
   followLook();
+  readEyes();
   updateAim();
   refresh();
   if (reviewing()) updateSeek();
@@ -4081,6 +4172,7 @@ function releaseThrow(type, distance, heading = yaw) {
   }
   charge = null;
   flying = true;
+  readEyes(true);
   play.before = copyFrames(play.frames);
   play.throw = resolve(trajectory(type, heading, distance), time);
   // How the ball was thrown, so a saved replay can rebuild its flight.
@@ -4346,6 +4438,16 @@ function missedBy(thrown) {
   if (Math.abs(dd) >= Math.abs(dx)) return dd > 0 ? 'too long (past him)' : 'short of him';
   return dx * (rec[0] < 0 ? -1 : 1) > 0 ? 'too far outside' : 'too far inside';
 }
+// What the quarterback's eyes did to the deep safety, for a throw downfield (null: nothing worth saying). It compares
+// how far he was from the throw when it left with how far he would have been without the eyes.
+function eyesTip(thrown) {
+  const e = play.eyes, k = Math.round(thrown.release / STEP), spot = thrown.path && thrown.path.target;
+  if (!e || !e.v || !spot || spot[1] < 10 || !play.before || !thrown.arrival || !thrown.arrival[thrown.target]) return null;
+  const moved = Math.round(gap(play.before[k][e.id], spot) - gap(e.neutral[k], spot));
+  if (moved >= 3) return `You looked the safety off. Your eyes moved him ${moved} yd away from this throw.`;
+  if (moved <= -3 && gap(thrown.arrival[e.id], thrown.arrival[thrown.target]) <= 8) return `The safety read your eyes. He came ${-moved} yd toward this throw. Look to the other side first, then come back and throw.`;
+  return null;
+}
 // Coaching points for the rep just played, from what everybody was doing when the ball arrived.
 function coaching(thrown, grade) {
   const tips = [], best = bestId();
@@ -4374,6 +4476,8 @@ function coaching(thrown, grade) {
     const others = Object.keys(sit.routes).filter((id) => id !== thrown.target).map((id) => [id, space(id)]).sort((a, b) => b[1] - a[1]);
     if (others.length && others[0][1] >= OPEN_YARDS && others[0][1] > room + 1.5) tips.push(`${receiverName(sit, others[0][0])} was more open, with ${number(others[0][1])} yd.`);
     if (thrown.miss > 1.5) tips.push(`The throw was ${number(thrown.miss)} yd ${missedBy(thrown)}.`);
+    const eyes = eyesTip(thrown);
+    if (eyes) tips.push(eyes);
     if (sit.best && thrown.target === best && thrown.release > sit.best.when + 0.7) tips.push(`Right receiver, but late: his window opened around ${number(sit.best.when)} s and you threw at ${number(thrown.release)} s.`);
   }
   const by = thrown.by ? thrown.by.replace(/\d$/, '') : '';
@@ -4800,6 +4904,7 @@ function tick(now) {
   last = now;
   if (phase === 'live' && time >= play.sack) {
     charge = null;
+    readEyes(true);
     phase = 'watch';
     play.end = play.sack + 0.4;
     updateAim();
@@ -5174,6 +5279,16 @@ window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myP
     const thrown = play.throw; show(play.end); finish();
     return { outcome: thrown.outcome, by: thrown.by, target: thrown.target, miss: +thrown.miss.toFixed(1), title: $('resultTitle').textContent,
       touched: +(thrown.release + thrown.at).toFixed(2), lands: +(thrown.release + thrown.path.flight).toFixed(2) };
+  },
+  // Plays a rep with the eyes where "eyes(t)" says (a heading, like yaw), then throws to receiver "id" at "release".
+  testLook: (p, eyes, id, release, type = 'bullet', draw = 0.5, by = STEP) => {
+    if (sit !== p) setPlay(p);
+    phase = 'live'; recorded = false; playing = false; play = simulate(sit, draw); play.end = DURATION;
+    for (let t = 0; t <= release + 1e-6; t += by) { time = t; yaw = eyes(t, play); followLook(); readEyes(); }
+    time = release;
+    const spot = id && receiverSpots(type).find((s) => s.id === id);
+    if (spot) releaseThrow(type, spot.distance, spot.heading);
+    return { play, spot, thrown: play.throw };
   },
   frames: (index) => simulate(index, 0.5).frames, trajectory, receiverSpots, lastPlay: () => play, nextSpot: () => nextSpot(play && play.throw),
   actions: () => (play && play.throw ? Object.fromEntries(Object.entries(play.throw.actions).map(([id, a]) => [id, a.kind])) : {}), count: offence.length + 1 + Object.keys(defence).length };
