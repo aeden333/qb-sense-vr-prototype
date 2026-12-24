@@ -5,7 +5,7 @@
 <script src="lang.js"></script>
 <meta name="robots" content="noindex">
 <meta name='viewport' content='width=device-width, initial-scale=1'>
-<title>QB Sense VR - Blitz Recognition</title>
+<title>Blitz Recognition | QB Sense VR</title>
 <style>
 :root{--navy:#0A1628;--green:#14532D;--green-2:#166534;--gold:#F59E0B;--bg:#0E1626;--muted:#A9B8CE;--border:#2A3A58}
 *{box-sizing:border-box;font-family:Barlow,"Segoe UI",Arial,sans-serif}
@@ -194,7 +194,7 @@ function finish(){
  $('dTip').textContent=FIVE&&acc<80?'Keep working this level. Look at the 7-yard marker first: who is standing on it?':acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite recognition at the top level.':'Keep working this level. Look for the defenders leaning toward the QB and watch who walks up to the line.';
  try{
   const r=JSON.parse(localStorage.getItem('qbsense_blitz_results')||'[]');
-  r.push({email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:S.level,...(FIVE?{style:'5v5'}:{}),accuracy:acc,avgTime:Number(avg.toFixed(2))});
+  r.push({email:localStorage.getItem('qbsense_user')||'guest',date:new Date().toISOString(),level:S.level,...(FIVE?{style:'5v5'}:{}),accuracy:acc,correct:S.correct,total:S.total,avgTime:Number(avg.toFixed(2))});
   localStorage.setItem('qbsense_blitz_results',JSON.stringify(r.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();if(window.qbBadges)window.qbBadges.saved();
  }catch(e){}
 }

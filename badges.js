@@ -70,7 +70,7 @@
   }
   function day(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
   function add(s, key, r) {
-    // Blitz Recognition always has 10 reps and does not save the number.
+    // Blitz Recognition always has 10 reps; its older sessions were saved without the number.
     var accuracy = Number(r.accuracy) || 0, plays = key === 'blitz' ? 10 : Number(r.plays || r.att || r.total || 0), enough = plays >= ENOUGH;
     var score = typeof r.score === 'number' && isFinite(r.score) && (r.parts && r.parts.reps ? r.parts.reps : plays) >= ENOUGH ? r.score : 0;
     var time = Number(r.avgTime) || 0, when = new Date(r.date), today = day(when);

@@ -2284,7 +2284,7 @@ qbLang.add({
   "Cover 2 Man: man underneath with two safeties over the top. Rubs and crossers beat the trailing defenders; the fade has help.": "Cover 2 Man: Manndeckung darunter mit zwei Safeties darüber. Rubs und Crosser schlagen die Verteidiger, die hinterherlaufen; gegen die Fade gibt es Hilfe.",
   "Cover 4 Palms: the safeties take #2 vertical and the corners sit. The flat and the snag underneath are open; the corner route is not.": "Cover 4 Palms: Die Safeties übernehmen #2 in die Tiefe, und die Corner warten. Flat und Snag darunter sind frei; die Corner-Route nicht.",
   "Two drags cross over the middle. In man coverage the traffic frees one; in zone they settle in the holes.": "Zwei Drags kreuzen sich in der Mitte. Bei Manndeckung macht der Verkehr eine frei; gegen Zone setzen sie sich in die Lücken.",
-  "QB Sense VR - Blitz Recognition": "QB Sense VR - Blitz erkennen",
+  "Blitz Recognition | QB Sense VR": "Blitz erkennen | QB Sense VR",
   "Drag the joystick to": "Ziehe den Joystick, um",
   "Drag the right-side circle joystick to move; release to stop. W/A/S/D and arrow keys still work.": "Ziehe den runden Joystick rechts, um dich zu bewegen; lass ihn los, um zu stoppen. W/A/S/D und die Pfeiltasten gehen auch.",
 
