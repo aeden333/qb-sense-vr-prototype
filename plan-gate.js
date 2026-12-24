@@ -505,7 +505,7 @@ function firstTrial(uid) {
     ended = true;
     track('first_trial_done', { good_reads: good });
     const left = Math.max(0, FREE_SESSIONS - sampleUsed(uid));
-    const cover = trialCard('🏈', `${good} of ${played} good reads`,
+    const cover = trialCard('🏈', `${good} of ${played} good reps`,
       left ? `That was your first free drill. You have ${left} more: pick any drill, 2D or 3D.` : 'That was your last free drill. Choose a package to keep training.',
       left ? ['Pick your next drill', 'index.html#drills'] : ['See packages', 'index.html#pricing', 'packages_click_trial'],
       left ? null : ['Back to drills', 'index.html#drills']);
@@ -961,8 +961,8 @@ function guestMode() {
     bar.remove();
     // Stop play now; the card follows a moment later, so the 10th rep's result can be seen.
     // The heading fits the score: a first-timer with 0 or 1 good reads is not told "Nice work".
-    const score = `${good} of ${reps} good reads`;
-    const heading = good >= 4 ? `Great reads: ${score}` : good >= 2 ? `Nice work: ${score}` : `Good start: ${score}`;
+    const score = `${good} of ${reps} good reps`;
+    const heading = good >= 4 ? `Great work: ${score}` : good >= 2 ? `Nice work: ${score}` : `Good start: ${score}`;
     block(heading);
     const card = document.querySelector('.qb-lock');
     if (card) { card.style.visibility = 'hidden'; setTimeout(() => { card.style.visibility = ''; }, 1000); }
@@ -976,7 +976,7 @@ function guestMode() {
     track('guest_rep', { rep: count.reps, good: Boolean(event.detail && event.detail.good) });
     if (count.reps >= GUEST_LIMIT) end();
     // Part-way through, after the rep's result has been seen: a closable ask.
-    else if (count.reps === GUEST_NUDGE_AT) setTimeout(() => { if (!blocked) nudgeCard(count.good ? `Nice: ${count.good} of ${count.reps} good reads` : `${count.reps} reps in`, 'mid'); }, 1500);
+    else if (count.reps === GUEST_NUDGE_AT) setTimeout(() => { if (!blocked) nudgeCard(count.good ? `Nice: ${count.good} of ${count.reps} good reps` : `${count.reps} reps in`, 'mid'); }, 1500);
   });
 }
 

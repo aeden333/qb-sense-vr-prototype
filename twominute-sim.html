@@ -149,7 +149,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </head>
 <body>
 <main>
-<div class="card"><h2>Two-Minute Drill</h2><p>You are down late. Read the defense, throw to the first open receiver, and score before time runs out.</p><details class="how"><summary>How it works</summary><p data-flag-text="rules">Each drive starts with a random amount of time (anywhere from 0:10 to 2:00) and a random number of timeouts (1 to 3), with the ball at your own 25. Drive the field and score. Every snap has a random play call, a random coverage, a full four-man pass rush and a random blitz of 0 to 3 extra rushers. Before each snap you can see the play call, its routes and the defense lined up. The coverage is never labeled. Read the alignment yourself and find out what it was after the play. Throw to the first open receiver, or throw it away if nobody is open. After a catch the receiver runs until a defender touches him, and then he is down. Running out of bounds or an incomplete pass stops the clock. A catch in bounds does not, so use a timeout or spike to save time. Your passing stats from each drive (completions, attempts, yards, touchdowns and interceptions) give you an NFL passer rating.</p></details></div>
+<div class="card"><h2>Two-Minute Drill</h2><p>You are down late. Read the defense, throw to an open receiver, and score before time runs out.</p><details class="how"><summary>How it works</summary><p data-flag-text="rules">Each drive starts with a random amount of time (anywhere from 0:10 to 2:00) and a random number of timeouts (1 to 3), with the ball at your own 25. Drive the field and score. Every snap has a random play call, a random coverage, a full four-man pass rush and a random blitz of 0 to 3 extra rushers. Before each snap you can see the play call, its routes and the defense lined up. The coverage is never labeled. Read the alignment yourself and find out what it was after the play. Throw to an open receiver, or throw it away if nobody is open. After a catch the receiver runs until a defender touches him, and then he is down. Running out of bounds or an incomplete pass stops the clock. A catch in bounds does not, so use a timeout or spike to save time. Your passing stats from each drive (completions, attempts, yards, touchdowns and interceptions) give you an NFL passer rating.</p></details></div>
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
@@ -614,7 +614,7 @@ if(m.outcome==='sack'){G.sacks++;msg.style.color='#FCA5A5';msg.textContent='Sack
 G.att++;
 if(m.outcome==='intercepted'||(m.outcome==='deflected'&&!m.away))G.forced++;
 if(m.outcome==='intercepted'){G.ints++;msg.style.color='#FCA5A5';msg.textContent='Intercepted by the '+m.by+'.';after({t:'int'});return}
-if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#6EE7A0':'#FCD34D';msg.textContent=m.title+'. Caught.';after({t:'catch',gain:m.gain,oob:m.oob,dec:m.time,yt:0,kind:m.td?'td':m.oob?'oob':'tackle'});return}
+if(m.outcome==='complete'){msg.style.color=m.correct?'#6EE7A0':'#FCD34D';msg.textContent=m.title+'. Caught.';after({t:'catch',gain:m.gain,oob:m.oob,dec:m.time,yt:0,kind:m.td?'td':m.oob?'oob':'tackle'});return}
 msg.style.color=m.away?'#F4F1EA':'#FCD34D';
 msg.textContent=m.away?'Thrown away.':'Incomplete'+(m.outcome==='deflected'&&m.by?', knocked down by the '+m.by:'')+'.';
 after({t:'inc',dec:m.time});
@@ -764,7 +764,7 @@ function grade(pct){if(pct>=.9)return['A','#14532D'];if(pct>=.75)return['B','#16
 function buildReport(){
 var n=G.plays,acc=n?G.correct/n:0,avg=G.times.length?G.times.reduce(function(a,b){return a+b},0)/G.times.length:0;
 var target=G.level<=3?2.5:G.level<=6?2.0:1.6;
-var foG=grade(acc),foT=acc>=.75?'Good job finding the first open receiver.':acc>=.5?'Work on scanning faster to find the first open man.':'Slow down and read the full progression before throwing.';
+var foG=grade(acc),foT=acc>=.75?'Good job finding an open receiver.':acc>=.5?'Work on scanning faster to find an open man.':'Slow down and read the full progression before throwing.';
 var dtR=n?avg/target:0,dtG=!n?grade(0):dtR<=1.1?['A','#14532D']:dtR<=1.4?['B','#16A34A']:dtR<=1.8?['C','#F59E0B']:dtR<=2.3?['D','#EA580C']:['F','#DC2626'];
 var dtT=!n?'No plays this drive.':avg<=target?'Great decision speed under the target time.':'Try to get the ball out closer to '+target.toFixed(1)+'s on average.';
 var thrown=G.att-G.spikes,fRate=thrown>0?G.forced/thrown:0,fG=grade(1-fRate),fT=fRate<=.15?'You protected the ball well. Few forced throws.':fRate<=.3?'Cut down on throws into coverage. Take the checkdown or throw it away.':'Too many forced throws. Live for the next down when nothing is open.';
@@ -778,7 +778,7 @@ var cmG=grade(cm),cmT=!timedOut?(cm>=.9?'Strong clock management. You never let 
 var seven=QBFlag.on&&QBFlag.seven;if(seven)cmT=!timedOut?'You beat a clock that never stops.':'Time ran out. The clock never stops in 7v7: throw sooner and snap the ball right after the play.';
 var prRate=G.pressureAtt?G.pressureComp/G.pressureAtt:1,prG=grade(prRate),prT=!G.pressureAtt?'No blitzes this drive.':prRate>=.7?'You handled the blitz well and got the ball out.':prRate>=.4?'Against the blitz, look for the hot read sooner.':'The blitz is beating you. Get to your hot read or throw it away faster.';
 var to=G.startTimeouts-G.timeouts;
-var rows=[['First-open receiver',Math.round(acc*100)+'%',foG,foT],['Decision time',avg.toFixed(1)+'s (target '+target.toFixed(1)+'s)',dtG,dtT],['Forced throws',G.forced+' of '+thrown,fG,fT],['Clock management',seven?fmt(G.clock)+' left':to+' TO used, '+G.spikes+' spike'+(G.spikes===1?'':'s'),cmG,cmT],['Pressure response',G.pressureAtt?G.pressureComp+'/'+G.pressureAtt+' against the blitz':'No blitzes',prG,prT]];
+var rows=[['Open receiver',Math.round(acc*100)+'%',foG,foT],['Decision time',avg.toFixed(1)+'s (target '+target.toFixed(1)+'s)',dtG,dtT],['Forced throws',G.forced+' of '+thrown,fG,fT],['Clock management',seven?fmt(G.clock)+' left':to+' TO used, '+G.spikes+' spike'+(G.spikes===1?'':'s'),cmG,cmT],['Pressure response',G.pressureAtt?G.pressureComp+'/'+G.pressureAtt+' against the blitz':'No blitzes',prG,prT]];
 // The drive grade: the five letters averaged like a GPA (A 4, B 3, C 2, D 1, F 0).
 var PTS={A:4,B:3,C:2,D:1,F:0},gpa=rows.reduce(function(s,r){return s+PTS[r[2][0]]},0)/rows.length;
 var dg=gpa>=3.5?['A','#14532D']:gpa>=2.5?['B','#16A34A']:gpa>=1.5?['C','#F59E0B']:gpa>=0.5?['D','#EA580C']:['F','#DC2626'];

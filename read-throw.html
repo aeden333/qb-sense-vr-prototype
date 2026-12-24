@@ -85,6 +85,22 @@
   #resultTitle{font-size:20px}
   #resultText{white-space:pre-line;margin:8px 0 10px;line-height:1.45;text-align:left}
   /* The coach review, under the result card's buttons. */
+  #scoreBox{margin:6px 0 2px;text-align:left;font-size:13px}
+  #scoreBox:not([hidden]){display:grid;grid-template-columns:auto 1fr;column-gap:16px}
+  #scoreBox .total{grid-row:1 / span 7;align-self:center;text-align:center;line-height:1}
+  #scoreBox .total b{font-size:34px}
+  #scoreBox .total span{display:block;opacity:.7;margin-top:2px}
+  #scoreBox .high b{color:#4ade80}
+  #scoreBox .middle b{color:#fbbf24}
+  #scoreBox .low b{color:#f87171}
+  #scoreBox .part{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;padding:2px 0;grid-column:2}
+  #scoreBox .name{font-weight:700}
+  #scoreBox .note{flex:1;opacity:.8;text-align:right}
+  #scoreBox .points{min-width:44px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  #scoreBox .part i{flex:0 0 100%;height:3px;margin-top:1px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+  #scoreBox .part u{display:block;height:100%;border-radius:2px;background:#38bdf8}
+  #scoreBox.short .part{display:none}
+  #scoreBox.short .total{grid-column:1 / -1}
   #coachBox{text-align:left;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);line-height:1.45}
   #coachBox b{display:block;margin-top:8px}
   #coachBox p{margin:4px 0}
@@ -170,11 +186,11 @@
     /* In a drive the page's Snap/Timeout/Spike row and scoreboard sit over the bottom of this view, so the
        result card ends above them: its text scrolls and its buttons stay in view. */
     .touch.drive.hud #result:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:6px;overflow:hidden;max-height:calc(100dvh - 122px)}
-    .touch.drive.hud #result > #resultTitle,.touch.drive.hud #result > #resultText,.touch.drive.hud #result > #coachBox{flex:0 0 100%}
+    .touch.drive.hud #result > #resultTitle,.touch.drive.hud #result > #scoreBox,.touch.drive.hud #result > #resultText,.touch.drive.hud #result > #coachBox{flex:0 0 100%}
     .touch.drive.hud #resultText{margin:2px 0;overflow:auto;max-height:calc(100dvh - 232px)}
     .touch.drive.hud #result button{min-height:40px;padding:6px 12px}
     .touch.drive.hud #result > *{order:3}
-    .touch.drive.hud #result > #resultTitle{order:1}
+    .touch.drive.hud #result > #resultTitle,.touch.drive.hud #result > #scoreBox{order:1}
     .touch.drive.hud #result > #resultText,.touch.drive.hud #result > #coachBox{order:2}
     .touch.drive.hud #coachBox{overflow:auto;max-height:calc(100dvh - 232px);text-align:left}
     .touch.drive.hud #result:has(#coachBox:not([hidden])) #resultText{display:none}
@@ -274,6 +290,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <div id="callout" class="panel" role="status" hidden></div>
 <div id="result" class="panel" hidden>
   <b id="resultTitle"></b>
+  <div id="scoreBox" hidden></div>
   <div id="resultText"></div>
   <button id="replay">Replay (Space)</button> <button id="analyze" hidden>Analyze (A)</button> <button id="next"></button> <button id="reel" hidden></button>
   <button id="coach" hidden>Coach review</button>
@@ -2093,20 +2110,13 @@ function myPlaybook() {
 }
 // Space a receiver needs to count as open, in yards from the nearest defender.
 const OPEN_YARDS = 3;
-// The first receiver in the progression who gets open before the rush arrives; if nobody does,
-// the one with the most space. Uses the same simulation as the rep itself.
-function bestRead(play) {
-  // Measured from this play's own line-up, not whatever is on the field right now.
-  const spots = { ...FRONT, ...play.back };
-  const lineUp = Object.fromEntries(Object.keys(everyone).map((id) => [id, id in defence ? spots[id] : alignOf(play, id)]));
-  const { frames, sack, blitz } = simulate(play, 0.5, lineUp);
-  // With nobody rushing (5v5) there is time for a later window, but a quarterback does not want to need it.
-  const latest = SEVEN ? 3.2 : FLAG && !blitz ? 3.4 : 2.8;
-  let best = null, most = null;
-  // Space around a receiver at a moment, and when a bullet pass released at "t" reaches him (the ball
-  // covers about 23 yards a second from the quarterback's hand, so a deep throw takes much longer than a
-  // short one). Until 2026-12-17 space was measured a fixed half second after the release, so a receiver
-  // a trailing man defender caught up with during a long throw still counted as open.
+// Space around the receivers during a play, for a ball thrown to them. "space": how far the nearest defender is when a bullet
+// pass released at "t" reaches the receiver (the ball covers about 23 yards a second from the quarterback's hand, so a deep
+// throw takes much longer than a short one), and half a second after the release if that comes first, so he has to be open on
+// the way and at the catch. Until 2026-12-17 space was measured a fixed half second after the release, so a receiver a
+// trailing man defender caught up with during a long throw still counted as open. "depth": how far downfield he is then.
+// "ready": the earliest moment it makes sense to throw to him.
+function spacing(play, frames, blitz) {
   const frameOf = (t) => frames[Math.min(frames.length - 1, Math.round(t / STEP))];
   const spaceAt = (t, id) => { const frame = frameOf(t); return Math.min(...Object.keys(defence).map((k) => gap(frame[k], frame[id]))); };
   const hand = [0.3, -4.8];
@@ -2125,16 +2135,30 @@ function bestRead(play) {
     }
     return 0;
   };
+  return {
+    space: (t, id) => { const tc = arrival(t, id); return Math.min(spaceAt(Math.min(t + 0.5, tc), id), spaceAt(tc, id)); },
+    depth: (t, id) => frameOf(arrival(t, id))[id][1],
+    // Not before he is out on his route (a back checking for blitzers releases late).
+    ready: (id) => Math.max(0.8, play.classic == null && !blitz && !FLAG ? breakAt(id) - 0.5 : 0, ((play.delays || {})[id] || 0) + 0.5),
+  };
+}
+// The first receiver in the progression who gets open before the rush arrives; if nobody does,
+// the one with the most space. Uses the same simulation as the rep itself.
+function bestRead(play) {
+  // Measured from this play's own line-up, not whatever is on the field right now.
+  const spots = { ...FRONT, ...play.back };
+  const lineUp = Object.fromEntries(Object.keys(everyone).map((id) => [id, id in defence ? spots[id] : alignOf(play, id)]));
+  const { frames, sack, blitz } = simulate(play, 0.5, lineUp);
+  // With nobody rushing (5v5) there is time for a later window, but a quarterback does not want to need it.
+  const latest = SEVEN ? 3.2 : FLAG && !blitz ? 3.4 : 2.8;
+  let best = null, most = null;
+  const { space, ready } = spacing(play, frames, blitz);
   for (const id of play.order) {
     let top = 0, when = 0;
-    // "when" is the release time; space is measured as the ball arrives, and half a second after the
-    // release if that comes first, so he has to be open on the way and at the catch.
-    // Not before he is out on his route (a back checking for blitzers releases late).
-    const onBreak = play.classic == null && !blitz && !FLAG ? breakAt(id) - 0.5 : 0;
-    for (let t = Math.max(0.8, onBreak, ((play.delays || {})[id] || 0) + 0.5); t <= Math.min(latest, sack - 0.3) + 1e-6; t += 0.1) {
-      const tc = arrival(t, id);
-      const space = Math.min(spaceAt(Math.min(t + 0.5, tc), id), spaceAt(tc, id));
-      if (space > top) { top = space; when = t; }
+    // "when" is the release time.
+    for (let t = ready(id); t <= Math.min(latest, sack - 0.3) + 1e-6; t += 0.1) {
+      const s = space(t, id);
+      if (s > top) { top = s; when = t; }
     }
     const read = { id, top, when };
     if (!most || top > most.top) most = read;
@@ -3255,27 +3279,6 @@ const READS = [
   { best: 'X', ok: 'Slot' },
   { best: 'Slot', ok: 'X', allowed: (t) => t.release < 1.5 },
 ];
-function decision(thrown) {
-  if (!thrown) return 'sack';
-  if (thrown.away) return 'away';
-  if (sit.classic !== null) {
-    const read = READS[sit.classic];
-    if (thrown.target === read.best) return 'good';
-    if (thrown.target === read.ok && (!read.allowed || read.allowed(thrown))) return 'acceptable';
-    return 'bad';
-  }
-  // Every other play is judged against the progression: a good read is the first receiver in it who
-  // gets open. Any other target is at best acceptable, even when he is open and makes the catch.
-  if (!thrown.target || thrown.outcome === 'intercepted') return 'bad';
-  const firstOpen = sit.best && sit.best.top >= OPEN_YARDS ? sit.best.id : null;
-  // The first open receiver, thrown a little late or early, is still the right idea; when nobody gets open,
-  // the receiver with the most space is the right throw.
-  if (thrown.target === sit.best.id) return thrown.openness >= OPEN_YARDS || !firstOpen ? 'good' : 'acceptable';
-  if (firstOpen) return thrown.openness >= 2 ? 'acceptable' : 'bad';
-  // Nobody in the progression got open: judge the throw on how open the target was when the ball arrived.
-  if (thrown.openness >= OPEN_YARDS) return 'good';
-  return thrown.openness >= 2 ? 'acceptable' : 'bad';
-}
 
 const marker = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
 marker.rotation.x = -Math.PI / 2;
@@ -4410,24 +4413,135 @@ function runToTackle(thrown) {
   play.end = play.duration;
 }
 
-const TITLES = { good: '✅ Good read', open: '✅ Completion: open receiver', acceptable: '🟡 Acceptable read', nocatch: '🟡 Right idea, but no catch', bad: '❌ Bad read', sack: '❌ Sack',
+const TITLES = { good: '✅ Great rep', open: '✅ Good rep', acceptable: '🟡 OK rep', nocatch: '🟡 Right idea, but no catch', bad: '❌ Bad rep', sack: '❌ Sack',
   away: '↗ Thrown away' };
 const number = (v) => v.toFixed(1);
 const titleOf = (grade) => (grade === 'sack' && passClock() ? (SEVEN ? '❌ Throw clock expired' : '❌ Pass clock expired') : grade === 'sack' && FLAG ? (SEVEN ? '❌ Touched by the blitz' : '❌ Flag pulled (sack)') : TITLES[grade]);
 
-// "Good read" and "Acceptable read" now need the receiver to catch the ball; a sound
-// decision that ends incomplete, deflected or dropped is "Right idea, but no catch".
-function grading(thrown) {
-  let grade = decision(thrown);
-  // A caught ball is never a bad read. A catch by an open receiver (3+ yd) who was not the first open one in
-  // the progression is a good rep, "Completion: open receiver", coached toward the first read; a catch in a
-  // tight window or into coverage is acceptable.
-  if (thrown && !thrown.away && thrown.outcome === 'complete' && !thrown.drop) {
-    if (grade === 'acceptable' && thrown.openness >= OPEN_YARDS) grade = 'open';
-    else if (grade === 'bad') grade = 'acceptable';
+// ---------------------------------------------------------------- The score of a rep
+// Every rep gets 0 to 100 points for what a coach looks at, not for finding one certain receiver: the decision (how open the
+// target was, compared with everybody else), the timing, the ball placement, and how it ended. Each part is judged on its
+// own, so a late or wide throw to the right man still counts as the right man. Moving the safety with the eyes adds points,
+// never takes any (7-on-7, 5-on-5 and defenses with two deep safeties have nobody to look off).
+// Without a catchable throw there are no parts, only a total. The order is the coach's: an interception is the worst that can
+// happen, then a sack, then throwing it away although somebody was open; with nobody open, throwing it away is right.
+const SCORE = { decision: 40, timing: 20, placement: 20, result: 20, eyes: 5, great: 90, good: 75,
+  intercepted: 20, sack: { open: 20, covered: 35 }, nobody: 30, away: { open: 45, early: 55, right: 85 } };
+const POINTS = {
+  space: [[0, 0], [1, 0.15], [2, 0.5], [3, 1]], // yards around the target when the ball gets there
+  closest: [[-1.2, 0], [-0.3, 0.9]],            // or, when everybody is covered, how near he is to the most open man
+  late: [[0, 1], [0.3, 0.85], [0.6, 0.6], [1.2, 0.2], [1.6, 0]],
+  early: [[0.15, 1], [0.5, 0.7], [1, 0.3], [1.5, 0.1]],
+  error: [[0.7, 1], [1.2, 0.85], [2, 0.5], [3, 0.25], [4.5, 0]],
+};
+const onCurve = (curve, v) => {
+  let [x0, y0] = curve[0];
+  if (v <= x0) return y0;
+  for (const [x1, y1] of curve.slice(1)) {
+    if (v <= x1) return y0 + (y1 - y0) * (v - x0) / (x1 - x0);
+    [x0, y0] = [x1, y1];
   }
-  // A dropped, well placed ball still counts as the read it was.
-  return (grade === 'good' || grade === 'acceptable') && thrown.outcome !== 'complete' && !thrown.drop ? 'nocatch' : grade;
+  return y0;
+};
+// Worked out once per rep: a replay of it shows the same score.
+const repScore = (thrown) => (play.score = play.score || scoreRep(thrown));
+function scoreRep(thrown) {
+  // Where everybody was heading before the ball was thrown.
+  const { space, depth, ready } = spacing(sit, play.before || play.frames, play.blitz);
+  const order = sit.order || Object.keys(sit.routes || {});
+  // Who could have been thrown to until then: the first man who was open for a moment (0.2 s), and when.
+  const openMan = (until) => {
+    let man = null;
+    for (const id of order) for (let t = ready(id); t <= until - 0.1 + 1e-6 && (!man || t < man.when); t += 0.1) {
+      if (space(t, id) >= OPEN_YARDS && space(t + 0.1, id) >= OPEN_YARDS) man = { id, when: t, space: Math.max(space(t, id), space(t + 0.1, id)) };
+    }
+    return man;
+  };
+  if (!thrown) {
+    const man = openMan(Math.min(play.sack - 0.3, 4));
+    return { score: man ? SCORE.sack.open : SCORE.sack.covered, grade: 'sack', correct: false, parts: [], man };
+  }
+  const at = thrown.release, id = thrown.target;
+  if (thrown.away) {
+    const man = openMan(at), later = !man && at < play.sack - 0.8 ? openMan(Math.min(play.sack - 0.3, 3.4)) : null;
+    return { score: man ? SCORE.away.open : later ? SCORE.away.early : SCORE.away.right, grade: 'away', correct: !man && !later, parts: [], man: man || later, early: Boolean(later) };
+  }
+  if (!id) return { score: thrown.outcome === 'intercepted' ? 0 : SCORE.nobody, grade: 'bad', correct: false, parts: [] };
+
+  // The decision. A man who was open a moment ago is still the right man (that is a question of timing), up to a point.
+  const room = thrown.openness;
+  let lately = room;
+  for (let t = Math.max(ready(id), at - 0.8); t < at; t += 0.1) lately = Math.max(lately, space(t, id));
+  const found = Math.min(lately, room + 1.5);
+  const others = order.filter((o) => o !== id).map((o) => {
+    let most = { id: o, space: 0, deep: 0 };
+    for (let t = Math.max(ready(o), at - 0.2); t <= Math.min(at + 0.4, play.sack - 0.2) + 1e-6; t += 0.1) if (space(t, o) > most.space) most = { id: o, space: space(t, o), deep: depth(t, o) };
+    return most;
+  }).sort((a, b) => b.space - a.space);
+  let decision = onCurve(POINTS.space, found);
+  if (found > 0.5) decision = Math.max(decision, Math.min(1, (found - 0.5) / 0.8) * onCurve(POINTS.closest, found - Math.min(OPEN_YARDS, others.length ? others[0].space : 0)));
+  // The four original situations have an agreed answer.
+  if (sit.classic != null) { const read = READS[sit.classic]; decision = Math.max(decision, id === read.best ? 1 : id === read.ok && (!read.allowed || read.allowed(thrown)) ? 0.7 : 0); }
+  // A short throw is the smaller play while somebody clearly deeper is wide open, unless it already gets the first down.
+  const need = sit.field ? Math.min(sit.field.toGo, sit.field.ball) : 10, went = thrown.arrival[id][1];
+  const deeper = went < need && sit.classic == null ? others.filter((o) => o.space >= OPEN_YARDS + 1 && o.deep >= went + 7).sort((a, b) => b.deep - a.deep)[0] || null : null;
+  if (deeper) decision = Math.max(0, decision - (deeper.deep >= need ? 0.25 : 0.15));
+
+  // The timing, against this receiver's own window. Late: the window is closing, or he has been open for longer than it takes
+  // to come to him in the progression. Early: he has not made his break, or he only gets open later.
+  const first = ready(id), back = [], ahead = [];
+  for (let t = at; t >= Math.min(first, at) - 1e-6; t -= 0.1) back.push([t, t === at ? Math.max(room, space(t, id)) : space(t, id)]);
+  for (let t = at + 0.1; t <= at + 0.6 + 1e-6; t += 0.1) ahead.push([t, space(t, id)]);
+  const enough = Math.min(OPEN_YARDS, 0.8 * Math.max(...back.map((p) => p[1]), ...ahead.map((p) => p[1])));
+  let timing = 1, when = null, off = '';
+  if (at < first - 0.15) { timing = onCurve(POINTS.early, first - at); off = 'early'; when = first; }
+  else if (back[0][1] >= enough) {
+    let i = 0, top = 0;
+    while (i + 1 < back.length && back[i + 1][1] >= enough) { i++; if (back[i][1] > back[top][1] + 0.1) top = i; }
+    timing = onCurve(POINTS.late, at - Math.max(back[i][0] + 0.5 + 0.3 * Math.max(0, order.indexOf(id)), back[top][0] + 0.3));
+    off = 'late'; when = back[i][0];
+  } else {
+    const w = back.findIndex((p) => p[1] >= enough), was = back[w], will = ahead.find((p) => p[1] >= enough);
+    if (was && (!will || at - was[0] <= will[0] - at)) {
+      let i = w;
+      while (i + 1 < back.length && back[i + 1][1] >= enough) i++;
+      timing = onCurve(POINTS.late, at - was[0]); off = 'late'; when = back[i][0];
+    }
+    else if (will) { timing = onCurve(POINTS.early, will[0] - at); off = 'early'; when = will[0]; }
+  }
+  if (timing >= 0.9) off = '';
+  // Nobody can be on time for a man who never comes open, unless he had as much space as anybody (tight man coverage).
+  const never = enough < 1.6 && sit.classic == null && others.length > 0 && others[0].space > found + 0.5;
+  if (never) { timing = Math.min(timing, 0.5); off = ''; }
+
+  // The ball: measured like the catch itself, so a ball a little in front of him costs less than one behind him.
+  const flown = Math.max(0, Math.min((play.before || play.frames).length - 1, Math.round((at + thrown.path.flight - 0.2) / STEP)));
+  const placement = onCurve(POINTS.error, placementError(thrown.path, thrown.arrival, (play.before || play.frames)[flown], id));
+
+  // How it ended. A gain counts against what was needed; a drop is not the quarterback's fault.
+  const caught = thrown.outcome === 'complete' || Boolean(thrown.drop), gain = thrown.gain || 0;
+  const result = thrown.drop ? 1 : thrown.outcome === 'complete' ? (thrown.td || gain >= need ? 1 : 0.5 + 0.5 * Math.max(0, Math.min(1, gain / (need / 2))))
+    : thrown.outcome === 'intercepted' ? 0 : 0.25;
+  const looked = eyesMoved(thrown) >= 3, by = thrown.by ? thrown.by.replace(/\d$/, '') : '';
+  const points = { decision: Math.round(SCORE.decision * decision), timing: Math.round(SCORE.timing * timing), placement: Math.round(SCORE.placement * placement), result: Math.round(SCORE.result * result) };
+  const sum = points.decision + points.timing + points.placement + points.result, extra = looked ? Math.min(SCORE.eyes, 100 - sum) : 0;
+  let score = sum + extra;
+  const lost = thrown.outcome === 'intercepted' ? Math.max(0, score - SCORE.intercepted) : 0;
+  score -= lost;
+  // A caught ball is never a bad rep; an interception always is. "right": whether the target was a good choice, without
+  // which no rep is a good one.
+  const right = decision >= 0.65;
+  const grade = caught ? (right && score >= SCORE.great ? 'good' : right && score >= SCORE.good ? 'open' : 'acceptable') : right && thrown.outcome !== 'intercepted' ? 'nocatch' : 'bad';
+  return { score, grade, correct: grade === 'good' || grade === 'open', right, looked, off, when, deeper,
+    rival: decision < 0.75 && others.length && others[0].space >= OPEN_YARDS && others[0].space > room + 1 ? others[0] : null,
+    parts: [
+      ['Decision', points.decision, SCORE.decision, right && room < 2 && others.length && others[0].space <= room + 0.3 ? `${number(room)} yd, nobody had more` : `${number(room)} yd of space`],
+      ['Timing', points.timing, SCORE.timing, off === 'late' ? `late, open at ${number(when)} s` : off === 'early' ? `early, open at ${number(when)} s` : never ? 'he never came open' : 'on time'],
+      ['Placement', points.placement, SCORE.placement, thrown.miss <= 1 ? 'well placed' : `${number(thrown.miss)} yd off`],
+      ['Result', points.result, SCORE.result, thrown.drop ? 'dropped' : thrown.outcome === 'complete' ? (thrown.td ? 'touchdown' : gain < 0 ? `${-gain} yd loss` : `${gain} yd gain`) : thrown.outcome === 'intercepted' ? `intercepted by the ${by}` : thrown.outcome === 'deflected' ? `broken up by the ${by}` : 'incomplete'],
+      ...(extra ? [['Looked the safety off', extra, 0, '']] : []),
+      ...(lost ? [['Interception', -lost, 0, '']] : []),
+    ] };
 }
 
 const bestId = () => (sit.classic !== null ? READS[sit.classic].best : sit.best.id);
@@ -4438,61 +4552,61 @@ function missedBy(thrown) {
   if (Math.abs(dd) >= Math.abs(dx)) return dd > 0 ? 'too long (past him)' : 'short of him';
   return dx * (rec[0] < 0 ? -1 : 1) > 0 ? 'too far outside' : 'too far inside';
 }
-// What the quarterback's eyes did to the deep safety, for a throw downfield (null: nothing worth saying). It compares
-// how far he was from the throw when it left with how far he would have been without the eyes.
-function eyesTip(thrown) {
+// How far the quarterback's eyes moved the deep safety from a throw downfield, in yards (less than 0: toward it; 0: nothing
+// to say). It compares how far he was from the throw when it left with how far he would have been without the eyes.
+function eyesMoved(thrown) {
   const e = play.eyes, k = Math.round(thrown.release / STEP), spot = thrown.path && thrown.path.target;
-  if (!e || !e.v || !spot || spot[1] < 10 || !play.before || !thrown.arrival || !thrown.arrival[thrown.target]) return null;
-  const moved = Math.round(gap(play.before[k][e.id], spot) - gap(e.neutral[k], spot));
+  if (!e || !e.v || !spot || spot[1] < 10 || !play.before || !thrown.arrival || !thrown.arrival[thrown.target]) return 0;
+  return Math.round(gap(play.before[k][e.id], spot) - gap(e.neutral[k], spot));
+}
+function eyesTip(thrown) {
+  const moved = eyesMoved(thrown);
   if (moved >= 3) return `You looked the safety off. Your eyes moved him ${moved} yd away from this throw.`;
-  if (moved <= -3 && gap(thrown.arrival[e.id], thrown.arrival[thrown.target]) <= 8) return `The safety read your eyes. He came ${-moved} yd toward this throw. Look to the other side first, then come back and throw.`;
+  if (moved <= -3 && gap(thrown.arrival[play.eyes.id], thrown.arrival[thrown.target]) <= 8) return `The safety read your eyes. He came ${-moved} yd toward this throw. Look to the other side first, then come back and throw.`;
   return null;
 }
 // Coaching points for the rep just played, from what everybody was doing when the ball arrived.
-function coaching(thrown, grade) {
-  const tips = [], best = bestId();
+function coaching(thrown, rep) {
+  const tips = [], who = (id) => receiverName(sit, id), man = rep.man;
+  const manOpen = man ? `${who(man.id)} was open when thrown at about ${number(man.when)} s.` : 'Nobody got open.';
   if (!thrown && passClock()) {
     if (SEVEN) tips.push(`The ball was still in your hand when the throw clock ran out at ${number(play.sack)} s. The down is lost, but the ball comes back to the same spot.`);
     else tips.push('Nobody rushed, so you had the full 7 seconds. The play is dead and the down is lost, but the ball comes back to the same spot.');
-    tips.push(`The best read was ${receiverName(sit, best)}, open when thrown at about ${number(sit.best.when)} s. Work through your reads, then take the short throw or throw it away.`);
+    tips.push(`${manOpen} Work through your reads, then take the short throw or throw it away.`);
     return tips;
   }
   if (!thrown) {
     tips.push(`You held the ball until the rush got home at ${number(play.sack)} s. Get it out about half a second sooner, or move on to the next read.`);
-    tips.push(`The best read was ${receiverName(sit, best)}${sit.best ? `, open when thrown at about ${number(sit.best.when)} s` : ''}.`);
+    tips.push(man ? manOpen : `${manOpen} Throw it away before the rush gets there.`);
     return tips;
   }
   if (thrown.away) {
-    if (sit.best && sit.best.top < OPEN_YARDS) tips.push('Smart: nobody got open, so you threw it away. ' + AWAY_TEXT);
-    else tips.push(`Thrown away: ${AWAY_TEXT.charAt(0).toLowerCase() + AWAY_TEXT.slice(1)} But ${receiverName(sit, best)} got open${sit.best ? `, about ${number(sit.best.top)} yd when thrown at ${number(sit.best.when)} s` : ''}.`);
+    if (rep.early) tips.push(`You threw it away early: ${who(man.id)} got open at about ${number(man.when)} s. Give the routes a little more time when nobody is close to you.`);
+    else if (man) tips.push(`Thrown away: ${AWAY_TEXT.charAt(0).toLowerCase() + AWAY_TEXT.slice(1)} But ${who(man.id)} got open, about ${number(man.space)} yd when thrown at ${number(man.when)} s.`);
+    else tips.push('Smart: nobody got open, so you threw it away. ' + AWAY_TEXT);
     return tips;
   }
-  if (!thrown.target) {
-    tips.push('The ball did not go near any receiver. Line up the yellow mark with your target, and hold the button longer for more distance.');
-  } else {
-    const room = thrown.openness;
-    tips.push(`${receiverName(sit, thrown.target)} had ${number(room)} yd of space when the ball arrived: ${room >= OPEN_YARDS ? 'open' : room >= 2 ? 'a tight window' : 'covered'}.`);
-    const space = (id) => Math.min(...Object.keys(defence).map((k) => gap(thrown.arrival[k], thrown.arrival[id])));
-    const others = Object.keys(sit.routes).filter((id) => id !== thrown.target).map((id) => [id, space(id)]).sort((a, b) => b[1] - a[1]);
-    if (others.length && others[0][1] >= OPEN_YARDS && others[0][1] > room + 1.5) tips.push(`${receiverName(sit, others[0][0])} was more open, with ${number(others[0][1])} yd.`);
+  const by = thrown.by ? thrown.by.replace(/\d$/, '') : '', caught = thrown.outcome === 'complete';
+  if (!thrown.target) tips.push('The ball did not go near any receiver. Line up the yellow mark with your target, and hold the button longer for more distance.');
+  else {
+    // The decision, the timing and the placement, where they cost points; then the eyes.
+    if (rep.rival) tips.push(`${who(rep.rival.id)} was more open, with ${number(rep.rival.space)} yd.`);
+    else if (rep.deeper) tips.push(`${who(rep.deeper.id)} was open too, ${Math.round(rep.deeper.deep)} yd downfield. Take the bigger throw when it is there.`);
+    if (rep.off === 'late') tips.push(`Late: he was open at about ${number(rep.when)} s and the ball came out at ${number(thrown.release)} s.`);
+    if (rep.off === 'early') tips.push(`Early: he only came open at about ${number(rep.when)} s. Give his route a little more time.`);
     if (thrown.miss > 1.5) tips.push(`The throw was ${number(thrown.miss)} yd ${missedBy(thrown)}.`);
     const eyes = eyesTip(thrown);
     if (eyes) tips.push(eyes);
-    if (sit.best && thrown.target === best && thrown.release > sit.best.when + 0.7) tips.push(`Right receiver, but late: his window opened around ${number(sit.best.when)} s and you threw at ${number(thrown.release)} s.`);
   }
-  const by = thrown.by ? thrown.by.replace(/\d$/, '') : '';
-  if (thrown.outcome === 'intercepted') tips.push(`The ${by} was sitting in the throwing lane. If nobody is open, throw it away rather than into coverage.`);
+  if (thrown.outcome === 'intercepted') tips.push(rep.right && thrown.openness >= 2 ? `The ${by} was sitting in the throwing lane. Your man was open: put air under the ball, or wait until the lane is clear.`
+    : `The ${by} was sitting in the throwing lane. If nobody is open, throw it away rather than into coverage.`);
   else if (thrown.outcome === 'deflected' && ['DE', 'DT'].includes(by)) tips.push('A lineman batted it at the line. Throw through a gap in the rush, or put air under it with a touch pass.');
   else if (thrown.outcome === 'deflected') tips.push(`The ${by} got a hand on it. Lead the receiver away from the defender.`);
   if (thrown.drop) tips.push('Catchable ball, and he dropped it. That one is on the receiver.');
-  else if (grade === 'good') tips.push('Right read, on time, and caught. Keep doing that.');
-  else if (grade === 'open' && thrown.target !== best && sit.best && sit.best.top >= OPEN_YARDS) tips.push(`Nice completion to an open receiver. Next level: ${receiverName(sit, best)} was open first in your progression, at about ${number(sit.best.when)} s. Look there first.`);
-  else if (grade === 'open') tips.push('Nice completion to an open receiver.');
-  else if (grade === 'acceptable' && thrown.outcome === 'complete' && thrown.openness < 2) tips.push('Caught, but into a tight window. An open man is the safer throw.');
-  else if (grade === 'acceptable' && thrown.target !== best && sit.best && sit.best.top >= OPEN_YARDS) {
-    tips.push(`Caught, but ${receiverName(sit, best)} was the first open receiver in your progression, open at about ${number(sit.best.when)} s. Throw to the first open man.`);
-  }
-  else if (grade === 'nocatch' && thrown.miss <= 1.5 && thrown.outcome === 'incomplete') tips.push('Good decision and a catchable ball; the receiver could not hold on to it.');
+  else if (rep.grade === 'good' && !rep.off && !rep.deeper && thrown.miss <= 1.5) tips.push((thrown.openness >= 2 ? 'Open man, on time and on target.' : 'Everybody was covered, and you found the best throw.') + ' Keep doing that.');
+  else if (caught && !rep.right && thrown.openness < 2) tips.push('Caught, but into a tight window. An open man is the safer throw.');
+  else if (!caught && rep.right && thrown.miss <= 1.5 && thrown.outcome === 'incomplete') tips.push('Good decision and a catchable ball; the receiver could not hold on to it.');
+  if (!tips.length) tips.push(rep.right ? 'Good decision.' : `Too tight a window: ${who(thrown.target)} had ${number(thrown.openness)} yd between him and the nearest defender.`);
   return tips;
 }
 
@@ -4571,10 +4685,11 @@ function eyesOf(look, frames, until) {
   }
   return eyes;
 }
-const SUMMARY = { good: 'Good rep: the right read, on time, and caught.', acceptable: 'Caught, but there was a better read.',
-  nocatch: 'Right idea, but the ball was not caught.', bad: 'The wrong read this time.', sack: 'Sacked: the ball stayed in your hands too long.',
+const SUMMARY = { good: 'Great rep: a good decision, and well thrown.', open: 'Good rep: the right idea and a catch.', acceptable: 'Caught, but it could have gone wrong.',
+  nocatch: 'Right idea, but the ball was not caught.', bad: 'Not a throw to repeat.', sack: 'Sacked: the ball stayed in your hands too long.',
   away: 'Thrown away.' };
-function coachReview(thrown, grade) {
+function coachReview(thrown, rep) {
+  const grade = rep.grade;
   const best = bestId(), bestName = receiverName(sit, best), name = (id) => receiverName(sit, id);
   const openAt = sit.best ? sit.best.when : null, bestOpen = !sit.best || sit.best.top >= OPEN_YARDS;
   const end = thrown ? thrown.release : play.sack || 0;
@@ -4597,33 +4712,37 @@ function coachReview(thrown, grade) {
     if (shot && !sawShot) wrong.push(`Your eyes never got to ${name(shot.id)}. A throw to him at about ${number(shot.t)} s would have been caught.`);
     else if (shot) wrong.push(`You looked at ${name(shot.id)} but did not let it go. A throw to him at about ${number(shot.t)} s would have been caught.`);
   } else if (thrown.away) {
-    if (shot) wrong.push(`You threw it away, but ${shotText} would have been caught.`);
+    if (shot && !rep.correct) wrong.push(`You threw it away, but ${shotText} would have been caught.`);
   } else if (!target) {
     wrong.push('The ball did not go near any receiver.');
   } else {
     const space = thrown.openness;
-    if (target !== best && grade === 'open' && bestOpen) wrong.push(`Not wrong: ${name(target)} was open and caught it. ${bestName} was open first in the progression, so that is the throw to look for next.`);
-    else if (target !== best && (grade === 'bad' || grade === 'acceptable') && bestOpen) wrong.push(`You threw to ${name(target)}${space < OPEN_YARDS ? ` with only ${number(space)} yd of space` : ''}; ${bestName} was the better read.`);
-    else if (space < 2) wrong.push(`Too tight a window: ${name(target)} had ${number(space)} yd between him and the nearest defender.`);
-    if (target === best && openAt && thrown.release > openAt + 0.6) wrong.push(`Late: he was open at about ${number(openAt)} s and the ball came out at ${number(thrown.release)} s.`);
+    if (rep.rival) wrong.push(`You threw to ${name(target)} with only ${number(space)} yd of space; ${name(rep.rival.id)} was more open, with ${number(rep.rival.space)} yd.`);
+    else if (rep.deeper) wrong.push(`${name(rep.deeper.id)} was open too, ${Math.round(rep.deeper.deep)} yd downfield. That was the bigger throw.`);
+    else if (!rep.right || (space < 2 && !rep.correct)) wrong.push(`Too tight a window: ${name(target)} had ${number(space)} yd between him and the nearest defender.`);
+    if (rep.off === 'late') wrong.push(`Late: he was open at about ${number(rep.when)} s and the ball came out at ${number(thrown.release)} s.`);
+    if (rep.off === 'early') wrong.push(`Early: he only came open at about ${number(rep.when)} s.`);
     if (thrown.miss > 1.5) wrong.push(`The throw was ${number(thrown.miss)} yd ${missedBy(thrown)}.`);
-    if (lockedOn && grade !== 'good') wrong.push(`You stared at ${name(target)} from the snap, so you never saw the rest of the field.`);
+    if (lockedOn && !rep.right) wrong.push(`You stared at ${name(target)} from the snap, so you never saw the rest of the field.`);
     const by = thrown.by ? thrown.by.replace(/\d$/, '') : '';
     if (thrown.outcome === 'intercepted') wrong.push(`The ${by} was sitting in the throwing lane.`);
     if (thrown.drop) wrong.push('He dropped a catchable ball. That one is on the receiver.');
   }
-  if (!wrong.length) wrong.push(grade === 'away' ? 'Nothing: nobody got open, so throwing it away was right.' : 'Nothing major: keep doing what you did.');
+  if (!wrong.length) wrong.push(grade === 'away' ? (rep.correct ? 'Nothing: nobody got open, so throwing it away was right.' : 'You threw it away too soon.') : 'Nothing major: keep doing what you did.');
 
   if (grade !== 'good') {
-    if (order.length > 1) better.push(`Read it in order: ${order.join(', then ')}.`);
-    if (shot && !(target === shot.id && caughtBy(thrown, target))) better.push(`Your best shot on this snap: ${shotText}. Get your eyes there early and let it go on time.`);
-    else if (!shot && bestOpen && openAt) better.push(`Get your eyes to ${bestName} early and let it go at about ${number(openAt)} s.`);
+    // The order only helps whoever did not find an open man.
+    if (order.length > 1 && !rep.right && !rep.correct) better.push(`Read it in order: ${order.join(', then ')}.`);
+    if (shot && !rep.correct && !(target === shot.id && caughtBy(thrown, target))) better.push(`Your best shot on this snap: ${shotText}. Get your eyes there early and let it go on time.`);
+    else if (!shot && !rep.correct && bestOpen && openAt) better.push(`Get your eyes to ${bestName} early and let it go at about ${number(openAt)} s.`);
   }
   if (target && thrown.miss > 1.5) better.push('Throw to where he is going: aim a yard or two in front of him, not at him.');
   if (thrown && thrown.outcome === 'intercepted' && thrown.shot && thrown.shot.type === 'bullet' && thrown.arrival && thrown.arrival[target] && thrown.arrival[target][1] > 12) {
     better.push(TOUCH && !COMPUTER ? 'Over an underneath defender, use Touch to get the ball over him, or Lob if he drops deep.' : 'Over an underneath defender, use a touch pass (hold F) to get the ball over him, or a lob (hold L) if he drops deep.');
   }
   if (!thrown && !shot) better.push(`Nobody got open. Throw it away (T) before about ${number(Math.max(1, play.sack - 0.5))} s rather than ${passClock() ? `let the ${CLOCK_NAME} run out` : 'take the sack'}.`);
+  if (rep.off === 'late' && rep.right) better.push('Let it go as soon as he comes open.');
+  if (rep.off === 'early' && rep.right) better.push('Wait for his break, then throw.');
   if (!better.length) better.push('Same read, same timing next time.');
 
   if (thrown && !thrown.away) outcomes.push(`What you did: ${target ? name(target) : 'nobody'} at ${number(thrown.release)} s, ${whatIfText(thrown, thrown.target)}.`);
@@ -4655,7 +4774,8 @@ function showCoach(r, open = false) {
   list('What went wrong', r.wrong);
   list('Do this next time', r.better);
   list('Your options on this snap', r.outcomes);
-  box.append(coachItem('small', 'The other options are this same snap run again with a well-placed ball.'));
+  box.append(coachItem('small', 'The other options are this same snap run again with a well-placed ball.'),
+    coachItem('small', 'Your score: decision 40, timing 20, placement 20, result 20. Looking the safety off adds up to 5.'));
 }
 $('protect').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setSlide(b.dataset.slide); b.blur(); } });
 $('coach').addEventListener('click', () => showCoach(review, true));
@@ -4667,13 +4787,32 @@ function lighten() {
   realism.sun.castShadow = false;
   athletes.lighten();
 }
+// The points on the result card: the total, and what each part got. Null hides them (replays saved before there was a score).
+function showScore(rep) {
+  const box = $('scoreBox');
+  box.className = '';
+  box.hidden = !rep;
+  box.replaceChildren();
+  if (!rep) return;
+  const add = (parent, tag, name, text) => { const e = document.createElement(tag); e.className = name; if (text !== undefined) e.textContent = text; parent.append(e); return e; };
+  const total = add(box, 'div', 'total ' + (rep.score >= 75 ? 'high' : rep.score >= 50 ? 'middle' : 'low'));
+  add(total, 'b', '', String(rep.score));
+  add(total, 'span', '', '/ 100');
+  for (const [name, points, of, note] of rep.parts) {
+    const row = add(box, 'div', of ? 'part' : 'part extra');
+    add(row, 'span', 'name', name);
+    add(row, 'span', 'note', note);
+    add(row, 'span', 'points', of ? `${points}/${of}` : points > 0 ? `+${points}` : `\u2212${-points}`);
+    if (of) add(add(row, 'i', ''), 'u', '').style.width = `${Math.round(100 * points / of)}%`;
+  }
+}
 function finish() {
   playing = false;
   phase = 'over';
   $('callout').hidden = true;
   if (realism.rest()) lighten();
   if (REPLAY_ID) { replayCard(true); return; }
-  const thrown = play.throw, grade = grading(thrown);
+  const thrown = play.throw, rep = repScore(thrown), grade = rep.grade;
   const fresh = !recorded;
   // A replay of a rep that was already reported: tell the drive the replay is over.
   if (DRIVE && recorded) toDrive({ type: 'replay', on: false });
@@ -4681,10 +4820,7 @@ function finish() {
   if (thrown) {
     if (thrown.away) lines.push(`Thrown away after ${number(thrown.release)} s.`);
     else {
-      if (thrown.note) lines.push(`${thrown.note.text}.`);
-      lines.push(thrown.drop ? 'Pass dropped by the receiver.' : `Pass ${thrown.outcome}${thrown.by && thrown.outcome !== 'complete' ? ' by ' + thrown.by.replace(/\d$/, '') : ''}.`);
       lines.push(`Target: ${thrown.target ? receiverName(sit, thrown.target) : 'nobody'}. Thrown after ${number(thrown.release)} s.`);
-      if (thrown.target) lines.push(`Accuracy: ${number(thrown.miss)} yd from the receiver. Closest defender: ${number(thrown.openness)} yd.`);
     }
     if (thrown.gain !== undefined) {
       lines.push(thrown.td ? 'Touchdown!' : `Gain of ${thrown.gain} yd: caught ${Math.round(thrown.caughtAt)} yd past the line, ${thrown.oob ? 'then ran out of bounds' : thrown.tackledBy ? `${SEVEN ? 'then touched by' : FLAG ? 'then his flag was pulled by' : 'then tackled by'} the ${thrown.tackledBy}` : 'then down'}.`);
@@ -4697,23 +4833,24 @@ function finish() {
     // Kept so the rep can be watched again after moving on.
     lastRep = { sit, play, startSpots };
     if (DRIVE || series) drillReps.push(lastRep);
-    if (DRIVE) reportToDrive(thrown, grade);
+    if (DRIVE) reportToDrive(thrown, rep);
     if (series) {
-      series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, outcome: thrown ? thrown.outcome : noThrow(), release: thrown ? thrown.release : null });
+      series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, score: rep.score, correct: rep.correct, outcome: thrown ? thrown.outcome : noThrow(), release: thrown ? thrown.release : null });
     }
     // Guest mode (plan-gate.js) counts reps played outside a series.
-    window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: grade === 'good' || grade === 'open' } }));
+    window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: rep.correct } }));
   }
   const done = series && series.reps.length >= seriesLength();
   $('resultTitle').textContent = (watchingLast ? 'Last rep: ' : '') + titleOf(grade);
   const guard = protectionReport();
-  $('resultText').textContent = lines.join('\n') + '\n\nCoaching:\n• ' + [...(guard ? [guard.text] : []), ...coaching(thrown, grade)].join('\n• ') + `\n\n${sit.answer}`;
+  $('resultText').textContent = lines.join('\n') + '\n\nCoaching:\n• ' + [...(guard ? [guard.text] : []), ...coaching(thrown, rep)].join('\n• ') + `\n\n${sit.answer.replace('Best read:', `${openWord(thrown, rep)}:`)}`;
+  showScore(rep);
   $('next').textContent = hint(resume ? 'Back to your rep (Enter)' : DRIVE ? driveNextLabel() : done ? 'See summary (Enter)' : series ? 'Next (Enter)' : 'Try again (Enter)');
   $('result').hidden = false;
   $('next').hidden = false;
   $('replay').hidden = false;
   // The review is worked out once, right after the rep, and kept with it (and with its saved replay).
-  try { if (play.review === undefined) play.review = coachReview(thrown, grade); } catch (error) { play.review = null; }
+  try { if (play.review === undefined) play.review = coachReview(thrown, rep); } catch (error) { play.review = null; }
   showCoach(play.review);
   if (reel) {
     const lastClip = reel.i === reel.list.length - 1;
@@ -4722,22 +4859,26 @@ function finish() {
     $('replay').textContent = hint('Replay (Space)');
   }
   // A new rep (not a replay of one) is kept for the Replays tab.
-  if (fresh) saveReplay(grade);
-  if (isGuest() && !reel) shortCard(thrown);
+  if (fresh) saveReplay(rep);
+  if (isGuest() && !reel) shortCard(thrown, rep);
   updateAim();
   controls();
 }
 
-// A guest sees one line about the rep and the best read; "More" opens the full card.
-function shortCard(thrown) {
+// What the card calls the drill's own answer: the first man in the progression who got open, or the one with the most space.
+// After a good throw to somebody else he is one more open man, not a correction.
+const openWord = (thrown, rep) => (sit.best && sit.best.top < OPEN_YARDS ? 'Most space' : sit.best && rep.correct && thrown && thrown.target && thrown.target !== sit.best.id ? 'Also open' : 'Open man');
+// A guest sees the total and one line about the rep; "More" opens the full card.
+function shortCard(thrown, rep) {
   const full = $('resultText').textContent;
   const what = thrown ? (thrown.away ? 'Thrown away.' : thrown.note ? `${thrown.note.text}${thrown.target ? ` (${receiverName(sit, thrown.target)})` : ''}.` : thrown.outcome === 'complete' ? `Complete to ${thrown.target ? receiverName(sit, thrown.target) : 'nobody'}.` : `Pass ${thrown.outcome}.`) : passClock() ? 'The pass clock ran out.' : `Sacked after ${number(play.sack)} s.`;
-  const best = sit.best ? ` Best read: ${receiverName(sit, sit.best.id)} at about ${number(sit.best.when)} s.` : '';
+  const best = sit.best ? ` ${openWord(thrown, rep)}: ${receiverName(sit, sit.best.id)} at about ${number(sit.best.when)} s.` : '';
   $('resultText').textContent = what + best;
+  $('scoreBox').classList.add('short');
   const more = document.createElement('button');
   more.textContent = 'More';
   more.id = 'moreText';
-  more.onclick = () => { $('resultText').textContent = full; };
+  more.onclick = () => { $('resultText').textContent = full; $('scoreBox').classList.remove('short'); };
   $('resultText').append(' ', more);
 }
 
@@ -4751,7 +4892,8 @@ function drillName() {
   try { path = parent.location.pathname; } catch (error) { /* another site */ }
   return /twominute/.test(path) ? 'Two-Minute Drill' : /redzone/.test(path) ? 'Red-Zone Decisions' : /game-scenarios/.test(path) ? 'Game Situations' : '3D drive';
 }
-function saveReplay(grade) {
+function saveReplay(rep) {
+  const grade = rep.grade;
   if (!window.QBReplays) return;
   try {
     const ids = Object.keys(play.frames[0]);
@@ -4767,7 +4909,7 @@ function saveReplay(grade) {
       session: replaySession, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: Date.now(), drill: drillName(),
       name: `${FLAG ? window.QBFlag.style : '11v11'}: ${lookName(sit)} vs ${sit.coverage}`, concept: sit.concept, coverage: sit.coverage, formation: sit.formation || null,
       field: sit.field ? { ball: sit.field.ball, toGo: sit.field.toGo, x: sit.field.x || 0 } : null, routeIds: Object.keys(sit.routes || {}),
-      ...(FLAG ? { style: window.QBFlag.style, blitz: play.blitz } : {}), grade, title: titleOf(grade), outcome, text: $('resultText').textContent, review: play.review || null,
+      ...(FLAG ? { style: window.QBFlag.style, blitz: play.blitz } : {}), grade, title: titleOf(grade), correct: rep.correct, score: { score: rep.score, parts: rep.parts }, outcome, text: $('resultText').textContent, review: play.review || null,
       play: { ids, count: play.frames.length, data, sack: play.sack, end: play.end, duration: play.duration || null, thrown,
         look: hasLook() ? Int16Array.from(play.look, (v, i) => Math.round(v * (i % 3 ? 1000 : 100))) : null },
     }).catch(() => {});
@@ -4788,6 +4930,7 @@ function replayCard(after) {
   $('result').hidden = false;
   // After the replay, its coach review (replays saved before the review existed have none).
   showCoach(after ? r.review || null : null);
+  showScore(after ? r.score || null : null);
   updateAim();
   controls();
 }
@@ -4836,8 +4979,9 @@ async function loadReplay(id) {
 const only = (list) => (new Set(list).size === 1 ? list[0] : 'Mixed');
 function summary() {
   const reps = series.reps;
-  // Only good reads count: an acceptable read (not the first open receiver) is not a correct decision.
-  const good = (list) => list.filter((r) => r.grade === 'good' || r.grade === 'open').length;
+  // A correct rep: an open man (or the best there was) and a catch, or throwing it away when nobody was open.
+  const good = (list) => list.filter((r) => r.correct).length;
+  const points = Math.round(reps.reduce((sum, r) => sum + r.score, 0) / reps.length);
   const thrown = reps.filter((r) => r.release !== null);
   const average = thrown.length ? thrown.reduce((sum, r) => sum + r.release, 0) / thrown.length : null;
   const withBlitz = reps.filter((r) => r.blitz), without = reps.filter((r) => !r.blitz);
@@ -4847,7 +4991,7 @@ function summary() {
   let saved = true;
   try {
     const record = { email: localStorage.getItem('qbsense_user') || 'guest', date: result.date, level: 1,
-      accuracy: Math.round(result.goodReads / result.total * 100), correct: result.goodReads, total: result.total,
+      accuracy: Math.round(result.goodReads / result.total * 100), correct: result.goodReads, total: result.total, score: points,
       avgTime: average === null ? null : Number(average.toFixed(2)),
       pressureAtt: withBlitz.length, pressureComp: good(withBlitz), concept: only(reps.map((r) => r.concept)), coverage: only(reps.map((r) => r.coverage)),
       completions: result.completions, interceptions: result.interceptions, sacks: result.sacks, ...(FLAG ? { style: window.QBFlag.style, passClocks: count('passclock') } : {}) };
@@ -4858,7 +5002,8 @@ function summary() {
   }
   $('resultTitle').textContent = 'Series summary';
   $('resultText').textContent = [
-    `Good reads: ${result.goodReads} / ${reps.length}`,
+    `Average score: ${points} / 100`,
+    `Good reps: ${result.goodReads} / ${reps.length}`,
     `Completions: ${result.completions} / ${reps.length}`,
     SEVEN ? `Interceptions: ${result.interceptions}   Throw clock ran out: ${count('passclock')}${result.sacks ? `   Sacks: ${result.sacks}` : ''}`
       : `Interceptions: ${result.interceptions}   Sacks: ${result.sacks}${FLAG ? `   Pass clock ran out: ${count('passclock')}` : ''}`,
@@ -4877,6 +5022,7 @@ function summary() {
   $('replay').hidden = true;
   $('result').hidden = false;
   showCoach(null);
+  showScore(null);
   controls();
 }
 
@@ -5140,14 +5286,11 @@ function applySetup(s) {
   setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] || (FLAG && window.QBFlag.isMine(concept)) ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
 }
 function driveNextLabel() { return hint(driveOver ? 'See results (Enter)' : 'Next play (Enter)'); }
-function reportToDrive(thrown, grade) {
-  const nobodyOpen = Boolean(sit.best && sit.best.top < OPEN_YARDS);
+function reportToDrive(thrown, rep) {
   toDrive({ type: 'result', outcome: thrown ? thrown.outcome : noThrow(), away: Boolean(thrown && thrown.away),
     gain: thrown && thrown.gain !== undefined ? thrown.gain : 0, td: Boolean(thrown && thrown.td), oob: Boolean(thrown && thrown.oob),
-    time: thrown ? thrown.release : play.sack, grade, title: titleOf(grade),
-    // A correct decision: a caught good read (the first open receiver), or throwing it away when nobody got open.
-    // An acceptable read is not correct.
-    correct: grade === 'good' || grade === 'open' || (grade === 'away' && nobodyOpen),
+    time: thrown ? thrown.release : play.sack, grade: rep.grade, title: titleOf(rep.grade), score: rep.score,
+    correct: rep.correct,
     by: thrown && thrown.by ? thrown.by.replace(/\d$/, '') : '', concept: sit.concept, coverage: sit.coverage, note: sit.note || '', blitz: play.blitz,
     nextX: nextSpot(thrown) });
 }
@@ -5266,7 +5409,7 @@ function warmUp() {
   for (const o of culled) o.frustumCulled = true;
   refresh();
 }
-window.qb = { offence, defence, setSituation, setPlay, makePlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
+window.qb = { offence, score: () => repScore(play.throw), defence, setSituation, setPlay, makePlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
   current: () => sit,
   phase: () => phase,
   aim: (heading) => { yaw = heading; refresh(); },

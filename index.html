@@ -1231,8 +1231,10 @@ function renderReplays(){
   // Opened straight to #replays, this runs before replays.js has loaded: try again once the page has.
   if(!window.QBReplays){if(document.readyState!=='complete'){addEventListener('load',renderReplays,{once:true});return;}empty('Replays are not available','This browser cannot store replays.');return;}
   // How each rep went: its colour and the short name in the legend.
-  const GRADES={good:['#16A34A','Good read'],open:['#16A34A','Completion: open receiver'],acceptable:['#F59E0B','OK read'],nocatch:['#0EA5E9','Right read, no catch'],bad:['#DC2626','Bad read'],sack:['#7F1D1D','Sack']};
-  const color=r=>(GRADES[r.grade]||['#94A3B8'])[0];
+  const GRADES={good:['#16A34A','Good rep'],open:['#16A34A','Good rep'],acceptable:['#F59E0B','OK rep'],nocatch:['#0EA5E9','Right idea, no catch'],bad:['#DC2626','Bad rep'],sack:['#7F1D1D','Sack']};
+  // Reps saved since the score know whether they counted (throwing it away can be right too); older ones go by their grade.
+  const isGood=r=>r.correct!==undefined?r.correct:r.grade==='good'||r.grade==='open';
+  const color=r=>isGood(r)?GRADES.good[0]:(GRADES[r.grade]||['#94A3B8'])[0];
   // Each rep opens in the drill that recorded it (reps saved before this have no page: Read & Throw).
   const watchUrl=r=>(r.page||'read-throw.html')+'?replay='+encodeURIComponent(r.id);
   // A rep saved before 11v11 reps were named too.
@@ -1242,11 +1244,11 @@ function renderReplays(){
     if(!drills.length){empty('No replays yet','Finish a rep in a 3D drill and it shows up here, ready to watch again.');return;}
     box.textContent='';
     // Banner: totals and the newest rep.
-    const reps=drills.reduce((n,d)=>n+d.reps.length,0),good=drills.reduce((n,d)=>n+d.reps.filter(r=>r.grade==='good'||r.grade==='open').length,0);
+    const reps=drills.reduce((n,d)=>n+d.reps.length,0),good=drills.reduce((n,d)=>n+d.reps.filter(isGood).length,0);
     heroExtras();
     if(hero){
       const stats=el('div','rp-stats');
-      [[drills.length,drills.length===1?'Drill':'Drills'],[reps,reps===1?'Rep':'Reps'],[Math.round(good/reps*100)+'%','Good reads']].forEach(([v,l])=>{const s=el('div','rp-stat');s.append(el('b',null,String(v)),el('span',null,l));stats.append(s);});
+      [[drills.length,drills.length===1?'Drill':'Drills'],[reps,reps===1?'Rep':'Reps'],[Math.round(good/reps*100)+'%','Good reps']].forEach(([v,l])=>{const s=el('div','rp-stat');s.append(el('b',null,String(v)),el('span',null,l));stats.append(s);});
       hero.querySelector('.rs-main').append(stats);
       const newest=drills[0].reps[drills[0].reps.length-1];
       const a=el('a','rp-latest');a.href=watchUrl(newest);
@@ -1254,7 +1256,7 @@ function renderReplays(){
       a.append(el('i',null,'▶'),txt);hero.append(a);
     }
     const legend=el('div','rp-legend');
-    Object.values(GRADES).forEach(([c,l])=>{const s=el('span');const i=el('i');i.style.background=c;s.append(i,l);legend.append(s);});
+    Object.entries(GRADES).filter(([k])=>k!=='open').forEach(([,[c,l]])=>{const s=el('span');const i=el('i');i.style.background=c;s.append(i,l);legend.append(s);});
     box.append(legend);
     const list=el('div','rp-list');
     for(const d of drills){
@@ -1264,8 +1266,8 @@ function renderReplays(){
       const info=el('div');
       const when=new Date(d.started).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
       info.append(el('h3',null,d.drill),el('p',null,`${when} · ${d.reps.length} ${d.reps.length===1?'rep':'reps'}`));
-      const g=d.reps.filter(r=>r.grade==='good'||r.grade==='open').length;
-      const score=el('div','rp-score');score.append(el('b',null,`${g}/${d.reps.length}`),el('span',null,' good reads'));
+      const g=d.reps.filter(isGood).length;
+      const score=el('div','rp-score');score.append(el('b',null,`${g}/${d.reps.length}`),el('span',null,' good reps'));
       head.append(el('div','rp-icon',initials||'3D'),info,score);
       // One segment per rep, in the order they were played.
       const strip=el('div','rp-strip');strip.setAttribute('aria-hidden','true');

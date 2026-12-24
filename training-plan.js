@@ -8,8 +8,8 @@ function planMode(){
 }
 // Advice that does not fit every mode. 7v7 has no pass rush, timeouts or spike; in 5v5 a rusher starts 7 yards off.
 var TIPS={
-  '7v7':{accuracy:'Find the first open receiver before the throw clock runs out.',pressure:'When the one blitz of the game comes, get the ball to the quick outlet sooner.',clock:'The clock never stops in 7v7: throw on time and snap again right after the play.'},
-  '5v5':{accuracy:'Find the first open receiver before the rusher or the pass clock gets you.',pressure:'Nobody blocks in 5v5: find the rusher early and get to the quick outlet sooner. If you have to move, step aside late.',blitz:'Find the rusher before the snap: who backs up to the 7-yard marker, and who takes that defender\u2019s man.'}
+  '7v7':{accuracy:'Find an open receiver before the throw clock runs out.',pressure:'When the one blitz of the game comes, get the ball to the quick outlet sooner.',clock:'The clock never stops in 7v7: throw on time and snap again right after the play.'},
+  '5v5':{accuracy:'Find an open receiver before the rusher or the pass clock gets you.',pressure:'Nobody blocks in 5v5: find the rusher early and get to the quick outlet sooner. If you have to move, step aside late.',blitz:'Find the rusher before the snap: who backs up to the 7-yard marker, and who takes that defender\u2019s man.'}
 };
 function weakest(){
   var me=localStorage.getItem('qbsense_user')||'guest',mode=planMode();
@@ -26,13 +26,13 @@ function weakest(){
   var b3=load('qbsense_blitz3d_results').filter(function(r){return mine(r)});
   var recent=function(list){var l=list.slice(-5);return l.reduce(function(s,r){return s+(Number(r.accuracy)||0)},0)/l.length};
   var cats=[];
-  if(rt.length){var rr=rt[rt.length-1];cats.push({k:'reads',v:1-(Number(rr.accuracy)||0)/100,tip:'Read the coverage and throw to the first open receiver, on time.'})}
+  if(rt.length){var rr=rt[rt.length-1];cats.push({k:'reads',v:1-(Number(rr.accuracy)||0)/100,tip:'Read the coverage and throw to an open receiver, on time.'})}
   if(pk.length)cats.push({k:'pressure',v:1-recent(pk)/100,tip:'Under pressure, find the quick outlet sooner, and move off the rush before you throw.'});
   if(b3.length)cats.push({k:'blitz',v:1-recent(b3)/100,tip:'Find the blitzer before the snap: the linebackers\' depth, the nickel and the safeties.'});
-  if(gs.length){var g=gs[gs.length-1];var acc=Number(g.accuracy)||0;cats.push({k:'accuracy',v:1-acc/100,tip:'Find the first open receiver before the rush gets home.'});if(g.avgTime!=null){var t=Number(g.avgTime);cats.push({k:'decision',v:Math.max(0,t/2.0-1),tip:'Get the ball out faster — read progression, then throw.'})}if(g.forced){var reps=g.att||g.total;var fr=reps?g.forced/reps:0;cats.push({k:'forced',v:fr,tip:'Do not force into coverage. Take the checkdown or throw it away.'})}if(g.pressureAtt){var pA=g.pressureAtt,pC=g.pressureComp||0;cats.push({k:'pressure',v:1-pC/pA,tip:'Under pressure, get to the quick outlet sooner.'})}}
+  if(gs.length){var g=gs[gs.length-1];var acc=Number(g.accuracy)||0;cats.push({k:'accuracy',v:1-acc/100,tip:'Find an open receiver before the rush gets home.'});if(g.avgTime!=null){var t=Number(g.avgTime);cats.push({k:'decision',v:Math.max(0,t/2.0-1),tip:'Get the ball out faster — read progression, then throw.'})}if(g.forced){var reps=g.att||g.total;var fr=reps?g.forced/reps:0;cats.push({k:'forced',v:fr,tip:'Do not force into coverage. Take the checkdown or throw it away.'})}if(g.pressureAtt){var pA=g.pressureAtt,pC=g.pressureComp||0;cats.push({k:'pressure',v:1-pC/pA,tip:'Under pressure, get to the quick outlet sooner.'})}}
   if(bl.length){var b=bl[bl.length-1];var ba=Number(b.accuracy)||0;cats.push({k:'blitz',v:1-ba/100,tip:'Identify the extra rusher before the snap.'})}
   if(tm.length){var t2=tm[tm.length-1];var ta=Number(t2.accuracy)||0;cats.push({k:'clock',v:1-ta/100,tip:'Manage the clock — use timeouts or spike when needed.'})}
-  if(!cats.length)return {k:'reads',v:0.5,tip:'Start in 3D: read the coverage from the quarterback\u2019s eyes and throw to the first open receiver.'};
+  if(!cats.length)return {k:'reads',v:0.5,tip:'Start in 3D: read the coverage from the quarterback\u2019s eyes and throw to an open receiver.'};
   cats.sort(function(a,b){return b.v-a.v});
   var own=TIPS[mode]&&TIPS[mode][cats[0].k];
   if(own)cats[0].tip=own;
@@ -43,7 +43,7 @@ function weakest(){
 // first free drill, and it starts right away.
 // The focus line comes from the latest results.
 function plan(){
-  var rt={n:'Read & Throw',u:'read-throw.html',why:'Read the coverage from the quarterback’s eyes, then throw to the first open receiver.'};
+  var rt={n:'Read & Throw',u:'read-throw.html',why:'Read the coverage from the quarterback’s eyes, then throw to an open receiver.'};
   var gs={n:'Game Situations (3D)',u:'game-scenarios.html?view=3d',why:'Real football moments in 3D: down, distance, the clock and the read.'};
   var tm={n:'Two-Minute Drill (3D)',u:'twominute-sim.html?view=3d',why:'Drive the field against the clock in 3D: manage timeouts, spikes and the sideline.'};
   var mode=planMode();

@@ -41,8 +41,8 @@ function coachFocus(list){
   var dt=t?t/2.0:0;if(dt-1>w){worst='decision';w=dt-1}
   if(fr>w){worst='forced';w=fr}
   if(pA&&(1-pr)>w){worst='pressure';w=1-pr}
-  var tips={accuracy:'Find the first open receiver before the rush gets home.',decision:'Get the ball out faster — read progression, then throw.',forced:'Do not force into coverage. Take the checkdown or throw it away.',pressure:'Under pressure, get to the quick outlet sooner.'};
-  if(window.QBMode&&QBMode.now()==='7v7')tips.accuracy='Find the first open receiver before the throw clock runs out.';
+  var tips={accuracy:'Find an open receiver before the rush gets home.',decision:'Get the ball out faster — read progression, then throw.',forced:'Do not force into coverage. Take the checkdown or throw it away.',pressure:'Under pressure, get to the quick outlet sooner.'};
+  if(window.QBMode&&QBMode.now()==='7v7')tips.accuracy='Find an open receiver before the throw clock runs out.';
   return tips[worst];
 }
 function homeRender(){

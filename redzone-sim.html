@@ -449,7 +449,7 @@ if(m.outcome==='intercepted')S.ints++;
 if(m.outcome==='sack'){msg.style.color='#FCA5A5';msg.textContent=FLAG?'Flag pulled! The rusher got to you before the ball came out.':'Sacked! The rush got home before the ball came out.'}
 else if(m.outcome==='passclock'){msg.style.color='#FCA5A5';msg.textContent='The '+(SEVEN?'throw clock':'7-second pass clock')+' ran out: dead ball and loss of down.'}
 else if(m.outcome==='intercepted'){msg.style.color='#FCA5A5';msg.textContent='Intercepted by the '+m.by+'. In the red zone, a throwaway beats a turnover.'}
-else if(m.outcome==='complete'){msg.style.color=m.grade==='good'?'#6EE7A0':'#FCD34D';msg.textContent=(m.td?'Touchdown! ':'Caught. ')+m.title+' ('+t+'s).'}
+else if(m.outcome==='complete'){msg.style.color=m.correct?'#6EE7A0':'#FCD34D';msg.textContent=(m.td?'Touchdown! ':'Caught. ')+m.title+' ('+t+'s).'}
 else if(m.away){msg.style.color=m.correct?'#6EE7A0':'#FCD34D';msg.textContent=m.correct?'Correct! Nobody got open, so you threw it away ('+t+'s).':'Thrown away, but a receiver was open ('+t+'s).'}
 else{msg.style.color='#FCD34D';msg.textContent='Incomplete'+(m.outcome==='deflected'&&m.by?', knocked down by the '+m.by:'')+' ('+t+'s).'}
 $('covNote').textContent='The defense was in '+m.coverage+'. '+(m.note||'');
