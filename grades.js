@@ -1,5 +1,5 @@
 /* QB Sense VR: the 0 to 100 score of a 3D rep (read-throw.html) as letters and averages. Used by the coaching report
-   after a drive (Two-Minute Drill, Game Situations), Read & Throw, Red-Zone Decisions, and the Results and Progress tabs.
+   after a drive (Two-Minute Drill, Game Situations), Read & Throw, Red-Zone Decisions, and the Home, Results, Progress and Players tabs.
    Load it before them.
 
    A rep here is { score, parts, blitz, correct, outcome, away, off }. parts holds the points for decision, timing,
@@ -40,6 +40,12 @@
     Object.keys(OF).forEach(function (k) { parts[k] = thrown.length ? Number(mean(thrown.map(function (r) { return r.parts[k]; })).toFixed(1)) : null; });
     ['late', 'early'].forEach(function (w) { parts[w] = thrown.filter(function (r) { return r.off === w; }).length; });
     return { score: Math.round(mean(scored.map(function (r) { return r.score; }))), parts: parts };
+  }
+  // The same score for a session saved to a player on the coach's device (Players tab). "graded" says it is this score:
+  // without it, "score" is the accuracy, as the drills saved it before.
+  function forPlayer(reps) {
+    var score = saved(reps).score;
+    return score == null ? {} : { score: score, graded: true };
   }
   function share(parts, k) { return parts[k] / OF[k] * 100; }
 
@@ -121,5 +127,5 @@
     if (on) acc.textContent = score == null ? '–' : score + ' / 100';
   }
 
-  window.QBGrades = { OF: OF, letter: letter, rep: rep, saved: saved, hasScore: hasScore, focus: focus, partsOf: partsOf, report: report, pickTip: pickTip, headline: headline };
+  window.QBGrades = { OF: OF, letter: letter, rep: rep, saved: saved, forPlayer: forPlayer, hasScore: hasScore, focus: focus, partsOf: partsOf, report: report, pickTip: pickTip, headline: headline };
 })();

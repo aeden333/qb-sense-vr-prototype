@@ -140,6 +140,10 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 #home .stat-card:nth-child(2) .bar span{background:linear-gradient(90deg,#4ADE80,#0C4660)}
 #home .stat-card:nth-child(3) .bar span{background:linear-gradient(90deg,#A78BFA,#6D28D9)}
 #home .stat-card:nth-child(4) .bar span{background:linear-gradient(90deg,#FDBA74,#C2410C)}
+/* The average score (progress-feed.js) comes first, once there is a session with a score */
+#home .stats.has-score{grid-template-columns:repeat(5,minmax(0,1fr))}
+#home .stat-card.hm-score{order:-1}
+#home .stat-card.hm-score .bar span{background:linear-gradient(90deg,#22D3EE,#16A34A)}
 .hm-plan h3{font-size:17px}
 .hm-focus{display:flex;gap:10px;align-items:center;background:#2C2C38;border:1px solid #6E5A2C;border-left:5px solid var(--gold);border-radius:12px;padding:10px 14px;margin:4px 0 14px;color:#fde68a;font-weight:600;font-size:13.5px}
 .hm-focus b{color:#fcd34d;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
@@ -151,7 +155,7 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .hm-drill h4{margin:4px 0 0;font-size:15px;color:var(--chalk)}
 .hm-drill p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45;flex:1}
 .hm-drill .btn{padding:10px 14px;text-decoration:none;align-self:flex-start}
-@media(max-width:900px){.hm-hero{grid-template-columns:minmax(0,1fr)}#home .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.hm-hero{grid-template-columns:minmax(0,1fr)}#home .stats,#home .stats.has-score{grid-template-columns:repeat(2,minmax(0,1fr))}#home .stat-card.hm-score{grid-column:1/-1}}
 @media(max-width:640px){.hm-hero{padding:24px 18px}.hm-week svg{width:84px;height:84px}#home .stat-card{padding:14px}#home .stat{font-size:26px}}
 /* "Get the app" strip on the Home tab: home-screen.js shows it only where the app can be added */
 .hm-app{display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:14px}
@@ -1110,6 +1114,8 @@ if(location.hash==='#signup'){qbAuthTab("signup");requestAnimationFrame(()=>{con
 </section>
 </main>
 <footer>QB Sense VR prototype • Train the read. Feel the pressure. Make the throw.<nav class="footer-social" aria-label="QB Sense on social media"><a href="https://www.instagram.com/qbsense_/" target="_blank" rel="noopener" aria-label="QB Sense on Instagram, @qbsense_"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Instagram</a><a href="https://www.tiktok.com/@qbsense_" target="_blank" rel="noopener" aria-label="QB Sense on TikTok, @qbsense_"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2c-1.5 0-2.9-.4-4-1.2v6.3a6 6 0 1 1-6-6c.3 0 .6 0 .9.1v3.3a2.8 2.8 0 1 0 1.9 2.6V3h3.2z"/></svg>TikTok</a><span>@qbsense_</span></nav></footer>
+<!-- The letters and averages of the 0 to 100 score. Before the page's script: the Players tab uses it at once. -->
+<script src="grades.js"></script>
 <script>
 const scenarioDescriptions={
  normal:'<b>Normal Down and Distance:</b> Read the defense, take what the coverage gives you, and move the chains.',
@@ -1609,7 +1615,17 @@ function average(values){
 }
 function plEsc(value){return String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function plInitials(name){return String(name||'?').split(/\s+/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';}
-function plScoreClass(value){return value>=80?'rs-good':value>=60?'rs-ok':'rs-low';}
+// The colours follow what is shown: the letters for a score (B from 75), as before for an accuracy.
+function plScoreClass(value,scored){return value>=(scored?75:80)?'rs-good':value>=60?'rs-ok':'rs-low';}
+// A drill saves the 0 to 100 score of a 3D session (graded). Before, and in 2D, the drills put the accuracy in "score".
+// Sessions a coach typed in (they have the player's name) have a real overall score, unless it was left blank, which is
+// saved as 0. The two are never averaged together.
+function plAverage(sessions){
+ const scored=sessions.filter(session=>session.graded||(session.playerName&&session.score>0));
+ const used=scored.length?scored:sessions.filter(session=>!session.playerName);
+ const value=Math.round(average(used.map(session=>session.score)));
+ return {has:used.length>0,scored:scored.length>0,value:value,text:scored.length?value+' · '+QBGrades.letter(value)[0]:value+'%'};
+}
 function openLocalPlayers(){
  const fold=document.getElementById('localPlayers');
  if(!fold)return;
@@ -1627,10 +1643,10 @@ async function renderPlayers(){
    sessionsCache=await getCoachSessions();
    playersCache.sort((a,b)=>a.name.localeCompare(b.name));
    const totalSessions=sessionsCache.length;
-   const averageScore=average(sessionsCache.map(session=>session.score));
+   const overall=plAverage(sessionsCache);
    const weekAgo=Date.now()-(7*24*60*60*1000);
    const sessionsThisWeek=sessionsCache.filter(session=>new Date(session.date).getTime()>=weekAgo).length;
-   stats.innerHTML='<div class="rp-stat"><b>'+playersCache.length+'</b><span>Device players</span></div><div class="rp-stat"><b>'+totalSessions+'</b><span>Sessions</span></div><div class="rp-stat"><b>'+(totalSessions?Math.round(averageScore):'—')+'</b><span>Avg score</span></div><div class="rp-stat"><b>'+sessionsThisWeek+'</b><span>Last 7 days</span></div>';
+   stats.innerHTML='<div class="rp-stat"><b>'+playersCache.length+'</b><span>Device players</span></div><div class="rp-stat"><b>'+totalSessions+'</b><span>Sessions</span></div><div class="rp-stat"><b>'+(overall.has?overall.text:'—')+'</b><span>'+(overall.has&&!overall.scored?'Avg accuracy':'Avg score')+'</span></div><div class="rp-stat"><b>'+sessionsThisWeek+'</b><span>Last 7 days</span></div>';
    if(count)count.textContent=playersCache.length+' player'+(playersCache.length===1?'':'s');
    if(!playersCache.length){
      list.innerHTML='<div class="rs-empty">No players on this device yet. Add one above to log their sessions and keep coach notes.</div>';
@@ -1638,21 +1654,21 @@ async function renderPlayers(){
    }
    list.innerHTML=playersCache.map(player=>{
      const sessions=sessionsCache.filter(session=>session.playerId===player.id);
-     const playerAverage=average(sessions.map(session=>session.score));
+     const mean=plAverage(sessions);
      const lastSession=sessions.sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
      const lastTrained=lastSession?new Date(lastSession.date).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'Not yet';
      const decisionTime=average(sessions.map(session=>session.decisionTime));
      const accuracy=average(sessions.map(session=>session.accuracy));
      const pressure=average(sessions.map(session=>session.pressureResponse));
-     const has=sessions.length>0,avg=Math.round(playerAverage);
+     const has=mean.has,avg=mean.value;
      const chips=[player.position,player.email].filter(Boolean).map(t=>'<span class="rs-chip">'+plEsc(t)+'</span>').join('');
      const stat=(label,value)=>'<div class="pl-stat"><span>'+label+'</span><b>'+value+'</b></div>';
      return '<div class="player-item pl-player"><div class="pl-avatar" aria-hidden="true">'+plEsc(plInitials(player.name))+'</div>'+
-       '<div class="pl-info"><div class="pl-name"><h4>'+plEsc(player.name)+'</h4>'+(has?'<span class="pl-score '+plScoreClass(avg)+'">'+avg+' avg</span>':'')+'</div>'+
+       '<div class="pl-info"><div class="pl-name"><h4>'+plEsc(player.name)+'</h4>'+(has?'<span class="pl-score '+plScoreClass(avg,mean.scored)+'">Avg '+mean.text+'</span>':'')+'</div>'+
        (chips?'<div class="rs-chips">'+chips+'</div>':'')+
        (player.notes?'<p class="rs-note">'+plEsc(player.notes)+'</p>':'')+
-       '<div class="pl-stats">'+stat('Sessions',sessions.length)+stat('Decision',has&&decisionTime?decisionTime.toFixed(1)+'s':'—')+stat('Accuracy',has&&accuracy?Math.round(accuracy)+'%':'—')+stat('Pressure',has&&pressure?Math.round(pressure)+'%':'—')+stat('Last trained',lastTrained)+'</div>'+
-       '<div class="pl-bar" role="progressbar" aria-label="Average score" aria-valuenow="'+(has?avg:0)+'"><span style="background:'+(avg>=80?'#16A34A':avg>=60?'#F59E0B':'#DC2626')+';width:'+(has?avg:0)+'%"></span></div></div>'+
+       '<div class="pl-stats">'+stat('Sessions',sessions.length)+stat('Decision',decisionTime?decisionTime.toFixed(1)+'s':'—')+stat('Accuracy',accuracy?Math.round(accuracy)+'%':'—')+stat('Pressure',pressure?Math.round(pressure)+'%':'—')+stat('Last trained',lastTrained)+'</div>'+
+       '<div class="pl-bar" role="progressbar" aria-label="'+(has&&!mean.scored?'Average accuracy':'Average score')+'" aria-valuenow="'+(has?avg:0)+'"><span style="background:'+(avg>=(mean.scored?75:80)?'#16A34A':avg>=60?'#F59E0B':'#DC2626')+';width:'+(has?avg:0)+'%"></span></div></div>'+
        '<div class="player-actions pl-actions"><button class="btn primary" onclick=\'startSessionForm("'+plEsc(player.id)+'")\'>Log session</button><button class="btn ghost" style="color:var(--chalk);border-color:var(--border)" onclick=\'deletePlayer("'+plEsc(player.id)+'")\'>Delete</button></div></div>';
    }).join('');
  }catch(error){
@@ -1739,7 +1755,7 @@ if(location.hash==='#progress'){go('progress');}
 })();
 </script>
 <script src="result-keys.js?v=3"></script>
-<script src="grades.js"></script><script src="replays.js"></script><script src="results-feed.js"></script><script src="progress-feed.js"></script>
+<script src="replays.js"></script><script src="results-feed.js"></script><script src="progress-feed.js"></script>
 <script src="progress-metrics.js"></script>
 <script src="clip-review.js"></script>
 <script src="pricing-checkout.js"></script>

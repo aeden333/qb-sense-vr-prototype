@@ -51,10 +51,28 @@ function coachFocus(list){
   if(window.QBMode&&QBMode.now()==='7v7')tips.accuracy='Find an open receiver before the throw clock runs out.';
   return tips[worst];
 }
+// The average over all sessions with a score: the same number on Home and on the Progress tab.
+function meanScore(all){return Math.round(avg(scoredOf(all).map(scoreOf)))}
+// The score card on Home is there once the player has a session with a score.
+function homeScore(all){
+  var box=document.querySelector('#home .stats'),card=box&&box.querySelector('.hm-score'),on=scoredOf(all).length>0;
+  if(!box)return;
+  box.classList.toggle('has-score',on);
+  if(!on){if(card)card.remove();return}
+  if(!card){
+    card=mk('div',null,{'class':'stat-card hm-score',title:'The average score of your 3D throws, out of 100.'});
+    card.innerHTML='<div class="stat-top"><div><div class="label">Avg score</div><div class="stat"></div></div><div class="icon green">AVG</div></div><div class="bar"><span></span></div>';
+    box.appendChild(card);
+  }
+  var v=meanScore(all);
+  card.querySelector('.stat').textContent=v+' · '+QBGrades.letter(v)[0];
+  card.querySelector('.bar span').style.width=v+'%';
+}
 function homeRender(){
   var cards=document.querySelectorAll('#home .stat-card');
   if(!cards.length)return;
   var all=load(),recent=all.slice(-10);
+  homeScore(all);
   var prs=recent.filter(function(a){return a.pr!=null}).map(function(a){return a.pr});
   var prA=avg(prs);
   var ts=recent.filter(function(a){return a.time!=null}).map(function(a){return a.time});
@@ -217,7 +235,7 @@ function render(){
   var scored=scoredOf(all),S=scored.length>0,base=S?scored:all,val=S?scoreOf:accOf;
   // The trend compares the first and the latest sessions, up to five each and never the same ones: from four sessions on.
   var n=all.length,k=Math.min(5,Math.floor(base.length/2)),trend=k>=2,first=base.slice(0,k),last=base.slice(-k);
-  var overall=Math.round(avg(base.map(val)));
+  var overall=S?meanScore(all):Math.round(avg(all.map(accOf)));
   var diff=Math.round(avg(last.map(val))-avg(first.map(val)));
   var t=n+' session'+(n===1?'':'s')+' saved.';
   if(trend)t+=(S?' Your latest '+last.length+' scored sessions are ':' Your latest '+last.length+' sessions are ')+(diff>=0?'up ':'down ')+Math.abs(diff)+' point'+(Math.abs(diff)===1?'':'s')+' on your first '+first.length+'.';

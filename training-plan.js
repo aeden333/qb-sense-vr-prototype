@@ -14,6 +14,12 @@ var TIPS={
 function weakest(){
   var me=localStorage.getItem('qbsense_user')||'guest',mode=planMode();
   function mine(r){return (r.email||'guest')===me&&(!window.QBMode||QBMode.of(r)===mode)}
+  // With a score (3D, grades.js), the focus is what cost the most points in the last ten sessions, as on the Progress tab.
+  var scored=[];
+  (window.QB_RESULT_KEYS||[]).forEach(function(k){load(k[0]).forEach(function(r){if(mine(r)&&QBGrades.hasScore(r))scored.push(r)})});
+  scored.sort(function(a,b){return new Date(a.date)-new Date(b.date)});
+  var parts=QBGrades.partsOf(scored.slice(-10));
+  if(parts)return {k:'score',tip:QBGrades.focus(parts)};
   var gs=load('qbsense_game_results').filter(function(r){return mine(r)});
   var pr=load('qbsense_progression_results').filter(function(r){return mine(r)});
   var bl=load('qbsense_blitz_results').filter(function(r){return mine(r)});
@@ -58,7 +64,7 @@ function plan(){
 function sessions(){
   var me=localStorage.getItem('qbsense_user')||'guest',all=[];
   (window.QB_RESULT_KEYS||[]).forEach(function(k){
-    load(k[0]).forEach(function(r){if((r.email||'guest')===me)all.push({drill:k[1],label:window.drillLabel?drillLabel(k[1],r):k[1],date:r.date,style:r.style,acc:Number(r.accuracy)||0})});
+    load(k[0]).forEach(function(r){if((r.email||'guest')===me)all.push({drill:k[1],label:window.drillLabel?drillLabel(k[1],r):k[1],date:r.date,style:r.style,acc:Number(r.accuracy)||0,score:QBGrades.hasScore(r)?r.score:null})});
   });
   all.sort(function(a,b){return new Date(b.date)-new Date(a.date)});
   return all;
@@ -93,7 +99,7 @@ function renderPanel(all,p){
   week.appendChild(txt);panel.appendChild(week);
   var last=all[0],box=el('div','hm-last'),info=el('div'),a=el('a');
   if(last){
-    info.appendChild(el('span',null,'Jump back in'));info.appendChild(el('b',null,last.label+' · '+last.acc+'%'));
+    info.appendChild(el('span',null,'Jump back in'));info.appendChild(el('b',null,last.label+' · '+(last.score!=null?last.score+' / 100 ('+QBGrades.letter(last.score)[0]+')':last.acc+'%')));
     a.href=(PAGES[last.drill]||'#')+(PAGES[last.drill]?'?style='+(window.QBMode?QBMode.of(last):'11v11'):'');a.textContent='Play again →';
   }else{
     var first=p.drills[0];

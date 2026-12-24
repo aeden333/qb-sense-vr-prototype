@@ -65,7 +65,7 @@ async function sendInvite({ to, team, code, coachEmail }) {
   }
 }
 // One saved drill result, with only the fields a coach is shown.
-const KEEP = ['date', 'accuracy', 'avgTime', 'total', 'plays', 'att', 'correct', 'level', 'view', 'style', 'coverage', 'concept', 'scenario',
+const KEEP = ['date', 'accuracy', 'score', 'avgTime', 'total', 'plays', 'att', 'correct', 'level', 'view', 'style', 'coverage', 'concept', 'scenario',
   'pressureAtt', 'pressureComp', 'pressureResponse', 'completions', 'interceptions', 'sacks', 'result', 'win'];
 function resultOf(d) {
   let record = null;

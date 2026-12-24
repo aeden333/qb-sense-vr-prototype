@@ -660,6 +660,7 @@ qbLang.add({
   "Score # of # at level # against {coverage}.": "Score : # sur # au niveau # contre {coverage}.",
   "Average score": "Score moyen",
   "Avg score": "Score moyen",
+  "The average score of your 3D throws, out of 100.": "Le score moyen de tes passes en 3D, sur 100.",
   "Score": "Score",
   "Score # / #": "Score : # / #",
   "#% of reps": "#% des reps",

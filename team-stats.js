@@ -2,7 +2,7 @@
 // sees that player's drill stats. Only one player is shown at a time, so the tab stays uncluttered.
 // Above the menu, "Played today" lists everyone who trained today (action "today").
 // The results come from /api/team (action "playerStats"), which only answers the team's coach or an
-// admin. Load it as a module after the page's other Firebase scripts and result-keys.js.
+// admin. Load it as a module after the page's other Firebase scripts, result-keys.js and grades.js.
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
@@ -46,16 +46,25 @@ function ago(d) {
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-function sparkline(values) {
-  if (values.length < 2) return el('span');
+// Sessions with a score (3D throws, out of 100, grades.js) and sessions with an accuracy only are never averaged
+// together: a player, or a drill, with a score is shown by those sessions, everybody else by the accuracy.
+const { hasScore, letter } = window.QBGrades;
+const accuracies = (list) => list.map((r) => num(r.accuracy)).filter((v) => v !== null);
+function measure(list) {
+  const scored = list.filter(hasScore);
+  return scored.length ? { scored: true, values: scored.map((r) => r.score) } : { scored: false, values: accuracies(list) };
+}
+const shown = (value, scored) => (scored ? `${value} / 100 (${letter(value)[0]})` : `${value}%`);
+
+function sparkline(values, name) {
   const w = 320, h = 64, min = Math.min(...values, 0), max = Math.max(...values, 100), span = max - min || 1;
   const xy = values.map((v, i) => [4 + (i / (values.length - 1)) * (w - 8), h - 4 - ((v - min) / span) * (h - 8)]);
   const line = xy.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
   const last = xy[xy.length - 1];
   const wrap = document.createElement('div');
   wrap.className = 'ts-spark';
-  wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Accuracy over the last sessions"><defs><linearGradient id="tsSpark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A34A" stop-opacity=".3"/><stop offset="1" stop-color="#16A34A" stop-opacity="0"/></linearGradient></defs>`
-    + `<path d="${line} L${last[0]} ${h} L${xy[0][0]} ${h} Z" fill="url(#tsSpark)"/><path d="${line}" fill="none" stroke="#2EC4E6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`
+  wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${name}"><defs><linearGradient id="ts${name.split(' ')[0]}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A34A" stop-opacity=".3"/><stop offset="1" stop-color="#16A34A" stop-opacity="0"/></linearGradient></defs>`
+    + `<path d="${line} L${last[0]} ${h} L${xy[0][0]} ${h} Z" fill="url(#ts${name.split(' ')[0]})"/><path d="${line}" fill="none" stroke="#2EC4E6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`
     + `<span class="ts-dot" style="left:${(last[0] / w * 100).toFixed(1)}%;top:${(last[1] / h * 100).toFixed(1)}%"></span>`;
   return wrap;
 }
@@ -67,34 +76,36 @@ function tile(label, value, note) {
 function statsView(results) {
   if (!results.length) return el('p', {}, 'No drills recorded yet for this player.');
   const weekAgo = Date.now() - 7 * 86400000;
-  const acc = results.map((r) => num(r.accuracy)).filter((v) => v !== null);
+  const { scored, values } = measure(results);
   const times = results.map((r) => num(r.avgTime)).filter((v) => v !== null && v > 0);
-  const recent = results.slice(0, 10).map((r) => num(r.accuracy)).filter((v) => v !== null);
-  const before = results.slice(10, 20).map((r) => num(r.accuracy)).filter((v) => v !== null);
+  const recent = values.slice(0, 10), before = values.slice(10, 20), average = recent.length ? Math.round(mean(recent)) : null;
   const change = recent.length && before.length ? Math.round(mean(recent) - mean(before)) : null;
   const tiles = el('div', { className: 'ts-tiles' },
     tile('Sessions', results.length, `${results.filter((r) => new Date(r.date) >= weekAgo).length} this week`),
     tile('Reps', results.reduce((s, r) => s + reps(r), 0)),
-    tile('Accuracy', recent.length ? `${Math.round(mean(recent))}%` : '–', change === null ? 'last 10 sessions' : `${change >= 0 ? '+' : ''}${change} pts vs the 10 before`),
+    tile(scored ? 'Average score' : 'Accuracy', average === null ? '–' : scored ? `${average} · ${letter(average)[0]}` : `${average}%`,
+      change !== null ? `${change >= 0 ? '+' : ''}${change} pts vs the 10 before` : !scored ? 'last 10 sessions' : recent.length === 1 ? 'out of 100, 1 session' : `out of 100, last ${recent.length} sessions`),
     tile('Decision time', times.length ? `${mean(times.slice(0, 10)).toFixed(2)} s` : '–', 'average, last 10'),
     tile('Last trained', ago(results[0].date), fmtDate(results[0].date)));
-  const trend = el('div', { className: 'ts-trend' }, el('span', {}, 'Accuracy, oldest to newest'), sparkline(results.slice(0, 15).map((r) => num(r.accuracy)).filter((v) => v !== null).reverse()));
+  // One line for the scores and one for the sessions without a score, each once it has two sessions.
+  const trend = [[scored ? values : [], 'Score, oldest to newest'], [accuracies(results.filter((r) => !hasScore(r))), scored ? 'Accuracy of the sessions without a score, oldest to newest' : 'Accuracy, oldest to newest']]
+    .filter(([list]) => list.length > 1).map(([list, name]) => el('div', { className: 'ts-trend' }, el('span', {}, name), sparkline(list.slice(0, 15).reverse(), name)));
 
   // By drill: one line each.
   const byDrill = {};
   results.forEach((r) => { const k = drillName(r); (byDrill[k] = byDrill[k] || []).push(r); });
   const table = el('table', { className: 'ts-table' },
-    el('thead', {}, el('tr', {}, ...['Drill', 'Sessions', 'Avg accuracy', 'Best', 'Avg time', 'Last'].map((h) => el('th', {}, h)))),
+    el('thead', {}, el('tr', {}, ...['Drill', 'Sessions', 'Average', 'Best', 'Avg time', 'Last'].map((h) => el('th', {}, h)))),
     el('tbody', {}, ...Object.entries(byDrill).sort((a, b) => b[1].length - a[1].length).map(([name, list]) => {
-      const a = list.map((r) => num(r.accuracy)).filter((v) => v !== null), t = list.map((r) => num(r.avgTime)).filter((v) => v !== null && v > 0);
+      const { scored: s, values: a } = measure(list), t = list.map((r) => num(r.avgTime)).filter((v) => v !== null && v > 0);
       const avg = a.length ? Math.round(mean(a)) : null;
       const accCell = avg === null ? '–' : el('span', { className: 'ts-acc' },
-        el('i', {}, el('b', { className: avg >= 80 ? 'good' : avg >= 60 ? 'ok' : 'low', style: `width:${Math.max(0, Math.min(100, avg))}%` })), `${avg}%`);
+        el('i', {}, el('b', { className: avg >= (s ? 75 : 80) ? 'good' : avg >= 60 ? 'ok' : 'low', style: `width:${Math.max(0, Math.min(100, avg))}%` })), shown(avg, s));
       return el('tr', {}, el('td', {}, name), el('td', {}, list.length), el('td', {}, accCell),
-        el('td', {}, a.length ? `${Math.max(...a)}%` : '–'), el('td', {}, t.length ? `${mean(t).toFixed(2)} s` : '–'), el('td', {}, fmtDate(list[0].date)));
+        el('td', {}, a.length ? shown(Math.max(...a), s) : '–'), el('td', {}, t.length ? `${mean(t).toFixed(2)} s` : '–'), el('td', {}, fmtDate(list[0].date)));
     })));
   const recentList = el('ul', { className: 'ts-recent' }, ...results.slice(0, 8).map((r) => el('li', {},
-    `${fmtDate(r.date)} · ${drillName(r)} · ${num(r.accuracy) === null ? '–' : `${num(r.accuracy)}%`} · ${reps(r)} reps`
+    `${fmtDate(r.date)} · ${drillName(r)} · ${hasScore(r) ? shown(r.score, true) : num(r.accuracy) === null ? '–' : `${num(r.accuracy)}%`} · ${reps(r)} reps`
     + (r.coverage && r.coverage !== 'Random' ? ` · ${r.coverage}` : '') + (num(r.avgTime) ? ` · ${num(r.avgTime).toFixed(2)} s` : ''))));
   return el('div', {}, tiles, trend,
     el('details', { className: 'ts-more', open: true }, el('summary', {}, 'By drill'), el('div', { className: 'ts-scroll' }, table)),
@@ -132,11 +143,12 @@ function todayBox(teams, open) {
     const byDrill = {};
     p.results.forEach((r) => { const k = drillName(r); (byDrill[k] = byDrill[k] || []).push(r); });
     const drills = Object.entries(byDrill).map(([name, list]) => {
-      const n = list.reduce((s, r) => s + reps(r), 0), scored = list.filter((r) => num(r.accuracy) !== null);
+      const n = list.reduce((s, r) => s + reps(r), 0), byScore = list.some(hasScore);
+      const scored = list.filter((r) => (byScore ? hasScore(r) : num(r.accuracy) !== null)), value = (r) => (byScore ? r.score : num(r.accuracy));
       // A longer session counts for more in the average.
       const weight = scored.reduce((s, r) => s + (reps(r) || 1), 0);
-      const avg = weight ? Math.round(scored.reduce((s, r) => s + num(r.accuracy) * (reps(r) || 1), 0) / weight) : null;
-      return el('span', { className: 'ts-today-drill' }, el('b', {}, name), n ? ` ${n} rep${n === 1 ? '' : 's'}` : '', avg === null ? '' : ` · ${avg}%`);
+      const avg = weight ? Math.round(scored.reduce((s, r) => s + value(r) * (reps(r) || 1), 0) / weight) : null;
+      return el('span', { className: 'ts-today-drill' }, el('b', {}, name), n ? ` ${n} rep${n === 1 ? '' : 's'}` : '', avg === null ? '' : ` · ${shown(avg, byScore)}`);
     });
     const time = new Date(p.results[0].date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
     const press = el('button', { type: 'button', title: 'Show this player’s stats' },
@@ -240,7 +252,7 @@ async function render() {
   });
   const total = teams.reduce((n, t) => n + t.members.length, 0);
   card.replaceChildren(el('h3', {}, 'Team stats ', el('span', { className: 'rs-count' }, `${total} player${total === 1 ? '' : 's'}`)),
-    el('p', { className: 'rs-sub' }, 'See who trained today, or pick a player for their drill results: sessions, accuracy, decision time and how they are trending.'),
+    el('p', { className: 'rs-sub' }, 'See who trained today, or pick a player for their drill results: sessions, score or accuracy, decision time and how they are trending.'),
     total ? todayBox(teams, (code, uid) => { select.value = `${code}|${uid}`; select.dispatchEvent(new Event('change')); select.scrollIntoView({ behavior: 'smooth', block: 'center' }); }) : '',
     el('div', { className: 'field ts-pick' }, el('label', { htmlFor: 'teamStatsPlayer' }, 'Player'), select), view,
     inviteBox(teams, () => render()));
