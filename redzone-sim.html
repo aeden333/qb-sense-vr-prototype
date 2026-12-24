@@ -370,7 +370,7 @@ if(S.shown===S.times)return;S.shown=S.times;
 var acc=Math.round(S.correct/S.total*100),avg=S.times.length?S.times.reduce(function(a,b){return a+b},0)/S.times.length:0,pr=st.rush||threeD||FLAG?Math.round((S.total-S.sacks)/S.total*100):null,cname=S.mine?'My playbook':threeD?'Random plays (3D)':S.rand?'Random concepts':cfg.name;
 var mine=threeD?QBGrades.saved(S.reps):{};
 $('dAcc').textContent=acc+'%';QBGrades.headline(threeD,S.reps,$('dAcc'),$('dOk'));$('dOk').textContent=S.correct+'/'+S.total;$('dTime').textContent=S.times.length?avg.toFixed(1)+'s':'-';$('dPr').textContent=pr===null?'N/A':pr+'%';$('dInt').textContent=S.ints;$('dTimeout').textContent=S.timeouts;
-$('dTip').textContent=S.ints>=2?'You forced '+S.ints+' throws into coverage. In the red zone, a throwaway'+(FLAG?'':' or a scramble')+' beats an interception.':acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite red-zone decisions at the top level.':threeD?'Keep working this level. '+QBGrades.focus(mine.parts):'Keep working this level. Read in order, throw to the first open receiver, and know when to throw it away.';
+$('dTip').textContent=S.ints>=2?'You forced '+S.ints+' throws into coverage. In the red zone, a throwaway'+(FLAG||threeD?'':' or a scramble')+' beats an interception.':acc>=80&&S.level<10?'Strong session. Try level '+(S.level+1)+' next.':acc>=80?'Elite red-zone decisions at the top level.':threeD?'Keep working this level. '+QBGrades.focus(mine.parts):'Keep working this level. Read in order, throw to the first open receiver, and know when to throw it away.';
 var date=new Date().toISOString(),at=Number(avg.toFixed(2)),out=$('dSave');
 if(!S.player){out.style.color='#6EE7A0';try{var b=JSON.parse(localStorage.getItem('qbsense_redzone_results')||'[]');b.push({email:localStorage.getItem('qbsense_user')||'guest',date:date,level:S.level,accuracy:acc,correct:S.correct,total:S.total,avgTime:at,pressureResponse:pr,coverage:S.cvSel,concept:cname,turnovers:S.ints,readTimeouts:S.timeouts,passRush:st.rush,view:threeD?'3D':'2D',style:QBFlag.style,timingVersion:2,...mine});localStorage.setItem('qbsense_redzone_results',JSON.stringify(b.slice(-100)));if(window.qbSyncResults)window.qbSyncResults();if(window.qbBadges)window.qbBadges.saved();out.textContent='Saved to your Progress history.'}catch(e){out.textContent='Could not save on this device.';out.style.color='#FCA5A5'}$('dLink').textContent='Open Progress tab';$('dLink').href='index.html#progress';return}
 var rec={id:Date.now()+'-'+Math.random().toString(36).slice(2),coachEmail:S.player.coachEmail,playerId:S.player.id,date:date,drill:'Red-Zone Decisions',score:acc,...(threeD?QBGrades.forPlayer(S.reps):{}),decisionTime:at,accuracy:acc,pressureResponse:pr,notes:'Red-Zone Decisions ('+cname+'), '+(SEVEN?'7v7, ':FLAG?'5v5 flag football, ':'')+(threeD?'3D view, ':'')+'level '+S.level+', coverage '+S.cvSel+(FLAG?'':', pass rush '+(st.rush?'on':'off'))+', forced throws '+S.ints+(SEVEN?', throw clock ran out ':FLAG?', pass clock ran out ':', read timeouts ')+S.timeouts+', timing v2, '+S.total+' reps'};
@@ -477,18 +477,22 @@ else if(m.type==='clear')clearField(!!m.on);
 // The button on the 3D result card: the next rep, or the results after the last one.
 else if(m.type==='next'){if(st.done&&!$('go').disabled&&!$('game').classList.contains('hidden'))$('go').click()}
 });
-// The 3D view scores the space of the man you throw to and the timing, whatever his number in the order. Its texts say
-// so; the 2D diagram asks for the first open receiver.
-var IN_ORDER=/Read the receivers in order and throw to the first open one\.|Throw the first open receiver\. Do not wait for a better one\./;
-function orderTexts(){
-[].concat($('lead'),$('introText'),[].slice.call($('cues').children)).forEach(function(e){
-if(!e.in2d&&IN_ORDER.test(e.textContent))e.in2d=e.textContent;
-if(e.in2d)e.textContent=threeD?e.in2d.replace(IN_ORDER,'Look for the man with the most space. Throw as he comes open: after his break, before the window closes.'):e.in2d;
+// The 3D view scores the space of the man you throw to and the timing, whatever his number in the order, and it has no
+// scramble. Its texts say so; the 2D diagram asks for the first open receiver.
+var AWAY3D='If nobody is open, throw it away rather than into coverage.',ONLY2D=[
+[/Read the receivers in order and throw to the first open one\.|Throw the first open receiver\. Do not wait for a better one\./,'Look for the man with the most space. Throw as he comes open: after his break, before the window closes.'],
+[/If nobody is open, scramble only .*? Never force it into coverage\./,AWAY3D],
+[/Scramble only when the lane is open\. A spy takes the lane away\./,AWAY3D],
+[/ About one rep in three has nobody open, so decide between a scramble and a throwaway\./,'']];
+function viewTexts(){
+[].concat($('lead'),$('introText'),$('levelText'),[].slice.call($('cues').children)).forEach(function(e){
+if(!e.in2d&&ONLY2D.some(function(p){return p[0].test(e.textContent)}))e.in2d=e.textContent;
+if(e.in2d)e.textContent=threeD?ONLY2D.reduce(function(t,p){return t.replace(p[0],p[1])},e.in2d):e.in2d;
 });
 }
 function showView(){
 threeD=$('view3d').value==='3d';
-orderTexts();
+viewTexts();
 $('c').classList.toggle('hidden',threeD);$('clockBar').classList.toggle('hidden',threeD);$('wrap3d').classList.toggle('hidden',!threeD);
 $('sc').classList.toggle('hidden',threeD);$('pressureLabel').classList.toggle('hidden',threeD);
 document.querySelector('main').style.maxWidth=threeD?'1100px':'';
