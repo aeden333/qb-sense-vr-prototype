@@ -179,21 +179,26 @@
     .touch #throw,.touch #touchPass,.touch #lob,.touch #away{min-height:52px;flex:0 1 auto;min-width:84px;max-width:none}
     .touch #callout{font-size:15px;top:36%}
     .touch #power{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
-    .touch #result{top:max(8px,env(safe-area-inset-top));width:min(520px,62vw);max-height:calc(100dvh - 90px);font-size:13px}
+    .touch #result{top:max(8px,env(safe-area-inset-top));width:min(520px,88vw);max-height:calc(100dvh - 90px);font-size:13px}
+    /* The card says when the ball came out, so the clock does not stick out from behind it. */
+    .touch:has(#result:not([hidden])) #clock{visibility:hidden}
     .touch.hud #info{top:max(8px,env(safe-area-inset-top));left:calc(max(8px,env(safe-area-inset-left)) + 140px)}
     .touch.hud #bar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px)}
     .touch.drive.hud #info{max-width:calc(100vw - min(30vw,210px) - 170px)}
-    /* In a drive the page's Snap/Timeout/Spike row and scoreboard sit over the bottom of this view, so the
-       result card ends above them: its text scrolls and its buttons stay in view. */
-    .touch.drive.hud #result:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:6px;overflow:hidden;max-height:calc(100dvh - 122px)}
-    .touch.drive.hud #result > #resultTitle,.touch.drive.hud #result > #scoreBox,.touch.drive.hud #result > #resultText,.touch.drive.hud #result > #coachBox{flex:0 0 100%}
-    .touch.drive.hud #resultText{margin:2px 0;overflow:auto;max-height:calc(100dvh - 232px)}
-    .touch.drive.hud #result button{min-height:40px;padding:6px 12px}
-    .touch.drive.hud #result > *{order:3}
-    .touch.drive.hud #result > #resultTitle,.touch.drive.hud #result > #scoreBox{order:1}
-    .touch.drive.hud #result > #resultText,.touch.drive.hud #result > #coachBox{order:2}
-    .touch.drive.hud #coachBox{overflow:auto;max-height:calc(100dvh - 232px);text-align:left}
-    .touch.drive.hud #result:has(#coachBox:not([hidden])) #resultText{display:none}
+    /* The card's text scrolls; Replay, Next and the other buttons stay in view along its bottom edge. */
+    .touch #result:not([hidden]){display:flex;flex-direction:column;padding-bottom:0}
+    .touch #result > *{flex:none}
+    .touch #coachBox{order:1}
+    .touch #resultButtons{order:2;position:sticky;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:auto;padding:7px 0;background:#0a1628;border-top:1px solid rgba(255,255,255,.18)}
+    .touch #resultButtons button{min-height:40px;padding:6px 12px;font-size:14px}
+    .touch #resultButtons button[hidden]{display:none}
+    /* In a drive the page's Snap/Timeout/Spike row and scoreboard sit over the bottom of this view, so the card ends above them. */
+    .touch.drive.hud #result{max-height:calc(100dvh - 122px)}
+    /* On a small phone it also starts to the right of the page's Back button. */
+    @media (max-width: 760px) { .touch.drive.hud #result{left:auto;right:8px;transform:none;width:min(520px,calc(100vw - 132px))} }
+    /* During a replay the field stays clear: the controls (replay-phone.js) show the time, and what became of the throw is said at the top edge. */
+    .touch.reviewing:not(.computer) #clock,.touch.reviewing:not(.computer) #info{display:none}
+    .touch.reviewing:not(.computer) #callout{top:max(8px,env(safe-area-inset-top))}
   }
 body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
 </style>
@@ -295,8 +300,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
   <b id="resultTitle"></b>
   <div id="scoreBox" hidden></div>
   <div id="resultText"></div>
-  <button id="replay">Replay (Space)</button> <button id="analyze" hidden>Analyze (A)</button> <button id="next"></button> <button id="reel" hidden></button>
-  <button id="coach" hidden>Coach review</button>
+  <div id="resultButtons"><button id="replay">Replay (Space)</button> <button id="analyze" hidden>Analyze (A)</button> <button id="next"></button> <button id="reel" hidden></button>
+  <button id="coach" hidden>Coach review</button></div>
   <div id="coachBox" hidden></div>
 </div>
 <div id="error" class="panel">The 3D view could not load. Check your internet connection, then reload the page.</div>
@@ -311,6 +316,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 </script>
 <script src="stadium.js?v=3"></script>
 <script src="replays.js"></script>
+<script src="replay-phone.js"></script>
 <script src="play-pick.js"></script>
 <script src="how-to.js"></script>
 <script type="module">
@@ -909,6 +915,7 @@ const TOP_HALF_WIDTH = FIVE ? 15 : 29, TOP_HALF_DEPTH = FIVE ? 19 : 28, TOP_CENT
 // never closes again, so it follows from the time alone (slow motion, pause and going back all agree).
 const TOP_LIMIT = 84; // the deepest frame, in yards: past it, the backfield is left behind
 let reached = null, ballSize = 1, covered = 0; // covered: how much of the bottom of the screen the replay player hides, 0 to 1
+let fieldClear = false; // a replay on a phone held sideways: the field is kept clear (updatePlayer)
 function topFrame() {
   const base = { low: TOP_CENTER - TOP_HALF_DEPTH, high: TOP_CENTER + TOP_HALF_DEPTH, wide: TOP_HALF_WIDTH };
   const thrown = play && phase !== 'ready' && play.throw;
@@ -965,7 +972,9 @@ function refresh() {
   const grow = topView ? height / before : 1;
   ballSize = topView ? 2 * grow : 1;
   for (const p of [...offence, ...Object.values(defence), quarterback]) {
-    p.userData.tag.scale.set(...(topView ? [1.7 * grow, 0.64 * grow, 1] : [1.1, 0.41, 1]));
+    // The name of a man right in front of the camera would cover the play: from 9 yards in it stops growing.
+    const near = fieldClear && !topView ? Math.min(1, camera.position.distanceTo(p.position) / (9 * YD)) : 1;
+    p.userData.tag.scale.set(...(topView ? [1.7 * grow, 0.64 * grow, 1] : [1.1 * near, 0.41 * near, 1]));
   }
   if (topView) {
     camera.fov = 50;
@@ -1191,6 +1200,7 @@ function aimAt(clientX, clientY) {
   refreshSoon();
 }
 let drag = null;
+const phoneReplay = window.qbReplayPhone(renderer.domElement);
 renderer.domElement.addEventListener('pointerdown', (e) => {
   // In a replay the mouse drags the view too, so that reaching for the buttons does not move it.
   if (e.pointerType === 'mouse' && !(reviewing() && e.button === 0)) return;
@@ -1207,7 +1217,7 @@ addEventListener('pointermove', (e) => {
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (topView || !drag) return;
-  if (reviewing()) turnHead((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.004);
+  if (reviewing()) { if (!phoneReplay.still(e)) turnHead((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.004); }
   else if (e.pointerType !== 'mouse') look((e.clientX - drag[0]) * 0.004, (e.clientY - drag[1]) * 0.003);
   drag = [e.clientX, e.clientY];
 });
@@ -3400,12 +3410,14 @@ function playClip(i) {
   $('next').hidden = true;
   $('result').hidden = false;
   showCoach(null);
+  // The last play's score has no place on the card of a play that has not been watched yet.
+  showScore(null);
   document.activeElement.blur();
   controls();
 }
 function startReel() {
   if (reel || !reelReady() || phase !== 'over') return;
-  endCard = { title: $('resultTitle').textContent, text: $('resultText').textContent, next: $('next').textContent, replay: !$('replay').hidden, replayLabel: $('replay').textContent, sit, play, startSpots };
+  endCard = { score: shownScore, title: $('resultTitle').textContent, text: $('resultText').textContent, next: $('next').textContent, replay: !$('replay').hidden, replayLabel: $('replay').textContent, sit, play, startSpots };
   reel = { list: drillReps.slice(), i: 0, waiting: true };
   resume = null;
   playClip(0);
@@ -3428,6 +3440,7 @@ function stopReel() {
   $('replay').hidden = !endCard.replay;
   $('result').hidden = false;
   showCoach(null);
+  showScore(endCard.score);
   controls();
 }
 
@@ -4766,6 +4779,7 @@ function showCoach(r, open = false) {
   $('coach').hidden = !r || open || isGuest();
   box.hidden = !r || !open;
   box.replaceChildren();
+  if (!open) $('result').scrollTop = 0;
   if (!r || !open) return;
   box.append(coachItem('b', '🎓 Coach review'), coachItem('p', r.summary));
   const list = (title, items) => {
@@ -4781,7 +4795,11 @@ function showCoach(r, open = false) {
     coachItem('small', 'Your score: decision 40, timing 20, placement 20, result 20. Looking the safety off adds up to 5.'));
 }
 $('protect').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setSlide(b.dataset.slide); b.blur(); } });
-$('coach').addEventListener('click', () => showCoach(review, true));
+$('coach').addEventListener('click', () => {
+  showCoach(review, true);
+  // On a phone held sideways the review opens above the buttons, further down in the scrolling card.
+  if (getComputedStyle($('resultButtons')).position === 'sticky') $('result').scrollTop = $('coachBox').offsetTop - 8;
+});
 
 // How a play without a throw ended, for the drills and the saved results.
 const noThrow = () => (passClock() ? 'passclock' : 'sack');
@@ -4791,8 +4809,10 @@ function lighten() {
   athletes.lighten();
 }
 // The points on the result card: the total, and what each part got. Null hides them (replays saved before there was a score).
+let shownScore = null; // the score on the card now, or null
 function showScore(rep) {
   const box = $('scoreBox');
+  shownScore = rep || null;
   box.className = '';
   box.hidden = !rep;
   box.replaceChildren();
@@ -5119,12 +5139,20 @@ function updateSeek() {
   setText('seekTime', `${number(Math.min(time, play.end))} / ${number(play.end)} s`);
   seek.setAttribute('aria-valuetext', `${number(time)} seconds`);
 }
+// On a phone held sideways the controls are one slim row that fades out while the replay runs (replay-phone.js). A drive
+// then puts its scoreboard and buttons away too, and brings them back when the replay is over.
 function updatePlayer() {
   const on = reviewing();
   $('player').hidden = !on;
   $('analyze').hidden = !(phase === 'over' && play && !$('replay').hidden);
   // The player takes the place of the other buttons, which do nothing during a replay.
   document.documentElement.classList.toggle('reviewing', on);
+  const clear = phoneReplay.sync(on, playing);
+  if (clear !== fieldClear) {
+    fieldClear = clear;
+    if (DRIVE) toDrive({ type: 'clear', on: clear });
+    refreshSoon();
+  }
   const was = covered;
   covered = on ? Math.min(0.4, (innerHeight - $('player').getBoundingClientRect().top + 6) / innerHeight) : 0;
   if (topView && covered !== was) refreshSoon();

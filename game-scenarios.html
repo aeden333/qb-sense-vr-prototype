@@ -77,6 +77,8 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 #hudTop{left:max(8px,env(safe-area-inset-left));top:8px}
 #hudTop .btn{padding:6px 10px}
 }
+/* While a replay runs on a phone held sideways, everything here makes room for the field. */
+#game.fs.clear #scoreboard,#game.fs.clear #hudActs,#game.fs.clear #hudTop{visibility:hidden}
 #scoreboard:before{content:'';position:absolute;inset:0;border-radius:10px;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 48%)}
 .sb-team{position:relative;display:flex;align-items:center;gap:10px;padding:0 0 0 14px;overflow:hidden}
 .sb-us{border-radius:10px 0 0 10px;background:linear-gradient(90deg,#0f3d22 0%,#166534 70%,#15803d 100%)}
@@ -261,8 +263,11 @@ $('setup').classList.add('hidden');$('game').classList.remove('hidden');replay3d
 // This page keeps the drive: clock, downs, timeouts, spikes, field goals, stats and saving.
 // hold3d: after a 3D play the game clock waits on the result card until the player clicks Next play.
 var threeD=false,frame3d=null,ready3d=false,queued3d=[],replay3d=false,hold3d=false,ticking=false;
+function clearField(on){$('game').classList.toggle('clear',on)}
 function to3d(m){
 m.source='qb-drive';
+// A new play ends a replay, so the scoreboard and buttons are back whatever happens.
+if(m.type==='setup')clearField(false);
 if(ready3d)frame3d.contentWindow.postMessage(m,location.origin);
 else if(m.type==='setup'||m.type==='end'||m.type==='hud')queued3d.push(m);
 }
@@ -301,6 +306,7 @@ setPhase('read');
 }
 else if(m.type==='result'){if(phase==='read'){spot3d=Number(m.nextX)||0;G.reps.push(QBGrades.rep(m));if(m.blitz){G.pressureAtt++;if(m.correct)G.pressureComp++}result3d(m)}}
 else if(m.type==='replay'){replay3d=!!m.on}
+else if(m.type==='clear')clearField(!!m.on);
 else if(m.type==='nextplay'){hold3d=false}
 // "See results" on the 3D result card, once the drive is over.
 else if(m.type==='next'){if(phase==='end'&&!$('game').classList.contains('hidden'))showDone()}

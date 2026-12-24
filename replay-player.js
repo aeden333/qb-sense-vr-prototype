@@ -48,11 +48,14 @@
     analyzeButton.id = 'analyze';
     analyzeButton.innerHTML = 'Analyze<span class="desk"> (A)</span>';
     $('replayBtn').after(' ', analyzeButton);
+    // On a phone held sideways the controls are one slim row that fades out while the replay runs.
+    var phone = window.qbReplayPhone(document.getElementById('scene'));
 
     var paused = false, slow = false, shown = 0, resume = null;
     function paint() {
       var r = drill.replay();
       if (!r) return;
+      phone.sync(true, !paused);
       $('pauseText').textContent = paused ? 'Play' : 'Pause';
       $('seek').max = r.end;
       $('seek').value = r.t;
@@ -129,8 +132,10 @@
         document.body.classList.add('reviewing');
         paint();
       },
-      close: function () { box.hidden = true; document.body.classList.remove('reviewing'); },
+      close: function () { box.hidden = true; document.body.classList.remove('reviewing'); phone.sync(false, false); },
       head: head,
+      // True while a finger on the field is only tapping it, so that a tap does not turn the head.
+      still: phone.still,
       // "Analyze" is there whenever "Replay" is.
       card: function (has) { analyzeButton.hidden = !has; },
       frame: function (dt) {
