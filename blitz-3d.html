@@ -70,7 +70,7 @@ body.result-on .pocket-joystick{display:none}
 .touch #resultPanel{display:flex;flex-direction:column;width:min(520px,92vw);max-height:calc(100% - 84px);box-sizing:border-box;padding:10px 14px 0}
 .touch #resultPanel>*{flex:none}
 .touch #coachBox{order:1}
-.touch #drillsLink{display:none}
+.touch:not(.computer) #drillsLink{display:none}
 .touch #resultButtons{order:2;position:sticky;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:auto;padding:7px 0;background:#0a1628;border-top:1px solid rgba(255,255,255,.18)}
 .touch #resultPanel #resultButtons>*{margin:0;min-height:40px;box-sizing:border-box;padding:8px 12px}
 }
@@ -269,6 +269,9 @@ function enableCalls(on){document.querySelectorAll('.call').forEach(b=>b.disable
 // mouse. Decided by the main pointer and the window size, as fullscreen.js does.
 const touchUI=window.qbFullscreen?window.qbFullscreen.touch:window.matchMedia('(pointer:coarse)').matches;
 if(touchUI)document.body.classList.add('touch');
+// A computer in a small window has the touch layout too, but keeps its own replay controls and key hints (as in read-throw.html).
+const computer=window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+if(computer)document.body.classList.add('computer');
 const fsButton=document.getElementById('fullscreen');
 const fsLabel=()=>{fsButton.textContent=document.fullscreenElement||document.webkitFullscreenElement?'Exit full screen':'Full screen';};
 fsButton.addEventListener('click',()=>{if(!window.qbFullscreen)return;if(document.fullscreenElement||document.webkitFullscreenElement)window.qbFullscreen.exit();else window.qbFullscreen.enter();});
@@ -515,7 +518,7 @@ document.getElementById('coach').addEventListener('click',()=>{showCoach(review,
 
 // ---------------------------------------------------------------- The result card
 // On a phone the keys in the button names (" (Space)") mean nothing.
-const named=text=>touchUI?text.replace(/ \((Enter|Space)\)$/,''):text;
+const named=text=>touchUI&&!computer?text.replace(/ \((Enter|Space)\)$/,''):text;
 function showCard(c){card=c;document.getElementById('resultTitle').textContent=c.title;document.getElementById('resultText').textContent=c.text;
 document.getElementById('replayBtn').textContent=named(c.replayLabel||'Replay (Space)');document.getElementById('replayBtn').hidden=!lastReplay;player.card(Boolean(lastReplay));document.getElementById('nextBtn').textContent=named(c.next||'Next rep (Enter)');
 document.getElementById('resultPanel').classList.remove('hidden');document.body.classList.add('result-on');document.getElementById('openTag').classList.add('hidden');showCoach(c.review||null);}

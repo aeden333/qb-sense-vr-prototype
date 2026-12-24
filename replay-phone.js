@@ -1,8 +1,8 @@
 // Replays on a phone held sideways, in Read & Throw (also inside the drives), 3D Pocket Pressure and 3D
 // Blitz Recognition. The screen is short, so the replay controls (#player) are one slim row there, and they
 // fade out while the replay runs: a tap on the field brings them back (or puts them away). While the replay
-// is paused they stay until the player taps the field. Everywhere else nothing changes, also not in a drive's
-// small 3D view on a computer (it has the .touch layout too, but <html> says .computer there).
+// is paused they stay until the player taps the field. Everywhere else nothing changes, also not on a
+// computer in a small window or in a drive's 3D view (it has the .touch layout too, but also says .computer).
 //
 //   const phone = qbReplayPhone(canvas);
 //     phone.sync(on, playing): the state of the replay, after every change (cheap, may be called every picture);
