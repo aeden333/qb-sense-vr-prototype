@@ -23,6 +23,9 @@
   var appName = /Instagram/i.test(ua) ? 'Instagram' : /FBAN|FBAV|FB_IAB/i.test(ua) ? 'Facebook' :
     /musical_ly|TikTok|Bytedance/i.test(ua) ? 'TikTok' : /Snapchat/i.test(ua) ? 'Snapchat' : 'This app';
   var android = /Android/i.test(ua);
+  // On iPhones Instagram and Facebook block every link that opens Safari (since spring 2026; on 2026-12-24 the
+  // button did nothing on a real iPhone). Only the app's own ••• menu works, so there the steps show right away.
+  var menuOnly = !android && /Instagram|FBAN|FBAV|FB_IAB/i.test(ua);
   function openOutside() {
     var url = location.href;
     track('rotate_open_browser', { app: appName });
@@ -39,18 +42,21 @@
   function showSteps() {
     if (!cover || cover.querySelector('.qb-rotate-steps')) return;
     track('rotate_open_blocked', { app: appName });
+    var open = cover.querySelector('.qb-rotate-open'), small = cover.querySelector('small');
+    if (small) small.remove();
+    open.replaceWith(menuSteps(true));
+  }
+  // afterButton: the button was tapped and nothing opened.
+  function menuSteps(afterButton) {
     var steps = document.createElement('div');
     steps.className = 'qb-rotate-steps';
     steps.innerHTML =
       '<div class="qb-rotate-arrow" aria-hidden="true">↗</div>' +
-      '<b>' + appName + ' blocked the button. Do this instead:</b>' +
+      (afterButton ? '<b>' + appName + ' blocked the button. Do this instead:</b>' : '') +
       '<ol><li>Tap <span class="qb-key">' + (android ? '⋮' : '•••') + '</span> at the top right</li>' +
       '<li>Tap <span class="qb-key">' + (android ? 'Open in Chrome' : 'Open in external browser') + '</span></li></ol>' +
       '<span class="qb-rotate-or">or copy the link and paste it into ' + (android ? 'Chrome' : 'Safari') + '</span>' +
       '<button type="button" class="qb-rotate-copy">Copy link</button>';
-    var open = cover.querySelector('.qb-rotate-open'), small = cover.querySelector('small');
-    if (small) small.remove();
-    open.replaceWith(steps);
     var copy = steps.querySelector('.qb-rotate-copy');
     copy.addEventListener('click', function () {
       var url = location.href;
@@ -65,6 +71,7 @@
         box.remove();
       }
     });
+    return steps;
   }
   // What the player gets for turning the phone, by drill.
   var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
@@ -100,7 +107,11 @@
       '.qb-rotate-or{display:block;color:#94A3B8;font-size:14px}' +
       '.qb-rotate .qb-rotate-copy{width:100%;margin-top:8px;background:#FACC15;color:#0A1628;border:0;font-weight:800}' +
       '.qb-rotate-arrow{position:fixed;top:6px;right:14px;color:#FACC15;font:900 44px/1 system-ui,Arial,sans-serif;animation:qbPoint 1s ease-in-out infinite}' +
-      '@keyframes qbPoint{50%{transform:translate(5px,-5px)}}';
+      '@keyframes qbPoint{50%{transform:translate(5px,-5px)}}' +
+      // The steps are the main thing there: larger, and the picture makes room on a small phone.
+      '.qb-rotate-menu{gap:14px}.qb-rotate-menu svg{width:72px;height:72px}.qb-rotate-menu .qb-rotate-steps{padding:14px;font-size:17px}' +
+      '.qb-rotate-menu .qb-rotate-steps li{margin:8px 0}.qb-rotate-menu .qb-rotate-steps ol{padding-left:20px}' +
+      '@media (max-height:600px){.qb-rotate-menu svg{display:none}}@media (max-height:500px){.qb-rotate-menu p{display:none}}';
     document.head.appendChild(css);
     cover = document.createElement('div');
     cover.className = 'qb-rotate';
@@ -109,7 +120,14 @@
     cover.setAttribute('aria-labelledby', 'qbRotateTitle');
     var phoneIcon = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="#FACC15" stroke-width="4"/>' +
       '<circle cx="32" cy="51" r="2.5" fill="#FACC15"/></svg>';
-    if (inApp) {
+    if (menuOnly) {
+      cover.classList.add('qb-rotate-menu');
+      cover.innerHTML = phoneIcon +
+        '<h2 id="qbRotateTitle">Open in Safari to play sideways</h2>' +
+        '<p>' + appName + '’s browser can’t turn sideways. ' + whyInApp + '</p>' +
+        '<button type="button" class="qb-rotate-skip">Play upright</button>';
+      cover.insertBefore(menuSteps(false), cover.querySelector('.qb-rotate-skip'));
+    } else if (inApp) {
       cover.innerHTML = phoneIcon +
         '<h2 id="qbRotateTitle">Open in ' + (android ? 'Chrome' : 'Safari') + ' to play sideways</h2>' +
         '<p>' + appName + '’s browser can’t turn sideways. ' + whyInApp + '</p>' +

@@ -23,6 +23,8 @@
   var android = /Android/.test(ua);
   // Instagram's, Facebook's, TikTok's and Snapchat's own browsers cannot add an app (same list as rotate-hint.js).
   var inApp = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|TikTok|Bytedance|Snapchat|Line\//i.test(ua);
+  // On iPhones Instagram and Facebook block every link that opens Safari (see rotate-hint.js): only their ••• menu works.
+  var menuOnly = apple && /Instagram|FBAN|FBAV|FB_IAB/i.test(ua);
   var installed = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 
   function read(key) { try { return localStorage.getItem(key); } catch (error) { return null; } }
@@ -116,6 +118,8 @@
       '.qb-home li>i{flex:none;width:36px;height:36px;border-radius:50%;background:#FACC15;color:#0A1628;font:800 19px/36px system-ui,Arial,sans-serif;text-align:center}' +
       '.qb-home li>span{padding-top:4px}' +
       '.qb-home small{display:block;margin-top:2px;color:#CBD5E1;font-size:16px}' +
+      '.qb-home .qb-home-menu{margin:20px 0 10px;padding:16px 18px;border:2px solid #FACC15;border-radius:14px;background:rgba(250,204,21,.08)}' +
+      '.qb-home-menu b{color:#FACC15}' +
       '.qb-home button{display:block;width:100%;min-height:60px;margin:0;padding:12px 16px;border:0;border-radius:14px;background:#FACC15;color:#0A1628;font:800 19px/1.25 system-ui,Arial,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}' +
       '.qb-home .qb-home-main{margin:20px 0 10px}' +
       '.qb-home .qb-home-quiet{min-height:48px;background:transparent;color:#CBD5E1;font-size:17px;font-weight:600}' +
@@ -148,8 +152,10 @@
       if (inApp) {
         html = '<h2 id="qbHomeTitle">Get the QB Sense app</h2>' +
           '<p>This browser can’t add apps. Open QB Sense in ' + browser + ' first, then add it to your home screen.</p>' +
-          '<button type="button" class="qb-home-main" data-do="outside">Open in ' + browser + '</button>' +
-          '<p><small>Nothing happens? Tap <b>' + (android ? '⋮' : '•••') + '</b> at the top right, then <b>' + (android ? 'Open in Chrome' : 'Open in external browser') + '</b>.</small></p>' +
+          (menuOnly
+            ? '<p class="qb-home-menu">Tap <b>•••</b> at the top right, then <b>Open in external browser</b>.</p>'
+            : '<button type="button" class="qb-home-main" data-do="outside">Open in ' + browser + '</button>' +
+              '<p><small>Nothing happens? Tap <b>' + (android ? '⋮' : '•••') + '</b> at the top right, then <b>' + (android ? 'Open in Chrome' : 'Open in external browser') + '</b>.</small></p>') +
           '<button type="button" class="qb-home-quiet" data-do="close">Keep playing here</button>';
       } else if (installEvent) {
         html = '<h2 id="qbHomeTitle">Get the QB Sense app</h2>' +
