@@ -5282,7 +5282,8 @@ function applySetup(s) {
   options.weak = look.weak;
   options.kind = look.kind;
   const custom = s.customPlay && !FLAG ? customPlay(s.customPlay, coverage, options) : null;
-  const scissors = /^Scissors\b/.test(concept);
+  // 7v7 has its own Scissors, built like its other plays.
+  const scissors = !FLAG && /^Scissors\b/.test(concept);
   setPlay(custom || (scissors ? scissorsPlay(coverage, options, concept) : makePlay(CONCEPTS[concept] || (FLAG && window.QBFlag.isMine(concept)) ? concept : randomOf(Object.keys(CONCEPTS)), coverage, options)));
 }
 function driveNextLabel() { return hint(driveOver ? 'See results (Enter)' : 'Next play (Enter)'); }
