@@ -18,7 +18,7 @@ https://qbsense.com (the landing page; the app is at https://qbsense.com/index.h
 - Results screen with AI-style feedback
 - Progress tracking
 - 26 badges in four tiers, with a pop-up when a player earns one
-- Weekly challenge: the same five 3D plays for everybody, one try, a score from 0 to 100 and a picture to share (`weekly-challenge.js`, plays for 16 weeks, then they start again)
+- Weekly challenge: the same five 3D plays for everybody, one try, a score from 0 to 100 and a picture to share (`weekly-challenge.js`, new plays every Monday for 52 weeks, then they start again)
 
 ## The installable app
 

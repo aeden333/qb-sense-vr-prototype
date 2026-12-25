@@ -16,12 +16,13 @@
   // true: every signed-in player, with or without a package, and it uses no free drill (plan-gate.js reads this).
   // false: only a package that has Read & Throw, or a free drill.
   var FREE = true;
-  // A week starts on Monday, 08:00 UTC (1 AM in Arizona, 9 AM in Switzerland): the same moment everywhere. Week 1 starts on
-  // December 28, 2026; the days before count as week 1 too.
-  var START = Date.UTC(2026, 11, 28, 8), WEEK = 7 * 864e5;
+  // A week starts on Monday, 08:00 UTC (1 AM in Arizona, 9 AM in Switzerland): the same moment everywhere. Week 1 started on
+  // December 21, 2026, so week 2 starts on Monday, December 28.
+  var START = Date.UTC(2026, 11, 21, 8), WEEK = 7 * 864e5;
   var LEFT = 20, HOLD = 12 * 36e5; // a try can be finished up to 12 hours after its first snap, also when the new week starts meanwhile
   // [concept, coverage, formation, side, draw]. Every play here was tried out: at least one throw scores 90 or more, and most
-  // receivers are the wrong answer. A week that players have started must not change. After the last week they start again.
+  // receivers are the wrong answer. A week that players have started must not change.
+  // 52 weeks, one year of Mondays: after December 20, 2027 they start again.
   var PLAYS = [
     [['Stick', 'Cover 6', 'bunch', 'right', 0.48], ['Mesh', 'Cover 3 Cloud', '2x2', 'right', 0.56], ['Spacing', 'Cover 0', 'trips', 'left', 0.69], ['Shallow Cross', 'Cover 1', 'stack', 'right', 0.65], ['Slants', 'Cover 2 Man', '2x2', 'right', 0.08]],
     [['Flood', 'Cover 6', 'quads', 'right', 0.23], ['Y-Cross', 'Cover 1 Robber', 'trips', 'left', 0.12], ['Smash', 'Cover 3 Cloud', 'stack', 'left', 0.94], ['Bunch Rub', 'Cover 0', 'bunch', 'right', 0.69], ['China', 'Man', '2x2', 'left', 0.78]],
@@ -38,7 +39,43 @@
     [['Y-Option', 'Cover 3 Rotate', '2x2', 'left', 0.1], ['Shallow Cross', 'Corner Blitz', 'empty', 'right', 0.05], ['Dagger', 'Cover 1', '2x2', 'left', 0.12], ['Bunch Rub', 'Cover 2 Man', 'bunch', 'right', 0.84], ['Smash', 'Cover 1 Robber', 'stack', 'right', 0.04]],
     [['Four Verticals', 'Cover 4 Palms', 'quads', 'right', 0.09], ['Mesh', 'Cover 6', 'empty', 'right', 0.01], ['Drive', 'Cover 0', 'stack', 'left', 0.52], ['Spacing', 'Cover 2 Man', 'trips', 'left', 0.66], ['China', 'Cover 1 Robber', '2x2', 'right', 0.92]],
     [['Smash', 'Corner Blitz', 'empty', 'right', 0.69], ['Dagger', 'Cover 3 Match', 'trips', 'left', 0.21], ['Stick', 'Cover 1 Robber', 'quads', 'right', 0.25], ['Levels', 'Cover 2 Man', 'trips', 'left', 0.39], ['Shallow Cross', 'Man', 'stack', 'right', 0.26]],
-    [['China', 'Corner Blitz', 'trips', 'left', 0.5], ['Post-Dig', 'Cover 3', 'trips', 'right', 0.87], ['Mesh', 'Cover 2 Man', '2x2', 'right', 0.29], ['Flood', 'Cover 1 Robber', 'quads', 'right', 0.55], ['Spacing', 'Man', 'trips', 'left', 0.48]]
+    [['China', 'Corner Blitz', 'trips', 'left', 0.5], ['Post-Dig', 'Cover 3', 'trips', 'right', 0.87], ['Mesh', 'Cover 2 Man', '2x2', 'right', 0.29], ['Flood', 'Cover 1 Robber', 'quads', 'right', 0.55], ['Spacing', 'Man', 'trips', 'left', 0.48]],
+    [['Post-Wheel', 'Cover 3 Match', '2x2', 'left', 0.26], ['Slant-Flat', 'Cover 2', 'stack', 'right', 0.79], ['Smash', 'Cover 2 Man', 'bunch', 'left', 0.7], ['Shallow Cross', 'Cover 1', 'trips', 'left', 0.79], ['Levels', 'Cover 0', '2x2', 'left', 0.71]],
+    [['Drive', 'Cover 2', 'empty', 'right', 0.59], ['Stick', 'Fire Zone', '2x2', 'right', 0.82], ['China', 'Cover 2 Man', 'trips', 'right', 0.11], ['Fade-Out', 'Cover 1', '2x2', 'left', 0.39], ['Four Verticals', 'Man', '2x2', 'left', 0.97]],
+    [['Spacing', 'Cover 3 Cloud', '2x2', 'left', 0.87], ['Y-Cross', 'Cover 0', 'bunch', 'left', 0.88], ['Smash', 'Cover 4 Palms', 'empty', 'right', 0.64], ['Dagger', 'Cover 6', 'stack', 'right', 0.07], ['Flood', 'Cover 1', 'trips', 'left', 0.8]],
+    [['Bunch Rub', 'Man', 'bunch', 'left', 0.94], ['Shallow Cross', 'Cover 0', '2x2', 'right', 0.48], ['Four Verticals', 'Cover 4', 'empty', 'left', 0.14], ['Stick', 'Cover 3 Match', 'quads', 'right', 0.56], ['Slants', 'Cover 1 Robber', '2x2', 'right', 0.93]],
+    [['Flood', 'Cover 3 Match', 'bunch', 'right', 0.46], ['Spacing', 'Cover 1', 'quads', 'right', 0.58], ['Dagger', 'Cover 0', 'trips', 'right', 0.66], ['Smash', 'Cover 4', 'trips', 'right', 0.98], ['Mesh', 'Cover 1 Robber', '2x2', 'left', 0.2]],
+    [['Flood', 'Cover 4 Palms', 'quads', 'right', 0.44], ['China', 'Cover 0', '2x2', 'left', 0.22], ['Slant-Flat', 'Cover 1 Robber', 'stack', 'left', 0.61], ['Drive', 'Cover 3 Match', 'trips', 'left', 0.23], ['Slants', 'Man', '2x2', 'right', 0.84]],
+    [['Dagger', 'Cover 4 Palms', '2x2', 'right', 0.1], ['Shallow Cross', 'Cover 3', 'empty', 'right', 0.85], ['Four Verticals', 'Cover 0', 'quads', 'right', 1], ['Post-Wheel', 'Cover 1', 'trips', 'left', 0.35], ['Spacing', 'Cover 1 Robber', 'trips', 'left', 0.52]],
+    [['Mesh', 'Cover 3 Rotate', '2x2', 'right', 0.97], ['Drive', 'Cover 3', 'stack', 'left', 0.29], ['Stick', 'Cover 0', 'empty', 'left', 0.53], ['Flood', 'Man', 'bunch', 'left', 0.66], ['Levels', 'Cover 1', 'trips', 'right', 0.59]],
+    [['Dagger', 'Corner Blitz', 'trips', 'right', 0.09], ['Spacing', 'Cover 2', '2x2', 'right', 0.67], ['Shallow Cross', 'Cover 2 Man', 'empty', 'right', 0.38], ['Four Verticals', 'Cover 1', 'quads', 'right', 0.54], ['Smash', 'Man', 'trips', 'right', 0.54]],
+    [['Post-Wheel', 'Cover 0', '2x2', 'left', 0.36], ['Drive', 'Cover 1', 'bunch', 'left', 0.65], ['Dagger', 'Cover 3 Rotate', 'stack', 'right', 0.35], ['Mesh', 'Cover 3 Cloud', 'empty', 'right', 0.75], ['Slants', 'Cover 2 Man', 'trips', 'left', 0.22]],
+    [['Stick', 'Cover 4', 'bunch', 'left', 0.93], ['Four Verticals', 'Cover 6', 'trips', 'left', 0.44], ['Post-Dig', 'Cover 0', '2x2', 'right', 0.03], ['Smash', 'Cover 1 Robber', '2x2', 'left', 0.58], ['Shallow Cross', 'Man', 'empty', 'right', 0.91]],
+    [['Y-Option', 'Fire Zone', '2x2', 'right', 0.89], ['Spacing', 'Tampa 2', 'quads', 'left', 0.87], ['Dagger', 'Cover 1 Robber', 'stack', 'left', 0.78], ['Post-Wheel', 'Cover 2 Man', 'trips', 'right', 0.17], ['Drive', 'Man', '2x2', 'right', 0.83]],
+    [['Levels', 'Cover 3 Match', 'trips', 'right', 0.85], ['Four Verticals', 'Cover 4 Palms', 'trips', 'left', 0.54], ['Slant-Flat', 'Cover 2', '2x2', 'right', 0.72], ['Flood', 'Cover 1 Robber', 'bunch', 'left', 1], ['Slants', 'Cover 0', 'empty', 'right', 0.89]],
+    [['Post-Dig', 'Cover 6', 'stack', 'left', 0.8], ['Spacing', 'Cover 0', 'empty', 'left', 0.74], ['China', 'Cover 4 Palms', 'trips', 'left', 0.25], ['Smash', 'Cover 2 Man', '2x2', 'left', 0.14], ['Drive', 'Cover 1 Robber', 'stack', 'right', 0.87]],
+    [['Slant-Flat', 'Cover 2 Man', 'empty', 'right', 0.83], ['Mesh', 'Cover 3 Match', 'empty', 'left', 0.97], ['Dagger', 'Cover 1', 'stack', 'right', 0.26], ['Stick', 'Simulated Blitz', '2x2', 'right', 0.5], ['Spacing', 'Man', 'bunch', 'left', 0.09]],
+    [['Four Verticals', 'Cover 3', 'empty', 'left', 0.6], ['Smash', 'Cover 3 Cloud', '2x2', 'right', 0.85], ['Y-Cross', 'Cover 1 Robber', 'bunch', 'right', 0.15], ['Shallow Cross', 'Cover 0', 'stack', 'right', 0.04], ['Levels', 'Man', 'trips', 'right', 0.25]],
+    [['Slant-Flat', 'Cover 3', 'stack', 'left', 0.47], ['Drive', 'Cover 0', '2x2', 'left', 0.13], ['Spacing', 'Cover 3 Cloud', 'empty', 'left', 0.66], ['Smash', 'Cover 4 Palms', 'bunch', 'left', 0.92], ['Slants', 'Cover 1 Robber', 'trips', 'right', 0.25]],
+    [['Four Verticals', 'Cover 4', 'trips', 'left', 0.55], ['Smash', 'Cover 6', 'empty', 'right', 0.11], ['Flood', 'Cover 2 Man', 'bunch', 'right', 0.07], ['China', 'Cover 1 Robber', 'trips', 'right', 0.36], ['Fade-Out', 'Cover 0', '2x2', 'right', 0.08]],
+    [['Curl-Flat', 'Cover 3', 'trips', 'left', 0.92], ['Mesh', 'Cover 1 Robber', 'trips', 'left', 0.62], ['Stick', 'Cover 3 Match', 'empty', 'left', 0.75], ['Smash', 'Cover 0', 'bunch', 'right', 0.05], ['Slants', 'Man', 'trips', 'right', 0.12]],
+    [['Curl-Flat', 'Fire Zone', 'stack', 'right', 0.58], ['Four Verticals', 'Man', 'empty', 'left', 0.84], ['Spacing', 'Cover 2 Man', 'bunch', 'right', 0.64], ['Drive', 'Cover 3 Match', '2x2', 'right', 0.51], ['Flood', 'Cover 1', 'quads', 'right', 0.44]],
+    [['Mesh', 'Cover 4 Palms', 'empty', 'right', 0.21], ['Y-Cross', 'Cover 0', '2x2', 'left', 0.77], ['Spacing', 'Cover 3 Match', 'quads', 'right', 0.63], ['Smash', 'Cover 4', 'bunch', 'right', 0.3], ['China', 'Man', 'trips', 'right', 0.83]],
+    [['Shallow Cross', 'Cover 4', 'empty', 'right', 0.67], ['Dagger', 'Cover 0', 'stack', 'left', 0.85], ['Drive', 'Cover 1', '2x2', 'left', 0.87], ['Post-Dig', 'Cover 3 Match', 'trips', 'left', 0.1], ['Flood', 'Man', '2x2', 'right', 0.04]],
+    [['Four Verticals', 'Cover 3 Rotate', 'trips', 'right', 0.49], ['Slant-Flat', 'Cover 0', 'stack', 'left', 0.87], ['Stick', 'Cover 2 Man', 'bunch', 'right', 0.41], ['Spacing', 'Cover 1 Robber', 'empty', 'right', 0.46], ['Smash', 'Cover 3 Match', '2x2', 'left', 0.28]],
+    [['China', 'Cover 6', 'trips', 'left', 0.28], ['Post-Dig', 'Cover 2', '2x2', 'right', 0.19], ['Flood', 'Cover 0', '2x2', 'right', 0.69], ['Smash', 'Cover 1 Robber', 'bunch', 'left', 0.73], ['Post-Wheel', 'Man', '2x2', 'left', 0.89]],
+    [['Y-Cross', 'Cover 2 Man', 'bunch', 'left', 0.43], ['Four Verticals', 'Cover 0', 'empty', 'left', 0.61], ['Dagger', 'Cover 4 Palms', 'trips', 'right', 0.32], ['Stick', 'Cover 1', 'empty', 'right', 0.59], ['Slant-Flat', 'Cover 3 Match', '2x2', 'left', 0.25]],
+    [['Flood', 'Cover 3 Match', 'quads', 'left', 0.26], ['Shallow Cross', 'Cover 2 Man', 'stack', 'right', 0.66], ['Smash', 'Cover 3', 'stack', 'right', 0.49], ['Spacing', 'Cover 0', 'bunch', 'left', 0.23], ['Drive', 'Cover 1 Robber', '2x2', 'right', 0.62]],
+    [['Four Verticals', 'Cover 4 Palms', 'empty', 'left', 0.94], ['Slant-Flat', 'Cover 1', '2x2', 'left', 0.3], ['Mesh', 'Cover 3', '2x2', 'right', 0.88], ['Spacing', 'Man', 'quads', 'right', 0.75], ['Stick', 'Cover 0', 'trips', 'left', 0.51]],
+    [['Spacing', 'Cover 2', 'bunch', 'left', 0.42], ['Fade-Out', 'Cover 3 Match', '2x2', 'left', 0.08], ['Post-Wheel', 'Cover 0', 'trips', 'left', 0.66], ['Levels', 'Cover 1', 'empty', 'left', 0.01], ['Smash', 'Cover 2 Man', 'stack', 'left', 0.07]],
+    [['Drive', 'Corner Blitz', 'bunch', 'right', 0.39], ['Y-Cross', 'Cover 3 Match', '2x2', 'left', 0.99], ['Dagger', 'Man', 'trips', 'right', 0.76], ['Four Verticals', 'Cover 6', 'empty', 'right', 0.21], ['Shallow Cross', 'Cover 1', '2x2', 'left', 0.87]],
+    [['Four Verticals', 'Cover 1 Robber', 'quads', 'left', 0.22], ['Slants', 'Cover 3 Match', '2x2', 'right', 0.62], ['Smash', 'Cover 3 Cloud', 'empty', 'left', 0.19], ['Levels', 'Cover 0', 'trips', 'left', 0.36], ['Post-Wheel', 'Cover 2 Man', 'stack', 'left', 0.33]],
+    [['Drive', 'Man', 'bunch', 'left', 0.55], ['Curl-Flat', 'Cover 3 Match', 'empty', 'left', 0.03], ['Dagger', 'Corner Blitz', 'stack', 'left', 0.84], ['Flood', 'Cover 1 Robber', 'trips', 'left', 0.78], ['Fade-Out', 'Cover 2 Man', '2x2', 'left', 0.48]],
+    [['Mesh', 'Tampa 2', 'empty', 'right', 0.11], ['Spacing', 'Cover 3 Cloud', 'quads', 'left', 0.83], ['Smash', 'Cover 0', 'stack', 'left', 0.78], ['Y-Option', 'Cover 3 Match', '2x2', 'right', 0.17], ['Four Verticals', 'Man', 'trips', 'left', 0.6]],
+    [['Smash', 'Cover 2', '2x2', 'right', 0.12], ['Flood', 'Cover 2 Man', 'quads', 'right', 0.87], ['Stick', 'Cover 3 Match', 'bunch', 'left', 0.63], ['Y-Cross', 'Cover 0', 'trips', 'right', 0.3], ['Fade-Out', 'Man', '2x2', 'left', 0.89]],
+    [['Post-Dig', 'Cover 3 Cloud', 'trips', 'right', 0.42], ['Drive', 'Cover 0', 'empty', 'right', 0.83], ['Curl-Flat', 'Cover 6', 'trips', 'left', 0.13], ['Shallow Cross', 'Cover 1 Robber', 'trips', 'left', 0.07], ['Spacing', 'Cover 2 Man', '2x2', 'right', 0.2]],
+    [['Four Verticals', 'Corner Blitz', 'trips', 'left', 0.15], ['Y-Cross', 'Cover 1 Robber', '2x2', 'left', 0.75], ['Smash', 'Cover 6', 'bunch', 'left', 0.48], ['Dagger', 'Cover 1', 'empty', 'left', 0.22], ['Flood', 'Man', 'trips', 'right', 0.02]],
+    [['Fade-Out', 'Simulated Blitz', '2x2', 'left', 0.07], ['Mesh', 'Cover 2 Man', 'trips', 'right', 0.57], ['Spacing', 'Tampa 2', 'bunch', 'right', 0.5], ['Levels', 'Cover 1 Robber', '2x2', 'left', 0.46], ['Post-Wheel', 'Man', 'trips', 'right', 0.44]]
   ];
   var TRY = 'qbsense_challenge_try', BEAT = 'qbsense_challenge_beat', RESULTS = 'qbsense_readthrow_results', REPS = 5;
 
