@@ -17,6 +17,7 @@ window.QB_RESULT_KEYS = [
 var QB_BOTH_VIEWS = ['Red-Zone Decisions', 'Two-Minute Drill', 'Game Situations'];
 // Every session names its mode (one saved without a style is 11v11), then the view: "Two-Minute Drill (11v11, 3D)".
 window.drillLabel = function (name, record) {
+  if (record.challenge) return 'Weekly Challenge';
   var style = record.style === '5v5' || record.style === '7v7' ? record.style : '11v11', plain = name.replace(/ \(3D\)$/, ''), view = '';
   if (plain !== name) view = '3D';
   else if (QB_BOTH_VIEWS.indexOf(name) >= 0) view = record.view || (/\(3D\)/.test(record.concept || '') ? '3D' : '2D');

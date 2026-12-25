@@ -65,7 +65,8 @@
     place();
     // While the card is up the drill takes no keys: Space would start the rep underneath.
     var keys = function (event) {
-      if (document.querySelector('.qb-lock,.qb-rotate,.qb-home')) return; // another card is on top and has the keys
+      // Another card is on top and has the keys. (The turn-your-phone screen stays in the page, hidden, once the phone is turned.)
+      if ([].some.call(document.querySelectorAll('.qb-lock,.qb-rotate,.qb-home'), function (card) { return card.getClientRects().length; })) return;
       if (event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey) { event.stopImmediatePropagation(); return; }
       if (event.target instanceof Element && event.target.closest('a')) return;
       event.preventDefault();

@@ -1,0 +1,339 @@
+// The weekly challenge: everybody gets the same five Read & Throw plays, once a week, for one score from 0 to 100 and a
+// picture to share (window.QBWeekly). This file holds the weeks and their plays, the unfinished try, the card on the Home tab
+// and the picture. The plays themselves run in read-throw.html?challenge.
+//   - The same for everybody: a play below fixes the concept, coverage, formation, side and "draw", the one number that decides
+//     how the rush, the blocks and the defenders move. read-throw.html also gives everybody the same throw help and the line's own
+//     protection, and has no slow motion or top view while the play runs.
+//   - One try a week. A play counts from the snap: leaving during it is a sack (LEFT points), and a reload goes on with the next.
+//   - The result is saved like every Read & Throw series (qbsense_readthrow_results), with "challenge": the week. So it is on the
+//     player's account, counts for badges and Progress, and another device knows that this week is played.
+//   - No names: a player shares the picture and the link. The link carries only the score to beat.
+// Load it after grades.js, and before plan-gate.js.
+(function () {
+  'use strict';
+  if (window.QBWeekly) return;
+
+  // true: every signed-in player, with or without a package, and it uses no free drill (plan-gate.js reads this).
+  // false: only a package that has Read & Throw, or a free drill.
+  var FREE = true;
+  // A week starts on Monday, 08:00 UTC (1 AM in Arizona, 9 AM in Switzerland): the same moment everywhere. Week 1 starts on
+  // December 28, 2026; the days before count as week 1 too.
+  var START = Date.UTC(2026, 11, 28, 8), WEEK = 7 * 864e5;
+  var LEFT = 20, HOLD = 12 * 36e5; // a try can be finished up to 12 hours after its first snap, also when the new week starts meanwhile
+  // [concept, coverage, formation, side, draw]. Every play here was tried out: at least one throw scores 90 or more, and most
+  // receivers are the wrong answer. A week that players have started must not change. After the last week they start again.
+  var PLAYS = [
+    [['Stick', 'Cover 6', 'bunch', 'right', 0.48], ['Mesh', 'Cover 3 Cloud', '2x2', 'right', 0.56], ['Spacing', 'Cover 0', 'trips', 'left', 0.69], ['Shallow Cross', 'Cover 1', 'stack', 'right', 0.65], ['Slants', 'Cover 2 Man', '2x2', 'right', 0.08]],
+    [['Flood', 'Cover 6', 'quads', 'right', 0.23], ['Y-Cross', 'Cover 1 Robber', 'trips', 'left', 0.12], ['Smash', 'Cover 3 Cloud', 'stack', 'left', 0.94], ['Bunch Rub', 'Cover 0', 'bunch', 'right', 0.69], ['China', 'Man', '2x2', 'left', 0.78]],
+    [['Dagger', 'Cover 6', 'empty', 'left', 0.45], ['Drive', 'Cover 1 Robber', 'trips', 'left', 0.55], ['Post-Wheel', 'Man', 'stack', 'left', 0.48], ['Levels', 'Cover 0', 'empty', 'right', 0.03], ['Stick', 'Cover 3 Match', '2x2', 'right', 0.46]],
+    [['Four Verticals', 'Cover 4', 'quads', 'left', 0.38], ['Post-Dig', 'Cover 6', 'trips', 'left', 0.5], ['Slant-Flat', 'Cover 3 Cloud', 'stack', 'right', 0.78], ['Dagger', 'Fire Zone', '2x2', 'right', 0.68], ['Fade-Out', 'Cover 1 Robber', '2x2', 'right', 0.98]],
+    [['Spacing', 'Cover 3 Cloud', 'bunch', 'left', 0.91], ['Mesh', 'Man', 'empty', 'right', 0.7], ['China', 'Cover 0', 'trips', 'right', 0.71], ['Flood', 'Cover 3 Match', '2x2', 'left', 0.64], ['Smash', 'Cover 2 Man', 'trips', 'right', 0.89]],
+    [['Bunch Rub', 'Cover 3 Match', 'bunch', 'right', 0.28], ['Dagger', 'Cover 2 Man', 'stack', 'left', 0.86], ['Y-Option', 'Simulated Blitz', '2x2', 'right', 0.53], ['Four Verticals', 'Man', 'quads', 'left', 0.94], ['Shallow Cross', 'Cover 1 Robber', 'empty', 'right', 0.23]],
+    [['Drive', 'Fire Zone', 'trips', 'left', 0.36], ['Slant-Flat', 'Cover 3 Match', 'stack', 'right', 0.1], ['Mesh', 'Cover 3', 'empty', 'right', 0.4], ['Spacing', 'Cover 2', 'empty', 'right', 0.7], ['Smash', 'Man', 'bunch', 'left', 0.7]],
+    [['Post-Dig', 'Tampa 2', 'trips', 'right', 0.53], ['Shallow Cross', 'Cover 4 Palms', 'empty', 'left', 0.23], ['Dagger', 'Cover 0', '2x2', 'left', 0.57], ['Slants', 'Cover 3 Match', 'trips', 'right', 0.74], ['Stick', 'Cover 2 Man', '2x2', 'right', 0.14]],
+    [['Four Verticals', 'Cover 6', 'quads', 'left', 0.62], ['Mesh', 'Cover 2', '2x2', 'right', 0.91], ['Levels', 'Cover 1 Robber', 'empty', 'left', 0.85], ['Flood', 'Cover 2 Man', '2x2', 'right', 0.67], ['Snag', 'Cover 0', 'trips', 'right', 0.03]],
+    [['Slant-Flat', 'Tampa 2', 'trips', 'left', 0.2], ['Drive', 'Cover 3 Match', 'empty', 'left', 0.78], ['Post-Wheel', 'Cover 2 Man', '2x2', 'left', 0.39], ['Smash', 'Cover 0', 'trips', 'right', 0.54], ['Stick', 'Man', '2x2', 'right', 0.16]],
+    [['China', 'Cover 3', 'trips', 'left', 0.3], ['Four Verticals', 'Corner Blitz', 'empty', 'right', 0.35], ['Bunch Rub', 'Cover 1', 'bunch', 'right', 0.99], ['Spacing', 'Cover 1 Robber', 'bunch', 'right', 0.47], ['Slants', 'Cover 0', 'trips', 'right', 0.72]],
+    [['Fade-Out', 'Cover 3 Rotate', '2x2', 'right', 0.77], ['Stick', 'Cover 0', 'bunch', 'right', 0.49], ['Y-Cross', 'Cover 1', 'trips', 'right', 0.82], ['Post-Dig', 'Cover 2', 'trips', 'right', 0.04], ['Flood', 'Man', 'quads', 'right', 0.02]],
+    [['Y-Option', 'Cover 3 Rotate', '2x2', 'left', 0.1], ['Shallow Cross', 'Corner Blitz', 'empty', 'right', 0.05], ['Dagger', 'Cover 1', '2x2', 'left', 0.12], ['Bunch Rub', 'Cover 2 Man', 'bunch', 'right', 0.84], ['Smash', 'Cover 1 Robber', 'stack', 'right', 0.04]],
+    [['Four Verticals', 'Cover 4 Palms', 'quads', 'right', 0.09], ['Mesh', 'Cover 6', 'empty', 'right', 0.01], ['Drive', 'Cover 0', 'stack', 'left', 0.52], ['Spacing', 'Cover 2 Man', 'trips', 'left', 0.66], ['China', 'Cover 1 Robber', '2x2', 'right', 0.92]],
+    [['Smash', 'Corner Blitz', 'empty', 'right', 0.69], ['Dagger', 'Cover 3 Match', 'trips', 'left', 0.21], ['Stick', 'Cover 1 Robber', 'quads', 'right', 0.25], ['Levels', 'Cover 2 Man', 'trips', 'left', 0.39], ['Shallow Cross', 'Man', 'stack', 'right', 0.26]],
+    [['China', 'Corner Blitz', 'trips', 'left', 0.5], ['Post-Dig', 'Cover 3', 'trips', 'right', 0.87], ['Mesh', 'Cover 2 Man', '2x2', 'right', 0.29], ['Flood', 'Cover 1 Robber', 'quads', 'right', 0.55], ['Spacing', 'Man', 'trips', 'left', 0.48]]
+  ];
+  var TRY = 'qbsense_challenge_try', BEAT = 'qbsense_challenge_beat', RESULTS = 'qbsense_readthrow_results', REPS = 5;
+
+  function read(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function write(key, value) { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* no storage: only for this visit */ } }
+  function me() { try { return localStorage.getItem('qbsense_user') || 'guest'; } catch (e) { return 'guest'; } }
+
+  // ---------------------------------------------------------------- Weeks
+  function week(at) { return Math.max(1, Math.floor(((at || Date.now()) - START) / WEEK) + 1); }
+  function ends(n) { return START + n * WEEK; }
+  function plays(n) { return PLAYS[(n - 1) % PLAYS.length]; }
+  // "New plays in 3 days"
+  function left(n) {
+    var h = Math.max(1, Math.ceil((ends(n) - Date.now()) / 36e5)), d = Math.round(h / 24);
+    return h < 36 ? 'New plays in ' + h + ' hour' + (h === 1 ? '' : 's') : 'New plays in ' + d + ' days';
+  }
+  // Is this page the challenge? Not inside a drive, for a saved replay or for a guest.
+  function asked() {
+    var p = new URLSearchParams(location.search);
+    return /read-throw(\.html)?$/.test(location.pathname) && p.has('challenge') && !p.has('drive') && !p.has('replay') && !p.has('guest') && window.self === window.top;
+  }
+
+  // ---------------------------------------------------------------- The try and the result
+  // The finished challenge of a week: the first one, if two devices each saved one.
+  function result(n) {
+    var list = read(RESULTS), who = me();
+    list = Array.isArray(list) ? list.filter(function (r) { return r && r.challenge === n && (r.email || 'guest') === who; }) : [];
+    return list.sort(function (a, b) { return new Date(a.date) - new Date(b.date); })[0] || null;
+  }
+  // The five scores of a saved result.
+  function scores(r) { return r && Array.isArray(r.scores) ? r.scores.map(Number).filter(isFinite) : []; }
+  function unfinished() {
+    var t = read(TRY);
+    if (!t || t.email !== me() || !Array.isArray(t.reps)) return null;
+    if (t.week !== week() && !(Date.now() - t.at < HOLD)) return null;
+    return result(t.week) ? null : t;
+  }
+  // What the drill starts with: the week and the reps already played. A play left during the rep is a sack.
+  function begin() {
+    var t = unfinished() || { email: me(), week: week(), at: 0, reps: [], live: false };
+    if (t.live) {
+      var p = plays(t.week)[t.reps.length] || [];
+      t.reps.push({ situation: p[0] + ' vs ' + p[1], concept: p[0], coverage: p[1], blitz: false, grade: 'sack', score: LEFT, parts: null, off: '', correct: false, outcome: 'sack', release: null, left: true });
+      t.live = false;
+      write(TRY, t);
+    }
+    return t;
+  }
+  function snapped(t) { if (!t.at) t.at = Date.now(); t.live = true; write(TRY, t); }
+  function played(t, reps) { t.reps = reps.slice(); t.live = false; write(TRY, t); }
+  function done() { write(TRY, null); }
+
+  // ---------------------------------------------------------------- The score a friend sent (index.html?beat=87&week=3#challenge)
+  (function () {
+    var p = new URLSearchParams(location.search), s = p.get('beat'), n = Number(p.get('week'));
+    if (/^\d{1,3}$/.test(s || '') && Number(s) <= 100 && n === week()) write(BEAT, { week: n, score: Number(s) });
+  })();
+  function beat() { var b = read(BEAT); return b && b.week === week() && b.score >= 0 && b.score <= 100 ? b.score : null; }
+  function link(n, score) { return 'https://qbsense.com/index.html?beat=' + score + '&week=' + n + '#challenge'; }
+
+  // ---------------------------------------------------------------- The picture (1080 x 1350)
+  var FONT = '"Barlow Condensed","Arial Narrow",Arial,sans-serif';
+  function fonts() {
+    var there = document.querySelector('link[href*="Barlow+Condensed"]'), ready = Promise.resolve();
+    if (!there || there.dataset.wait) {
+      ready = there ? there.ready : new Promise(function (ok) {
+        there = document.createElement('link');
+        there.rel = 'stylesheet';
+        there.dataset.wait = '1';
+        there.onload = there.onerror = function () { delete there.dataset.wait; ok(); };
+        there.href = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap';
+        document.head.appendChild(there);
+      });
+      there.ready = ready;
+    }
+    if (!document.fonts || !document.fonts.load) return ready;
+    // The browser knows the font only once the style sheet is in. Without it (no connection) the picture takes the next font.
+    var got = ready.then(function () { return Promise.all(['600', '700', '800'].map(function (w) { return document.fonts.load(w + ' 60px "Barlow Condensed"'); })); }).catch(function () {});
+    return Promise.race([got, new Promise(function (r) { setTimeout(r, 3000); })]);
+  }
+  function image(src) {
+    return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = src; });
+  }
+  function letter(score) { return window.QBGrades ? window.QBGrades.letter(score) : ['', '#F59E0B']; }
+  // Brighter on the dark picture than the letters' own colours.
+  function tint(score) { return score >= 90 ? '#22C55E' : score >= 75 ? '#4ADE80' : score >= 60 ? '#FBBF24' : score >= 40 ? '#FB923C' : '#F87171'; }
+  function rounded(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+  // The largest size up to "size" at which the text fits.
+  function fit(c, text, x, y, weight, size, width) {
+    do { c.font = weight + ' ' + size + 'px ' + FONT; size -= 2; } while (c.measureText(text).width > width && size > 20);
+    c.fillText(text, x, y);
+  }
+  // score null: the picture that announces a week.
+  function draw(n, score, list) {
+    return Promise.all([fonts(), image('/images/night-hero.jpg'), image('/images/logo-mark.png')]).then(function (got) {
+      var W = 1080, H = 1350, k = document.createElement('canvas'), c, g, i, stadium = got[1], logo = got[2], has = score !== null && score !== undefined;
+      k.width = W; k.height = H; c = k.getContext('2d');
+      c.fillStyle = '#070F1E'; c.fillRect(0, 0, W, H);
+      if (stadium) { var s = 760 / stadium.height; c.drawImage(stadium, (W - stadium.width * s) / 2 - 60, 0, stadium.width * s, 760); }
+      g = c.createLinearGradient(0, 0, 0, 800);
+      g.addColorStop(0, 'rgba(7,15,30,.72)'); g.addColorStop(0.5, 'rgba(7,15,30,.80)'); g.addColorStop(0.95, '#070F1E');
+      c.fillStyle = g; c.fillRect(0, 0, W, 800);
+      g = c.createRadialGradient(W / 2, 640, 40, W / 2, 640, 640);
+      g.addColorStop(0, 'rgba(46,196,230,.30)'); g.addColorStop(1, 'rgba(46,196,230,0)');
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#F59E0B'; c.fillRect(0, 0, W, 12);
+
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      if (logo) c.drawImage(logo, W / 2 - 92, 62, 184, 184 * logo.height / logo.width);
+      c.fillStyle = '#F59E0B'; fit(c, 'WEEK ' + n, W / 2, 212, 800, 46, 900);
+      c.fillStyle = '#FFFFFF'; fit(c, 'WEEKLY CHALLENGE', W / 2, 304, 800, 100, 960);
+
+      // The ring with the score.
+      var cx = W / 2, cy = 590, r = 212, tone = has ? tint(score) : '#2EC4E6';
+      c.lineWidth = 30; c.lineCap = 'round';
+      c.strokeStyle = 'rgba(255,255,255,.13)'; c.beginPath(); c.arc(cx, cy, r, 0, 2 * Math.PI); c.stroke();
+      if (!has || score > 0) {
+        c.save(); c.shadowColor = tone; c.shadowBlur = 34; c.strokeStyle = tone;
+        c.beginPath(); c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (has ? Math.min(score, 99.99) / 100 : 0.9999)); c.stroke(); c.restore();
+      }
+      c.fillStyle = '#FFFFFF';
+      if (has) {
+        c.font = '800 250px ' + FONT; c.fillText(String(score), cx, cy + 66);
+        c.fillStyle = '#B9C7DB'; c.font = '700 48px ' + FONT; c.fillText('out of 100', cx, cy + 130);
+      } else {
+        c.font = '800 250px ' + FONT; c.fillText('5', cx, cy + 46);
+        c.fillStyle = '#B9C7DB'; fit(c, 'plays. One try.', cx, cy + 118, 700, 54, 320);
+      }
+
+      // Five plays, one tile each.
+      var w = 168, gap = 24, x0 = (W - 5 * w - 4 * gap) / 2, y = 868;
+      for (i = 0; i < REPS; i++) {
+        var x = x0 + i * (w + gap), v = list && list[i];
+        rounded(c, x, y, w, 152, 22);
+        c.fillStyle = has ? tint(v || 0) : 'rgba(255,255,255,.08)'; c.fill();
+        if (!has) { c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 3; c.stroke(); }
+        c.fillStyle = has ? 'rgba(7,15,30,.72)' : '#B9C7DB'; fit(c, 'PLAY ' + (i + 1), x + w / 2, y + 44, 800, 30, w - 24);
+        c.fillStyle = has ? '#070F1E' : '#FFFFFF'; c.font = '800 80px ' + FONT; c.fillText(has ? String(v || 0) : '?', x + w / 2, y + 122);
+      }
+
+      c.fillStyle = '#FFFFFF'; fit(c, has ? 'CAN YOU BEAT IT?' : 'WHAT IS YOUR SCORE?', W / 2, 1136, 800, 88, 960);
+      c.fillStyle = '#CBD5E1'; fit(c, 'Same five plays for everyone. One try.', W / 2, 1194, 600, 44, 960);
+      rounded(c, W / 2 - 200, 1232, 400, 80, 40); c.fillStyle = '#F59E0B'; c.fill();
+      c.fillStyle = '#0A1628'; c.font = '800 50px ' + FONT; c.fillText('qbsense.com', W / 2, 1288);
+      return k;
+    });
+  }
+
+  // ---------------------------------------------------------------- The card with the picture, after the last play and from Home
+  function track(name, more) { try { if (window.qbTrack) window.qbTrack(name, more || {}); } catch (e) {} }
+  function css() {
+    if (document.getElementById('qbWeeklyStyle')) return;
+    var s = document.createElement('style');
+    s.id = 'qbWeeklyStyle';
+    s.textContent = '.qb-wk{position:fixed;inset:0;z-index:2147481900;display:grid;place-items:center;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));overflow-y:auto;background:rgba(4,9,18,.9);font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#fff}'
+      + '.qb-wk>div{position:relative;width:min(400px,100%);box-sizing:border-box;padding:16px;border-radius:22px;background:linear-gradient(180deg,#14233F,#0A1628);border:1px solid rgba(245,158,11,.55);box-shadow:0 24px 70px rgba(0,0,0,.6);text-align:center}'
+      + '.qb-wk h2{margin:2px 34px 12px;font:800 25px/1.15 "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:none;letter-spacing:.01em;color:#fff}'
+      + '.qb-wk img{display:block;width:100%;height:auto;max-height:calc(100dvh - 250px);object-fit:contain;aspect-ratio:4/5;border-radius:14px;background:#070F1E}'
+      + '.qb-wk p{margin:10px 0 0;color:#CBD5E1;font-size:14px;line-height:1.4}'
+      + '.qb-wk .wk-row{display:flex;gap:10px;margin-top:12px}'
+      + '.qb-wk .wk-row>*{flex:1;display:grid;place-items:center;box-sizing:border-box;min-height:48px;padding:8px 10px;border-radius:12px;border:1px solid #3A4D72;background:transparent;color:#fff;font:800 17px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.02em;text-transform:none;text-decoration:none;cursor:pointer}'
+      + '.qb-wk .wk-row>.main{border-color:#F59E0B;background:#F59E0B;color:#0A1628}'
+      + '.qb-wk .wk-row>*:focus-visible,.qb-wk .wk-x:focus-visible{outline:3px solid #fff;outline-offset:2px}.qb-wk [hidden]{display:none!important}'
+      + '.qb-wk .wk-x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;background:none;color:#B9C7DB;font:400 28px/1 Arial,sans-serif;cursor:pointer}'
+      // A phone held sideways: the picture on the left, the buttons beside it.
+      + '@media (orientation:landscape) and (max-height:520px){.qb-wk>div{width:min(640px,100%);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-content:center;text-align:left}.qb-wk img{grid-row:1/6;width:auto;height:calc(100dvh - 62px);max-height:none}.qb-wk h2{margin:4px 40px 4px 0}.qb-wk .wk-row{margin-top:8px}.qb-wk .wk-row>*{min-height:44px}.qb-wk p{margin:2px 0}}';
+    document.head.appendChild(s);
+  }
+  function el(tag, props) { var e = document.createElement(tag); Object.keys(props || {}).forEach(function (k) { e[k] = props[k]; }); return e; }
+  var open = null;
+  // from: "drill" (right after the last play) or "home". watch: this visit's plays can be watched again.
+  function card(r, from, watch) {
+    var list = scores(r), n = r && r.challenge;
+    if (!r || open) return;
+    css();
+    var cover = el('div', { className: 'qb-wk' }), box = el('div'), back = document.activeElement, friend = n === week() ? beat() : null;
+    cover.setAttribute('role', 'dialog'); cover.setAttribute('aria-modal', 'true'); cover.setAttribute('aria-label', 'Your challenge score');
+    var head = el('h2', { textContent: friend === null ? 'Your score: ' + r.score : r.score > friend ? 'You win! ' + r.score + ' beats ' + friend : r.score === friend ? 'A tie at ' + r.score : 'Your score: ' + r.score + '. Your friend has ' + friend });
+    var pic = el('img', { alt: 'Weekly Challenge ' + n + ': ' + r.score + ' out of 100' });
+    var row = el('div', { className: 'wk-row' }), share = el('button', { type: 'button', className: 'main', textContent: 'Share my score', disabled: true });
+    var save = el('a', { textContent: 'Save picture', download: 'qb-sense-challenge-' + n + '.png' });
+    var row2 = el('div', { className: 'wk-row' }), note = el('p', { textContent: left(week()) + '. Your score counts for this week.' });
+    if (n !== week()) note.textContent = 'This challenge is over. New plays are ready on Home.';
+    note.setAttribute('role', 'status');
+    row.append(share, save);
+    if (from === 'drill') {
+      var again = el('button', { type: 'button', textContent: 'Watch my plays' }), home = el('a', { textContent: 'Back to Home', href: 'index.html#challenge' });
+      again.addEventListener('click', close);
+      if (watch) row2.append(again);
+      row2.append(home);
+    } else row2.hidden = true;
+    var x = el('button', { type: 'button', className: 'wk-x', textContent: '×' });
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', close);
+    box.append(head, pic, row, row2, note, x);
+    cover.append(box);
+    cover.addEventListener('click', function (e) { if (e.target === cover && from !== 'drill') close(); });
+    document.body.append(cover);
+    // Keys belong to the card while it is open, not to the drill under it.
+    function keys(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Tab') {
+        var all = [].filter.call(box.querySelectorAll('button:not([disabled]),a[href]'), function (b) { return b.offsetParent; }), at = all.indexOf(document.activeElement);
+        e.preventDefault();
+        if (all.length) all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+      }
+      e.stopImmediatePropagation();
+    }
+    function up(e) { e.stopImmediatePropagation(); }
+    window.addEventListener('keydown', keys, true); window.addEventListener('keyup', up, true);
+    var url = null, file = null;
+    function close() {
+      if (!open) return;
+      open = null;
+      cover.remove();
+      window.removeEventListener('keydown', keys, true); window.removeEventListener('keyup', up, true);
+      if (url) setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      if (back && back.focus && document.contains(back)) back.focus({ preventScroll: true });
+    }
+    open = { close: close };
+    // The picture is ready before the button can be pressed: iPhones refuse to share something that is still being made.
+    draw(n, r.score, list).then(function (k) {
+      k.toBlob(function (blob) {
+        if (!blob) return;
+        url = URL.createObjectURL(blob);
+        pic.src = url; save.href = url;
+        try { file = new File([blob], 'qb-sense-challenge-' + n + '.png', { type: 'image/png' }); } catch (e) { file = null; }
+        share.disabled = false;
+        if (open) share.focus({ preventScroll: true });
+      }, 'image/png');
+    });
+    var text = 'I scored ' + r.score + ' out of 100 in the QB Sense Weekly Challenge. Same five plays for everyone. Can you beat it?';
+    share.addEventListener('click', function () {
+      track('challenge_share', { week: n, from: from });
+      var all = file ? { files: [file], text: text + '\n' + link(n, r.score) } : null;
+      try {
+        if (all && navigator.canShare && navigator.canShare(all)) { navigator.share(all).catch(function () {}); return; }
+        if (navigator.share) { navigator.share({ text: text, url: link(n, r.score) }).catch(function () {}); return; }
+      } catch (e) { /* not allowed here: copy the link instead */ }
+      var say = window.qbLang && qbLang.t ? qbLang.t : function (t) { return t; };
+      navigator.clipboard.writeText(say(text) + '\n' + link(n, r.score)).then(function () { note.textContent = 'Link copied. Save the picture and send both to a friend.'; },
+        function () { note.textContent = 'Save the picture and send it to a friend.'; });
+    });
+    save.addEventListener('click', function (e) { if (!url) e.preventDefault(); else track('challenge_save', { week: n, from: from }); });
+  }
+
+  // ---------------------------------------------------------------- The card on the Home tab (<div id="weeklyCard">)
+  function home() {
+    var at = document.getElementById('weeklyCard');
+    if (!at) return;
+    var n = week(), r = result(n), t = r ? null : unfinished(), friend = beat(), last = n > 1 ? result(n - 1) : null;
+    var kicker = el('div', { className: 'rs-kicker', textContent: 'Weekly Challenge ' + (t ? t.week : n) }), text = el('div', { className: 'wk-text' }), side = el('div', { className: 'wk-side' });
+    var head = el('h3'), line = el('p'), foot = el('small', { textContent: left(n) + (last ? ' · Last week: ' + last.score : '') });
+    if (r) {
+      head.textContent = friend === null ? 'You scored ' + r.score + ' out of 100' : r.score > friend ? 'You win! ' + r.score + ' beats ' + friend : r.score === friend ? 'A tie at ' + r.score : 'You scored ' + r.score + '. Your friend has ' + friend;
+      line.textContent = 'Share your picture and see who can beat it.';
+      var marks = el('div', { className: 'wk-marks' });
+      scores(r).forEach(function (s, i) { var m = el('span', { textContent: String(s) }); m.style.background = tint(s); m.setAttribute('aria-label', 'Play ' + (i + 1) + ': ' + s); marks.append(m); });
+      var b = el('button', { type: 'button', className: 'btn primary', textContent: 'Share my score' });
+      b.addEventListener('click', function () { card(r, 'home'); });
+      side.append(b);
+      text.append(kicker, head, line, marks, foot);
+    } else {
+      head.textContent = friend === null || t ? 'Five plays. One try.' : 'A friend scored ' + friend + '. Can you beat it?';
+      var count = t ? t.reps.length + (t.live ? 1 : 0) : 0, all = count >= REPS; // all: left before the summary
+      line.textContent = all ? 'All five plays are done. See your score.' : t ? 'You have played ' + count + ' of 5 plays. Finish your try.' : 'Everyone gets the same five 3D plays. Score 0 to 100, then share it with your friends.';
+      var go = el('a', { className: 'btn primary', href: 'read-throw.html?challenge', textContent: all ? 'See my score' : t ? 'Finish the challenge' : 'Play the challenge' });
+      go.addEventListener('click', function () { track('challenge_open', { week: n, friend: friend !== null }); });
+      side.append(go);
+      text.append(kicker, head, line, foot);
+    }
+    at.replaceChildren(text, side);
+    at.hidden = false;
+  }
+  function start() {
+    if (!document.getElementById('weeklyCard')) return;
+    home();
+    window.addEventListener('storage', home);
+    window.addEventListener('pageshow', home);
+    setInterval(home, 60000);
+    if (location.hash === '#challenge') {
+      // Also after signing in, when the sign-in screen makes way for the page.
+      var cover = document.getElementById('authOverlay'), tries = 0;
+      (function look() {
+        var c = document.getElementById('weeklyCard');
+        if (cover && cover.style.display !== 'none') { if (tries++ < 1200) setTimeout(look, 500); return; }
+        home();
+        c.scrollIntoView({ block: 'center' });
+        c.classList.add('wk-here');
+      })();
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  window.QBWeekly = { FREE: FREE, REPS: REPS, PLAYS: PLAYS, week: week, ends: ends, plays: plays, asked: asked, result: result, scores: scores, unfinished: unfinished, begin: begin, snapped: snapped, played: played, done: done, card: card, draw: draw, link: link, home: home };
+})();

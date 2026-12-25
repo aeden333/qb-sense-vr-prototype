@@ -24,5 +24,6 @@ window.qbGuestAllowed = page === 'read-throw.html' && new URLSearchParams(locati
 
 
 onAuthStateChanged(auth, (user) => {
-  if (!user && !window.qbGuestAllowed) window.location.replace('index.html');
+  // Somebody who opened the weekly challenge comes back to it after signing in.
+  if (!user && !window.qbGuestAllowed) window.location.replace(page === 'read-throw.html' && new URLSearchParams(location.search).has('challenge') ? 'index.html#challenge' : 'index.html');
 });

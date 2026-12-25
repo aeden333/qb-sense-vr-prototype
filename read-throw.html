@@ -201,6 +201,8 @@
     .touch.reviewing:not(.computer) #callout{top:max(8px,env(safe-area-inset-top))}
   }
 body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
+  /* The weekly challenge: the plays are the same for everybody, so there is nothing to choose. Replays keep their own buttons. */
+  .weekly #bar :is(#slow,#random,#reveal,#view,label.extra){display:none}
 </style>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -228,6 +230,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="grades.js"></script>
 <!-- The 5v5 flag football rules, plays and defenses, and the 11v11 / 5v5 style. -->
 <script src="seven-football.js"></script>
+<!-- The weekly challenge: the same five plays for everybody (read-throw.html?challenge) -->
+<script src="weekly-challenge.js"></script>
 <script src="flag-football.js"></script>
 </head>
 <body class="waiting">
@@ -341,6 +345,10 @@ const GUEST_SERIES = 5, GUEST_EASY_REPS = 3, GUEST_EASY = ['Cover 3', 'Cover 2',
 // Replay mode: the page only plays back one saved rep from the Replays tab.
 const REPLAY_ID = DRIVE ? null : new URLSearchParams(location.search).get('replay');
 if (REPLAY_ID) document.documentElement.classList.add('replaying');
+// The weekly challenge (weekly-challenge.js): five fixed plays, one try. Everybody gets the same help with the throw, whatever
+// is chosen in Settings, and the line decides the protection by itself. null on every other visit.
+const WEEKLY = !FLAG && window.QBWeekly && window.QBWeekly.asked() ? window.QBWeekly.begin() : null;
+if (WEEKLY) { document.documentElement.classList.add('weekly'); window.qbThrowHelp.set('strong'); }
 // Inside another drill, that drill decides what goes full screen when the phone turns sideways.
 if (DRIVE && window.qbFullscreen) window.qbFullscreen.autoTarget = () => null;
 // Phones and tablets get the touch layout (see the .touch styles): no keyboard hints, a compact bar.
@@ -738,7 +746,7 @@ function setPlay(play) {
   for (const name of defenceNames) {
     const [x, d] = spots[name];
     // Small random shifts so a defence never looks exactly the same twice.
-    const shift = () => (name in FRONT ? 0 : Math.random() - 0.5) * 0.6;
+    const shift = () => (name in FRONT || play.draw !== undefined ? 0 : Math.random() - 0.5) * 0.6;
     defence[name].position.copy(world(x + shift(), d + shift()));
   }
   // Receivers and the back line up for this play (a custom play uses the user's formation).
@@ -762,7 +770,7 @@ function setPlay(play) {
 // where the buttons sit on the drive's own page, see line-calls.js). "Auto" hands the job back to the line. A drive
 // starts on Auto until the player makes a call; each remembers its own setting.
 const DRIVE_CALLS = DRIVE && new URLSearchParams(location.search).has('calls');
-const callsLine = () => !FLAG && (!DRIVE || DRIVE_CALLS) && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest');
+const callsLine = () => !FLAG && !WEEKLY && (!DRIVE || DRIVE_CALLS) && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest');
 function canSlide() { return callsLine() && Boolean(sit) && sit.classic === null; }
 // While the player calls the protection, half the one-sided blitzes come from away from the slot.
 function weakSide() { return callsLine() && !autoLine() && Math.random() < 0.5; }
@@ -949,7 +957,7 @@ function refreshSoon() {
 function refresh() {
   if (throwView && play && phase !== 'ready') placeBall();
   $('info').classList.toggle('reading', !sit || hideNumber);
-  if (sit) setText('title', hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`);
+  if (sit) setText('title', alreadyPlayed() ? 'Weekly Challenge' : WEEKLY && series ? `Weekly Challenge: play ${Math.min(series.reps.length + (recorded ? 0 : 1), seriesLength())} of ${seriesLength()}` : hideNumber ? `${lookName(sit)}: read the defense` : `${lookName(sit)} vs ${sit.coverage}`);
   $('view').classList.toggle('on', topView);
   $('labels').classList.toggle('on', showLabels);
   // The play diagram and the play card are only up before the snap.
@@ -1076,7 +1084,25 @@ function callThePlay(concepts, make, run, { fill = [], labels = null } = {}) {
   window.QBPick.choose({ options: list, draw, labels, mine, ball: 0, controls: true },(name) => { run(plays[name] || make(name)); refresh(); });
   return true;
 }
+// One play of the weekly challenge. The small shifts in the line-up come from the play's draw instead of chance.
+function weeklyPlay([concept, coverage, formation, side, draw]) {
+  const p = makePlay(concept, coverage, { formation, side, front: 'four' });
+  const vary = (k) => { const n = Math.sin((draw + 0.411) * 1000 + k * 78.233) * 43758.5453; return n - Math.floor(n); };
+  p.draw = draw;
+  p.back = Object.fromEntries(Object.entries(p.back).map(([id, [x, d]], k) => [id, id in FRONT ? [x, d] : [x + (vary(2 * k) - 0.5) * 0.6, d + (vary(2 * k + 1) - 0.5) * 0.6]]));
+  reread(p);
+  return p;
+}
 function pickPlay() {
+  if (WEEKLY) {
+    if (!series) return;
+    hideNumber = true;
+    topView = false;
+    yaw = 0;
+    pitch = -0.08;
+    setPlay(weeklyPlay(window.QBWeekly.plays(WEEKLY.week)[series.reps.length]));
+    return;
+  }
   if (isGuest() && series) {
     const concepts = Object.keys(CONCEPTS).filter((name) => !/^Scissors\b/.test(name));
     const guest = guestRep();
@@ -1154,7 +1180,8 @@ function scissorsPlay(coverage, options = {}, asked = '') {
   return (look !== '2x2' && customPlay(scissorsTrips(look), coverage, options)) || makePlay('Scissors', coverage, options);
 }
 const randomSituation = pickPlay;
-const toggleView = () => { topView = !topView; refresh(); updatePlayer(); };
+// In the weekly challenge the view from above is for replays only.
+const toggleView = () => { if (WEEKLY && !topView && !reviewing()) return; topView = !topView; refresh(); updatePlayer(); };
 const toggleLabels = () => { showLabels = !showLabels; refresh(); };
 
 // Called once at the end of the script, after the concept and coverage tables exist.
@@ -2161,7 +2188,7 @@ function bestRead(play) {
   // Measured from this play's own line-up, not whatever is on the field right now.
   const spots = { ...FRONT, ...play.back };
   const lineUp = Object.fromEntries(Object.keys(everyone).map((id) => [id, id in defence ? spots[id] : alignOf(play, id)]));
-  const { frames, sack, blitz } = simulate(play, 0.5, lineUp);
+  const { frames, sack, blitz } = simulate(play, play.draw ?? 0.5, lineUp);
   // With nobody rushing (5v5) there is time for a later window, but a quarterback does not want to need it.
   const latest = SEVEN ? 3.2 : FLAG && !blitz ? 3.4 : 2.8;
   let best = null, most = null;
@@ -2501,7 +2528,8 @@ function stepTowards(v, from, aim, top, lead = [0, 0], grip = 11) {
 
 // The whole play is computed at the snap, so that replays and slow motion are identical. (One player can still
 // change his path during the play: the safety alone in the deep middle, who follows the quarterback's eyes.)
-function simulate(which = sit, draw = Math.random(), lineUp = null) {
+// A play of the weekly challenge brings its own draw, so everybody sees the same rep.
+function simulate(which = sit, draw = which.draw ?? Math.random(), lineUp = null) {
   // A number means one of the four original situations (kept for the automated checks).
   const setup = typeof which === 'number' ? classicPlay(which) : which;
   const start = lineUp || Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, yards(p)]));
@@ -2893,7 +2921,7 @@ const GRAVITY = 9.81, RELEASE = { x: 0.3, d: -4.8, y: 2.2 }, CATCH_HEIGHT = 1.3;
 // charge depends on the throw help (throw-help.js).
 const MIN_YARDS = 5, MAX_YARDS = 60, BASE_SERIES = 10;
 // 5 reps for a guest, and for a new player's first free drill (plan-gate.js).
-const seriesLength = () => (isGuest() || (window.qbAccount && window.qbAccount.firstTrial) ? GUEST_SERIES : BASE_SERIES);
+const seriesLength = () => (WEEKLY ? window.QBWeekly.REPS : isGuest() || (window.qbAccount && window.qbAccount.firstTrial) ? GUEST_SERIES : BASE_SERIES);
 const FRONT_FOUR = Object.keys(FRONT);
 
 // A throw that comes down at catch height "distance" yards away, in the direction of "heading".
@@ -3375,6 +3403,7 @@ function controls() {
   $('reveal').disabled = Boolean(series) && phase !== 'over';
   $('series').textContent = series ? `Rep ${Math.min(series.reps.length + (recorded ? 0 : 1), seriesLength())} / ${seriesLength()}` : '10-rep series';
   $('series').classList.toggle('on', Boolean(series));
+  if (WEEKLY) $('series').hidden = !series;
   $('watch').disabled = !lastRep || phase === 'live' || phase === 'watch';
   $('away').disabled = phase !== 'live';
   document.documentElement.classList.toggle('live', phase === 'live');
@@ -5065,6 +5094,7 @@ function finish() {
     if (DRIVE) reportToDrive(thrown, rep);
     if (series) {
       series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, score: rep.score, parts: partPoints(rep), off: rep.off || '', correct: rep.correct, outcome: thrown ? thrown.outcome : noThrow(), release: thrown ? thrown.release : null });
+      if (WEEKLY) window.QBWeekly.played(WEEKLY, series.reps);
     }
     // Guest mode (plan-gate.js) counts reps played outside a series.
     window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: rep.correct } }));
@@ -5116,6 +5146,7 @@ function shortCard(thrown, rep) {
 // (hundredths of a yard), how the ball was thrown, and the result card as it was shown. The ball's
 // flight is rebuilt from the throw, so the replay matches the rep.
 function drillName() {
+  if (WEEKLY) return 'Weekly Challenge';
   if (!DRIVE) return series ? `Read & Throw (${seriesLength()}-rep series)` : 'Read & Throw';
   let path = '';
   try { path = parent.location.pathname; } catch (error) { /* another site */ }
@@ -5204,6 +5235,51 @@ async function loadReplay(id) {
   return true;
 }
 
+// The end of the weekly challenge: the score as a picture to share. Also for a week that is already played (then there are no
+// more plays here, so that everybody has one try).
+function weeklyCard() {
+  const r = window.QBWeekly.result(WEEKLY.week);
+  if (r) window.QBWeekly.card(r, 'drill', drillReps.length > 0);
+}
+// This week was played before: nothing to watch here (the plays are in the Replays tab).
+function alreadyPlayed() { return Boolean(WEEKLY) && !series && !drillReps.length; }
+function weeklyOver() {
+  const r = window.QBWeekly.result(WEEKLY.week);
+  if (!r) return false;
+  series = null;
+  if (!sit) { hideNumber = true; setPlay(weeklyPlay(window.QBWeekly.plays(WEEKLY.week)[0])); }
+  phase = 'over';
+  recorded = true;
+  $('resultTitle').textContent = 'You have played this week\u2019s challenge';
+  $('resultText').textContent = `Your score: ${r.score} / 100 (${window.QBGrades.letter(r.score)[0]})`;
+  $('next').textContent = hint('Back to Home (Enter)');
+  $('next').hidden = false;
+  $('replay').hidden = true;
+  $('result').hidden = false;
+  showCoach(null);
+  showScore(null);
+  refresh();
+  controls();
+  $('analyze').hidden = true;
+  $('snap').disabled = true;
+  weeklyCard();
+  return true;
+}
+// The first play of the challenge, or the next one after a reload.
+function startWeekly() {
+  if (weeklyOver()) return;
+  series = { reps: WEEKLY.reps.slice() };
+  if (series.reps.length >= seriesLength()) {
+    setPlay(weeklyPlay(window.QBWeekly.plays(WEEKLY.week)[0]));
+    phase = 'over';
+    recorded = true;
+    summary();
+    return;
+  }
+  newRep();
+  // On another device the results come in from the account a little later: this week may be played already.
+  addEventListener('storage', () => { if (phase === 'ready' && series && !series.reps.length) weeklyOver(); });
+}
 // The one value in a list, or "Mixed" when the series used several.
 const only = (list) => (new Set(list).size === 1 ? list[0] : 'Mixed');
 function summary() {
@@ -5223,6 +5299,7 @@ function summary() {
       accuracy: Math.round(result.goodReads / result.total * 100), correct: result.goodReads, total: result.total, ...window.QBGrades.saved(reps),
       avgTime: average === null ? null : Number(average.toFixed(2)),
       pressureAtt: withBlitz.length, pressureComp: good(withBlitz), concept: only(reps.map((r) => r.concept)), coverage: only(reps.map((r) => r.coverage)),
+      ...(WEEKLY ? { challenge: WEEKLY.week, scores: reps.map((r) => r.score) } : {}),
       completions: result.completions, interceptions: result.interceptions, sacks: result.sacks, ...(FLAG ? { style: window.QBFlag.style, passClocks: count('passclock') } : {}) };
     const all = JSON.parse(localStorage.getItem('qbsense_readthrow_results') || '[]');
     localStorage.setItem('qbsense_readthrow_results', JSON.stringify([...all, record]));
@@ -5244,16 +5321,19 @@ function summary() {
   series = null;
   replaySession = null;
   // Copy the new series to the player's account; it stays in the browser if this fails.
+  if (WEEKLY && saved) window.QBWeekly.done();
   if (saved && window.qbSyncResults) window.qbSyncResults();
   if (saved && window.qbBadges) window.qbBadges.saved();
   // Guest mode (plan-gate.js) shows the sign-up card after the series.
   window.dispatchEvent(new CustomEvent('qbseriesdone', { detail: { goodReads: result.goodReads, total: reps.length } }));
-  $('next').textContent = hint('Finish (Enter)');
+  $('next').textContent = hint(WEEKLY ? 'Back to Home (Enter)' : 'Finish (Enter)');
   $('replay').hidden = true;
   $('result').hidden = false;
   showCoach(null);
   showScore(null);
   controls();
+  // Right away, so that a new badge (badges.js) waits until this card is closed.
+  if (WEEKLY) weeklyCard();
 }
 
 // The sounds of everything that happened between the last picture and this one.
@@ -5274,7 +5354,7 @@ function tick(now) {
   if (!playing) return;
   const before = time;
   smooth.frame(now - last);
-  show(time + Math.min(0.1, (now - last) / 1000) * (slow ? 0.35 : 1));
+  show(time + Math.min(0.1, (now - last) / 1000) * (slow && !(WEEKLY && !recorded) ? 0.35 : 1));
   soundsSince(before);
   realism.timed(now - last);
   last = now;
@@ -5333,6 +5413,7 @@ function stepReview(way) {
   seekReview(time + way * REVIEW_STEP);
 }
 function analyze() {
+  if (alreadyPlayed()) return;
   if (phase !== 'over' || $('analyze').hidden) return;
   if (reel) reel.waiting = false;
   document.activeElement.blur();
@@ -5403,6 +5484,12 @@ function snap() {
     if (DRIVE && (driveOver || !sit.field)) return;
     // A saved replay can only be watched.
     if (REPLAY_ID) return;
+    // A play of the weekly challenge counts from here on.
+    if (WEEKLY) {
+      // One try: a key pressed for a card on top of the field does not start the play.
+      if (!series || [...document.querySelectorAll('[aria-modal="true"],.qb-lock,.qb-rotate,.qb-home,.qb-howto')].some((card) => card.getClientRects().length)) return;
+      window.QBWeekly.snapped(WEEKLY);
+    }
     startSpots = Object.fromEntries(Object.entries(everyone).map(([id, p]) => [id, p.position.clone()]));
     play = worked && worked.sit === sit && Object.entries(everyone).every(([id, p]) => gap(worked.play.frames[0][id], yards(p)) < 1e-6) ? worked.play : simulate(sit);
     worked = null;
@@ -5411,6 +5498,7 @@ function snap() {
     if (DRIVE) { toDrive({ type: 'snapped' }); document.documentElement.classList.add('played'); }
     run('live');
   } else if (phase === 'over') {
+    if (alreadyPlayed()) return;
     if (reel) reel.waiting = false;
     run('watch');
   }
@@ -5420,6 +5508,7 @@ const newRep = pickPlay;
 function next() {
   if (phase !== 'over') return;
   if (REPLAY_ID) { location.href = 'index.html#replays'; return; }
+  if (WEEKLY && !series && !reel && !resume) { location.href = 'index.html#challenge'; return; }
   if (reel) {
     // A play waiting at the line moves on only after it has been watched (Start, then Next play).
     if (reel.waiting) return;
@@ -5442,6 +5531,7 @@ function next() {
   else setPlay(sit);
 }
 function abortSeries() {
+  if (WEEKLY) return;
   series = null;
   replaySession = null;
   controls();
@@ -5457,7 +5547,7 @@ $('replay').onclick = snap;
 $('next').onclick = next;
 $('reel').onclick = () => { if (reel) stopReel(); else startReel(); };
 $('series').onclick = () => {
-  if (series) return;
+  if (series || WEEKLY) return;
   series = { reps: [] };
   drillReps = [];
   replaySession = null;
@@ -5613,7 +5703,11 @@ const askedCoverage = !DRIVE && !REPLAY_ID ? matchName(ASKED.get('coverage'), Ob
 if (askedConcept) $('conceptPick').value = askedConcept;
 if (askedCoverage) $('coveragePick').value = askedCoverage;
 // A saved replay loads that rep; plan-gate.js waits for it (watching a replay uses no free session).
-if (REPLAY_ID) {
+if (WEEKLY) {
+  $('back').href = 'index.html#challenge';
+  $('back').textContent = '← Home';
+  startWeekly();
+} else if (REPLAY_ID) {
   $('back').href = 'index.html#replays';
   $('back').textContent = '← Replays';
   window.qbReplayReady = loadReplay(REPLAY_ID);
@@ -5653,7 +5747,7 @@ function warmUp() {
   for (const o of culled) o.frustumCulled = true;
   refresh();
 }
-window.qb = { offence, score: () => repScore(play.throw), defence, setSituation, setPlay, makePlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
+window.qb = { offence, score: () => repScore(play.throw), defence, setSituation, setPlay, makePlay, weeklyPlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
   current: () => sit,
   phase: () => phase,
   aim: (heading) => { yaw = heading; refresh(); },
@@ -5681,8 +5775,8 @@ window.qb = { offence, score: () => repScore(play.throw), defence, setSituation,
   actions: () => (play && play.throw ? Object.fromEntries(Object.entries(play.throw.actions).map(([id, a]) => [id, a.kind])) : {}), count: offence.length + 1 + Object.keys(defence).length };
 </script>
 <!-- ?v=… makes phones load the current guest-mode code instead of a copy they already have. -->
-<script type="module" src="auth-guard.js?v=4"></script>
-<script type="module" src="plan-gate.js?v=19"></script>
+<script type="module" src="auth-guard.js?v=5"></script>
+<script type="module" src="plan-gate.js?v=20"></script>
 <script type="module" src="results-sync.js"></script>
 </body>
 </html>

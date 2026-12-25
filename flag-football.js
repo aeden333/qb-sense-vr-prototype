@@ -23,6 +23,8 @@
   function known(name) { return name === '11v11' || name === '5v5' || name === '7v7'; }
   function chosenStyle() {
     var asked = params.get('style');
+    // The weekly challenge is the same 11v11 plays for everybody (weekly-challenge.js).
+    if (window.QBWeekly && window.QBWeekly.asked()) return '11v11';
     if (known(asked)) return asked;
     // A 3D view inside a drill, a saved replay and a play asked for by name are 11v11 unless the address says so.
     if (params.has('drive') || params.has('replay') || params.has('concept') || params.has('coverage')) return '11v11';

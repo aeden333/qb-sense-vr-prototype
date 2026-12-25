@@ -64,7 +64,7 @@ function plan(){
 function sessions(){
   var me=localStorage.getItem('qbsense_user')||'guest',all=[];
   (window.QB_RESULT_KEYS||[]).forEach(function(k){
-    load(k[0]).forEach(function(r){if((r.email||'guest')===me)all.push({drill:k[1],label:window.drillLabel?drillLabel(k[1],r):k[1],date:r.date,style:r.style,acc:Number(r.accuracy)||0,score:QBGrades.hasScore(r)?r.score:null})});
+    load(k[0]).forEach(function(r){if((r.email||'guest')===me)all.push({drill:k[1],label:window.drillLabel?drillLabel(k[1],r):k[1],date:r.date,style:r.style,acc:Number(r.accuracy)||0,score:QBGrades.hasScore(r)?r.score:null,challenge:!!r.challenge})});
   });
   all.sort(function(a,b){return new Date(b.date)-new Date(a.date)});
   return all;
@@ -97,22 +97,23 @@ function renderPanel(all,p){
   txt.appendChild(el('small',null,n>=DAY_GOAL?'You trained '+n+' days this week. Keep it rolling.':'Goal: train '+DAY_GOAL+' days a week.'));
   if(streak)txt.appendChild(el('span','hm-streak','🔥 '+streak+'-day streak'));
   week.appendChild(txt);panel.appendChild(week);
-  var last=all[0],box=el('div','hm-last'),info=el('div'),a=el('a');
+  // The weekly challenge has one try and its own card below: there is nothing to jump back into.
+  var latest=all[0],last=all.filter(function(s){return !s.challenge})[0],box=el('div','hm-last'),info=el('div'),a=el('a');
   if(last){
     info.appendChild(el('span',null,'Jump back in'));info.appendChild(el('b',null,last.label+' · '+(last.score!=null?last.score+' / 100 ('+QBGrades.letter(last.score)[0]+')':last.acc+'%')));
     a.href=(PAGES[last.drill]||'#')+(PAGES[last.drill]?'?style='+(window.QBMode?QBMode.of(last):'11v11'):'');a.textContent='Play again →';
   }else{
     var first=p.drills[0];
-    info.appendChild(el('span',null,first.n==='Read & Throw'?'Your first rep':'Your next drill'));info.appendChild(el('b',null,first.n));
+    info.appendChild(el('span',null,first.n==='Read & Throw'&&!latest?'Your first rep':'Your next drill'));info.appendChild(el('b',null,first.n));
     a.href=first.u;a.textContent='Start →';
   }
   box.appendChild(info);box.appendChild(a);panel.appendChild(box);
   var line=document.getElementById('homeLine');
-  if(line&&last){
-    var dayN=Math.round((new Date().setHours(0,0,0,0)-new Date(new Date(last.date).setHours(0,0,0,0)))/864e5);
+  if(line&&latest){
+    var dayN=Math.round((new Date().setHours(0,0,0,0)-new Date(new Date(latest.date).setHours(0,0,0,0)))/864e5);
     var when=dayN<=0?'today':dayN===1?'yesterday':dayN+' days ago';
     line.className='hm-line';
-    line.textContent=all.length+' session'+(all.length===1?'':'s')+' logged. Your last one was '+last.label+' '+when+'. Your plan for today is below.';
+    line.textContent=all.length+' session'+(all.length===1?'':'s')+' logged. Your last one was '+(latest.challenge?'the ':'')+latest.label+' '+when+'. Your plan for today is below.';
   }
 }
 function render(){

@@ -660,6 +660,9 @@ function countOnFirstPlay(uid) {
   window.addEventListener('message', onFrame);
 }
 function drillLock(plan, uid, need) {
+  // The weekly challenge is open to every signed-in player and uses no free drill: that visit of Read & Throw has only the
+  // week's five plays (weekly-challenge.js, where FREE switches this off).
+  if (window.QBWeekly && window.QBWeekly.FREE && window.QBWeekly.asked()) return;
   if (LEVEL[plan] >= LEVEL[need]) {
     // Varsity and up get the 3D view of Red-Zone, Two-Minute and Game Situations; Rookie gets the 2D diagram.
     if (VIEW_3D_PAGES.has(page)) limit3dView(plan);
