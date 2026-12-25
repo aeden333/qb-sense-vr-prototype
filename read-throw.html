@@ -216,7 +216,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="rotate-hint.js?v=6"></script>
 <script src="badges.js"></script>
 <script src="mouse-speed.js"></script>
-<script src="throw-help.js?v=2"></script>
+<script src="throw-help.js?v=3"></script>
 <script src="throw-sound.js"></script>
 <script src="realism.js?v=3"></script>
 <script src="athlete.js?v=3"></script>
@@ -2961,6 +2961,8 @@ const BALL_GRIP = 10, RECEIVER_TOP = 8, DEFENDER_TOP = 7.6;
 // A receiver who sees the ball behind him plants to stop and come back for it, a little harder
 // than he can adjust otherwise.
 const BRAKE_GRIP = 11;
+// A defender who has found the ball breaks on it: he covers more of the way early and settles at the spot (1 = an even pace).
+const BREAK = 1.4;
 
 // How long before a player sees the ball and starts to go after it.
 // - A receiver facing the quarterback (hitch, curl, slant, crosser) sees it almost at once. One
@@ -2973,7 +2975,7 @@ function reactionTime(id, path, release, far) {
   const now = play.frames[Math.min(play.frames.length - 1, first)][id], before = play.frames[Math.max(0, first - 6)][id];
   const moving = [now[0] - before[0], now[1] - before[1]];
   const awayFromQB = moving[0] * (now[0] - QB_SPOT[0]) + moving[1] * (now[1] - QB_SPOT[1]) > 0 && Math.hypot(...moving) > 0.3;
-  if (ELIGIBLE.includes(id)) return awayFromQB && now[1] > 10 ? 0.45 : 0.25;
+  if (ELIGIBLE.includes(id)) return awayFromQB && now[1] > 10 ? 0.32 : 0.18;
   const job = play.jobs && play.jobs[id];
   if (far) return 0.6;
   return (job && job.type === 'man') || (awayFromQB && now[1] > 12) ? 0.5 : 0.35;
@@ -2998,16 +3000,23 @@ function chase(id, release, goal, due, reaction, top, follow = false, shift = nu
   let speed = [(at[0] - before[0]) / (6 * STEP), (at[1] - before[1]) / (6 * STEP)];
   const delay = Math.round(reaction / STEP), steps = [];
   const off = [goal[0] - route(due)[0], goal[1] - route(due)[1]];
-  const span = Math.max(1, due - first - delay);
-  // Where he wants to be at frame k: on his route, moved over toward the ball bit by bit.
+  // With a cut still to come he makes his break first, and goes to the ball out of it (at the latest halfway there).
+  let from = first + delay;
+  if (follow) for (let k = from + Math.floor((due - from) / 2); k > first + delay; k--) {
+    const a = route(k - 6), b = route(k), c = route(k + 6), u = [b[0] - a[0], b[1] - a[1]], w = [c[0] - b[0], c[1] - b[1]];
+    if ((u[0] * w[0] + u[1] * w[1]) < 0.8 * Math.hypot(...u) * Math.hypot(...w)) { from = k; break; }
+  }
+  const span = Math.max(1, due - from);
+  // Where he wants to be at frame k: on his route, moved over toward the ball. He bends to it as soon as he sees where it
+  // is going and settles under it, instead of drifting over at the last moment.
   const track = (k) => {
-    const u = ease(THREE.MathUtils.clamp((k - first - delay) / span, 0, 1)), p = route(k);
+    const u = 1 - (1 - THREE.MathUtils.clamp((k - from) / span, 0, 1)) ** 2.2, p = route(k);
     return [p[0] + off[0] * u, p[1] + off[1] * u];
   };
   for (let k = first + 1; k <= Math.min(due, last); k++) {
     if (k - first <= delay) {
-      // Still on his route while he finds the ball.
-      const next = route(k);
+      // Still on his route while he finds the ball. (Mirroring a receiver who changes course is no faster than he can run.)
+      const own = play.frames[k], was = play.frames[k - 1], next = shift && was[id] ? towards(at, route(k), Math.max(top, gap(own[id], was[id]) / STEP) * STEP) : route(k);
       speed = [(next[0] - at[0]) / STEP, (next[1] - at[1]) / STEP];
       at = next;
     } else {
@@ -3020,7 +3029,7 @@ function chase(id, release, goal, due, reaction, top, follow = false, shift = nu
         // Straight to the ball, slow enough to be able to stop on it.
         const d = gap(at, goal), quick = Math.min(top, Math.sqrt(1.6 * BRAKE_GRIP * d));
         want = d > 0.05 ? [(goal[0] - at[0]) / d * quick, (goal[1] - at[1]) / d * quick] : [0, 0];
-      } else want = [(goal[0] - at[0]) / left, (goal[1] - at[1]) / left];
+      } else want = [(goal[0] - at[0]) / left * BREAK, (goal[1] - at[1]) / left * BREAK];
       const wanted = Math.hypot(...want);
       if (wanted > top) want = [want[0] * top / wanted, want[1] * top / wanted];
       const change = [want[0] - speed[0], want[1] - speed[1]], amount = Math.hypot(...change);
@@ -3053,9 +3062,10 @@ function catchPlan(path, release, id) {
   const moving = [now[0] - before[0], now[1] - before[1]];
   const landing = play.frames[Math.min(last, arrive)];
   const contested = Object.keys(defence).some((k) => !FRONT_FOUR.includes(k) && gap(landing[k], path.target) < 2.5);
-  // Short: the ball comes down behind where he is heading.
+  // Short: the ball comes down well behind where he is heading, so he has to stop for it. A ball to the side of him,
+  // inside or outside, is not short: he bends to it on the run.
   const toBall = [path.target[0] - landing[id][0], path.target[1] - landing[id][1]];
-  const short = gap(landing[id], path.target) > 1 && toBall[0] * moving[0] + toBall[1] * moving[1] < 0;
+  const short = -(toBall[0] * moving[0] + toBall[1] * moving[1]) > (Math.hypot(...moving) || 1);
   const reaction = reactionTime(id, path, release, false);
   if (contested || short) {
     for (let s = path.flight * 0.5; s < path.flight - 0.05; s += STEP * 2) {
@@ -3078,6 +3088,20 @@ function catchPlan(path, release, id) {
 // - each defender goes to contest the ball where the receiver will catch it (or where it lands);
 // - one who can really get in front of the receiver in time jumps the route and plays the ball
 //   earlier, up to 3 yards in front of the catch point, for a pick or a breakup.
+// - a ball placed on the far side of the receiver is shielded by the receiver's body: the defender ends up on his
+//   back, short of the ball, and cannot cut in front unless he is underneath, on the quarterback's side of the receiver.
+//   That is what throwing it away from the coverage, inside or outside, is good for.
+const BODY = 1, SHIELD_FROM = 0.4, SHIELD_FULL = 1.4, UNDERNEATH = 0.8;
+function shielded(id, plan, original) {
+  const k = Math.min(play.frames.length - 1, plan.due), him = original[k], mine = play.frames[k][id];
+  const over = [plan.at[0] - him[0], plan.at[1] - him[1]], far = Math.hypot(...over), from = [mine[0] - him[0], mine[1] - him[1]];
+  const away = far > SHIELD_FROM ? -(from[0] * over[0] + from[1] * over[1]) / far : 0;
+  if (away <= 0 || gap(mine, him) > 4) return { spot: plan.at.slice(), blocked: false };
+  // All of it when the ball is well to the side and he is straight behind the receiver, seen from the ball.
+  const short = BODY * Math.min(1, (far - SHIELD_FROM) / (SHIELD_FULL - SHIELD_FROM)) * Math.min(1, away / 0.6);
+  const back = [RELEASE.x - him[0], RELEASE.d - him[1]], under = (from[0] * back[0] + from[1] * back[1]) / (Math.hypot(...back) || 1);
+  return { spot: [plan.at[0] - over[0] / far * short, plan.at[1] - over[1] / far * short], blocked: short > BODY / 2 && under < UNDERNEATH };
+}
 function defendPlan(id, path, release, intended, plan, original, far) {
   const first = Math.round(release / STEP), last = play.frames.length - 1;
   const arrive = Math.round((release + path.flight) / STEP);
@@ -3090,11 +3114,11 @@ function defendPlan(id, path, release, intended, plan, original, far) {
       return [now[0] - was[0], now[1] - was[1]];
     }
     : null;
-  const spot = plan ? plan.at : path.target, when = plan ? plan.due : arrive;
+  const when = plan ? plan.due : arrive, { spot, blocked } = plan ? shielded(id, plan, original) : { spot: path.target, blocked: false };
   const catchTime = (when - first) * STEP;
-  for (let s = Math.max(0.2, catchTime - 1); s < catchTime - 0.05; s += STEP * 2) {
+  if (!blocked) for (let s = Math.max(0.2, catchTime - 1); s < catchTime - 0.05; s += STEP * 2) {
     const ball = path.at(s), point = [ball.x, ball.d];
-    if (ball.y < 0.5 || ball.y > 2.6 || gap(point, spot) > 3) continue;
+    if (ball.y < 0.5 || ball.y > 2.6 || gap(point, plan ? plan.at : spot) > 3) continue;
     const due = first + Math.round(s / STEP);
     if (gap(chase(id, release, point, due, reaction, DEFENDER_TOP, false, shift).at, point) <= 0.5) return { at: point, due, reaction, shift, jump: true };
   }
@@ -4318,9 +4342,9 @@ function updateAim() {
   if (!charge) return;
   const aim = aimedThrow(), share = (distance) => `${(distance - MIN_YARDS) / (MAX_YARDS - MIN_YARDS) * 100}%`;
   const target = trajectory(charge.type, aim.heading, aim.distance).target;
-  // Green when the ball would come down within a yard and a half of the receiver's spot.
+  // Green when the ball would come down within a yard and a half of the receiver's spot, or of the side of him it is meant for.
   const spot = aim.id && frameAt(time + trajectory(charge.type, aim.heading, aim.distance).flight)[aim.id];
-  const on = Boolean(spot) && gap(spot, target) < 1.5;
+  const on = Boolean(spot) && gap([spot[0] - Math.cos(aim.heading) * aim.side, spot[1] - Math.sin(aim.heading) * aim.side], target) < 1.5;
   marker.position.copy(world(...target)).setY(0.06);
   marker.material.color.set(on ? 0x22c55e : 0xfacc15);
   $('power').classList.toggle('on', on);
@@ -4336,6 +4360,8 @@ function startCharge(type, finger = null) {
   window.qbThrowSound.wake();
   charge = { type, finger, since: performance.now() };
 }
+// Yards beside a receiver that still count as placed there: as far as the throw help goes, and rounded a little.
+const PLACED = 3;
 // One line on how the throw went, for the moment the ball arrives and the top of the result card. It is
 // judged like the accuracy: the spot thrown to against the spot the receiver was running to.
 function throwNote(thrown) {
@@ -4343,18 +4369,22 @@ function throwNote(thrown) {
   const good = thrown.outcome === 'complete', bad = thrown.outcome === 'intercepted';
   if (!thrown.target) return { text: `${result}: no receiver near the ball`, good, bad };
   if (thrown.miss <= 1) return { text: `${result}: throw on target`, good, bad };
+  // As far beside him as the throw help lets a player place it, that was a choice: it says where the ball went, not that it was off.
   const rec = thrown.arrival[thrown.target], aim = thrown.path.target, off = [aim[0] - rec[0], aim[1] - rec[1]];
   // Along the throw (short or long) and across it, to the right.
   const line = [rec[0] - RELEASE.x, rec[1] - RELEASE.d], far = Math.hypot(...line) || 1;
   const long = (off[0] * line[0] + off[1] * line[1]) / far, right = (off[0] * line[1] - off[1] * line[0]) / far;
+  const placed = good || thrown.miss <= PLACED;
   let where;
   if (Math.abs(long) >= Math.abs(right)) where = long > 0 ? 'too long' : 'short';
   else {
     const frames = play.before, k = Math.min(frames.length - 1, Math.round((thrown.release + thrown.path.flight) / STEP));
     const was = frames[Math.max(0, k - 12)][thrown.target], run = [rec[0] - was[0], rec[1] - was[1]];
-    const across = (run[0] * line[1] - run[1] * line[0]) / far;
-    // Running across at more than 2 yards a second, what counts is in front of him or behind him.
-    where = Math.abs(across) > 0.4 ? (across * right > 0 ? 'too far in front' : 'behind him') : right > 0 ? 'too far right' : 'too far left';
+    // Running at more than 2 yards a second, a ball mostly along his run is in front of him or behind him; otherwise it is to one side.
+    const ran = Math.hypot(...run), ahead = ran > 0.4 ? (off[0] * run[0] + off[1] * run[1]) / ran : 0;
+    if (Math.abs(ahead) > thrown.miss * 0.72) where = ahead < 0 ? 'behind him' : placed ? 'in front of him' : 'too far in front';
+    else if (placed) where = off[0] * (rec[0] < 0 ? -1 : 1) > 0 ? 'to the outside' : 'to the inside';
+    else where = right > 0 ? 'too far right' : 'too far left';
   }
   const fix = good ? '' : where === 'short' ? '. Hold a little longer' : where === 'too long' ? '. Let go a little sooner' : '';
   return { text: `${result}: ${Math.round(thrown.miss)} yd ${where}${fix}`, good, bad };
@@ -4786,7 +4816,7 @@ function coaching(thrown, rep) {
     else if (rep.deeper) tips.push(`${who(rep.deeper.id)} was open too, ${Math.round(rep.deeper.deep)} yd downfield. Take the bigger throw when it is there.`);
     if (rep.off === 'late') tips.push(`Late: he was open at about ${number(rep.when)} s and the ball came out at ${number(thrown.release)} s.`);
     if (rep.off === 'early') tips.push(`Early: he only came open at about ${number(rep.when)} s. Give his route a little more time.`);
-    if (thrown.miss > 1.5) tips.push(`The throw was ${number(thrown.miss)} yd ${missedBy(thrown)}.`);
+    if (thrown.miss > (/side$/.test(missedBy(thrown)) ? PLACED : 1.5)) tips.push(`The throw was ${number(thrown.miss)} yd ${missedBy(thrown)}.`);
     const eyes = eyesTip(thrown);
     if (eyes) tips.push(eyes);
   }
