@@ -310,13 +310,13 @@ blockquote { margin: 0; font: 500 clamp(1.3rem, 2.1vw, 1.65rem)/1.5 var(--body);
 
 /* Plans, in daylight */
 .offer-box { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 1.75rem; margin-top: 2.25rem; padding: 1.5rem 1.75rem; border-radius: 22px; background: linear-gradient(100deg, #FFDF5E, #FACC15 45%, #F7A92B); color: #0A1628; box-shadow: 0 18px 44px rgba(20, 32, 58, .2); }
-.offer-box > div { flex: 1 1 320px; }
+.offer-box > div { flex: 1 1 320px; min-width: 0; }
 .offer-box b { display: block; font: 800 clamp(1.9rem, 4.4vw, 2.7rem)/1 var(--display); text-transform: uppercase; }
 .offer-box .qbs-balls { gap: 6px; margin-top: 0.7rem; }
-.offer-box .qbs-balls svg { width: 26px; height: 26px; }
+.offer-box .qbs-balls svg { width: min(26px, 6vw); height: min(26px, 6vw); }
 .offer-box p { margin: 0.6rem 0 0; color: #0A1628; max-width: 60ch; font-weight: 500; }
 .offer-box a { flex: none; padding: 1rem 1.6rem; border-radius: 14px; background: #0A1628; color: #FACC15; font-weight: 700; font-size: 1.1rem; text-decoration: none; }
-@media (max-width: 620px) { .offer-box { padding: 1.35rem 1.25rem; } .offer-box a { flex: 1 1 100%; text-align: center; } }
+@media (max-width: 620px) { .offer-box { padding: 1.35rem 1.25rem; } .offer-box .qbs-balls { gap: 5px; } .offer-box a { flex: 1 1 100%; text-align: center; } }
 .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; margin-top: 3.25rem; align-items: start; }
 .plan { background: var(--paper); border-radius: 22px; padding: 2rem 1.75rem; display: flex; flex-direction: column; gap: 1.1rem; }
 .plan h3 { font-size: 2.1rem; }
