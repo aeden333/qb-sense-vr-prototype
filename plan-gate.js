@@ -115,8 +115,6 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-plan-banner{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147482000;max-width:92vw;padding:10px 16px;border-radius:999px;background:#0A1628;color:#fff;font:700 13px system-ui,Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .qb-plan-banner a{color:#FACC15;margin-left:6px}
 .qb-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#0A1628;color:#FACC15;font-size:11px;font-weight:800;letter-spacing:.03em;vertical-align:middle}
-.qb-offer-strip{display:block;box-sizing:border-box;width:100%;margin:0 0 14px;padding:12px 16px;border:0;border-radius:12px;background:#FACC15;color:#0A1628;font:700 15px/1.4 system-ui,Arial,sans-serif;text-align:center;cursor:pointer}
-.qb-offer-strip u{white-space:nowrap;text-underline-offset:3px}
 .qb-lock-card p.qb-offer{padding:10px 12px;border-radius:8px;background:#FACC15;color:#0A1628;font-weight:700}
 .price-card .qb-current{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#2EC4E6;color:#0A1628;font-size:12px;font-weight:800}
 .qb-teaser{margin:14px 0 4px;padding:14px 14px 10px;border-radius:12px;background:#0A1628;color:#fff;text-align:center;position:relative}
@@ -367,33 +365,101 @@ function getOffer() {
 }
 const spotsLeft = (offer) => `${offer.left} ${offer.left === 1 ? 'spot' : 'spots'} left`;
 
-// A strip at the top of the Home tab, and a line in the Drills tab's note once the free sample is used up.
+// How the offer looks (sale.js). index.html loads it itself; a drill page only when there is an offer to show.
+let saleAsked = null;
+function sale() {
+  if (window.qbSale) return Promise.resolve(window.qbSale);
+  saleAsked = saleAsked || import('./sale.js').then(() => window.qbSale).catch(() => null);
+  return saleAsked;
+}
+
+// A bar at the top of every tab, a tag on the Pricing tab, and a line in the Drills tab's note once the free
+// sample is used up.
 let homePlan = null;
-async function homeOffer(plan) {
+async function homeOffer(plan, uid) {
   homePlan = plan;
   const offer = plan === 'none' ? await getOffer() : null;
-  const old = document.getElementById('qbOfferStrip');
+  const look = offer ? await sale() : null;
+  const old = document.getElementById('qbSaleBar');
   if (old) old.remove();
+  const tab = document.querySelector('#mainNav [data-page="pricing"]');
+  if (tab) tab.removeAttribute('data-sale');
   // The package may have loaded while the server was answering.
   if (!offer || homePlan !== 'none') return;
-  const home = document.getElementById('home');
-  if (home) {
-    const strip = document.createElement('button');
-    strip.type = 'button';
-    strip.id = 'qbOfferStrip';
-    strip.className = 'qb-offer-strip';
-    strip.textContent = `${offer.percent}% off your first month, for ${offer.limit} buyers only. ${spotsLeft(offer)}. `;
-    const more = document.createElement('u');
-    more.textContent = 'See packages';
-    strip.append(more);
-    strip.addEventListener('click', () => { trackClick('packages_click_home'); openPricing(); });
-    home.prepend(strip);
+  const tabs = document.querySelector('.nav-wrap');
+  if (look && tabs) {
+    const bar = look.bar(offer, { click: () => {
+      const open = document.querySelector('.page.active');
+      trackClick('packages_click_home', { from: `bar_${open ? open.id : 'home'}` });
+      openPackages();
+    } });
+    bar.id = 'qbSaleBar';
+    bar.classList.add('qbs-round');
+    tabs.after(bar);
+    if (tab) tab.dataset.sale = `-${offer.percent}%`;
+    signupOffer(offer, look);
+    salePopup(offer, look, uid);
   }
   const note = document.getElementById('qbSampleNote');
   if (note && note.dataset.used && !note.dataset.offer) {
     note.dataset.offer = '1';
     note.append(` ${offer.percent}% off your first month on monthly Rookie or Varsity: ${spotsLeft(offer)}.`);
   }
+}
+
+// The Pricing tab, at the packages themselves: on a phone they are a long way below its introduction.
+function openPackages() {
+  const cards = document.getElementById('offerBanner') || document.querySelector('#pricing .pricing-grid'), header = document.querySelector('header');
+  if (!document.querySelector('#pricing.active')) openPricing();
+  // openPricing scrolls to the top first.
+  if (cards) setTimeout(() => window.scrollTo({ top: Math.max(0, cards.getBoundingClientRect().top + window.scrollY - (header ? header.offsetHeight : 0) - 14), behavior: 'smooth' }), 60);
+}
+
+// On the sign-up form of index.html (not on "Log in", where most have a package already).
+function signupOffer(offer, look) {
+  const form = document.getElementById('signupNameWrap');
+  if (!form || document.getElementById('qbSignupSale')) return;
+  look.style();
+  const line = document.createElement('p');
+  line.id = 'qbSignupSale';
+  line.style.cssText = 'margin:0 0 16px;padding:10px 12px;border-radius:12px;background:linear-gradient(100deg,#FFDF5E,#FACC15 45%,#F7A92B);color:#0A1628;font-size:15px;font-weight:700;line-height:1.35;text-align:center';
+  line.textContent = `Packages: ${offer.percent}% off your first month. ${offer.left} of ${offer.limit} spots left.`;
+  form.prepend(line);
+}
+
+// The pop-up on the Home tab: for a signed-in player with no package who has played a free drill, at most once
+// every 3 days, and never on top of another card.
+const POPUP_SEEN = (uid) => `qbsense_sale_popup_${uid}`;
+const POPUP_DAYS = 3;
+let popupAsked = false;
+function salePopup(offer, look, uid) {
+  if (popupAsked || !uid || sampleUsed(uid) < 1 || inFirst(uid) || new URLSearchParams(location.search).has('checkout')) return;
+  popupAsked = true;
+  setTimeout(() => {
+    let seen = 0;
+    try { seen = Number(localStorage.getItem(POPUP_SEEN(uid)) || 0); } catch (error) { return; }
+    if (Date.now() - seen < POPUP_DAYS * 24 * 3600 * 1000 || homePlan !== 'none' || !document.querySelector('#home.active')) return;
+    const overlay = document.getElementById('authOverlay');
+    const covered = (overlay && getComputedStyle(overlay).display !== 'none') || document.querySelector('.qb-home, .qb-lock')
+      || [...document.querySelectorAll('[role="dialog"],dialog[open]')].some((box) => box.id !== 'qbCookie' && box.getClientRects().length);
+    if (covered) return;
+    try { localStorage.setItem(POPUP_SEEN(uid), String(Date.now())); } catch (error) {}
+    look.popup(offer, {
+      go: () => { trackClick('packages_click_home', { from: 'popup' }); openPackages(); },
+      extra: parentButton('sale_popup'),
+      closed: (by) => { if (by !== 'go') track('sale_popup_close', { by }); },
+    });
+    track('sale_popup_view', { spots_left: offer.left });
+  }, 1800);
+}
+
+// The yellow box with the offer on a card, before "next" (at the end of the card without it).
+async function cardOffer(card, next) {
+  const offer = await getOffer();
+  const look = offer && await sale();
+  if (!look || !card.isConnected) return;
+  const line = look.line(offer);
+  if (next) next.before(line); else card.append(line);
 }
 
 // On the card that covers a drill once the free sessions are used up.
@@ -515,6 +581,7 @@ function firstTrial(uid) {
       const card = cover.querySelector('.qb-lock-card'), first = card.querySelector('a');
       const [button, note] = parentButton('trial_last', true);
       if (first) { first.before(button, note); first.className = 'qb-self'; first.textContent = 'I’ll pay myself →'; } else card.append(button, note);
+      cardOffer(card, button);
     }
     // The cover stops play at once; the card shows a moment later, so the result can be seen.
     cover.style.opacity = '0';
@@ -584,6 +651,9 @@ function showEndCard(uid) {
   close.addEventListener('click', () => { track('teaser_close', { from: 'drill_end' }); box.remove(); });
   box.append(close);
   document.body.append(box);
+  box.style.maxHeight = 'calc(100% - 24px)'; // a phone held sideways
+  box.style.overflow = 'auto';
+  cardOffer(box, price.nextSibling);
 }
 
 // A drill's how-to box (#info, top left in Read & Throw) must stay readable on the first rep: a banner at
@@ -774,7 +844,7 @@ function homeGate(plan, uid) {
     // Free-trial players see the drills in the same order as paying players (the order in index.html).
   }
   homeTeaser(plan, uid);
-  homeOffer(plan);
+  homeOffer(plan, uid);
   pricingParent(plan === 'none' && Boolean(uid));
   // Pricing: show the current package.
   document.querySelectorAll('.price-card').forEach((card) => {
@@ -827,6 +897,7 @@ function guestCard(heading) {
   card.append(icon, title, text, join, back);
   cover.append(card);
   document.body.append(cover);
+  cardOffer(card, join); // what comes after the free drills
   window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
 }
 

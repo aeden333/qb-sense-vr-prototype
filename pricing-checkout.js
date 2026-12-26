@@ -71,9 +71,12 @@ banner.innerHTML='<b style="font-size:18px;font-weight:900">'+Number(offer.perce
 Object.keys(sources).forEach(function(key){
 if(plans[key].comingSoon)return;
 var line=sources[key].querySelector('.offer-price');
+// sale.js crosses out the normal price and shows the first month's.
+var amount=sources[key].querySelector('.price-amount');
+if(window.qbSale)window.qbSale.price(amount,key,on?offer:null);
 if(!on){if(line)line.remove();return;}
-if(!line){line=document.createElement('div');line.className='offer-price';line.style.cssText='align-self:flex-start;background:#FACC15;color:#0A1628;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:900';sources[key].querySelector('.price-amount').after(line);}
-line.textContent='$'+plans[key].price*(100-offer.percent)/100+' for your first month';
+if(!line){line=document.createElement('div');line.className='offer-price';line.style.cssText='align-self:flex-start;background:#FACC15;color:#0A1628;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:900';amount.after(line);}
+line.textContent=window.qbSale?'Then $'+plans[key].price+'/month, cancel anytime.':'$'+plans[key].price*(100-offer.percent)/100+' for your first month';
 });
 }
 var plan=group('checkoutPlan'),total=card.querySelector('#checkoutTotal'),button=card.querySelector('#checkoutButton'),status=card.querySelector('#checkoutStatus');

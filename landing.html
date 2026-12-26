@@ -94,10 +94,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .day .btn-ghost:hover { background: var(--ink); color: var(--day); }
 .btn-small { min-height: 44px; padding: 0.55rem 1.1rem; font-size: 1rem; border-radius: 12px; }
 
-/* The limited first-month offer (api/offer.js). Hidden until the server says there are spots left. */
-.offer-bar[hidden], .offer-box[hidden], .plan .offer-price[hidden], .btn[hidden] { display: none; }
-.offer-bar { display: block; position: relative; z-index: 6; padding: 0.7rem 1rem; background: #FACC15; color: #0A1628; text-align: center; text-decoration: none; font-weight: 600; font-size: 0.975rem; line-height: 1.35; }
-.offer-bar u { text-underline-offset: 3px; white-space: nowrap; }
+/* The limited first-month offer (api/offer.js, its look in sale.js). Hidden until the server says there are spots left. */
+.offer-box[hidden], .plan .offer-price[hidden], .btn[hidden] { display: none; }
 
 /* Header, over the evening sky */
 .top { position: absolute; left: 0; right: 0; z-index: 5; padding-block: 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -311,10 +309,14 @@ blockquote { margin: 0; font: 500 clamp(1.3rem, 2.1vw, 1.65rem)/1.5 var(--body);
 @media (max-width: 820px) { .own-grid { grid-template-columns: minmax(0, 1fr); } .page { margin-inline: 2px 14px; padding: 1.1rem 1rem 1rem 2.9rem; } .page::before { left: .8rem; } .page .scorebug { font-size: 1.2rem; } .own-plays .cta-row .btn { flex: 1 1 100%; } }
 
 /* Plans, in daylight */
-.offer-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 1.5rem; margin-top: 2.25rem; padding: 1.2rem 1.5rem; border-radius: 18px; background: #FACC15; color: #0A1628; }
-.offer-box b { display: block; font: 700 1.6rem/1.15 var(--display); }
-.offer-box p { margin: 0.25rem 0 0; color: #0A1628; max-width: 60ch; }
-.offer-box a { flex: none; padding: 0.85rem 1.3rem; border-radius: 12px; background: #0A1628; color: #fff; font-weight: 600; text-decoration: none; }
+.offer-box { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 1.75rem; margin-top: 2.25rem; padding: 1.5rem 1.75rem; border-radius: 22px; background: linear-gradient(100deg, #FFDF5E, #FACC15 45%, #F7A92B); color: #0A1628; box-shadow: 0 18px 44px rgba(20, 32, 58, .2); }
+.offer-box > div { flex: 1 1 320px; }
+.offer-box b { display: block; font: 800 clamp(1.9rem, 4.4vw, 2.7rem)/1 var(--display); text-transform: uppercase; }
+.offer-box .qbs-balls { gap: 6px; margin-top: 0.7rem; }
+.offer-box .qbs-balls svg { width: 26px; height: 26px; }
+.offer-box p { margin: 0.6rem 0 0; color: #0A1628; max-width: 60ch; font-weight: 500; }
+.offer-box a { flex: none; padding: 1rem 1.6rem; border-radius: 14px; background: #0A1628; color: #FACC15; font-weight: 700; font-size: 1.1rem; text-decoration: none; }
+@media (max-width: 620px) { .offer-box { padding: 1.35rem 1.25rem; } .offer-box a { flex: 1 1 100%; text-align: center; } }
 .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; margin-top: 3.25rem; align-items: start; }
 .plan { background: var(--paper); border-radius: 22px; padding: 2rem 1.75rem; display: flex; flex-direction: column; gap: 1.1rem; }
 .plan h3 { font-size: 2.1rem; }
@@ -404,7 +406,6 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
 </head>
 <body>
 
-<a class="offer-bar" href="#plans" data-offer hidden></a>
 <header class="wrap top">
   <a class="brand" href="landing.html" aria-label="QB Sense VR home"><img class="brand-mark" src="/images/logo-mark.png" alt="" width="86" height="36"><span class="brand-word" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
   <nav aria-label="Sections">
@@ -806,21 +807,27 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
   });
 })();
 </script>
+<script src="sale.js"></script>
 <script>
 // The limited first-month offer: shown only while Stripe says there are spots left.
 fetch("/api/offer", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
-  var o = data && data.offer;
-  if (!o || !(o.left > 0) || !(o.percent > 0)) return;
-  var spots = o.left + (o.left === 1 ? " spot" : " spots") + " left";
-  var bar = document.querySelector("[data-offer]"), box = document.querySelector("[data-offer-box]");
-  bar.textContent = o.percent + "% off your first month, for " + o.limit + " buyers only. " + spots + ". ";
-  bar.appendChild(document.createElement("u")).textContent = "See plans";
-  bar.hidden = false;
-  box.querySelector("b").textContent = o.percent + "% off your first month: " + spots;
+  var o = data && data.offer, look = window.qbSale;
+  if (!look || !o || !(o.left > 0) || !(o.percent > 0)) return;
+  function click(from) { return function () { if (window.qbTrack) window.qbTrack("sale_click", { from: from, transport_type: "beacon" }); }; }
+  var bar = look.bar(o, { href: "#plans", click: click("landing_bar") }), box = document.querySelector("[data-offer-box]");
+  bar.classList.add("qbs-stick");
+  document.body.prepend(bar);
+  document.documentElement.style.scrollPaddingTop = bar.offsetHeight + "px"; // the bar stays on top: what a link jumps to starts below it
+  document.querySelector('.top nav a[href="#plans"]').dataset.sale = "-" + o.percent + "%";
+  box.querySelector("b").textContent = look.title(o) + ": " + o.left + (o.left === 1 ? " spot" : " spots") + " left";
+  box.querySelector("b").after(look.balls(o));
   box.querySelector("p").textContent = "For " + o.limit + " buyers only, on monthly Rookie or Varsity. Added for you at checkout. Then the normal monthly price until you cancel.";
+  box.querySelector("a").addEventListener("click", click("landing_box"));
+  box.classList.add("qbs-shine");
   box.hidden = false;
   document.querySelectorAll(".offer-price").forEach(function (el) {
-    el.textContent = "$" + Number(el.dataset.month) * (100 - o.percent) / 100 + " for your first month";
+    look.price(el.previousElementSibling, el.dataset.month === "20" ? "starter" : "pro", o);
+    el.textContent = "Then $" + el.dataset.month + "/month, cancel anytime.";
     el.hidden = false;
   });
 }).catch(function () {});

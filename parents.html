@@ -31,6 +31,7 @@ window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
 window.gtag('set', { page_location: location.origin + location.pathname });
 </script>
 <script src="analytics.js" defer></script>
+<script src="sale.js" defer></script>
 <style>
 :root { --field:#0E1626; --panel:#16213A; --line:#2A3A58; --chalk:#F4F1EA; --muted:#B9C6D9; --route:#2EC4E6; --ball:#F2A33A; --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --body:"Barlow","Segoe UI",Arial,sans-serif; color-scheme:dark; }
 * { box-sizing:border-box; }
@@ -244,7 +245,7 @@ details p { margin-top:7px; }
       allow(false);
       say('This link isn’t connected to a player’s account. Ask your player to tap “Show my parent” again and send you the new link.');
     } else if (result.plan !== 'none') {
-      allow(false); $('plans').hidden = true;
+      allow(false); $('plans').hidden = true; saleBar();
       say('Your player already has ' + (NAMES[result.plan] || 'a package') + '. There is nothing to pay.', true);
     } else if (!PAYMENTS_ON) {
       allow(false);
@@ -271,9 +272,25 @@ details p { margin-top:7px; }
       document.querySelectorAll('.cut').forEach(function (line) {
         var price = Number(line.dataset.price);
         line.hidden = !offer;
-        if (offer) line.textContent = '$' + price * (100 - offer.percent) / 100 + ' for your first month, then $' + price;
+        if (window.qbSale) window.qbSale.price(line.previousElementSibling, price === 20 ? 'starter' : 'pro', offer);
+        if (offer) line.textContent = window.qbSale ? 'Then $' + price + '/month, cancel anytime.' : '$' + price * (100 - offer.percent) / 100 + ' for your first month, then $' + price;
       });
+      saleBar();
     });
+  }
+
+  // The offer at the top of the page too (sale.js): the prices are a long way down. Not once there is nothing to buy.
+  function saleBar() {
+    var bar = $('saleBar'), page = document.documentElement;
+    if (bar) bar.remove();
+    page.style.scrollPaddingTop = '';
+    if (!offer || !window.qbSale || $('plans').hidden || $('offerPage').hidden) return;
+    // Without a player's link nothing can be bought here: that parent is shown how to start.
+    bar = window.qbSale.bar(offer, { href: player ? '#cost' : '#start', click: function () { track('sale_click', { from: 'parents_bar' }); } });
+    bar.id = 'saleBar';
+    bar.classList.add('qbs-stick');
+    document.body.prepend(bar);
+    page.style.scrollPaddingTop = bar.offsetHeight + 'px'; // the bar stays on top: what a link jumps to starts below it
   }
 
   function buy(button) {
