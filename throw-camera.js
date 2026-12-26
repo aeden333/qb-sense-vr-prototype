@@ -15,6 +15,7 @@
 (function () {
   'use strict';
   var KEY = 'qbsense_throw_camera', on = true, changed = null;
+  var ABOVE = 2; // metres the camera stays above the ball in the air
   // Off at first for a device set to show less motion.
   try { on = !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   try { on = (localStorage.getItem(KEY) || (on ? 'on' : 'off')) === 'on'; } catch (e) {}
@@ -28,20 +29,31 @@
       var across = new THREE.Vector3(-along.z, 0, along.x);
       // Off to the side of the middle of the field, so that the sideline and the stands are behind the action.
       var inside = across.x * (o.middle - land.x) >= 0 ? 1 : -1;
-      // The action, averaged over half a second so that cuts and tackles do not shake the view.
-      var focus = new THREE.Vector3();
-      for (var i = -4; i <= 4; i++) focus.add(o.action(Math.max(0, o.since + i * 0.07)));
-      focus.multiplyScalar(1 / 9).setY(0);
-      // Behind the ball, looking where it is going.
-      var ball = o.ball(Math.min(o.since, o.at)), spot = ball.clone().addScaledVector(along, -4.5);
-      spot.y = Math.max(2.6, ball.y + 1.2);
+      // The action, averaged over about half a second, the middle counting most, so that cuts and tackles do not
+      // shake the view and the camera slows down softly when the ball is caught.
+      var focus = new THREE.Vector3(), total = 0, height = 0;
+      for (var i = -6; i <= 6; i++) {
+        var weight = 1 + Math.cos(i / 7 * Math.PI);
+        focus.addScaledVector(o.action(Math.max(0, o.since + i * 0.07)), weight);
+        height += o.ball(clamp(o.since + i * 0.07, 0, o.at)).y * weight;
+        total += weight;
+      }
+      focus.multiplyScalar(1 / total).setY(0);
+      height = height / total + ABOVE - 3.9;
+      // Close behind the ball and above it, looking where it is going: so it is seen against the field, not the dark stands.
+      var ball = o.ball(Math.min(o.since, o.at)), spot = ball.clone().addScaledVector(along, -3.6);
+      spot.y = ball.y + ABOVE;
       var target = ball.clone().lerp(land, 0.6);
-      // Then behind the catch, off to one side and higher up. Until the ball is there, that is where it lands.
+      // Then on to where it comes down. It never overtakes the ball: on a long pass the ball would be above and behind it.
+      // Just before the catch it drops back and goes off to one side (less in a narrow window).
       var early = land.clone().setY(0).sub(focus).multiplyScalar(1 - smooth((o.since - o.at + 0.3) / 0.6));
       var view = focus.clone().setY(1).add(early);
-      var after = focus.clone().add(early).addScaledVector(along, -6.4).addScaledVector(across, inside * 3).setY(3.9);
       // (A ball tipped at the line is there at once: the camera still takes its time.)
       var trip = Math.max(0.9, o.at), settle = smooth((o.since - trip * 0.35) / (trip * 0.65));
+      var catching = smooth((o.since - trip + 0.6) / 0.9);
+      // Its height eases into the usual one as the ball comes down.
+      var after = focus.clone().addScaledVector(along, -3.6 - 2.8 * catching).addScaledVector(across, inside * 3 * Math.min(1, camera.aspect) * catching);
+      after.y = 3.9 + (height + Math.sqrt(height * height + 1)) / 2;
       spot.lerp(after, settle);
       target.lerp(view, settle);
       // Out of the quarterback's eyes: from where he was looking.
