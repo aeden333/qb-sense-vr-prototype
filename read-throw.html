@@ -319,6 +319,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
   window.qbPlayersReady.catch(function () { var error = document.getElementById('error'); if (error) error.style.display = 'block'; });
 </script>
 <script src="stadium.js?v=3"></script>
+<script src="winter.js"></script>
 <script src="replays.js"></script>
 <script src="replay-phone.js"></script>
 <script src="play-pick.js"></script>
@@ -491,6 +492,7 @@ fieldMesh.renderOrder = -2; // before the grass around it, which it covers
 }
 const scrimmageLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0x2563eb, toneMapped: false }), 0, 0, 0.015);
 const firstDownLine = flat(WIDTH, 0.18, new THREE.MeshBasicMaterial({ color: 0xfacc15, toneMapped: false }), 0, FIVE ? 20 : 10, 0.015);
+if (window.qbSnow) window.qbSnow.edge(THREE, [scrimmageLine, firstDownLine]);
 
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // The stadium, sky and crowd come from stadium.js, shared with the other 3D drills.
@@ -2246,6 +2248,7 @@ function drawRoutes(play) {
       stripe.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
       stripe.renderOrder = 5;
       route.add(stripe);
+      if (window.qbSnow) route.add(window.qbSnow.routeEdge(THREE, stripe, length));
     }
     // Arrow head along the last leg, and the route's name just past it.
     const end = world(...path[path.length - 1]), before = world(...path[Math.max(0, path.length - 2)]);
@@ -3354,6 +3357,7 @@ post.rotation.x = Math.PI / 2;
 post.position.z = 1.2;
 post.renderOrder = 10;
 marker.add(post);
+if (window.qbSnow) window.qbSnow.outline(THREE, marker, post);
 marker.visible = false;
 scene.add(marker);
 
@@ -3731,6 +3735,7 @@ function placeBall() {
   // The trail: a thin ribbon over the last part of the flight, turned to the camera.
   const PARTS = 16, TRAIL = 0.32;
   const spots = new Float32Array((PARTS + 1) * 6), shades = new Float32Array((PARTS + 1) * 8).fill(1), order = [];
+  if (window.qbSnow) for (let i = 0; i < shades.length; i += 4) shades.set(window.qbSnow.trail, i);
   for (let i = 0; i < PARTS; i++) order.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   const ribbon = new THREE.BufferGeometry();
   ribbon.setAttribute('position', new THREE.BufferAttribute(spots, 3));
@@ -3751,7 +3756,7 @@ function placeBall() {
       here.clone().add(side).toArray(spots, i * 6);
       here.sub(side).toArray(spots, i * 6 + 3);
       // Faint close to the eyes, so it never covers the view.
-      shades[i * 8 + 3] = shades[i * 8 + 7] = 0.5 * (1 - i / PARTS) * THREE.MathUtils.clamp((away - 1.5) / 5, 0, 1);
+      shades[i * 8 + 3] = shades[i * 8 + 7] = (window.qbSnow ? 0.85 : 0.5) * (1 - i / PARTS) * THREE.MathUtils.clamp((away - 1.5) / 5, 0, 1);
     }
     ribbon.attributes.position.needsUpdate = ribbon.attributes.color.needsUpdate = true;
   }
@@ -4375,7 +4380,7 @@ function updateAim() {
   const spot = aim.id && frameAt(time + trajectory(charge.type, aim.heading, aim.distance).flight)[aim.id];
   const on = Boolean(spot) && gap([spot[0] - Math.cos(aim.heading) * aim.side, spot[1] - Math.sin(aim.heading) * aim.side], target) < 1.5;
   marker.position.copy(world(...target)).setY(0.06);
-  marker.material.color.set(on ? 0x22c55e : 0xfacc15);
+  marker.material.color.set(window.qbSnow ? window.qbSnow[on ? 'good' : 'aim'] : on ? 0x22c55e : 0xfacc15);
   $('power').classList.toggle('on', on);
   $('powerText').textContent = on ? 'On target' : 'Power';
   $('powerFill').style.width = share(aim.distance);

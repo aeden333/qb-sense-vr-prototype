@@ -634,6 +634,8 @@ qbLang.add({
   "High": "Hoch",
   "Light": "Leicht",
   "High has real shadows and reflections; Light is for phones and slower computers.": "Hoch hat echte Schatten und Spiegelungen; Leicht ist für Handys und langsamere Computer.",
+  "Winter field": "Winterfeld",
+  "Snow on the 3D field until the end of February. It shows the next time you open a drill.": "Schnee auf dem 3D-Feld bis Ende Februar. Zu sehen, wenn du das nächste Mal einen Drill öffnest.",
   "Reset to defaults": "Auf Standard zurücksetzen",
   "Done": "Fertig",
   "#× normal": "#× normal",

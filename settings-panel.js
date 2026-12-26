@@ -8,6 +8,7 @@
 //   qbsense_throw_camera on | off (throw-camera.js)
 //   qbsense_throw_sound  on | off (throw-sound.js)
 //   qbsense_graphics     auto | high | light (realism.js; Auto and Light also forget the "too slow" marks)
+//   qbsense_winter       on | off (winter.js; the row is only here while there is snow)
 //   qbsense_lang         the language of the site (lang.js); "Reset to defaults" leaves it as it is
 (function () {
   'use strict';
@@ -70,6 +71,8 @@
     { key: 'qbsense_throw_sound', label: 'Sound', type: 'select', def: 'on', options: [['on', 'On'], ['off', 'Off']], note: 'Sounds, and vibration on phones that have it.' },
     { key: 'qbsense_graphics', label: 'Graphics', type: 'select', def: 'auto', options: [['auto', 'Auto'], ['high', 'High'], ['light', 'Light']], note: 'High has real shadows and reflections; Light is for phones and slower computers.' }
   ];
+  // Until March 1, 2027, the same day as in winter.js.
+  if (Date.now() < Date.UTC(2027, 2, 1)) SETTINGS.push({ key: 'qbsense_winter', label: 'Winter field', type: 'select', def: 'on', options: [['on', 'On'], ['off', 'Off']], note: 'Snow on the 3D field until the end of February. It shows the next time you open a drill.' });
 
   // A choice here loads the page again in that language.
   function languageRow(s) {

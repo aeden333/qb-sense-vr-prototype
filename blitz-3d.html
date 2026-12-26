@@ -151,6 +151,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 </div>
 <script src="realism.js?v=3"></script>
 <script src="stadium.js?v=3"></script>
+<script src="winter.js"></script>
 <script src="athlete.js?v=3"></script>
 <script src="players3d.js?v=4"></script>
 <script src="smooth.js"></script>
@@ -195,8 +196,9 @@ const players=window.qbPlayers3D(THREE,renderer,realism,{flag:FIVE,scene});
 const fieldTexture=FIVE?players.canvasTexture(896,2508,(c,w,h)=>QBRush.paint(c,w,h,realism)):players.canvasTexture(1024,2304,(c,w,h)=>{realism.paintField(c,w,h);realism.wear(c,w,h,LENGTH);});
 function flat(width,length,mat,x,d,y){const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width*YD,length*YD),mat);mesh.rotation.x=-Math.PI/2;mesh.position.copy(at(x,d,y));scene.add(mesh);return mesh;}
 Object.assign(flat(WIDTH,LENGTH,realism.turf({map:fieldTexture}),0,LENGTH/2-LOS_FROM_BACK,0),{receiveShadow:true,renderOrder:-2});
-flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),0,0,.015);
-flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15,toneMapped:false}),0,FIVE?5:10,.015);
+const fieldLines=[flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0x2563eb,toneMapped:false}),0,0,.015),
+flat(WIDTH,.18,new THREE.MeshBasicMaterial({color:0xfacc15,toneMapped:false}),0,FIVE?5:10,.015)];
+if(window.qbSnow)window.qbSnow.edge(THREE,fieldLines);
 const rushLine=FIVE?QBRush.marker(THREE,scene,at):null;
 park.stadium.position.copy(at(0,LENGTH/2-LOS_FROM_BACK));
 realism.shadowsAround(-3);
