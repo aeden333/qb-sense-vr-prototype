@@ -6,9 +6,11 @@ var qbGuest = /[?&]guest=/.test(qbSearch);
 window.qbApp = true; // as inside the site's own app: no "add to home screen", the page already fills the screen
 // The results, settings and plays the drills share. The app holds them, so they last while it is open. A guest starts afresh.
 (function () {
-  var kept = null;
+  var kept = null, lang;
   try { for (var w = window; w !== w.parent && !kept; w = w.parent) kept = w.parent.qbStore || null; } catch (error) { /* not reachable: this page only */ }
+  lang = kept && kept.local.qbsense_lang || 'en';
   if (qbGuest || !kept) kept = { local: {}, session: {} };
+  kept.local.qbsense_lang = lang; // the language of the app, not the one of the browser (lang.js)
   window.qbStore = kept;
   function store(m) {
     return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; },
@@ -35,6 +37,21 @@ document.addEventListener('click', function (event) {
   qbGo(to);
 });
 addEventListener('qbrepdone', function () { parent.postMessage({ qbGame: 'rep' }, '*'); });
+// A drill is started with the first tap or key in it, or with the first snap of its 3D view: then it is one of the free drills.
+// The same rule as on the site (plan-gate.js, countOnFirstPlay). Looking at a drill costs nothing.
+(function () {
+  if (!qbTop || qbGuest) return;
+  var told = false;
+  function tell() { if (!told) { told = true; parent.postMessage({ qbGame: 'start' }, '*'); } }
+  function input(event) {
+    if (event.target instanceof Element && event.target.closest('a, .qb-howto, #howTo')) return;
+    if (event.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].indexOf(event.key) >= 0) return;
+    tell();
+  }
+  addEventListener('pointerdown', input, true);
+  addEventListener('keydown', input, true);
+  addEventListener('message', function (event) { if (event.source !== parent && event.data && event.data.source === 'qb3d' && event.data.type === 'snapped') tell(); });
+})();
 // One of the player's own plays, asked for on its page of the app (mine=0 is the first).
 addEventListener('qbready', function () {
   var k = new URLSearchParams(qbSearch).get('mine'), menu = document.getElementById('conceptPick');

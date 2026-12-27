@@ -6,7 +6,7 @@ QB Sense trains quarterbacks. Founders: Aeden and Rron. The website is https://q
 An app for the App Store and Google Play. Step 1, now: a clickable mock-up that both founders approve. Then the Android version, then accounts, payment and the store pages. The live website does not change meanwhile.
 
 ## Rules
-- Speak simple, short French with Rron and English with Aeden. All texts in the app and on the site are in English. The notes beside the phone in the mock-up are in French.
+- Speak simple, short French with Rron and English with Aeden. All texts in the app and on the site are written in English; Spanish, French and German are translations of them, as on the site (see "Languages"). The notes beside the phone in the mock-up are in French.
 - Rron decided on 27 December 2026: Aeden's changes to the mock-up go live without Rron's approval. What is on `app-mockup` is put on the live link by itself, normally within about an hour. So push to `app-mockup` only when the founder you work with says the change is ready, and check first that the mock-up opens and works. Unfinished work stays on another branch.
 - The website is separate: never push or merge to `main` without a clear yes for that action.
 - This repository is public: no passwords, keys, private addresses or business plans in it.
@@ -27,17 +27,27 @@ An app for the App Store and Google Play. Step 1, now: a clickable mock-up that 
 - `mockup/play-draw.js`: the site's own drawing engine for plays.
 - `mockup/game/`: the site's 8 drill pages in a frame. The page address carries the settings after `#`. The pages talk to the app by `postMessage` (`qbGame`), and results are kept in `window.qbStore`, in memory only.
 - `mockup/shop.js`: pricing, sale and invites. Nothing is sold or sent. The spots left (7 of 10) and the invite code (DEMO-2026) are examples.
-- Do not edit `game/`, `shop.js` or `shop.css` by hand: change the script in `tools/` and run it again. This is also what to do when the site changes. From this folder, with the site's code beside it:
+- A new account starts empty: no results, no plays, 3 free drills. Jordan (47 reps, four plays, 2 free drills left) is only the sample player, for "Log in" and for the list beside the phone. Every number on Home, Progress and the badges comes from `S.best`, `S.reps` and the results in `qbStore`.
+- Free drills work as on the site: a drill counts at its first tap, not when it is opened; a started drill stays open for 12 hours; after three, `lock()` shows the packages. The weekly challenge is always free. The list beside the phone opens everything (`any:true`).
+- Titles beside "Invite": `fit()` first hides "25% off", then makes the title smaller. Check a new screen at 320 pixels wide.
+- Do not edit `game/`, `shop.js`, `shop.css`, `lang.js` or the files in `lang/` (except `lang/*-mock.js`) by hand: change the script in `tools/` and run it again. This is also what to do when the site changes. From this folder, with the site's code beside it:
 
 ```
 git fetch origin main && git worktree add --detach ../qb-site origin/main
 python3 -I tools/build_game.py ../qb-site mockup/game mockup/game/three.module.min.js
 python3 -I tools/build_shop.py ../qb-site mockup
+python3 -I tools/build_lang.py ../qb-site mockup
 node tools/parity.cjs ../qb-site
 ```
 
 - The scripts stop with an error when the site's code no longer looks as expected. Then adapt the script.
 - `parity.cjs` compares every control of every drill with the site. Read & Throw is always reported, because its three play names are random.
+
+## Languages
+- The site's own translations: `build_lang.py` copies them to `mockup/lang/` and turns the site's `lang.js` into one that switches without loading the page again (`qbLang.use(code)`; Profile, Settings, Language). The drills get the same language (`game/lang.js`).
+- Words that only the app has are written by hand in `lang/es-mock.js`, `fr-mock.js` and `de-mock.js`. Every new English text in `mockup/index.html` needs a pair in all three; without one it stays English. How pairs are written: see the top of `lang.js`.
+- Player and play names and the notes beside the phone have `translate="no"`. Football words (routes, concepts, coverages) stay English, as on the site.
+- Not read by a native speaker yet.
 
 ## The live mock-up
 - https://claude.ai/artifact/3VF7k5cKiMMGE2wKJ3wWcQ, public, owned by Rron's Claude account. The first commit of this branch is its version `1798400002-f6d6` of 27 December 2026, built from site commit `a8e35d2`.

@@ -4,7 +4,7 @@
 'use strict';
 // What the site keeps in the browser goes where the mock-up keeps it (qbStore in index.html).
 const shopStore = { getItem: (k) => (k in window.qbStore.local ? window.qbStore.local[k] : null), setItem: (k, v) => { window.qbStore.local[k] = String(v); }, removeItem: (k) => { delete window.qbStore.local[k]; } };
-const shop = window.qbShop = { offer: { code: 'EXAMPLE', percent: 50, limit: 10, left: 7 }, toast: () => {}, open: () => {} };
+const shop = window.qbShop = { offer: { code: 'EXAMPLE', percent: 50, limit: 10, left: 7 }, toast: () => {}, open: () => {}, played: () => true };
 window.qbAccount = { uid: 'mockup', email: '', plan: 'none' };
 const PAGE = document.createElement('template');
 PAGE.innerHTML = "<div class=\"pricing-hero pr-hero\">\n<div class=\"pr-hero-main\">\n<span class=\"badge\">Pricing<\/span>\n<h2>Choose your training plan.<\/h2>\n<p>Rookie has the 2D drills, playbook uploads, and progress tracking. Varsity adds the 3D drills. New here? Your first 3 drills are free: 5 reps of Read &amp; Throw, then any 2 drills, 3D included. Packages renew automatically until you cancel. New subscribers can get a full refund within 14 days of their first payment: email hello@qbsense.com. See the Terms of Use. Only an adult can buy a package.<\/p>\n<div class=\"pr-chips\"><span>✓ 3 free drills<\/span><span>✓ Full refund within 14 days for new subscribers<\/span><span>✓ Monthly, or yearly with 2 months free<\/span><\/div>\n<\/div>\n<\/div>\n\n<div class=\"pricing-grid\">\n<div class=\"price-card\">\n<div class=\"price-head\"><span class=\"price-icon\" aria-hidden=\"true\">📋<\/span><div class=\"price-tier\">Rookie<\/div><\/div>\n<div class=\"price-amount\">$20<span>/mo<\/span><\/div>\n<div class=\"price-sub\"><b style=\"color:#6ee7a0\">3 days free<\/b> · Software only<\/div>\n<ul class=\"price-features\">\n<li class=\"yes\">All 2D drills: Blitz Recognition, Progression Reads, and the 2D views of Red-Zone, Two-Minute Drill and Game Situations<\/li>\n<li class=\"yes\">Playbook uploads<\/li>\n<li class=\"yes\">Results and progress tracking<\/li>\n<li class=\"no\">3D drills<\/li>\n<\/ul>\n<div class=\"price-total\"><b>3 days free<\/b>, then <b>$20/month<\/b><br><b>$200/year<\/b> on the annual plan (2 months free)<\/div>\n<button class=\"btn primary\" style=\"width:100%;margin-top:auto;\">Try Rookie free for 3 days<\/button>\n<\/div>\n\n<div class=\"price-card featured\">\n<div class=\"price-tag\">Most popular<\/div>\n<div class=\"price-head\"><span class=\"price-icon\" aria-hidden=\"true\">🎮<\/span><div class=\"price-tier\">Varsity<\/div><\/div>\n<div class=\"price-amount\">$30<span>/mo<\/span><\/div>\n<div class=\"price-sub\"><b style=\"color:#6EE7A0\">3 days free<\/b> · Software only<\/div>\n<ul class=\"price-features\">\n<li class=\"yes\">Everything in Rookie<\/li>\n<li class=\"yes\">3D drills: Read &amp; Throw, 3D Pocket Pressure, and the 3D views of Red-Zone, Two-Minute Drill and Game Situations<\/li>\n<\/ul>\n<div class=\"price-total\"><b>3 days free<\/b>, then <b>$30/month<\/b><br><b>$300/year<\/b> on the annual plan (2 months free)<\/div>\n<button class=\"btn primary\" style=\"width:100%;margin-top:auto;\">Try Varsity free for 3 days<\/button>\n<\/div>\n\n<\/div>";
@@ -719,10 +719,19 @@ return card;
 const FREE_SESSIONS = 3, NAMES = { starter: 'Rookie', pro: 'Varsity' }, MONTHLY = { starter: 20, pro: 30 }, teaserSeen = new Set();
 const TEASER_CLOSED = (uid) => `qbsense_teaser_closed_${uid}`, POPUP_SEEN = (uid) => `qbsense_sale_popup_${uid}`, POPUP_DAYS = 3, homePlan = 'none';
 let popupAsked = false;
-const css = () => {}, track = () => {}, trackClick = () => {}, myStats = () => true, inFirst = () => false;
+const css = () => {}, track = () => {}, trackClick = () => {}, myStats = () => shop.played(), inFirst = () => false;
 const getOffer = () => Promise.resolve(shop.offer), sale = () => Promise.resolve(window.qbSale);
 const sampleUsed = (uid) => Number(shopStore.getItem(`qbsense_free_sessions_v2_${uid}`) || 0);
 const openPricing = () => shop.open(), openPackages = (i) => { shop.open(); window.qbPackages(true, document.querySelectorAll('#pricing .price-card')[i]); };
+const spotsLeft = (offer) => `${offer.left} ${offer.left === 1 ? 'spot' : 'spots'} left`;
+async function lockOffer(card, need) {
+  const offer = await getOffer();
+  if (!offer || !MONTHLY[need]) return;
+  const line = document.createElement('p');
+  line.className = 'qb-offer';
+  line.textContent = `${offer.percent}% off your first month: ${NAMES[need]} is $${MONTHLY[need] * (100 - offer.percent) / 100}, then $${MONTHLY[need]}/month. Only ${spotsLeft(offer)}.`;
+  (card.querySelector('.qb-two') || card.querySelector('a')).before(line);
+}
 function buyOrParent(from, need, pressed) {
   const row = document.createElement('div'), buy = document.createElement('a'), [button, note] = parentButton(from, true);
   row.className = 'qb-two';
@@ -920,7 +929,12 @@ window.qbPackages = function (opening, card) {
   const page = document.getElementById('pricing'), to = card || page.querySelector('.pricing-grid');
   page.scrollTo({ top: to.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 34, behavior: opening ? 'auto' : 'smooth' });
 };
-shop.left = () => FREE_SESSIONS - sampleUsed(UID);
+shop.left = () => Math.max(0, FREE_SESSIONS - sampleUsed(UID));
+// The two choices once the free drills are used up, with the offer above them. need: the package this drill is in.
+shop.lock = (card, need) => {
+  card.append(...buyOrParent('lock', need, (event) => { event.preventDefault(); openPricing(); if (window.qbBuy) window.qbBuy(need, true); }));
+  lockOffer(card, need);
+};
 shop.bar = (from) => { const bar = window.qbSale.bar(shop.offer, { click: () => openPackages() }); bar.classList.add('qbs-round'); return bar; };
 shop.home = () => { homeTeaser('none', UID); invite.show(STATUS, LINK, UID); salePopup(shop.offer, window.qbSale, UID); };
 shop.pricing = (page) => {

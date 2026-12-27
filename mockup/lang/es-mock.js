@@ -1,0 +1,60 @@
+// The words that only the app has (the site's words are in es.js and es-app.js). Written by hand: build_lang.py never touches this
+// file. Spanish: Latin America, "tú". How pairs are written: see the top of lang.js. Every new English text of the app needs a pair here.
+qbLang.add({
+  // Opening, sign-up and log-in
+  "Replay intro": "Ver la intro", "Skip": "Saltar", "Tap to start": "Toca para empezar", "Train like it's game day.": "Entrena como en día de partido.",
+  "Try a drill": "Prueba un ejercicio", "Create account": "Crear cuenta", "Log in": "Entrar", "Main": "Principal",
+  "Create your account": "Crea tu cuenta", "Free. No card needed.": "Gratis. Sin tarjeta.", "Continue with Apple": "Continuar con Apple",
+  "Mock-up: nothing you type is sent or saved. Do not use a real password.": "Maqueta: nada de lo que escribes se envía ni se guarda. No uses una contraseña real.",
+  "First name": "Nombre", "Email": "Correo electrónico", "You must be 13 or older. From 13 to 17, a parent must agree.": "Debes tener 13 años o más. De 13 a 17, tu mamá o papá debe estar de acuerdo.",
+  // Tabs, Home and Drills
+  "Home": "Inicio", "Drills": "Ejercicios", "Playbook": "Playbook", "Progress": "Progreso", "Pricing": "Precios", "Profile": "Perfil", "Guest": "Invitado",
+  "Welcome,": "Te damos la bienvenida,", "Your last session was {drill}.": "Tu última sesión fue {drill}.",
+  "QB Sense helps quarterbacks read defenses, recognize pressure, move in the pocket, and make faster decisions—without taking real hits.": "QB Sense ayuda a los quarterbacks a leer defensivas, reconocer la presión, moverse en el pocket y decidir más rápido, sin recibir golpes de verdad.",
+  "#<small>best</small>": "#<small>mejor</small>", "best": "mejor", "Start {drill}": "Empezar {drill}",
+  "Manage the clock under pressure and take your team down the field.": "Maneja el reloj bajo presión y lleva a tu equipo por el campo.",
+  "Practise real football moments: down, distance and the read.": "Practica momentos reales de partido: down, distancia y lectura.",
+  "Read the defense from the quarterback's eyes, then throw.": "Lee la defensiva con los ojos del quarterback y lanza.",
+  "Find the extra rusher before the snap and get the ball to the hot route.": "Encuentra al rusher extra antes del snap y lanza a la ruta caliente.",
+  "Feel the rush and slide, step up or escape.": "Siente la presión y deslízate, da un paso al frente o escapa.",
+  "Make fast reads in tight spaces.": "Haz lecturas rápidas en espacios reducidos.",
+  "Go through your receivers in order and throw to the first one who is open.": "Recorre a tus receptores en orden y lanza al primero que esté libre.",
+  "7v7 has no pass rush: 5 drills to play.": "En 7v7 no hay presión: 5 ejercicios para jugar.",
+  "Turn your phone sideways": "Gira tu teléfono de lado", "Turn it to the left.": "Gíralo a la izquierda.",
+  "Five Read & Throw plays, the same for everybody. You get one try and a score from 0 to 100 to share.": "Cinco jugadas de Lee y lanza, iguales para todos. Tienes un intento y una puntuación de 0 a 100 para compartir.",
+  "Start my try": "Empezar mi intento", "One try a week. New plays on Monday.": "Un intento por semana. Jugadas nuevas el lunes.", "Mock-up: your score picture opens here.": "Maqueta: aquí se abre la imagen con tu puntuación.",
+  // Pricing
+  "See the Terms of Use.": "Consulta los Términos de uso (en inglés).",
+  "New subscribers can get a full refund within 14 days of their first payment: email hello@qbsense.com.": "Los nuevos suscriptores pueden pedir el reembolso completo dentro de los 14 días posteriores a su primer pago: escribe a hello@qbsense.com.",
+  "<b># days free</b>, then <b>$#/month</b><br><b>$#/year</b> on the annual plan (# months free)": "<b># días gratis</b>, luego <b>$# USD/mes</b><br><b>$# USD/año</b> con el plan anual (# meses gratis)",
+  "<b># day free</b>, then <b>$#/month</b><br><b>$#/year</b> on the annual plan (# months free)": "<b># día gratis</b>, luego <b>$# USD/mes</b><br><b>$# USD/año</b> con el plan anual (# meses gratis)",
+  "Mock-up: the app sends your parent a link here.": "Maqueta: aquí la app le envía un enlace a tu mamá o papá.",
+  // Progress
+  "# reps this week": "# reps esta semana", "# of # training days.": "# de # días de entrenamiento.", "Best scores": "Mejores puntuaciones", "Badges": "Insignias",
+  "Your progress shows up here": "Aquí verás tu progreso", "Finish a drill to see it here.": "Termina un ejercicio para verlo aquí.", "Start a drill →": "Empezar un ejercicio →",
+  "Work on {drill} next: it is your lowest score.": "Ahora trabaja {drill}: es tu puntuación más baja.",
+  "Reach 80% in a session of 5 reps.": "Llega al 80% en una sesión de 5 reps.", "# of # days.": "# de # días.", "Average 90 in a 3D session.": "Promedia 90 en una sesión en 3D.",
+  // Profile
+  "Free: 3 drills to try, 3D included.": "Gratis: 3 ejercicios para probar, 3D incluido.", "Create an account to keep your results.": "Crea una cuenta para guardar tus resultados.", "25% off a month": "25% de descuento en un mes",
+  "Training reminders": "Recordatorios", "Remind me to train": "Recuérdame entrenar", "When": "Cuándo", "# days, #": "# días, #", "# day, #": "# día, #",
+  "Vibration": "Vibración", "On throws, catches and hits.": "En pases, atrapadas y golpes.", "Delete account": "Eliminar cuenta", "Selected": "Elegido",
+  "When do you train?": "¿Cuándo entrenas?", "Time": "Hora", "Save reminders": "Guardar recordatorios", "Reminders saved.": "Recordatorios guardados.",
+  "Monday": "Lunes", "Tuesday": "Martes", "Wednesday": "Miércoles", "Thursday": "Jueves", "Friday": "Viernes", "Saturday": "Sábado", "Sunday": "Domingo",
+  "Delete your account?": "¿Eliminar tu cuenta?", "This deletes for good:": "Se elimina para siempre:", "your name and email": "tu nombre y correo", "your results, badges and streak": "tus resultados, insignias y racha",
+  "the plays you saved": "las jugadas que guardaste", "It cannot be undone.": "No se puede deshacer.", "I understand": "Entiendo", "Keep my account": "Conservar mi cuenta", "Account deleted.": "Cuenta eliminada.",
+  // Playbook
+  ", drawn by you": ", dibujada por ti", ", from the app": ", de la app", "Draw a play": "Dibujar jugada", "Import a PDF": "Importar PDF", "The drills run:": "Los ejercicios usan:", "My plays": "Mis jugadas", "Default plays": "Jugadas de la app", "Built-in plays": "Jugadas incluidas",
+  "No {style} play yet": "Aún no hay jugadas {style}", "Pull a route out of a player with your finger.": "Arrastra con el dedo desde un jugador para dibujar su ruta.", "1st read: {route}": "1.ª lectura: {route}",
+  "{style}, drawn by you.": "{style}, dibujada por ti.", "{style}, from the app.": "{style}, de la app.", "Read order": "Orden de lectura", "Blocks": "Bloquea", "No route": "Sin ruta", "Own route": "Ruta propia",
+  "Run it in a drill": "Usarla en un ejercicio", "Edit": "Editar", "Copy and edit": "Copiar y editar", "Delete": "Eliminar",
+  "Delete <span>{name}</span>?": "¿Eliminar <span>{name!}</span>?", "It leaves your playbook for good.": "Sale de tu playbook para siempre.", "Delete play": "Eliminar jugada", "Keep it": "Conservarla", "Play deleted.": "Jugada eliminada.",
+  "Name your play": "Ponle nombre", "Play name": "Nombre de la jugada", "Save": "Guardar", "Draw": "Dibujar", "Move": "Mover", "Reads": "Lecturas", "Flip": "Voltear", "Undo": "Deshacer", "Routes": "Rutas", "Concepts": "Conceptos", "Formations": "Formaciones",
+  "Drag a player to a new spot.": "Arrastra a un jugador a otro lugar.", "Tap the players in the order you read them.": "Toca a los jugadores en el orden en que los lees.", "Play flipped.": "Jugada volteada.", "The center stays on the ball.": "El centro se queda en el balón.",
+  "Read #: {route}, # yards deep. Pull a dot to change.": "Lectura #: {route}, # yd. Mueve un punto.", "{concept} loaded. Change any route.": "{concept} lista. Cambia la ruta que quieras.",
+  "My": "Mi", "My play": "Mi jugada", "Leave without saving?": "¿Salir sin guardar?", "Your play is not in your playbook yet.": "Tu jugada aún no está en tu playbook.", "Save play": "Guardar jugada", "Leave": "Salir", "Keep drawing": "Seguir dibujando",
+  "Draw at least two routes, then save.": "Dibuja al menos dos rutas y guarda.", "{name} is in your playbook.": "{name!} ya está en tu playbook.",
+  "Import your playbook": "Importa tu playbook", "Choose the PDF your coach gave you. The app reads a page and draws the plays for you.": "Elige el PDF que te dio tu coach. La app lee una página y te dibuja las jugadas.",
+  "Mock-up: a sample page is used. No file is read or sent.": "Maqueta: se usa una página de ejemplo. No se lee ni se envía ningún archivo.", "Use the sample page": "Usar la página de ejemplo", "Reading page #": "Leyendo la página #", "Finding players and routes.": "Buscando jugadores y rutas.",
+  "# plays found": "# jugadas encontradas", "Untick what you do not want. You can correct a play after it is added.": "Desmarca lo que no quieras. Puedes corregir una jugada después de añadirla.", "Add to my playbook": "Añadir a mi playbook",
+  "# play added.": "# jugada añadida.", "# plays added.": "# jugadas añadidas.", "Tick at least one play.": "Marca al menos una jugada."
+});

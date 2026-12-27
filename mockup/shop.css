@@ -144,3 +144,4 @@
 .qb-plan-note.qb-has-go{display:flex;align-items:center;justify-content:space-between;gap:10px 16px}
 .qb-note-go{flex:none;min-height:44px;padding:9px 16px;border:2px solid #FACC15;border-radius:10px;background:transparent;color:#FACC15;font:700 15px/1.2 Barlow,"Segoe UI",Arial,sans-serif;cursor:pointer}
 .qb-plan-note[data-used] .qb-note-go{background:#FACC15;color:#0A1628}
+p.qb-offer{padding:10px 12px;border-radius:8px;background:#FACC15;color:#0A1628;font-weight:700}

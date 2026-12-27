@@ -52,7 +52,7 @@ def phone(c):                                    # the same for the styles insid
     return (o+c[i:]).replace('position:fixed','position:absolute').replace('100vw','100%')
 gcss=re.search(r'function css\(\) \{.*?textContent = `\n(.*?)`;',gate,re.S)[1]
 gcss='\n'.join(l for l in gcss.split('\n') if re.match(r'\.(qb-(parent|two|pack|teaser|plan-note|note-go|current)|price-card)|#(home|qbFreeLine)',l) and 'qb-lock' not in l and ':has(' not in l)
-gcss=gcss.replace('.qb-plan-note.qb-has-go{display:flex;align-items','.qb-plan-note.qb-has-go{display:flex;align-items')
+gcss+='\n'+re.search(r'\.qb-lock-card (p\.qb-offer\{[^}]*\})',gate)[1]
 open(os.path.join(O,'shop.css'),'w').write('/* Made by build_shop.py from the styles of the site. */\n'+'\n'.join(css)+'\n'+gcss+'\n')
 
 # ---- the Pricing tab. As the site shows it inside the app (app-mode.js): what has not launched stays out.
@@ -85,7 +85,7 @@ card=re.search(r'(function el\(tag, props.*?)(?=// The card on the Pricing page)
 card=card.replace('if (navigator.share) {','if (true) {')
 def fn(name):
     m=re.search(r'^(async )?function '+name+r'\(.*?^}\n',gate,re.S|re.M);assert m,name;return m[0]
-g=''.join(fn(n) for n in ['buyOrParent','parentButton','pricingParent','varsityTeaser','homeTeaser','ownPackages','packagesIntro','freeLine','freeDays','packageTiles','salePopup','signupOffer'])
+g=re.search(r'^const spotsLeft = .*\n',gate,re.M)[0]+''.join(fn(n) for n in ['lockOffer','buyOrParent','parentButton','pricingParent','varsityTeaser','homeTeaser','ownPackages','packagesIntro','freeLine','freeDays','packageTiles','salePopup','signupOffer'])
 g=re.sub(r"  button\.addEventListener\('click', async \(\) => \{.*?\n  \}\);\n  return \[button, note\];","  button.addEventListener('click', () => { note.textContent = 'Mock-up: the app sends your parent a link here.'; });\n  return [button, note];",g,flags=re.S)
 assert 'parents.html' not in g and 'navigator.share' not in g
 g=g.replace('localStorage.','shopStore.')
@@ -101,7 +101,7 @@ js='''// Made by build_shop.py from the site's own files: do not edit by hand. P
 'use strict';
 // What the site keeps in the browser goes where the mock-up keeps it (qbStore in index.html).
 const shopStore = { getItem: (k) => (k in window.qbStore.local ? window.qbStore.local[k] : null), setItem: (k, v) => { window.qbStore.local[k] = String(v); }, removeItem: (k) => { delete window.qbStore.local[k]; } };
-const shop = window.qbShop = { offer: { code: 'EXAMPLE', percent: 50, limit: 10, left: 7 }, toast: () => {}, open: () => {} };
+const shop = window.qbShop = { offer: { code: 'EXAMPLE', percent: 50, limit: 10, left: 7 }, toast: () => {}, open: () => {}, played: () => true };
 window.qbAccount = { uid: 'mockup', email: '', plan: 'none' };
 const PAGE = document.createElement('template');
 PAGE.innerHTML = %s;
@@ -123,7 +123,7 @@ return card;
 const FREE_SESSIONS = 3, NAMES = { starter: 'Rookie', pro: 'Varsity' }, MONTHLY = { starter: 20, pro: 30 }, teaserSeen = new Set();
 const TEASER_CLOSED = (uid) => `qbsense_teaser_closed_${uid}`, POPUP_SEEN = (uid) => `qbsense_sale_popup_${uid}`, POPUP_DAYS = 3, homePlan = 'none';
 let popupAsked = false;
-const css = () => {}, track = () => {}, trackClick = () => {}, myStats = () => true, inFirst = () => false;
+const css = () => {}, track = () => {}, trackClick = () => {}, myStats = () => shop.played(), inFirst = () => false;
 const getOffer = () => Promise.resolve(shop.offer), sale = () => Promise.resolve(window.qbSale);
 const sampleUsed = (uid) => Number(shopStore.getItem(`qbsense_free_sessions_v2_${uid}`) || 0);
 const openPricing = () => shop.open(), openPackages = (i) => { shop.open(); window.qbPackages(true, document.querySelectorAll('#pricing .price-card')[i]); };
@@ -135,7 +135,12 @@ window.qbPackages = function (opening, card) {
   const page = document.getElementById('pricing'), to = card || page.querySelector('.pricing-grid');
   page.scrollTo({ top: to.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 34, behavior: opening ? 'auto' : 'smooth' });
 };
-shop.left = () => FREE_SESSIONS - sampleUsed(UID);
+shop.left = () => Math.max(0, FREE_SESSIONS - sampleUsed(UID));
+// The two choices once the free drills are used up, with the offer above them. need: the package this drill is in.
+shop.lock = (card, need) => {
+  card.append(...buyOrParent('lock', need, (event) => { event.preventDefault(); openPricing(); if (window.qbBuy) window.qbBuy(need, true); }));
+  lockOffer(card, need);
+};
 shop.bar = (from) => { const bar = window.qbSale.bar(shop.offer, { click: () => openPackages() }); bar.classList.add('qbs-round'); return bar; };
 shop.home = () => { homeTeaser('none', UID); invite.show(STATUS, LINK, UID); salePopup(shop.offer, window.qbSale, UID); };
 shop.pricing = (page) => {

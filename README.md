@@ -12,7 +12,8 @@ The clickable mock-up of the QB Sense app (iPhone and Android), shared by Rron a
 | `mockup/img/intro.mp4` | The opening film, approved by Rron. |
 | `mockup/game/` | The site's real drills, copied by `tools/build_game.py`. Do not edit by hand. |
 | `mockup/shop.js`, `shop.css` | Pricing and invites, copied from the site by `tools/build_shop.py`. Do not edit by hand. |
-| `tools/` | The two build scripts and a check that compares the drills with the site. |
+| `mockup/lang.js`, `lang/` | Spanish, French and German, copied from the site by `tools/build_lang.py`. Only `lang/*-mock.js` (the app's own words) are written by hand. |
+| `tools/` | The three build scripts and a check that compares the drills with the site. |
 | `CLAUDE.md` | Rules and current state. Claude reads it by itself. |
 
 ## Open it on your computer

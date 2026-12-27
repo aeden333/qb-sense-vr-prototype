@@ -7,8 +7,8 @@ os.makedirs(out+'/models',exist_ok=True)
 def one(s,a,b,n=1):
     assert s.count(a)==n,(s.count(a),a); return s.replace(a,b)
 PAGES=['twominute-sim','game-scenarios','read-throw','blitz-sim','blitz-3d','pocket-pressure-3d','redzone-sim','progression-sim']
-# Accounts, payments, statistics, languages and the browser's own full screen belong to the site around the drills.
-DROP=['lang.js','analytics.js','home-screen.js','rotate-hint.js','badges.js','auth-guard.js','plan-gate.js','results-sync.js']
+# Accounts, payments, statistics and the browser's own full screen belong to the site around the drills.
+DROP=['analytics.js','home-screen.js','rotate-hint.js','badges.js','auth-guard.js','plan-gate.js','results-sync.js']
 def common(s):
     # A drill opened by the app counts as a page of its own; the 3D view inside a drill (?drive) is still a page in a page.
     s=re.sub(r'window(\.self)? !== window\.top','!qbTop',s); s=re.sub(r'window(\.self)? === window\.top','qbTop',s)
@@ -29,6 +29,8 @@ def page(name):
     h=h.replace('href="/brand.css"','href="brand.css"').replace('/images/logo-mark.png','../img/logo-mark.png')
     if name.startswith('read-throw'): h=one(h,'REPLAY_ID || askedConcept || guestFirstRep()',"REPLAY_ID || askedConcept || new URLSearchParams(qbSearch).has('mine') || guestFirstRep()") # an own play is already called
     h=h.replace('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js','./three.module.min.js')
+    if name=='pocket-pressure-3d': # analytics.js brings the joystick on the site; it needs the drill's own script to be there first
+        h=one(h,"document.body.append(drill);\n","document.body.append(drill);\nconst stick=document.createElement('script');\nstick.src='pocket-joystick.js';\ndocument.body.append(stick);\n"); shared.add('pocket-joystick.js')
     shared.update(re.findall(r'<script[^>]*src="([a-z0-9-]+\.js)"',h))
     i=h.index('<head>')+6
     return h[:i]+"\n<script>var qbPage='"+name+"';</script><script src=\"boot.js\"></script>"+h[i:]
@@ -58,6 +60,7 @@ for f in sorted(shared-{'boot.js','guest.js'}):
     s=common(rd(f))
     if f=='athlete.js': s=one(s,"(packed ? '.qbz' : '.bin') + '?v=1'","'.json'"); s=one(s,"var bytes = new Uint8Array(await answer.arrayBuffer());","var bytes = Uint8Array.from(atob((await answer.json()).gzip), function (c) { return c.charCodeAt(0); });")
     if f=='weekly-challenge.js': s=s.replace("'/images/","'../img/")
+    if f=='lang.js': s=one(s,'"lang/look.css"','"../lang/look.css"'); s=one(s,"'<script src=\"lang/'","'<script src=\"../lang/'") # the words are in one place, for the app too (build_lang.py)
     if f=='back-button.js': s=s.replace('/brand.css','brand.css').replace('/images/logo-mark.png','../img/logo-mark.png')
     if f=='replay-phone.js':
         # The four small pictures are files of their own: the artifact service cannot review them inside the script.
@@ -82,9 +85,11 @@ var qbGuest = /[?&]guest=/.test(qbSearch);
 window.qbApp = true; // as inside the site's own app: no "add to home screen", the page already fills the screen
 // The results, settings and plays the drills share. The app holds them, so they last while it is open. A guest starts afresh.
 (function () {
-  var kept = null;
+  var kept = null, lang;
   try { for (var w = window; w !== w.parent && !kept; w = w.parent) kept = w.parent.qbStore || null; } catch (error) { /* not reachable: this page only */ }
+  lang = kept && kept.local.qbsense_lang || 'en';
   if (qbGuest || !kept) kept = { local: {}, session: {} };
+  kept.local.qbsense_lang = lang; // the language of the app, not the one of the browser (lang.js)
   window.qbStore = kept;
   function store(m) {
     return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; },
@@ -111,6 +116,21 @@ document.addEventListener('click', function (event) {
   qbGo(to);
 });
 addEventListener('qbrepdone', function () { parent.postMessage({ qbGame: 'rep' }, '*'); });
+// A drill is started with the first tap or key in it, or with the first snap of its 3D view: then it is one of the free drills.
+// The same rule as on the site (plan-gate.js, countOnFirstPlay). Looking at a drill costs nothing.
+(function () {
+  if (!qbTop || qbGuest) return;
+  var told = false;
+  function tell() { if (!told) { told = true; parent.postMessage({ qbGame: 'start' }, '*'); } }
+  function input(event) {
+    if (event.target instanceof Element && event.target.closest('a, .qb-howto, #howTo')) return;
+    if (event.type === 'keydown' && ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].indexOf(event.key) >= 0) return;
+    tell();
+  }
+  addEventListener('pointerdown', input, true);
+  addEventListener('keydown', input, true);
+  addEventListener('message', function (event) { if (event.source !== parent && event.data && event.data.source === 'qb3d' && event.data.type === 'snapped') tell(); });
+})();
 // One of the player's own plays, asked for on its page of the app (mine=0 is the first).
 addEventListener('qbready', function () {
   var k = new URLSearchParams(qbSearch).get('mine'), menu = document.getElementById('conceptPick');

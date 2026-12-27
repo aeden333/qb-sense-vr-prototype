@@ -3,6 +3,7 @@
 <head>
 <script>var qbPage='pocket-pressure-3d';</script><script src="boot.js"></script>
 <meta charset="UTF-8">
+<script src="lang.js"></script>
 <!-- The app and drill pages are not for search results: Google shows the landing page (qbsense.com) instead. -->
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -702,6 +703,9 @@ await window.qbPlayersReady;
 const drill=document.createElement('script');
 drill.textContent=document.getElementById('drill').textContent;
 document.body.append(drill);
+const stick=document.createElement('script');
+stick.src='pocket-joystick.js';
+document.body.append(stick);
 </script>
 </body>
 </html>
