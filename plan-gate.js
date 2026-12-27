@@ -97,14 +97,14 @@ function css() {
 .qb-lock-card a{display:inline-block;margin:4px;padding:11px 16px;border-radius:7px;font-weight:800;text-decoration:none;background:#F2A33A;color:#0A1628}
 .qb-lock-card a.qb-ghost{background:transparent;color:#F4F1EA;border:1px solid #4A5F88}
 .qb-parent{display:block;box-sizing:border-box;width:100%;max-width:300px;margin:10px auto 4px;padding:11px 14px;border-radius:8px;border:2px solid #2EC4E6;background:#12304A;color:#D6F4FB;font:800 15px/1.3 system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}
-.qb-lock-card p.qb-parent-note{margin:4px 0 10px;font-size:13px}
-.qb-parent.qb-main{max-width:340px;padding:14px;border:0;background:#F2A33A;color:#0A1628;font-size:16px;font-weight:900}
+.qb-lock-card p.qb-parent-note{text-wrap:balance;margin:4px 0 10px;font-size:13px}
+.qb-two{display:flex;flex-wrap:wrap;gap:10px;max-width:420px;margin:12px auto 4px}
+.qb-two .qb-parent,.qb-two a.qb-buy{display:flex;flex:1 1 112px;align-items:center;justify-content:center;box-sizing:border-box;width:auto;max-width:none;min-height:56px;margin:0;padding:8px;border:2px solid #2EC4E6;border-radius:10px;font:800 15px/1.2 Barlow,system-ui,Arial,sans-serif;text-align:center;text-decoration:none}
+.qb-two a.qb-buy{border-color:#F2A33A;background:#F2A33A!important;color:#0A1628!important}
 .qb-mini{display:flex;gap:8px;margin:0 0 14px}
 .qb-mini div{flex:1;background:#0F1930;border-radius:10px;padding:9px 4px;text-align:center}
 .qb-mini b{display:block;font-size:22px;color:#F4F1EA}.qb-mini b.qb-g{color:#6EE7A0}
 .qb-mini span{font-size:12px;color:#A9B8CE}
-.qb-lock-card a.qb-self,.qb-teaser a.qb-teaser-go.qb-self{display:block;margin:2px auto 8px;padding:6px;background:none!important;border:0;font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.qb-lock-card a.qb-self{color:#7FE3F7}.qb-teaser a.qb-teaser-go.qb-self{color:#FACC15!important}
 .qb-parent-box{margin:0 0 18px;padding:16px;border-radius:12px;background:#16213A;border:1px solid #2A3A58;color:#F4F1EA;text-align:center}
 .qb-parent-box p{margin:0;color:#D5DEEA}.qb-parent-box p:first-child{font-weight:800;color:#F4F1EA}
 .qb-parent-link{display:block;box-sizing:border-box;width:100%;margin:6px 0;padding:9px;border:1px solid #4A5F88;border-radius:7px;font:14px system-ui,Arial,sans-serif;color:#F4F1EA;background:#0F1930}
@@ -120,9 +120,7 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-teaser{margin:14px 0 4px;padding:14px 14px 10px;border-radius:12px;background:#0A1628;color:#fff;text-align:center;position:relative}
 .qb-teaser b.qb-teaser-head{display:block;font-size:17px;color:#FACC15;margin-bottom:4px}
 .qb-teaser p{margin:0 0 10px!important;color:#CBD5E1!important;font-size:14px;line-height:1.4}
-.qb-teaser a.qb-teaser-go{display:inline-block;margin:2px 0 4px;padding:10px 18px;border-radius:7px;background:#FACC15!important;color:#0A1628!important;font-weight:900;text-decoration:none}
-.qb-teaser .qb-parent{margin-top:8px}
-.qb-teaser p.qb-parent-note{color:#94A3B8!important;font-size:12px}
+.qb-teaser p.qb-parent-note{text-wrap:balance;color:#94A3B8!important;font-size:12px}
 .qb-teaser-close{position:absolute;top:6px;right:8px;border:0;background:none;color:#94A3B8;font-size:20px;line-height:1;cursor:pointer;padding:4px}
 #home > .qb-teaser{margin:0 0 14px}
 .qb-packs{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:0 auto 12px}
@@ -168,13 +166,12 @@ function lockCard(feature, need, plan, inSection) {
     ? `Choose the ${NAMES[need]} package or higher to unlock it.`
     : `Your package is ${NAMES[plan]}. Upgrade to ${NAMES[need]} to unlock it.`;
   // A drill locks for a player with no package only once the free drills are used: say that, and what is next.
-  // Most players are teens who cannot pay, so the main button sends their results to a parent (parents.html),
-  // and paying themselves is the smaller choice under it.
+  // Two equal choices: buy it themselves, or show a parent (parents.html), as many players are too young to buy.
   const freeUsed = !inSection && plan === 'none' && SAMPLE_PAGES.has(page);
   if (freeUsed) {
     icon.textContent = '🏈';
     title.textContent = `You’ve used your ${FREE_SESSIONS} free drills`;
-    text.textContent = 'Want to keep going? Send your results to a parent. They can start 3 free days for you in a minute.';
+    text.textContent = 'Want to keep going? It starts with a free trial.';
   }
   const upgrade = document.createElement('a');
   upgrade.href = 'index.html#pricing';
@@ -184,12 +181,10 @@ function lockCard(feature, need, plan, inSection) {
   upgrade.addEventListener('click', () => trackClick(inSection ? 'packages_click_section' : 'packages_click_lock', { needs_plan: need, current_plan: plan }));
   if (inSection) upgrade.addEventListener('click', (event) => { event.preventDefault(); openPackages(); });
   if (freeUsed) {
-    upgrade.className = 'qb-self';
-    upgrade.textContent = 'I’ll pay myself →';
     const mini = miniStats();
     card.append(icon, title);
     if (mini) card.append(mini);
-    card.append(text, ...parentButton('lock', true), upgrade);
+    card.append(text, ...buyOrParent('lock', need, () => trackClick('packages_click_lock', { needs_plan: need, current_plan: plan, from: 'buy' })));
   } else card.append(icon, title, text, upgrade);
   if (!inSection) {
     if (plan === 'none' && !freeUsed) card.append(...parentButton('lock'));
@@ -247,16 +242,30 @@ function miniStats() {
   return box;
 }
 
-// main: the big orange button that leads the card (free drills used, or about to be).
+// "Buy it myself" and "Show my parent" next to each other. need: the package to start with in the checkout step of the
+// Pricing tab, or nothing; pressed: what else a press on "Buy it myself" does.
+function buyOrParent(from, need, pressed) {
+  const row = document.createElement('div'), buy = document.createElement('a'), [button, note] = parentButton(from, true);
+  row.className = 'qb-two';
+  buy.className = 'qb-buy';
+  buy.href = `index.html?buy${need ? `=${need}` : ''}#pricing`;
+  buy.target = '_top'; // the whole page, also when the card is inside a drill's 3D frame
+  buy.textContent = 'Buy it myself';
+  buy.addEventListener('click', pressed);
+  row.append(buy, button);
+  return [row, note];
+}
+// main: next to "Buy it myself" (free drills used, or a package on offer).
 function parentButton(from, main) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = main ? 'qb-parent qb-main' : 'qb-parent';
-  button.textContent = main ? (myStats() ? '📲 Send my results to a parent' : '📲 Send this to a parent') : '👋 Show my parent';
+  button.className = 'qb-parent';
+  button.textContent = '👋 Show my parent';
   const note = document.createElement('p');
   note.className = 'qb-parent-note';
   note.setAttribute('role', 'status');
-  note.textContent = main ? 'Under 18? Only an adult can buy. Your results go with the link.' : 'Under 18? Only an adult can buy. Send them a link.';
+  note.textContent = !main ? 'Under 18? Only an adult can buy. Send them a link.'
+    : myStats() ? 'Only an adult can buy. Your results go with the link.' : 'Only an adult can buy.';
   button.addEventListener('click', async () => {
     const uid = window.qbAccount && window.qbAccount.uid;
     if (!uid) { note.textContent = 'Sign in first, then send the link.'; return; }
@@ -296,7 +305,7 @@ function parentButton(from, main) {
   });
   return [button, note];
 }
-// The same button on the Pricing tab, for signed-in players with no package.
+// The same two buttons on the Pricing tab, above the packages, for signed-in players with no package.
 function pricingParent(show) {
   const old = document.getElementById('qbParentBox');
   if (!show) { if (old) old.remove(); return; }
@@ -307,8 +316,12 @@ function pricingParent(show) {
   box.id = 'qbParentBox';
   box.className = 'qb-parent-box';
   const title = document.createElement('p');
-  title.textContent = 'Is a parent paying?';
-  box.append(title, ...parentButton('pricing'));
+  title.textContent = 'Who is paying?';
+  box.append(title, ...buyOrParent('pricing', '', (event) => {
+    event.preventDefault();
+    trackClick('packages_click_pricing', { from: 'box_buy' });
+    if (window.qbBuy) window.qbBuy('', false);
+  }));
   grid.before(box);
 }
 
@@ -332,18 +345,13 @@ function varsityTeaser(from, uid) {
   head.textContent = 'Varsity: 3 days free';
   const text = document.createElement('p');
   text.textContent = 'Every drill, 2D and 3D, with no free-drill limit. Then $30/month, cancel anytime.';
-  const go = document.createElement('a');
-  go.className = 'qb-teaser-go';
-  go.href = 'index.html#pricing';
-  go.target = '_top';
-  // A parent pays for most players, so asking one is the main button; trying it alone is the link under it.
-  go.className = 'qb-teaser-go qb-self';
-  go.textContent = 'Or start it free yourself →';
-  go.addEventListener('click', (event) => {
-    trackClick('packages_click_teaser', { from });
-    if (from === 'home') { event.preventDefault(); openPackages(); }
-  });
-  box.append(head, text, ...parentButton(`teaser_${from}`, true), go);
+  box.append(head, text, ...buyOrParent(`teaser_${from}`, from === 'home' ? '' : 'pro', (event) => {
+    if (from !== 'home') { trackClick('packages_click_teaser', { from }); return; }
+    event.preventDefault();
+    trackClick('packages_click_home', { from: 'box_buy' });
+    openPricing();
+    if (window.qbBuy) window.qbBuy('', true);
+  }));
   if (from === 'home') {
     const close = document.createElement('button');
     close.type = 'button';
@@ -380,8 +388,6 @@ function homeTeaser(plan, uid) {
   box.id = 'qbTeaser';
   box.querySelector('.qb-teaser-head').remove();
   box.querySelector('p').replaceWith(...packagesIntro(uid), packageTiles('box'));
-  box.querySelector('.qb-teaser-go').remove(); // the two packages lead there now
-  box.querySelector('.qb-parent-note').textContent = 'Only an adult can buy.'; // the button itself says that the results go along
   box.querySelector('.qb-teaser-close').addEventListener('click', () => ownPackages(home, uid));
   home.prepend(box);
 }
@@ -567,7 +573,7 @@ async function lockOffer(card, need) {
   const line = document.createElement('p');
   line.className = 'qb-offer';
   line.textContent = `${offer.percent}% off your first month: ${NAMES[need]} is $${MONTHLY[need] * (100 - offer.percent) / 100}, then $${MONTHLY[need]}/month. Only ${spotsLeft(offer)}.`;
-  card.querySelector('a').before(line);
+  (card.querySelector('.qb-two') || card.querySelector('a')).before(line);
 }
 
 function lockPage(feature, need, plan) {
@@ -675,11 +681,11 @@ function firstTrial(uid) {
       left ? null : ['Back to drills', 'index.html#drills']);
     if (left) cover.querySelector('.qb-lock-card').append(varsityTeaser('trial', uid));
     else {
-      // Last free drill done: asking a parent leads, ahead of the card's own buttons.
+      // Last free drill done: the two choices take the place of the card's own button.
       const card = cover.querySelector('.qb-lock-card'), first = card.querySelector('a');
-      const [button, note] = parentButton('trial_last', true);
-      if (first) { first.before(button, note); first.className = 'qb-self'; first.textContent = 'I’ll pay myself →'; } else card.append(button, note);
-      cardOffer(card, button);
+      const [row, note] = buyOrParent('trial_last', '', () => trackClick('packages_click_trial'));
+      if (first) first.replaceWith(row, note); else card.append(row, note);
+      cardOffer(card, row);
     }
     // The cover stops play at once; the card shows a moment later, so the result can be seen.
     cover.style.opacity = '0';

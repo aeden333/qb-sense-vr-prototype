@@ -210,6 +210,14 @@ card.insertBefore(manage,button);
 window.addEventListener('qbplan',function(){update();showManage();showOffer();});
 showManage();
 update();
+// "Buy it myself" (plan-gate.js; from a drill index.html?buy=pro#pricing): straight to this card, with that package picked.
+window.qbBuy=function(key,opening){
+if(plans[key]&&!plans[key].comingSoon){plan.value=key;update();}
+if(window.qbPackages)window.qbPackages(opening,card);
+};
+var buy=location.hash==='#pricing'&&/[?&]buy(?:=(\w+))?(?:&|$)/.exec(location.search),visit=performance.getEntriesByType('navigation')[0];
+// Not after a reload or "Back": the browser returns to the place the player had left.
+if(buy&&(!visit||visit.type==='navigate'))window.qbBuy(buy[1],true);
 if(PAYMENTS_ON)loadOffer();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inject);else inject();

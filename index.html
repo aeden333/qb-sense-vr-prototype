@@ -1874,9 +1874,9 @@ if(location.hash==='#drills'){go('drills');}
 if(location.hash==='#pricing'){
   go('pricing');
   // Not for a team's invitation, the way back from the payment or a coach's quote, nor after a reload or "Back", when the
-  // browser returns to the place the player had left.
+  // browser returns to the place the player had left. "Buy it myself" (?buy) goes to the checkout card: pricing-checkout.js.
   const visit=performance.getEntriesByType('navigation')[0];
-  if(!/[?&](team|checkout|quote)\b/.test(location.search)&&(!visit||visit.type==='navigate'))qbPackages(true);
+  if(!/[?&](team|checkout|quote|buy)\b/.test(location.search)&&(!visit||visit.type==='navigate'))qbPackages(true);
 }
 if(location.hash==='#replays'){go('replays');}
 if(location.hash==='#results'){go('results');}
