@@ -1,0 +1,51 @@
+# QB Sense app: read this first
+
+QB Sense trains quarterbacks. Founders: Aeden and Rron. The website is https://qbsense.com, its code is on `main` of this same repository (a merge into `main` goes live at once). This branch, `app-mockup`, is only the app's mock-up. It shares no history with `main`: never merge one into the other, and open pull requests into `app-mockup`.
+
+## Goal
+An app for the App Store and Google Play. Step 1, now: a clickable mock-up that both founders approve. Then the Android version, then accounts, payment and the store pages. The live website does not change meanwhile.
+
+## Rules
+- Speak simple, short French with Rron and English with Aeden. All texts in the app and on the site are in English. The notes beside the phone in the mock-up are in French.
+- Rron decided on 27 December 2026: Aeden's changes to the mock-up go live without Rron's approval. What is on `app-mockup` is put on the live link by itself, normally within about an hour. So push to `app-mockup` only when the founder you work with says the change is ready, and check first that the mock-up opens and works. Unfinished work stays on another branch.
+- The website is separate: never push or merge to `main` without a clear yes for that action.
+- This repository is public: no passwords, keys, private addresses or business plans in it.
+- Do not change the opening film (`mockup/img/intro.mp4`, `title.mp4`) or the opening code in `index.html` (`open`, `title`, `lights`, `blaze`, `HIT`) without Rron's yes.
+- Only our own or freely licensed sounds, logos and pictures. Nothing from another game or a league, no real player names.
+- Show an example before large visual work.
+- The playbook is the most important part of the app.
+- A published Blender model needs a CC0 licence line and a free font (not Arial Black).
+
+## What the founders decided
+- "The website" means its signed-in tabs (`index.html` on `main`), not `landing.html`.
+- Home, the drill order (Two-Minute, Game Situations, Read & Throw, Blitz, 3D Pocket Pressure, Red-Zone, Progression), every drill's options and its play are the same as on the site.
+- One wanted difference: in the first Read & Throw series ("Try a drill"), every snap is a different concept with a different first read.
+- Pricing and "Invite" are as visible as on the site. Parts that have not launched (All-Pro, VR, Live Training) stay hidden, as the site does inside its iPhone app (`app-mode.js`).
+
+## How it works
+- `mockup/index.html`: all screens, plain HTML, CSS and JavaScript, no build step. `V` holds the screens, `acts` the buttons, `S` the state.
+- `mockup/play-draw.js`: the site's own drawing engine for plays.
+- `mockup/game/`: the site's 8 drill pages in a frame. The page address carries the settings after `#`. The pages talk to the app by `postMessage` (`qbGame`), and results are kept in `window.qbStore`, in memory only.
+- `mockup/shop.js`: pricing, sale and invites. Nothing is sold or sent. The spots left (7 of 10) and the invite code (DEMO-2026) are examples.
+- Do not edit `game/`, `shop.js` or `shop.css` by hand: change the script in `tools/` and run it again. This is also what to do when the site changes. From this folder, with the site's code beside it:
+
+```
+git fetch origin main && git worktree add --detach ../qb-site origin/main
+python3 -I tools/build_game.py ../qb-site mockup/game mockup/game/three.module.min.js
+python3 -I tools/build_shop.py ../qb-site mockup
+node tools/parity.cjs ../qb-site
+```
+
+- The scripts stop with an error when the site's code no longer looks as expected. Then adapt the script.
+- `parity.cjs` compares every control of every drill with the site. Read & Throw is always reported, because its three play names are random.
+
+## The live mock-up
+- https://claude.ai/artifact/3VF7k5cKiMMGE2wKJ3wWcQ, public, owned by Rron's Claude account. The first commit of this branch is its version `1798400002-f6d6` of 27 December 2026, built from site commit `a8e35d2`.
+- It is updated from `app-mockup` by a scheduled task in Rron's Claude project. A version that does not open is not put online.
+- Before updating it by hand: check that the live version has not changed since, keep the film, and never put SVG `data:` addresses in a script (the page is then blocked for everyone outside the organization).
+- An older public link (FVG9fokr9EXJfjUo13gw3e) is out of date. Leave it alone.
+
+## Open points
+- Not tested yet on a real phone. Start with the Two-Minute Drill in 3D.
+- The film's source files (Blender scripts, pictures) are on Rron's computer, not here.
+- How often the opening plays in the real app: proposed, not decided. The whole film the first time, the short one at a real restart, at most once a day.

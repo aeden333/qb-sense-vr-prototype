@@ -1,0 +1,44 @@
+// Added for the app mockup: what the site's pages find in the address bar and in the browser, given by the app.
+// The page is one of the site's drills; its settings come after the #, and its links open screens of the app.
+var qbSearch = '?' + location.hash.slice(1), qbPath = '/' + qbPage + '.html';
+var qbTop = !/[?&]drive=/.test(qbSearch);
+var qbGuest = /[?&]guest=/.test(qbSearch);
+window.qbApp = true; // as inside the site's own app: no "add to home screen", the page already fills the screen
+// The results, settings and plays the drills share. The app holds them, so they last while it is open. A guest starts afresh.
+(function () {
+  var kept = null;
+  try { for (var w = window; w !== w.parent && !kept; w = w.parent) kept = w.parent.qbStore || null; } catch (error) { /* not reachable: this page only */ }
+  if (qbGuest || !kept) kept = { local: {}, session: {} };
+  window.qbStore = kept;
+  function store(m) {
+    return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; },
+      clear: function () { Object.keys(m).forEach(function (k) { delete m[k]; }); }, key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; } };
+  }
+  [['localStorage', kept.local], ['sessionStorage', kept.session]].forEach(function (pair) {
+    try { Object.defineProperty(window, pair[0], { value: store(pair[1]), configurable: true }); } catch (error) { /* the browser's own */ }
+  });
+})();
+// Signed in, with every drill open. The guest mode sets its own (guest.js).
+if (!qbGuest) window.qbAccount = { uid: 'mockup', email: '', plan: 'team' };
+// A link to another drill opens it; any other page of the site is a screen of the app.
+function qbGo(address) {
+  var url = String(address).replace(/^\/+/, ''), hash = url.split('#')[1] || '', drill = /^([a-z0-9-]+)\.html(?:\?([^#]*))?/.exec(url);
+  if (drill && !/^(index|landing|login|playbook)$/.test(drill[1])) parent.postMessage({ qbGame: 'open', page: drill[1], params: drill[2] || '' }, '*');
+  else parent.postMessage({ qbGame: hash === 'signup' ? 'signup' : 'leave', tab: drill && drill[1] === 'playbook' ? 'playbook' : hash }, '*');
+}
+document.addEventListener('click', function (event) {
+  var link = event.target instanceof Element && event.target.closest('a[href]');
+  if (!link || event.defaultPrevented || link.hasAttribute('download')) return;
+  var to = link.getAttribute('href');
+  if (to.charAt(0) === '#' || /^(blob|https?|mailto|sms):/.test(to)) return;
+  event.preventDefault();
+  qbGo(to);
+});
+addEventListener('qbrepdone', function () { parent.postMessage({ qbGame: 'rep' }, '*'); });
+// One of the player's own plays, asked for on its page of the app (mine=0 is the first).
+addEventListener('qbready', function () {
+  var k = new URLSearchParams(qbSearch).get('mine'), menu = document.getElementById('conceptPick');
+  if (k === null || !menu) return;
+  menu.value = 'mine:' + Number(k);
+  menu.dispatchEvent(new Event('change'));
+});
