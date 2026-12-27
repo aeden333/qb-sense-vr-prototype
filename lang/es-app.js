@@ -464,7 +464,7 @@ qbLang.add({
   "Custom hardware package": "Paquete de equipo a la medida",
   "Custom monthly quote": "Cotización mensual a la medida",
   "Coaches, teams, schools, academies, and programs training several quarterbacks": "Coaches, equipos, escuelas, academias y programas que entrenan a varios quarterbacks",
-  "QB Sense VR prototype • Train the read. Feel the pressure. Make the throw.": "Prototipo de QB Sense VR • Entrena la lectura. Siente la presión. Haz el pase.",
+  "QB Sense VR • Train the read. Feel the pressure. Make the throw.": "QB Sense VR • Entrena la lectura. Siente la presión. Haz el pase.",
 
   // Checkout step
   "Start your # free days": "Empieza tus # días gratis",
