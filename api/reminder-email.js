@@ -16,8 +16,14 @@ import { ADMIN_UIDS, PROJECT_ID, googleToken, verifyUser, createDoc, replaceDoc,
 const COLLECTION = 'reminderEmail';
 const HOUR = 3600 * 1000;
 const MIN_AGE = 20 * HOUR, MAX_AGE = 68 * HOUR; // runs are a day apart, so each account is due in one or two of them
-// Resend allows 2 emails a second; the function may run 60 seconds (vercel.json).
-const BATCH = 40, PAUSE_MS = 550;
+// Resend's free plan allows 100 emails a day (midnight to midnight UTC), all kinds together: 80 reminders leave 20 for
+// team codes and invitations. All runs of a day count together.
+const DAY_MAX = 80;
+// An email every 250 ms (Resend allows 10 requests a second), or every 600 ms once it says that is too fast.
+const GAP_MS = 250, SLOW_GAP_MS = 600;
+// The function may run 60 seconds (vercel.json), so no new email is started after 45. The rest is due in the next run.
+const TIME_MS = 45 * 1000;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 // What to suggest: the first free drill is Read & Throw, so a player with no saved drill starts there.
 const DRILLS = {
@@ -70,7 +76,8 @@ async function send(to, { subject, text, html }, key) {
   return { ok: false, status: result.status, reason: String(body.name || `status ${result.status}`) };
 }
 
-// Accounts made 20 to 68 hours ago with an email, no package, not an admin, not disabled.
+// Accounts made 20 to 68 hours ago with an email, no package, not an admin, not disabled. Oldest first: for them this
+// can be the last run.
 async function newFreePlayers(token, now) {
   const out = [];
   let page = '';
@@ -84,11 +91,11 @@ async function newFreePlayers(token, now) {
       let attrs = {};
       try { attrs = user.customAttributes ? JSON.parse(user.customAttributes) : {}; } catch (error) { continue; }
       if (attrs.plan && attrs.plan !== 'none') continue;
-      out.push({ uid: user.localId, email: user.email });
+      out.push({ uid: user.localId, email: user.email, age });
     }
     page = (body.users || []).length ? body.nextPageToken || '' : '';
   } while (page);
-  return out;
+  return out.sort((a, b) => b.age - a.age);
 }
 
 // The drills in the player's saved results, by short name (readthrow, pocket, ...).
@@ -97,25 +104,35 @@ async function playedDrills(uid, token) {
   return new Set(docs.map((d) => (d.id.match(/^qbsense_([a-z0-9]+)_results_/) || [])[1]).filter(Boolean));
 }
 
-// Players due now, each with the drills they played; those who played 3 or more drills are left out.
+// Players due now, each with the drills they played; those who played 3 or more drills are left out. "today" is how many
+// players were already emailed since midnight UTC.
 async function due(token, now) {
   const [players, noted] = await Promise.all([newFreePlayers(token, now), listDocs(COLLECTION, token)]);
   const done = new Set(noted.map((d) => d.id));
-  const out = [];
-  for (const player of players.filter((p) => !done.has(p.uid))) {
-    const played = await playedDrills(player.uid, token).catch(() => null);
-    if (played && played.size < 3) out.push({ ...player, played });
+  const open = players.filter((p) => !done.has(p.uid)), out = [];
+  for (let i = 0; i < open.length; i += 10) {
+    const group = await Promise.all(open.slice(i, i + 10).map(async (player) => ({ ...player, played: await playedDrills(player.uid, token).catch(() => null) })));
+    out.push(...group.filter(({ played }) => played && played.size < 3));
   }
-  return out;
+  return { players: out, today: noted.filter((d) => d.data.at >= now - (now % (24 * HOUR))).length };
 }
 
 async function run(token) {
-  const players = await due(token, Date.now());
-  let sent = 0, skipped = 0, stopped = '';
-  for (const player of players.slice(0, BATCH)) {
+  const start = Date.now();
+  const { players, today } = await due(token, start);
+  let sent = 0, skipped = 0, stopped = '', gap = GAP_MS;
+  for (const player of players.slice(0, Math.max(0, DAY_MAX - today))) {
+    if (Date.now() - start > TIME_MS) { stopped = 'time'; break; }
     // Noted first: if this fails, or another run has this player, no email goes out.
     if (!(await createDoc(COLLECTION, player.uid, { status: 'sending', at: Date.now() }, token))) continue;
-    const result = await send(player.email, email(player.played), `reminder-${player.uid}`);
+    let last = Date.now();
+    let result = await send(player.email, email(player.played), `reminder-${player.uid}`);
+    if (result.reason === 'rate_limit_exceeded') {
+      gap = SLOW_GAP_MS;
+      await pause(1500);
+      last = Date.now();
+      result = await send(player.email, email(player.played), `reminder-${player.uid}`);
+    }
     if (result.ok) {
       sent++;
       await replaceDoc(`${COLLECTION}/${player.uid}`, { status: 'sent', at: Date.now() }, null, token);
@@ -128,7 +145,7 @@ async function run(token) {
       await deleteDoc(`${COLLECTION}/${player.uid}`, token);
       break;
     }
-    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+    await pause(last + gap - Date.now());
   }
   return { due: players.length, sent, skipped, stopped };
 }
@@ -151,7 +168,7 @@ export default async function handler(request, response) {
     const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
     const versions = [email(new Set()), email(new Set(['readthrow']))];
     if (body.action === 'preview') {
-      const players = await due(await googleToken(), Date.now());
+      const { players } = await due(await googleToken(), Date.now());
       return response.status(200).json({ versions: versions.map(({ subject, text }) => ({ subject, text })), dueNow: players.length });
     }
     if (body.action === 'test') {
