@@ -4,7 +4,7 @@
 // and rep. Everything that explains is Spanish (receptor, jugada, yardas, primero y diez, zona roja). Prices say "USD".
 qbLang.add({
   // Landing page
-  "QB Sense VR · Game reps. No roster needed.": "QB Sense VR · Reps de partido. Sin equipo completo.",
+  "Quarterback Training App & QB Simulator | QB Sense VR": "App de entrenamiento y simulador para quarterbacks | QB Sense VR",
   "QB Sense VR home": "Inicio de QB Sense VR",
   "Sections": "Secciones",
   "7v7 & flag": "7v7 y flag",
@@ -15,9 +15,9 @@ qbLang.add({
   "Team": "Equipo",
   "Log in": "Entrar",
   "Play free": "Jugar gratis",
-  "11v11 · 7v7 · 5v5 flag": "11v11 · 7v7 · flag 5v5",
+  "Quarterback training app": "Entrenamiento para quarterbacks",
   "Game reps. <span>No roster needed.</span>": "Reps de partido. <span>Sin equipo completo.</span>",
-  "QB Sense VR lets quarterbacks train complete <strong>11v11, 7v7 and 5v5 flag</strong> game situations anywhere, without ten teammates, a coach or a field. Run your own team's plays, not generic ones. Train in your browser today. VR is coming soon.": "Con QB Sense VR, los quarterbacks entrenan situaciones de juego completas de <strong>11v11, 7v7 y flag 5v5</strong> donde sea, sin diez compañeros, sin coach y sin campo. Practica las jugadas de tu propio equipo, no unas genéricas. Entrena hoy en tu navegador. La VR llega pronto.",
+  "QB Sense VR is a quarterback simulator in your browser. Read defenses in complete <strong>11v11, 7v7 and 5v5 flag football</strong> situations, without ten teammates, a coach or a field. Run your own team's plays, not generic ones. VR is coming soon.": "QB Sense VR es un simulador para quarterbacks en tu navegador. Lee defensivas en situaciones completas de <strong>11v11, 7v7 y flag football 5v5</strong>, sin diez compañeros, sin coach y sin campo. Practica las jugadas de tu propio equipo, no unas genéricas. La VR llega pronto.",
   "Play 11v11 free": "Jugar 11v11 gratis",
   "Play 5v5 flag free": "Jugar flag 5v5 gratis",
   "Play diagram: three receiver routes against three defenders, quarterback in the pocket, two minutes left, down four.": "Diagrama de una jugada: tres rutas de receptores contra tres defensores, el quarterback en el pocket, dos minutos por jugar y abajo por cuatro.",
@@ -47,7 +47,7 @@ qbLang.add({
   "See plans": "Ver planes",
   "Every new account starts with 3 free drills.": "Cada cuenta nueva empieza con 3 ejercicios gratis.",
   "Pick your game": "Elige tu modalidad",
-  "11v11, 7v7 or 5v5 flag.": "11v11, 7v7 o flag 5v5.",
+  "Quarterback drills for 11v11, 7v7 and flag.": "Ejercicios de quarterback: 11v11, 7v7 y flag.",
   "Each one has its own field, rules, plays and defenses. Switch any time in Read & Throw, Red-Zone, Two-Minute Drill and Game Situations. Blitz Recognition and Pocket Pressure play as 11v11 and 5v5.": "Cada una tiene su propio campo, reglas, jugadas y defensivas. Cambia cuando quieras en Lee y lanza, Zona roja, Serie de dos minutos y Situaciones de juego. Reconoce el blitz y Presión en el pocket se juegan en 11v11 y 5v5.",
   "Tackle football. An offensive line, a real pass rush, blitzes and the full field.": "Fútbol americano con tacleo. Línea ofensiva, presión real al quarterback, blitzes y el campo completo.",
   "Try 11v11 free": "Prueba 11v11 gratis",
@@ -75,6 +75,7 @@ qbLang.add({
   "Every quarterback deserves the reps to reach his potential, <em>whatever his spot on the depth chart, his budget or his zip code.</em>": "Todo quarterback merece las reps para alcanzar su potencial, <em>sin importar su lugar en el depth chart, su presupuesto o su código postal.</em>",
   "Talent shouldn't depend on who gets the snaps in practice or who can pay for a private coach. We give every quarterback a way to train, prove himself and get noticed.": "El talento no debería depender de quién recibe los snaps en el entrenamiento ni de quién puede pagar un coach privado. Le damos a cada quarterback una forma de entrenar, demostrar lo que vale y hacerse notar.",
   "Others train a read. We train the whole game situation.": "Otros entrenan una lectura. Nosotros, la situación de juego completa.",
+  "QB training for your eyes and your decisions: learn how to read Cover 2, Cover 3, man coverage and the blitz with the game on the line.": "Entrenamiento para tus ojos y tus decisiones: aprende a leer Cover 2, Cover 3, la cobertura hombre a hombre y el blitz con el partido en juego.",
   "Pick a situation": "Elige una situación",
   "The two-minute drill": "La serie de dos minutos",
   "Clock running, score on the board, a defense that adapts. Every decision has consequences.": "El reloj corre, el marcador aprieta y la defensiva se adapta. Cada decisión tiene consecuencias.",
