@@ -80,8 +80,8 @@ export async function copyLink(link, input, uid, from, said) {
 export async function shareLink(link, uid, from) {
   try {
     await navigator.share({
-      title: 'QB Sense VR',
-      text: 'I train my quarterback reads on QB Sense VR. Sign up with my link and try 3 free drills:',
+      title: window.qbApp ? 'QB Sense' : 'QB Sense VR',
+      text: window.qbApp ? 'I train my quarterback reads on QB Sense. Sign up with my link and try 3 free drills:' : 'I train my quarterback reads on QB Sense VR. Sign up with my link and try 3 free drills:',
       url: link,
     });
   } catch (error) { return; } // closed the share menu

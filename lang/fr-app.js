@@ -780,5 +780,16 @@ qbLang.add({
   "# modes to go": "Encore # modes",
   "# mode to go": "Encore # mode",
   "# drills to go": "Encore # exercices",
-  "# drill to go": "Encore # exercice"
+  "# drill to go": "Encore # exercice",
+
+  // Only in the iPhone app (app-mode.js): no computer, no browser
+  "Read the defense from the quarterback's eyes, then throw.": "Lis la défense avec les yeux du quarterback, puis lance.",
+  "Feel the rush and slide, step up or escape. Drag the joystick to move.": "Sens le rush et décale-toi, avance ou échappe-toi. Fais glisser le joystick pour bouger.",
+  "High has real shadows and reflections; Light runs smoother on older phones.": "Élevés : vraies ombres et reflets ; Légers : plus fluides sur les anciens téléphones.",
+  "Your last # drills in #D. Pick any rep to watch it again from the snap. Replays are kept on this device.": "Tes # derniers exercices en #D. Choisis une rep pour la revoir depuis le snap. Les replays sont gardés sur cet appareil.",
+  "QB Sense helps quarterbacks read defenses, recognize pressure, move in the pocket, and make faster decisions—without taking real hits.": "QB Sense aide les quarterbacks à lire les défenses, à reconnaître la pression, à bouger dans la poche et à décider plus vite, sans prendre de vrais coups.",
+  "I train my quarterback reads on QB Sense. Sign up with my link and try 3 free drills:": "Je travaille mes lectures de quarterback sur QB Sense. Inscris-toi avec mon lien et essaie 3 exercices gratuits :",
+  "<b># days free</b>, then <b>$#/month</b><br><b>$#/year</b> on the annual plan (# months free)": "<b># jours gratuits</b>, puis <b>$# USD/mois</b><br><b>$# USD/an</b> avec la formule annuelle (# mois gratuits)",
+  "<b># day free</b>, then <b>$#/month</b><br><b>$#/year</b> on the annual plan (# months free)": "<b># jour gratuit</b>, puis <b>$# USD/mois</b><br><b>$# USD/an</b> avec la formule annuelle (# mois gratuits)",
+  "By creating an account or logging in, you agree to our <a>Terms of Use</a> and <a>Privacy Policy</a>. Players aged # to # need a parent's or guardian's permission. Secure sign-in powered by Firebase Authentication.": "En créant un compte ou en te connectant, tu acceptes nos <a>Conditions d’utilisation</a> et notre <a>Politique de confidentialité</a>, toutes deux en anglais. Les joueurs de # à # ans ont besoin de l’accord d’un parent ou d’un tuteur. Connexion sécurisée par Firebase Authentication."
 });

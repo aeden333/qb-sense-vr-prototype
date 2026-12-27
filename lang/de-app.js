@@ -780,5 +780,16 @@ qbLang.add({
   "# modes to go": "Noch # Modi",
   "# mode to go": "Noch # Modus",
   "# drills to go": "Noch # Drills",
-  "# drill to go": "Noch # Drill"
+  "# drill to go": "Noch # Drill",
+
+  // Only in the iPhone app (app-mode.js): no computer, no browser
+  "Read the defense from the quarterback's eyes, then throw.": "Lies die Defense mit den Augen des Quarterbacks, dann wirf.",
+  "Feel the rush and slide, step up or escape. Drag the joystick to move.": "Spüre den Rush und weich aus, geh nach vorn oder brich aus der Pocket aus. Ziehe den Joystick, um dich zu bewegen.",
+  "High has real shadows and reflections; Light runs smoother on older phones.": "Hoch hat echte Schatten und Spiegelungen; Leicht läuft auf älteren Handys flüssiger.",
+  "Your last # drills in #D. Pick any rep to watch it again from the snap. Replays are kept on this device.": "Deine letzten # Drills in #D. Wähle eine Rep, um sie ab dem Snap noch einmal anzusehen. Replays bleiben auf diesem Gerät gespeichert.",
+  "QB Sense helps quarterbacks read defenses, recognize pressure, move in the pocket, and make faster decisions—without taking real hits.": "QB Sense hilft Quarterbacks, Defenses zu lesen, Druck zu erkennen, sich in der Pocket zu bewegen und schneller zu entscheiden, ohne echte Hits einzustecken.",
+  "I train my quarterback reads on QB Sense. Sign up with my link and try 3 free drills:": "Ich trainiere meine Quarterback-Reads mit QB Sense. Registriere dich über meinen Link und teste 3 kostenlose Drills:",
+  "<b># days free</b>, then <b>$#/month</b><br><b>$#/year</b> on the annual plan (# months free)": "<b># Tage gratis</b>, dann <b>$# USD/Monat</b><br><b>$# USD/Jahr</b> im Jahresabo (# Monate gratis)",
+  "<b># day free</b>, then <b>$#/month</b><br><b>$#/year</b> on the annual plan (# months free)": "<b># Tag gratis</b>, dann <b>$# USD/Monat</b><br><b>$# USD/Jahr</b> im Jahresabo (# Monate gratis)",
+  "By creating an account or logging in, you agree to our <a>Terms of Use</a> and <a>Privacy Policy</a>. Players aged # to # need a parent's or guardian's permission. Secure sign-in powered by Firebase Authentication.": "Wenn du ein Konto erstellst oder dich einloggst, akzeptierst du unsere <a>Nutzungsbedingungen</a> und die <a>Datenschutzerklärung</a>, beide auf Englisch. Spieler von # bis # Jahren brauchen die Erlaubnis eines Elternteils oder Erziehungsberechtigten. Sicheres Einloggen mit Firebase Authentication."
 });

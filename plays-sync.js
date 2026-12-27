@@ -3,6 +3,7 @@
 // browser; this copies them both ways through /api/plays, which only answers for the signed-in player.
 const STORE = { '11v11': 'qbsense_team_playbook', '7v7': 'qbsense_seven_playbook', '5v5': 'qbsense_flag_playbook' };
 const MODES = Object.keys(STORE), STATE = 'qbsense_plays_sync';
+const here = window.qbApp ? 'on this device' : 'in this browser'; // the iPhone app shows no browser
 
 const parse = (text) => { try { return JSON.parse(text); } catch (error) { return null; } };
 // A mode's plays as JSON text, '' for none: the form they are compared and sent in.
@@ -94,11 +95,11 @@ function show() {
   if (!card) return;
   card.classList.toggle('hidden', status === 'out');
   const on = ['on', 'saving', 'failed'].includes(status);
-  card.querySelector('b').textContent = on ? '☁️ On your account' : '💻 In this browser only';
+  card.querySelector('b').textContent = on ? '☁️ On your account' : window.qbApp ? '📱 On this device only' : '💻 In this browser only';
   card.querySelector('p').textContent = status === 'saving' ? 'Saving your plays…'
     : status === 'on' ? `Your 11v11, 7v7 and 5v5 plays are saved to your account${savedAt ? ` (${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}. On another device, sign in and open this page once.`
-    : status === 'failed' ? 'Your account could not be reached. Your plays are safe in this browser.'
-    : status === 'off-failed' ? 'That did not work. Your plays are safe in this browser. Please try again.'
+    : status === 'failed' ? 'Your account could not be reached. Your plays are safe ' + here + '.'
+    : status === 'off-failed' ? 'That did not work. Your plays are safe ' + here + '. Please try again.'
     : 'Save your plays to your account to have them on every device you sign in on.';
   const main = card.querySelector('[data-do="main"]'), off = card.querySelector('[data-do="off"]');
   main.textContent = status === 'failed' ? 'Try again' : 'Save to my account';
@@ -108,7 +109,7 @@ function show() {
 if (card) card.addEventListener('click', (e) => {
   const what = e.target.dataset.do;
   if (what === 'main') { if (status === 'failed') run(syncNow); else turnOn(); }
-  if (what === 'off' && confirm('Delete the copy of your plays on your account? They stay in this browser.')) turnOff();
+  if (what === 'off' && confirm('Delete the copy of your plays on your account? They stay ' + here + '.')) turnOff();
 });
 // A signed-in player. "ask" sends a request to the server and gives its answer.
 async function connect(id, ask) { uid = id; call = ask; if (!id) { status = 'out'; show(); return; } await run(syncNow); }

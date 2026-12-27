@@ -1224,6 +1224,8 @@ if(location.hash==='#signup'||location.hash==='#challenge'){qbAuthTab("signup");
 </section>
 </main>
 <footer>QB Sense VR • Train the read. Feel the pressure. Make the throw.<nav class="footer-social" aria-label="QB Sense on social media"><a href="https://www.instagram.com/qbsense_/" target="_blank" rel="noopener" aria-label="QB Sense on Instagram, @qbsense_"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Instagram</a><a href="https://www.tiktok.com/@qbsense_" target="_blank" rel="noopener" aria-label="QB Sense on TikTok, @qbsense_"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2c-1.5 0-2.9-.4-4-1.2v6.3a6 6 0 1 1-6-6c.3 0 .6 0 .9.1v3.3a2.8 2.8 0 1 0 1.9 2.6V3h3.2z"/></svg>TikTok</a><span>@qbsense_</span></nav></footer>
+<!-- Only in the iPhone app (app-mode.js): takes out the parts that have not launched, before the scripts below look for them. -->
+<script>if(window.qbAppClean)qbAppClean()</script>
 <!-- The letters and averages of the 0 to 100 score. Before the page's script: the Players tab uses it at once. -->
 <script src="grades.js"></script>
 <script>
@@ -1244,6 +1246,8 @@ const scenarioDescriptions={
  noHuddle:'<b>No-Huddle Offense:</b> Play fast, communicate clearly, and make quick decisions between plays.',
  comeback:'<b>Comeback Drive:</b> You are trailing late. Stay patient, make completions, and keep the drive alive.'
 };
+// False in the iPhone app, which has no Live Training, Coach Mode and Players (app-mode.js): what fills them then stops at once.
+const coachParts=Boolean(document.getElementById('gameSituation'));
 const timeScenarios=['twoMinute','endHalf','gameWinner','comeback','overtime'];
 let timeoutsRemaining=0;
 let selectedPlaybook=null;
@@ -1269,6 +1273,7 @@ function assignTimeouts(){
  updateCoachView();
 }
 function updateScenario(){
+ if(!coachParts)return;
  const value=document.getElementById('gameSituation').value;
  document.getElementById('scenarioText').innerHTML=scenarioDescriptions[value];
  document.getElementById('liveScenario').innerHTML=scenarioDescriptions[value];
@@ -1320,8 +1325,10 @@ function paintCoachSummary(){
  set('cmSumPlay',selectedPlayText);
  set('cmLevelHint',levelHints[level<=3?1:level>=9?9:level]);
 }
-document.getElementById('coach').addEventListener('input',paintCoachSummary);
-document.getElementById('coach').addEventListener('change',paintCoachSummary);
+if(coachParts){
+ document.getElementById('coach').addEventListener('input',paintCoachSummary);
+ document.getElementById('coach').addEventListener('change',paintCoachSummary);
+}
 function go(page){
   const target=document.getElementById(page);
   if(!target)return;
@@ -1582,6 +1589,7 @@ async function getMyPlaybooks(){
  });
 }
 async function populateCoachPlaybooks(){
+ if(!coachParts)return;
  const select=document.getElementById('coachPlaybook');
  const previous=select.value;
  select.innerHTML='<option value="">No playbook selected</option>';
@@ -1775,6 +1783,7 @@ function openLocalPlayers(){
  setTimeout(()=>{const box=document.getElementById('playerName');if(box)box.focus({preventScroll:true});},350);
 }
 async function renderPlayers(){
+ if(!coachParts)return;
  const list=document.getElementById('playerList');
  const stats=document.getElementById('playerStats');
  const count=document.getElementById('localPlayerCount');
@@ -1974,7 +1983,7 @@ document.getElementById("signupForm").addEventListener("submit",async e=>{e.prev
   setMessage(authError(error));
 }finally{joining=false;goBack();}});
 document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Logging in...");try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);setMessage("Logged in successfully!","#86EFAC");}catch(error){const code=error&&error.code;setMessage(["auth/network-request-failed","auth/too-many-requests","auth/user-disabled","auth/invalid-email"].includes(code)?authError(error):"Incorrect email or password.");}});
-document.getElementById("googleSignIn").addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#86EFAC");joining=true;try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}finally{joining=false;goBack();}});
+document.getElementById("googleSignIn")?.addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#86EFAC");joining=true;try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}finally{joining=false;goBack();}});
 document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#86EFAC");try{await sendPasswordResetEmail(auth,email);setMessage("If this email has a password here, a reset link is on its way. It can take a few minutes, so check spam too. Joined with Google? "+(window.qbApp?"See the note above.":"Use Continue with Google instead."),"#86EFAC");}catch(error){setMessage(authError(error));}});
 onAuthStateChanged(auth,user=>{if(user){showApp(user);goBack();}else{showLogin();}window.qbLaunchDone();});
 window.logoutQB=async function(){await signOut(auth);};

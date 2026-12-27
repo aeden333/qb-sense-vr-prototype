@@ -69,8 +69,10 @@
     { key: 'qbsense_throw_camera', label: 'After the throw', type: 'select', def: reduced() ? 'off' : 'on', options: [['on', 'Follow the ball'], ['off', 'Stay in QB view']] },
     { group: 'Sound and graphics' },
     { key: 'qbsense_throw_sound', label: 'Sound', type: 'select', def: 'on', options: [['on', 'On'], ['off', 'Off']], note: 'Sounds, and vibration on phones that have it.' },
-    { key: 'qbsense_graphics', label: 'Graphics', type: 'select', def: 'auto', options: [['auto', 'Auto'], ['high', 'High'], ['light', 'Light']], note: 'High has real shadows and reflections; Light is for phones and slower computers.' }
+    { key: 'qbsense_graphics', label: 'Graphics', type: 'select', def: 'auto', options: [['auto', 'Auto'], ['high', 'High'], ['light', 'Light']], note: window.qbApp ? 'High has real shadows and reflections; Light runs smoother on older phones.' : 'High has real shadows and reflections; Light is for phones and slower computers.' }
   ];
+  // The iPhone app has no mouse.
+  if (window.qbApp) SETTINGS = SETTINGS.filter(function (s) { return s.key !== 'qbsense_mouse_speed'; });
   // Until March 1, 2027, the same day as in winter.js.
   if (Date.now() < Date.UTC(2027, 2, 1)) SETTINGS.push({ key: 'qbsense_winter', label: 'Winter field', type: 'select', def: 'on', options: [['on', 'On'], ['off', 'Off']], note: 'Snow on the 3D field until the end of February. It shows the next time you open a drill.' });
 

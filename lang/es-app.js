@@ -771,5 +771,15 @@ qbLang.add({
   "# modes to go": "Faltan # modalidades",
   "# mode to go": "Falta # modalidad",
   "# drills to go": "Faltan # ejercicios",
-  "# drill to go": "Falta # ejercicio"
+  "# drill to go": "Falta # ejercicio",
+
+  // Only in the iPhone app (app-mode.js): no computer, no browser
+  "Read the defense from the quarterback's eyes, then throw.": "Lee a la defensiva con los ojos del quarterback y lanza.",
+  "Feel the rush and slide, step up or escape. Drag the joystick to move.": "Siente la presión y deslízate, da un paso al frente o escapa. Arrastra el joystick para moverte.",
+  "High has real shadows and reflections; Light runs smoother on older phones.": "Altos: sombras y reflejos reales. Ligeros: más fluidos en teléfonos antiguos.",
+  "Your last # drills in #D. Pick any rep to watch it again from the snap. Replays are kept on this device.": "Tus últimos # ejercicios en #D. Elige una rep para verla otra vez desde el snap. Las repeticiones se guardan en este dispositivo.",
+  "QB Sense helps quarterbacks read defenses, recognize pressure, move in the pocket, and make faster decisions—without taking real hits.": "QB Sense ayuda a los quarterbacks a leer defensivas, reconocer la presión, moverse en el pocket y decidir más rápido, sin recibir golpes de verdad.",
+  "I train my quarterback reads on QB Sense. Sign up with my link and try 3 free drills:": "Entreno mis lecturas de quarterback en QB Sense. Regístrate con mi enlace y prueba 3 ejercicios gratis:",
+  "<b># days free</b>, then <b>$#/month</b><br><b>$#/year</b> on the annual plan (# months free)": "<b># días gratis</b>, luego <b>$# USD/mes</b><br><b>$# USD/año</b> con el plan anual (# meses gratis)",
+  "By creating an account or logging in, you agree to our <a>Terms of Use</a> and <a>Privacy Policy</a>. Players aged # to # need a parent's or guardian's permission. Secure sign-in powered by Firebase Authentication.": "Al crear una cuenta o iniciar sesión, aceptas nuestros <a>Términos de uso</a> y la <a>Política de privacidad</a>, ambos en inglés. Los jugadores de # a # años necesitan el permiso de su mamá, papá o tutor. Inicio de sesión seguro con Firebase Authentication."
 });

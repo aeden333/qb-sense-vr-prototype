@@ -1,5 +1,8 @@
 (function () {
   'use strict';
+  // Never in the iPhone app (app-mode.js): no Google Analytics, no cookies, no question. Every page that counts something
+  // asks first whether qbTrack or gtag exists. The joystick at the end of this file still loads there.
+  if (/\bQBSenseApp\//.test(navigator.userAgent)) return;
   if (window.qbSenseAnalyticsLoaded) return;
   window.qbSenseAnalyticsLoaded = true;
   window.dataLayer = window.dataLayer || [];

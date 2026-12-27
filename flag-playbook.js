@@ -277,7 +277,7 @@
     setOpen(opened);
     var plays = flag.myPlays(), at = editing < 0 ? plays.length : editing;
     plays[at] = play;
-    try { flag.saveMyPlays(plays); flag.setMineActive(true); } catch (error) { tell('Could not save the play. Browser storage may be full or blocked.', false); return; }
+    try { flag.saveMyPlays(plays); flag.setMineActive(true); } catch (error) { tell(window.qbApp?'Could not save the play. The storage on this device may be full.':'Could not save the play. Browser storage may be full or blocked.', false); return; }
     // It stays open: another change and "Save changes" goes to the same play.
     setOpen(stored()[at]); $('flagName').value = name; refresh(); undo.start(); list();
     tell('Saved ' + name + '. Choose the ' + flag.kind + ' style in a drill to run it.', true);

@@ -236,7 +236,7 @@ function showBadge(data) {
     badge.style.cursor = 'pointer';
     badge.title = 'Open Coach & Team';
     badge.addEventListener('click', () => { const b = document.querySelector('button[data-page="pricing"]'); if (b) b.click(); setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100); });
-    const vest = document.querySelector('header .vest');
+    const vest = document.querySelector('header .vest, header .qb-head-btns'); // the iPhone app has no vest
     if (vest) vest.before(badge); else (document.querySelector('header') || document.body).append(badge);
   }
   badge.replaceChildren(
@@ -273,7 +273,7 @@ function start() {
   if (!pricing) return;
   const style = el('style', { textContent: '.team-code{font-family:ui-monospace,Consolas,monospace;font-size:1.15em;letter-spacing:.08em}.team-roster{padding-left:18px}.team-roster li{margin:4px 0}#teamCard details{margin:8px 0}#teamCard summary{cursor:pointer;font-weight:700}#teamCard h3{margin-top:18px}' });
   document.head.append(style);
-  const anchor = document.getElementById('quoteCard');
+  const anchor = document.getElementById('quoteCard') || document.getElementById('checkoutCard'); // the iPhone app has no quote card
   if (anchor) anchor.before(card); else pricing.append(card);
   onAuthStateChanged(auth, () => render());
 }

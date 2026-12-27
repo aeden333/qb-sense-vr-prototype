@@ -2418,5 +2418,16 @@ qbLang.add({
   "Find the rusher early and get the ball out sooner.": "Repère vite le rusher et lâche le ballon plus tôt.",
   "The drive grade is the average score of your plays: A # and up, B #, C #, D #, F below #.": "La note du drive est le score moyen de tes actions : A à partir de #, B #, C #, D #, F en dessous de #.",
   "The clock does not change it.": "Le chrono ne la change pas.",
-  "The read was right on the interception.": "Sur l’interception, la lecture était bonne."
+  "The read was right on the interception.": "Sur l’interception, la lecture était bonne.",
+
+  // Only in the iPhone app (app-mode.js): no computer, no browser
+  "Automatic plays": "Jeux automatiques",
+  "It stays on this device.": "Il reste sur cet appareil.",
+  "Tap to pick a file": "Touche pour choisir un fichier",
+  "On this device only": "Sur cet appareil seulement",
+  "Your plays are safe on this device.": "Tes jeux sont en sécurité sur cet appareil.",
+  "They stay on this device.": "Ils restent sur cet appareil.",
+  "The storage on this device may be full.": "Le stockage de cet appareil est peut-être plein.",
+  "This is a chosen alignment, not a universal NFL standard.": "C’est un alignement choisi, pas une norme universelle de la NFL.",
+  "Drag the right-side circle joystick to move; release to stop.": "Fais glisser le joystick rond à droite pour bouger ; relâche-le pour t’arrêter."
 });
