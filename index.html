@@ -706,19 +706,26 @@ showSignupButton.addEventListener("click",showSignupTab);
 showLoginButton.addEventListener("click",showLoginTab);
 // The heading and the name field follow the tab: a new player is not greeted with "Welcome back", and
 // logging in does not ask for a name.
+// From the reminder email, signed out (auth-guard.js): after logging in, straight to the drill the email is about.
+window.qbBackTo=(function(){
+  const query=new URLSearchParams(location.search),page=query.get("back")||"";
+  if(!/^(read-throw|pocket-pressure-3d|blitz-3d|redzone-sim)\.html$/.test(page))return "";
+  query.delete("back");
+  return page+"?"+query;
+})();
 (function(){
   const title=document.getElementById("authTitle"),sub=document.getElementById("authSub"),nameWrap=document.getElementById("signupNameWrap");
   let guest=false;try{guest=!!localStorage.getItem("qbsense_guest_done");}catch(e){}
   // From a friend's link to the weekly challenge (weekly-challenge.js).
   const challenge=location.hash==="#challenge";
   const signupText=()=>{title.textContent="Create your free account";sub.textContent=challenge?"It is free, and you can play this week’s challenge right away. No card needed.":guest?"Your guest reps are saved to it, plus 2 more free drills, 3D included. No card needed.":"3 free drills, 3D included. No card needed.";nameWrap.style.display="";};
-  const loginText=()=>{title.textContent="Welcome back";sub.textContent="Log in to keep training.";nameWrap.style.display="none";};
+  const loginText=()=>{title.textContent="Welcome back";sub.textContent=window.qbBackTo?"Log in and your drill opens right away.":"Log in to keep training.";nameWrap.style.display="none";};
   showSignupButton.addEventListener("click",signupText);
   showLoginButton.addEventListener("click",loginText);
   window.qbAuthTab=(tab)=>{if(tab==="login"){showLoginTab();loginText();}else{showSignupTab();signupText();}};
   signupText();
 })();
-if(location.hash==='#login'){qbAuthTab("login");}
+if(location.hash==='#login'){qbAuthTab("login");if(window.qbBackTo)requestAnimationFrame(()=>{const card=document.querySelector("#authOverlay .auth-card");if(card)card.scrollIntoView({block:"start"});});}
 // From "Create a free account" (guest cards, landing page): straight to the form, which on a phone sits
 // below the welcome text.
 if(location.hash==='#signup'||location.hash==='#challenge'){qbAuthTab("signup");requestAnimationFrame(()=>{const card=document.querySelector("#authOverlay .auth-card");if(card)card.scrollIntoView({block:"start"});});}
@@ -1920,6 +1927,9 @@ const googleProvider=new GoogleAuthProvider();
 
 function showApp(user){authOverlay.style.display="none";localStorage.setItem("qbsense_user",user.email);if(welcomeBanner&&welcomeName){welcomeName.textContent=user.displayName||user.email.split("@")[0];welcomeBanner.hidden=false;}}
 function showLogin(){authOverlay.style.display="flex";localStorage.removeItem("qbsense_user");if(welcomeBanner)welcomeBanner.hidden=true;}
+// qbBackTo: see above. Not while a new account is still being saved; Back then leads to Home, not here again.
+let joining=false;
+function goBack(){if(!window.qbBackTo||joining||!auth.currentUser)return;const to=window.qbBackTo;window.qbBackTo="";history.replaceState(null,"","index.html");window.location.assign(to);}
 function setMessage(text,color){authMessage.textContent=text;authMessage.style.color=color||"#FCA5A5";}
 // A new account is noted for analytics.js, which sends the sign_up event (here, or on the next page).
 function noteSignup(method){try{localStorage.setItem("qbsense_signup",method);}catch(e){}if(window.qbSendPending)window.qbSendPending();}
@@ -1942,7 +1952,7 @@ const AUTH_ERRORS={
 };
 function authError(error){return AUTH_ERRORS[error&&error.code]||"Something went wrong. Try again, or email hello@qbsense.com.";}
 
-document.getElementById("signupForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Creating account...");try{
+document.getElementById("signupForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Creating account...");joining=true;try{
   const userCredential = await createUserWithEmailAndPassword(
     auth,
     document.getElementById("signupEmail").value.trim(),
@@ -1962,11 +1972,11 @@ document.getElementById("signupForm").addEventListener("submit",async e=>{e.prev
 } catch(error) {
   if (error && error.code === "auth/email-already-in-use" && window.qbAuthTab) { window.qbAuthTab("login"); document.getElementById("loginEmail").value = document.getElementById("signupEmail").value.trim(); }
   setMessage(authError(error));
-}});
+}finally{joining=false;goBack();}});
 document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Logging in...");try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);setMessage("Logged in successfully!","#86EFAC");}catch(error){const code=error&&error.code;setMessage(["auth/network-request-failed","auth/too-many-requests","auth/user-disabled","auth/invalid-email"].includes(code)?authError(error):"Incorrect email or password.");}});
-document.getElementById("googleSignIn").addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#86EFAC");try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}});
+document.getElementById("googleSignIn").addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#86EFAC");joining=true;try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}finally{joining=false;goBack();}});
 document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#86EFAC");try{await sendPasswordResetEmail(auth,email);setMessage("If this email has a password here, a reset link is on its way. It can take a few minutes, so check spam too. Joined with Google? "+(window.qbApp?"See the note above.":"Use Continue with Google instead."),"#86EFAC");}catch(error){setMessage(authError(error));}});
-onAuthStateChanged(auth,user=>{if(user){showApp(user);}else{showLogin();}window.qbLaunchDone();});
+onAuthStateChanged(auth,user=>{if(user){showApp(user);goBack();}else{showLogin();}window.qbLaunchDone();});
 window.logoutQB=async function(){await signOut(auth);};
 </script>
 <script type="module" src="plan-gate.js"></script>

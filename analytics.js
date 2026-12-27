@@ -102,7 +102,16 @@
   function event(name, params) {
     window.gtag('event', name, Object.assign({send_to: id}, params));
   }
-  event('page_view', {page_location: location.origin + location.pathname, page_title: document.title, page_referrer: document.referrer ? new URL(document.referrer).origin : ''});
+  // Campaign tags (utm_...) stay on the address, so Analytics counts the visits an email or a post brings. Nothing else of
+  // the query is sent.
+  function campaign() {
+    var tags = [];
+    new URLSearchParams(location.search).forEach(function (value, key) {
+      if (/^utm_(source|medium|campaign|content|term)$/.test(key) && /^[\w.-]{1,60}$/.test(value)) tags.push(key + '=' + value);
+    });
+    return tags.length ? '?' + tags.join('&') : '';
+  }
+  event('page_view', {page_location: location.origin + location.pathname + campaign(), page_title: document.title, page_referrer: document.referrer ? new URL(document.referrer).origin : ''});
 
   // ---------------------------------------------------------------- Sign-ups and purchases
   // The sign-up forms (login.html, index.html) note a new account in localStorage under

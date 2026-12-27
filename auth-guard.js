@@ -22,8 +22,13 @@ window.qbGetIdToken = async () => {
 const page = (location.pathname.split('/').pop() || '').toLowerCase();
 window.qbGuestAllowed = page === 'read-throw.html' && new URLSearchParams(location.search).has('guest');
 
+// The day-after reminder email (api/reminder-email.js) goes to players who have an account: signed out, they get the
+// log-in form, and index.html brings them back to this drill. The email's tags stay on the address.
+const query = new URLSearchParams(location.search);
+const loginFirst = () => { query.set('back', page); return `index.html?${query}#login`; };
 
 onAuthStateChanged(auth, (user) => {
+  if (!user && !window.qbGuestAllowed && query.get('utm_source') === 'reminder_email') { window.location.replace(loginFirst()); return; }
   // Somebody who opened the weekly challenge comes back to it after signing in.
   if (!user && !window.qbGuestAllowed) window.location.replace(page === 'read-throw.html' && new URLSearchParams(location.search).has('challenge') ? 'index.html#challenge' : 'index.html');
 });

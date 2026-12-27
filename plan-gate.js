@@ -626,7 +626,11 @@ const inFirst = (uid) => { const reps = localStorage.getItem(firstKey(uid)); ret
 // free drill: it counts as done, so they go straight to 2 drills of their choice.
 function countGuestSeries(uid) {
   try {
-    if (!localStorage.getItem(GUEST_DONE) || !(startsWithFirst(uid) || inFirst(uid))) return;
+    // The same for the reminder email that suggests another drill: it goes to players who have already played one, often in
+    // another browser, where the free drills count from zero. Without this they would get "Start with Read & Throw".
+    const query = new URLSearchParams(location.search);
+    const again = query.get('utm_source') === 'reminder_email' && !['read_throw', null].includes(query.get('utm_content'));
+    if (!(localStorage.getItem(GUEST_DONE) || again) || !(startsWithFirst(uid) || inFirst(uid))) return;
     if (!sampleUsed(uid)) localStorage.setItem(sampleKey(uid), '1');
     localStorage.setItem(firstKey(uid), String(FIRST_REPS));
   } catch (error) {}

@@ -22,6 +22,7 @@ qbLang.add({
   "Your guest reps are saved to it, plus 2 more free drills, 3D included.": "Tes reps d’invité y sont enregistrées, avec 2 exercices gratuits de plus, 3D comprise.",
   "Welcome back": "Content de te revoir",
   "Log in to keep training.": "Connecte-toi pour continuer à t’entraîner.",
+  "Log in and your drill opens right away.": "Connecte-toi et ton exercice s’ouvre tout de suite.",
   "Your name": "Ton nom",
   "Email address": "Adresse e-mail",
   "<span>G</span> Continue with Google": "<span>G</span> Continuer avec Google",
