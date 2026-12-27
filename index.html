@@ -800,6 +800,7 @@ if(location.hash==='#signup'||location.hash==='#challenge'){qbAuthTab("signup");
   nav.addEventListener('click',event=>{const tab=event.target.closest('button');if(tab&&tab!==more)open(false);});
   nav.addEventListener('keydown',event=>{if(event.key==='Escape'&&nav.classList.contains('nv-open')){open(false);more.focus();}});
   new ResizeObserver(plan).observe(nav.parentNode);
+  small.addEventListener('change',plan);// a window that grows past 1099 px can keep the width of this row
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(plan);
   fit();
 })();
