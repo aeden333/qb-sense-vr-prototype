@@ -1260,6 +1260,36 @@ function go(page){
   if(page==='players'){renderPlayers();}
   if(page==='replays'){renderReplays();}
 }
+// The packages on the Pricing tab. Every button or link that sells a package lands here, not at the introduction above
+// them, which fills more than a phone's screen. "opening" is for a tab that has just opened: the sale, the parent box and
+// the sign-in screen still change what is above the packages, so the place is kept for up to 10 seconds, until the player
+// touches the page or scrolls.
+window.qbPackages=function(opening){
+  const section=document.getElementById('pricing'),grid=section.querySelector('.pricing-grid'),header=document.querySelector('header'),signIn=document.getElementById('authOverlay');
+  const place=()=>{
+    // The "Most popular" tag sticks out above its card: it stays in view, and the sale box above it does not.
+    const top=Math.min(grid.getBoundingClientRect().top-14,...[...grid.querySelectorAll('.price-tag')].map(tag=>tag.getBoundingClientRect().top-2));
+    return Math.max(0,Math.round(top+window.scrollY-header.offsetHeight));
+  };
+  if(!opening){window.scrollTo({top:place(),behavior:'smooth'});return;}
+  let to=place(),at,seen=0;
+  window.scrollTo(0,to);at=window.scrollY;
+  const inputs=['pointerdown','touchstart','wheel','keydown','click'];
+  const end=()=>{clearInterval(timer);inputs.forEach(name=>window.removeEventListener(name,touched,true));};
+  const touched=event=>{if(!(event.target instanceof Element&&event.target.closest('#authOverlay,#qbLaunch,#qbCookie,.qb-home')))end();};
+  const timer=setInterval(()=>{
+    if(!section.classList.contains('active')){end();return;}
+    if(getComputedStyle(signIn).display!=='none')return;
+    const now=place();
+    // The page moved but the packages did not: the player used the scroll bar or a screen reader.
+    if(++seen>10&&Math.abs(now-to)<3&&Math.abs(window.scrollY-at)>4&&window.scrollY>0){end();return;}
+    to=now;
+    if(Math.abs(window.scrollY-to)>1)window.scrollTo(0,to);
+    at=window.scrollY;
+    if(seen>=100)end();
+  },100);
+  inputs.forEach(name=>window.addEventListener(name,touched,{capture:true,passive:true}));
+};
 // The Replays tab: the account's last 10 3D drills saved in this browser (replays.js), newest first.
 // Each drill is one card with a strip of how each rep went and a tile per rep that opens it.
 function renderReplays(){
@@ -1771,7 +1801,13 @@ updateScenario();
 renderPlaybooks();
 renderPlayers();
 if(location.hash==='#drills'){go('drills');}
-if(location.hash==='#pricing'){go('pricing');}
+if(location.hash==='#pricing'){
+  go('pricing');
+  // Not for a team's invitation, the way back from the payment or a coach's quote, nor after a reload or "Back", when the
+  // browser returns to the place the player had left.
+  const visit=performance.getEntriesByType('navigation')[0];
+  if(!/[?&](team|checkout|quote)\b/.test(location.search)&&(!visit||visit.type==='navigate'))qbPackages(true);
+}
 if(location.hash==='#replays'){go('replays');}
 if(location.hash==='#results'){go('results');}
 if(location.hash==='#progress'){go('progress');}

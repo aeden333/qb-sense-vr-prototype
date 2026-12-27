@@ -155,7 +155,7 @@ function lockCard(feature, need, plan, inSection) {
   upgrade.target = '_top'; // the whole page, also when this card is inside a drill's 3D frame
   // Analytics: "See packages" on a locked drill, or on a locked part of the home page.
   upgrade.addEventListener('click', () => trackClick(inSection ? 'packages_click_section' : 'packages_click_lock', { needs_plan: need, current_plan: plan }));
-  if (inSection) upgrade.addEventListener('click', (event) => { event.preventDefault(); openPricing(); });
+  if (inSection) upgrade.addEventListener('click', (event) => { event.preventDefault(); openPackages(); });
   if (freeUsed) {
     upgrade.className = 'qb-self';
     upgrade.textContent = 'I’ll pay myself →';
@@ -314,7 +314,7 @@ function varsityTeaser(from, uid) {
   go.textContent = 'Or start it free yourself →';
   go.addEventListener('click', (event) => {
     trackClick('packages_click_teaser', { from });
-    if (from === 'home') { event.preventDefault(); openPricing(); }
+    if (from === 'home') { event.preventDefault(); openPackages(); }
   });
   box.append(head, text, ...parentButton(`teaser_${from}`, true), go);
   if (from === 'home') {
@@ -407,12 +407,12 @@ async function homeOffer(plan, uid) {
   }
 }
 
-// The Pricing tab, at the packages themselves: on a phone they are a long way below its introduction.
+// The Pricing tab, at the packages themselves (qbPackages in index.html): on a phone they are a long way below its
+// introduction. A link to index.html#pricing lands there too.
 function openPackages() {
-  const cards = document.getElementById('offerBanner') || document.querySelector('#pricing .pricing-grid'), header = document.querySelector('header');
-  if (!document.querySelector('#pricing.active')) openPricing();
-  // openPricing scrolls to the top first.
-  if (cards) setTimeout(() => window.scrollTo({ top: Math.max(0, cards.getBoundingClientRect().top + window.scrollY - (header ? header.offsetHeight : 0) - 14), behavior: 'smooth' }), 60);
+  const open = Boolean(document.querySelector('#pricing.active'));
+  if (!open) openPricing();
+  if (window.qbPackages) window.qbPackages(!open);
 }
 
 // On the sign-up form of index.html (not on "Log in", where most have a package already).
