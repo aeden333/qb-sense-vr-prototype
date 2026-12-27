@@ -10,7 +10,7 @@ An app for the App Store and Google Play. Step 1, now: a clickable mock-up that 
 - Rron decided on 27 December 2026: Aeden's changes to the mock-up go live without Rron's approval. What is on `app-mockup` is put on the live link by itself, normally within about an hour. So push to `app-mockup` only when the founder you work with says the change is ready, and check first that the mock-up opens and works. Unfinished work stays on another branch.
 - The website is separate: never push or merge to `main` without a clear yes for that action.
 - This repository is public: no passwords, keys, private addresses or business plans in it.
-- Do not change the opening film (`mockup/img/intro.mp4`, `title.mp4`) or the opening code in `index.html` (`open`, `title`, `lights`, `blaze`, `HIT`) without Rron's yes.
+- Aeden may also change the opening film (`mockup/img/intro.mp4`, `title.mp4`) and the opening code in `index.html` (`open`, `title`, `lights`, `blaze`, `HIT`), with no yes from Rron (decided 27 December 2026). Do not change them as a side effect of other work: only when a founder asks for it.
 - Only our own or freely licensed sounds, logos and pictures. Nothing from another game or a league, no real player names.
 - Show an example before large visual work.
 - The playbook is the most important part of the app.
@@ -42,7 +42,7 @@ node tools/parity.cjs ../qb-site
 ## The live mock-up
 - https://claude.ai/artifact/3VF7k5cKiMMGE2wKJ3wWcQ, public, owned by Rron's Claude account. The first commit of this branch is its version `1798400002-f6d6` of 27 December 2026, built from site commit `a8e35d2`.
 - It is updated from `app-mockup` by a scheduled task in Rron's Claude project. A version that does not open is not put online.
-- Before updating it by hand: check that the live version has not changed since, keep the film, and never put SVG `data:` addresses in a script (the page is then blocked for everyone outside the organization).
+- Before updating it by hand: check that the live version has not changed since, do not put back an older film, and never put SVG `data:` addresses in a script (the page is then blocked for everyone outside the organization).
 - An older public link (FVG9fokr9EXJfjUo13gw3e) is out of date. Leave it alone.
 
 ## Open points

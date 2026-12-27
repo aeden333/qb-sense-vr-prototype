@@ -35,6 +35,6 @@ Then open http://localhost:8000.
 
 Work that is not finished stays on another branch: only `app-mockup` goes on the live mock-up. If a change breaks the mock-up, it is not put online and the last working version stays.
 
-One exception: a change to the opening film waits for Rron's yes.
+This includes the opening film (`mockup/img/intro.mp4`, `title.mp4`) and its code.
 
 With Claude: open Claude Code, choose this repository and the branch `app-mockup`, and say what you want to change.
