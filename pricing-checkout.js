@@ -45,12 +45,14 @@ var billing=group('checkoutBilling');
 function choice(selected){var yearly=billing.value==='annual'&&selected.yearLink;return yearly?{price:selected.yearPrice,link:selected.yearLink,period:'year',note:' (2 months free)',trial:selected.trial}:{price:selected.price,link:selected.link,period:'month',note:'',trial:selected.trial,first:offer?selected.price*(100-offer.percent)/100:null};}
 // The limited offer (api/offer.js): a share off the first month for the first buyers, monthly packages
 // only. Null when there is none, it is used up, or the server cannot say.
-var offer=null;
+// asking: the question to the server that is still open. answered: false until the server has said whether there is an offer.
+var offer=null,asking=null,answered=false;
 function loadOffer(){
 var stop=typeof AbortController==='function'?new AbortController():null;
 var timer=setTimeout(function(){if(stop)stop.abort();},5000);
-return fetch('/api/offer',{cache:'no-store',signal:stop?stop.signal:undefined}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}).then(function(data){
+return asking=fetch('/api/offer',{cache:'no-store',signal:stop?stop.signal:undefined}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}).then(function(data){
 clearTimeout(timer);
+asking=null;answered=Boolean(data&&!data.unavailable);
 var o=data&&data.offer;
 offer=PAYMENTS_ON&&o&&o.left>0&&o.percent>0&&/^[A-Z0-9]+$/.test(o.code)?o:null;
 showOffer();update();
@@ -174,12 +176,16 @@ if(account.admin){status.textContent=ADMIN_TEXT;track('checkout_blocked',{reason
 // Stripe's login page, which is not what they asked for.
 if(subscriber()){track('checkout_blocked',{reason:'has_package'});return;}
 // The last spots can go while this page is open: check again, and show the normal price before paying.
-if(choice(selected).first!=null){
+// A quick press comes before the server has said whether there is an offer: wait for it, and ask once more if it could
+// not say. Without this the player went to the payment at the full price.
+var promised=choice(selected).first!=null;
+if(promised||(!answered&&choice(selected).period==='month')){
 waiting=picked;showWaiting();
-await loadOffer();
+await (asking||loadOffer());
+if(!promised&&!answered)await loadOffer();
 waiting='';update();
 if(!wanted())return;
-if(!offer){track('checkout_blocked',{reason:'offer_gone'});status.textContent='The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.';return;}
+if(promised&&!offer){track('checkout_blocked',{reason:'offer_gone'});status.textContent='The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.';return;}
 }
 try{
 var url=new URL(choice(selected).link);
