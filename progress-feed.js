@@ -209,7 +209,7 @@ function chart(list,value,unit){
 function emptyState(sec){
   var card=mk('div',null,{'class':'pg-card pg-empty'});
   card.appendChild(mk('h3','Your progress shows up here'));
-  card.appendChild(mk('p','Complete a drill and your accuracy, decision time and pressure response are tracked here, session by session.',{'class':'pg-sub'}));
+  card.appendChild(mk('p','Finish a drill to see it here.',{'class':'pg-sub'}));
   var b=mk('button','Start a drill →',{'class':'btn primary',type:'button'});
   b.addEventListener('click',function(){var n=document.querySelector('nav button[data-page="drills"]');if(n)n.click()});
   card.appendChild(b);sec.appendChild(card);
@@ -230,7 +230,7 @@ function render(){
     hero.appendChild(mk('a','Play '+mode+' →',{'class':'btn primary',style:'display:inline-block;margin-top:14px;text-decoration:none',href:'read-throw.html?style='+QBMode.now()}));
     return;
   }
-  if(!all.length){hero.appendChild(mk('p','No training data yet. Complete a drill to start tracking your progress.'));emptyState(sec);return}
+  if(!all.length){emptyState(sec);return}
   // The averages and the trend come from the sessions with a score once there is one, and from the accuracy until then.
   var scored=scoredOf(all),S=scored.length>0,base=S?scored:all,val=S?scoreOf:accOf;
   // The trend compares the first and the latest sessions, up to five each and never the same ones: from four sessions on.

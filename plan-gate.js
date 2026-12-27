@@ -124,7 +124,34 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-teaser .qb-parent{margin-top:8px}
 .qb-teaser p.qb-parent-note{color:#94A3B8!important;font-size:12px}
 .qb-teaser-close{position:absolute;top:6px;right:8px;border:0;background:none;color:#94A3B8;font-size:20px;line-height:1;cursor:pointer;padding:4px}
-#home > .qb-teaser{margin:0 0 14px}`;
+#home > .qb-teaser{margin:0 0 14px}
+.qb-packs{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:0 auto 12px}
+.qb-pack{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:12px;border:1px solid #3A4E75;border-radius:12px;background:#16213A;color:#F4F1EA;font:600 13.5px/1.3 Barlow,"Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.qb-pack.qb-top{border-color:#FACC15}
+.qb-pack:hover{background:#1D2B4A}.qb-pack:focus-visible,.qb-note-go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.qb-pack>span{max-width:100%;overflow-wrap:anywhere}
+.qb-pack .qb-pack-name{font-size:18px;font-weight:800;line-height:1.15}
+.qb-pack .qb-pack-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;font:800 28px/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#fff}
+.qb-pack .qb-pack-price span{font:600 13px/1.2 Barlow,"Segoe UI",Arial,sans-serif;color:#B9C6D9;margin-left:0;white-space:normal}
+.qb-pack .qb-pack-then{color:#B9C6D9;font-size:13px}
+.qb-pack::after{content:"";position:absolute;top:18px;right:16px;width:8px;height:8px;border:solid #7FE3F7;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.qb-pack .qb-usd:lang(en){display:none}
+#qbFreeLine{color:#fff;font-size:18px;font-weight:700}
+#home .qb-teaser p.qb-packs-note{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0 0 10px!important}
+#home .qb-packs-note b{color:#6EE7A0;font-weight:700}
+#home .qb-teaser-head{padding:0 18px;text-wrap:balance}
+.qb-teaser.qb-own{padding:16px 16px 6px;border:1px solid #2A3A58;border-radius:18px;background:#0F1930}
+.qb-plan-note.qb-has-go{display:flex;align-items:center;justify-content:space-between;gap:10px 16px}
+.qb-note-go{flex:none;min-height:44px;padding:9px 16px;border:2px solid #FACC15;border-radius:10px;background:transparent;color:#FACC15;font:700 15px/1.2 Barlow,"Segoe UI",Arial,sans-serif;cursor:pointer}
+.qb-plan-note[data-used] .qb-note-go{background:#FACC15;color:#0A1628}
+html[data-plan="none"] #mainNav [data-page="pricing"]:not(.active){color:#FACC15;border-color:rgba(250,204,21,.6)}
+@media(max-width:640px){.qb-plan-note.qb-has-go{flex-direction:column;align-items:stretch}#mainNav [data-sale]{position:relative}#mainNav [data-sale]::after{position:absolute;top:-10px;right:3px;margin:0;padding:1px 6px;font-size:11px}
+/* A player with no package reads less on a phone. Home: no introduction, and no empty numbers before the first drill. */
+#home:has(>.qb-teaser) :is(#homeLine,.hm-hero .badge),#home:has(.qb-new) .stats{display:none}#home:has(>.qb-teaser) .hm-hero h2{margin:0 0 14px}
+/* Drills: the cards say it themselves, and "See packages" names the sale in place of the bar. */
+html[data-plan="none"] #drillHero .rs-main>p,html[data-plan="none"] .dr-legend>span:last-child,body:has(#drills.active>#qbSampleNote) #qbSaleBar{display:none}}
+/* The box at the top of Home names the sale itself: not twice above the start button. */
+body:has(#home.active>#qbTeaser) #qbSaleBar{display:none}`;
   document.head.appendChild(style);
 }
 
@@ -338,17 +365,94 @@ function varsityTeaser(from, uid) {
   teaserSeen.add(from);
   return box;
 }
-// On Home: for a signed-in player with no package who has played at least one free drill, until closed.
+// On Home, for a signed-in player with no package: both packages by name, with what is in them and the price. After the
+// first free drill they are in the box at the top, above "Send this to a parent". Before that, and once the box has been
+// closed, they are a card of their own under the start button, so that they are always somewhere on Home.
 function homeTeaser(plan, uid) {
-  const old = document.getElementById('qbTeaser');
-  if (old) old.remove();
+  ['qbTeaser', 'qbHomePackages', 'qbFreeLine'].forEach((id) => { const old = document.getElementById(id); if (old) old.remove(); });
   const home = document.getElementById('home');
   let closed = null;
   try { closed = localStorage.getItem(TEASER_CLOSED(uid)); } catch (error) {}
-  if (!home || plan !== 'none' || !uid || closed || sampleUsed(uid) < 1 || inFirst(uid)) return;
+  if (!home || plan !== 'none' || !uid) return;
+  freeLine(home, uid);
+  if (closed || sampleUsed(uid) < 1 || inFirst(uid)) { ownPackages(home, uid); return; }
   const box = varsityTeaser('home', uid);
   box.id = 'qbTeaser';
+  box.querySelector('.qb-teaser-head').remove();
+  box.querySelector('p').replaceWith(...packagesIntro(uid), packageTiles('box'));
+  box.querySelector('.qb-teaser-go').remove(); // the two packages lead there now
+  box.querySelector('.qb-parent-note').textContent = 'Only an adult can buy.'; // the button itself says that the results go along
+  box.querySelector('.qb-teaser-close').addEventListener('click', () => ownPackages(home, uid));
   home.prepend(box);
+}
+function ownPackages(home, uid) {
+  const box = document.createElement('div');
+  box.id = 'qbHomePackages';
+  box.className = 'qb-teaser qb-own';
+  box.append(...packagesIntro(uid), packageTiles('card'));
+  const hero = home.querySelector('.hm-hero');
+  if (hero) hero.after(box); else home.prepend(box);
+}
+function packagesIntro(uid) {
+  const head = document.createElement('b'), used = document.createElement('p'), note = document.createElement('p'), days = freeDays();
+  head.className = 'qb-teaser-head';
+  head.textContent = 'Two packages: Rookie and Varsity';
+  getOffer().then((offer) => { if (offer) head.textContent = `Two packages, first month ${offer.percent}% off`; });
+  used.textContent = 'Your free drills are used up.';
+  // What a parent asks first, said once for both.
+  note.className = 'qb-packs-note';
+  const add = (tag, words) => { const part = document.createElement(tag); part.textContent = words; note.append(part); };
+  if (days) add('b', days === 1 ? 'First day free' : `First ${days} days free`);
+  add('span', 'Cancel anytime');
+  return sampleUsed(uid) < FREE_SESSIONS ? [head, note] : [head, used, note];
+}
+// How many free drills there are, next to the start button. qb-new: nothing trained yet.
+function freeLine(home, uid) {
+  const line = home.querySelector('#homeLine'), left = FREE_SESSIONS - sampleUsed(uid);
+  if (!line || left < 1) return;
+  const free = document.createElement('p');
+  free.id = 'qbFreeLine';
+  if (left === FREE_SESSIONS && !myStats()) free.className = 'qb-new';
+  free.textContent = left === FREE_SESSIONS ? `Your first ${FREE_SESSIONS} drills are free.` : `You have ${left} free ${left === 1 ? 'drill' : 'drills'} left.`;
+  line.after(free);
+}
+// The free days before the first payment, as the package cards on the Pricing tab say it: no number of its own.
+function freeDays() {
+  const words = document.querySelector('#pricing .price-card .price-sub b');
+  return Number((/\d+/.exec(words ? words.textContent : '') || [0])[0]);
+}
+// Rookie and Varsity next to each other; each opens Pricing at its own card. The price is the normal one until the
+// server has said that the first-month offer is on. "from" is box or card.
+function packageTiles(from) {
+  const row = document.createElement('div');
+  row.className = 'qb-packs';
+  [['starter', '2D drills'], ['pro', '2D + 3D drills']].forEach(([key, inside], i) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = i ? 'qb-pack qb-top' : 'qb-pack';
+    const part = (name, words) => { const e = document.createElement('span'); e.className = `qb-pack-${name}`; e.textContent = words; tile.append(e); return e; };
+    part('name', NAMES[key]);
+    part('in', inside);
+    const price = part('price', '');
+    price.innerHTML = `$${MONTHLY[key]}<span>/mo</span>`;
+    tile.addEventListener('click', () => {
+      trackClick('packages_click_home', { from: `${from}_${NAMES[key].toLowerCase()}` });
+      openPackages(document.querySelectorAll('#pricing .pricing-grid > .price-card')[i]);
+    });
+    getOffer().then(async (offer) => {
+      const look = offer && await sale();
+      if (!look) return;
+      look.price(price, key, offer);
+      const unit = price.querySelector('.qbs-unit'); // the heading says "first month"; other languages get the currency
+      if (unit) { unit.textContent = ' USD'; unit.classList.add('qb-usd'); }
+      const then = document.createElement('span');
+      then.className = 'qb-pack-then';
+      then.textContent = `then $${MONTHLY[key]}/month`;
+      tile.append(then);
+    });
+    row.append(tile);
+  });
+  return row;
 }
 
 // The limited first-month offer (api/offer.js), for players with no package: null when there is none, it
@@ -373,8 +477,7 @@ function sale() {
   return saleAsked;
 }
 
-// A bar at the top of every tab, a tag on the Pricing tab, and a line in the Drills tab's note once the free
-// sample is used up.
+// A bar at the top of every tab and a tag on the Pricing tab.
 let homePlan = null;
 async function homeOffer(plan, uid) {
   homePlan = plan;
@@ -400,19 +503,14 @@ async function homeOffer(plan, uid) {
     signupOffer(offer, look);
     salePopup(offer, look, uid);
   }
-  const note = document.getElementById('qbSampleNote');
-  if (note && note.dataset.used && !note.dataset.offer) {
-    note.dataset.offer = '1';
-    note.append(` ${offer.percent}% off your first month on monthly Rookie or Varsity: ${spotsLeft(offer)}.`);
-  }
 }
 
 // The Pricing tab, at the packages themselves (qbPackages in index.html): on a phone they are a long way below its
 // introduction. A link to index.html#pricing lands there too.
-function openPackages() {
+function openPackages(card) {
   const open = Boolean(document.querySelector('#pricing.active'));
   if (!open) openPricing();
-  if (window.qbPackages) window.qbPackages(!open);
+  if (window.qbPackages) window.qbPackages(!open, card);
 }
 
 // On the sign-up form of index.html (not on "Log in", where most have a package already).
@@ -833,15 +931,31 @@ function homeGate(plan, uid) {
     const left = Math.max(0, FREE_SESSIONS - sampleUsed(uid));
     const note = document.createElement('div');
     note.id = 'qbSampleNote';
-    note.className = 'qb-plan-note warn';
-    note.textContent = startsWithFirst(uid)
-      ? `Free sample: ${FREE_SESSIONS} free drills. Start with ${FIRST_REPS} reps of Read & Throw, then pick any ${FREE_SESSIONS - 1} drills, 2D or 3D.`
+    note.className = 'qb-plan-note warn qb-has-go';
+    const words = document.createElement('span');
+    words.textContent = startsWithFirst(uid)
+      ? `${FREE_SESSIONS} free drills. Start with Read & Throw, then pick any ${FREE_SESSIONS - 1}.`
       : left
-      ? `Free sample: ${left} of ${FREE_SESSIONS} free sessions left. Try any drill, 2D or 3D. Choose a package on the Pricing page to keep training.`
-      : 'Your free sample is used up. Choose a package on the Pricing page to keep training.';
+      ? `You have ${left} free ${left === 1 ? 'drill' : 'drills'} left.`
+      : 'Your free drills are used up.';
     if (!left) note.dataset.used = '1';
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'qb-note-go';
+    go.textContent = 'See packages';
+    getOffer().then((offer) => { if (offer) go.textContent = `See packages, ${offer.percent}% off`; });
+    go.addEventListener('click', () => { trackClick('packages_click_home', { from: 'drills_note' }); openPackages(); });
+    note.append(words, go);
     drills.prepend(note);
     // Free-trial players see the drills in the same order as paying players (the order in index.html).
+  }
+  // The Pricing tab is next to Invite, at the end for players who have a package. Remembered for the next visit, so that
+  // no tab moves under a finger (index.html).
+  const nav = document.getElementById('mainNav'), pricingTab = nav && nav.querySelector('[data-page="pricing"]'), invite = document.getElementById('inviteTab');
+  if (pricingTab && uid) {
+    if (plan !== 'none') { if (nav.lastElementChild !== pricingTab) nav.append(pricingTab); }
+    else if (invite && invite.nextElementSibling !== pricingTab) invite.after(pricingTab);
+    try { if (plan !== 'none') localStorage.setItem('qbsense_has_package', '1'); else localStorage.removeItem('qbsense_has_package'); } catch (error) {}
   }
   homeTeaser(plan, uid);
   homeOffer(plan, uid);
