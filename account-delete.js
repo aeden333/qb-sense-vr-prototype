@@ -22,9 +22,10 @@ const ERRORS = {
 // --- What this device keeps. Other players may use the same device, so theirs stays. ---
 const RESULTS = /^qbsense_\w+_results$/;
 // Not marked with a player's name: only cleared if nobody else has results here (or, for plays, if they are saved to this account).
-const SHARED = ['qbsense_rep_log', 'qbsense_clips', 'qbsense_latest_result'];
+const SHARED = ['qbsense_rep_log', 'qbsense_clips', 'qbsense_latest_result', 'qbsense_challenge_beat',
+  ...['qbsense_pocket_best_score', 'qbsense_blitz3d_best_streak'].flatMap((key) => [key, `${key}_5v5`])];
 const PLAYS = ['qbsense_plays_sync', ...['team', 'seven', 'flag'].flatMap((mode) => [`qbsense_${mode}_playbook`, `qbsense_${mode}_playbook_active`])];
-const OWN = ['qbsense_user', 'qbsense_signup', 'qbsense_remember_email', 'qbsense_checkout', 'qbsense_asked_parent', 'qbsense_quote_sent', 'qbsense_ref'];
+const OWN = ['qbsense_user', 'qbsense_signup', 'qbsense_remember_email', 'qbsense_checkout', 'qbsense_asked_parent', 'qbsense_quote_sent', 'qbsense_ref', 'qbsense_has_package'];
 
 // Deletes the records marked with this player from a browser database, if this device has it.
 const eraseFrom = (name, index, value) => new Promise((resolve) => {
@@ -59,6 +60,12 @@ async function clearDevice({ uid, email }) {
     const rest = Array.isArray(list) ? list.filter((r) => r && r.email && r.email !== email) : [];
     if (rest.length) { others = true; localStorage.setItem(key, JSON.stringify(rest)); } else localStorage.removeItem(key);
   }
+  // Badges are kept per player, an unfinished weekly challenge for one player.
+  try {
+    const badges = JSON.parse(localStorage.getItem('qbsense_badges'));
+    if (badges) { delete badges[email]; localStorage.setItem('qbsense_badges', JSON.stringify(badges)); }
+  } catch (error) { localStorage.removeItem('qbsense_badges'); }
+  try { if (JSON.parse(localStorage.getItem('qbsense_challenge_try')).email === email) localStorage.removeItem('qbsense_challenge_try'); } catch (error) { /* none here */ }
   [...OWN, ...(others ? [] : SHARED), ...(others && !myPlays ? [] : PLAYS)].forEach((key) => localStorage.removeItem(key));
   if (!window.indexedDB) return;
   await Promise.all([eraseFrom('qbsense_replays', 'user', email), eraseFrom('qbsense_playbooks', 'coachEmail', email),
@@ -81,15 +88,15 @@ function draw(user) {
 .qb-set-delete button:disabled{opacity:.55}.qb-set-delete [hidden]{display:none}.qb-set-delete [role=status]{margin:10px 0 0;font-weight:700}</style>
 <h3>Delete account</h3><button type="button" class="open">Delete my account</button>
 <div data-ask hidden><p>This deletes <b data-email></b> right away. It cannot be undone.</p><ul>
-<li>Your results, saved plays and invite rewards are deleted.</li>
-<li data-paid hidden>If you have a subscription, it ends now and you are not billed again. The time that is left is not refunded. If you first paid less than 14 days ago, you can still get your money back: email hello@qbsense.com.</li>
-<li data-team hidden>You leave your team. If you are its coach, your players keep their package, but nobody can manage the team.</li>
-<li>Payment records and quote requests are kept as long as our <a href="privacy.html">Privacy Policy</a> says.</li></ul>
+<li>Your results, badges, saved plays and invite rewards go too.</li>
+<li data-paid hidden>If you have a package, it ends now. No more bills, but no refund for the days left. First payment less than 14 days ago? Email hello@qbsense.com to get it back.</li>
+<li data-team hidden>You leave your team. If you coach it, your players keep their package, but nobody can manage the team.</li>
+<li>We keep payment records and quote requests as our <a href="privacy.html">Privacy Policy</a> says.</li></ul>
 <input type="email" autocomplete="username" readonly hidden><input type="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password, to confirm">
 <button type="submit">Delete forever</button><button type="button" data-google>Confirm with Google and delete</button><button type="button" class="quiet" data-keep>Keep my account</button></div><p role="status"></p>`;
   const find = (selector) => own.querySelector(selector);
   const ask = find('[data-ask]'), open = find('.open'), input = find('input[type=password]'), status = find('[role=status]'), buttons = own.querySelectorAll('[data-ask] button');
-  const say = (words, good) => { status.textContent = words; status.style.color = good ? '#86EFAC' : '#FCA5A5'; };
+  const say = (words, good) => { status.textContent = words; status.style.color = good ? '#86EFAC' : '#FCA5A5'; if (words) requestAnimationFrame(() => status.scrollIntoView({ block: 'nearest' })); }; // after lang.js has translated it
   find('[data-email]').textContent = find('input[type=email]').value = user.email || 'your account';
   input.hidden = find('[type=submit]').hidden = !password;
   find('[data-google]').hidden = !google;
