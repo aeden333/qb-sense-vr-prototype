@@ -28,6 +28,10 @@ nav{display:flex;gap:8px;min-width:max-content;margin:14px 0 20px}
 nav button{border:1px solid var(--border);background:var(--panel);color:var(--chalk);padding:10px 16px;border-radius:6px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:.15s}
 nav button:hover{border-color:var(--route);color:var(--route)}
 nav button.active{background:var(--ball);color:#0A1628;border-color:var(--route)}
+#inviteTab{display:none;align-items:center;gap:7px}
+#inviteTab svg{flex:none;display:block}
+body nav #inviteTab,body nav #inviteTab:hover{background:#2EC4E6;border-color:#2EC4E6;color:#0A1628}
+@media(max-width:1099px){#inviteTab{display:inline-flex}}
 .page{display:none;animation:fadeIn .2s ease}
 .page.active{display:block}
 /* Opened by a link (index.html#drills), every tab starts at the top of the page, not behind the menu bar. */
@@ -721,6 +725,8 @@ if(location.hash==='#signup'||location.hash==='#challenge'){qbAuthTab("signup");
 <nav id="mainNav">
 <button class="active" data-page="home">Home</button>
 <button data-page="drills">Drills</button>
+<!-- Phones and tablets: invite a friend (invite.js; wider screens have the button in the header). It is here from the start, so that no tab moves under a finger -->
+<button type="button" id="inviteTab" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8.2h16V12M2.8 7.6h18.4V12H2.8zM12 7.6v12.6M12 7.6S10.8 3 8 3a2.3 2.3 0 0 0 0 4.6zm0 0S13.2 3 16 3a2.3 2.3 0 0 1 0 4.6z"/></svg><span>Invite</span></button>
 <button data-page="replays">Replays</button>
 <button data-page="results">Results</button>
 <button data-page="progress">Progress</button>

@@ -1,7 +1,8 @@
 // Invite links (see api/referral.js and api/_referral.js).
 // On every page that loads it (landing, login, home): a visit with ?ref=CODE remembers the code on this
 // device. On the home page (index.html), once the visitor is signed in, the remembered code is sent to
-// the server once, and the Pricing page shows the player's own invite link and how their invites are going.
+// the server once, and the player's own invite link is shown: a button at the top, a card on Home and a pop-up
+// (invite.js), and on the Pricing page a card with the rules and how their invites are going.
 // Load it as a module after the page's other Firebase scripts.
 const KEY = 'qbsense_ref';
 const DAYS = 30;
@@ -15,9 +16,13 @@ try {
 } catch (error) { /* storage blocked: the invite is not remembered */ }
 
 const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-if (page === 'index.html' || page === '') start().catch((error) => console.warn('Invites:', error.message));
+// Without its script or the sign-in service the tab "Invite" could not do anything.
+function noTab() { const tab = document.getElementById('inviteTab'); if (tab) tab.style.display = 'none'; }
+if (page === 'index.html' || page === '') start().catch((error) => { console.warn('Invites:', error.message); noTab(); });
 
 async function start() {
+  const look = import('./invite.js');
+  look.catch(() => {}); // reported where it is used
   const { initializeApp, getApps, getApp } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js');
   const { getAuth, onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js');
   const app = getApps().length ? getApp() : initializeApp({
@@ -32,13 +37,17 @@ async function start() {
   onAuthStateChanged(auth, (user) => {
     const old = document.getElementById('inviteCard');
     if (old) old.remove(); // the previous player's link
+    look.then((invite) => invite.remove()).catch(() => {});
     if (!user) return;
     const signedIn = () => Boolean(auth.currentUser) && auth.currentUser.uid === user.uid;
-    invites(user, signedIn).catch((error) => console.warn('Invites:', error.message));
+    invites(user, signedIn, look).catch((error) => {
+      console.warn('Invites:', error.message);
+      look.then((invite) => { if (signedIn()) invite.unavailable(); }).catch(noTab);
+    });
   });
 }
 
-async function invites(user, signedIn) {
+async function invites(user, signedIn, look) {
   const call = async (body) => {
     const response = await fetch('/api/referral', {
       method: 'POST',
@@ -51,7 +60,12 @@ async function invites(user, signedIn) {
     return { ok: response.ok, status: response.status, data };
   };
   await claim(call);
-  await card(call, signedIn);
+  const answer = await call({ action: 'status' }), invite = await look;
+  if (!signedIn()) return; // someone else logged in meanwhile
+  if (!answer.ok || !answer.data.code) { invite.unavailable(); return; }
+  const link = `https://qbsense.com/landing.html?ref=${encodeURIComponent(answer.data.code)}`;
+  card(answer.data, link, user.uid, invite);
+  invite.show(answer.data, link, user.uid);
 }
 
 // Sends the invite this player arrived with, once. A clear answer (accepted or refused) forgets it;
@@ -73,14 +87,10 @@ function el(tag, props = {}, ...children) {
 }
 const dollars = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
-async function card(call, signedIn) {
+// The card on the Pricing page.
+function card(s, link, uid, invite) {
   const pricing = document.getElementById('pricing');
   if (!pricing || document.getElementById('inviteCard')) return;
-  const answer = await call({ action: 'status' });
-  if (!answer.ok || !answer.data.code) return;
-  if (!signedIn() || document.getElementById('inviteCard')) return; // someone else logged in meanwhile
-  const s = answer.data;
-  const link = `https://qbsense.com/landing.html?ref=${encodeURIComponent(s.code)}`;
 
   const style = el('style', { textContent: `
 #inviteCard{margin:0 0 18px;padding:18px 20px;border-radius:12px;background:linear-gradient(135deg,#0A1628,#0C4660);color:#fff}
@@ -98,19 +108,14 @@ async function card(call, signedIn) {
   input.addEventListener('focus', () => input.select());
   const status = el('span', { role: 'status', style: 'font-size:13px;color:#BBF7D0' });
   const copy = el('button', { type: 'button', textContent: 'Copy link' });
-  copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(link); } catch (error) { input.select(); document.execCommand('copy'); }
-    status.textContent = 'Copied!';
+  copy.addEventListener('click', () => invite.copyLink(link, input, uid, 'pricing', (text) => {
+    status.textContent = text;
     setTimeout(() => { status.textContent = ''; }, 2500);
-  });
+  }));
   const row = el('div', { className: 'invite-row' }, input, copy);
   if (navigator.share) {
     const share = el('button', { type: 'button', className: 'ghost', textContent: 'Share' });
-    share.addEventListener('click', () => navigator.share({
-      title: 'QB Sense VR',
-      text: 'I train my quarterback reads on QB Sense VR. Sign up with my link and try 3 free drills:',
-      url: link,
-    }).catch(() => {}));
+    share.addEventListener('click', () => invite.shareLink(link, uid, 'pricing'));
     row.append(share);
   }
   row.append(status);
