@@ -385,11 +385,39 @@ footer .social { flex-basis: 100%; gap: .75rem; padding-top: 1.5rem; border-top:
 footer .social-pill { color: var(--chalk); border-color: #42567E; }
 footer .social-pill:hover { border-color: var(--route); color: var(--route); text-decoration: none; }
 
+/* A link to #plans stops at the price cards, just under the sale bar. The bar does not stay on top on sideways phones, so no room is kept for it there. */
+#plans { scroll-margin-top: 2.25rem; }
+@media (max-width: 900px) { #plans { scroll-margin-top: 1.25rem; } }
+@media (max-height: 480px) { html { scroll-padding-top: 0 !important; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
 </style>
+<script>
+// A link from outside to a part of this page (landing.html#plans) opens right there instead of rolling through the whole page,
+// and stays there while the page above still grows (fonts, sale bar). It lets go as soon as the visitor scrolls, taps or types.
+(function () {
+  var part = location.hash.slice(1), root = document.documentElement, entry = performance.getEntriesByType("navigation")[0];
+  if (!part || (entry && entry.type !== "navigate")) return; // Back and Reload: the browser returns to where the visitor was
+  var signs = ["wheel", "touchstart", "pointerdown", "keydown"], done = false, watch;
+  function land() { var el = !done && document.getElementById(part); if (el) el.scrollIntoView(); }
+  function letGo() {
+    done = true;
+    if (watch) watch.disconnect();
+    root.style.scrollBehavior = "";
+    signs.forEach(function (sign) { window.removeEventListener(sign, letGo, true); });
+  }
+  root.style.scrollBehavior = "auto";
+  signs.forEach(function (sign) { window.addEventListener(sign, letGo, { capture: true, passive: true }); });
+  document.addEventListener("DOMContentLoaded", function () {
+    land();
+    if (!done && window.ResizeObserver) { watch = new ResizeObserver(function () { requestAnimationFrame(land); }); watch.observe(document.body); }
+  });
+  window.addEventListener("load", function () { land(); setTimeout(letGo, 10000); });
+})();
+</script>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -654,7 +682,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
     </div>
   </section>
 
-  <section id="plans" class="day">
+  <section class="day">
     <div class="wrap">
       <div class="stack head">
         <p class="eyebrow">Plans</p>
@@ -662,7 +690,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
         <p class="lede">Every new account starts with 3 free drills: 5 reps of Read &amp; Throw, then any 2 drills, 2D or 3D. Not for you? New subscribers can get a full refund within 14 days of their first payment.</p>
       </div>
       <div class="offer-box" data-offer-box hidden><div><b></b><p></p></div><a href="index.html#pricing">Get the offer</a></div>
-      <div class="plans">
+      <div class="plans" id="plans">
         <article class="plan">
           <h3>Rookie</h3>
           <p class="price">$20 <small>/ month</small></p>
@@ -818,7 +846,9 @@ fetch("/api/offer", { cache: "no-store" }).then(function (r) { return r.ok ? r.j
   var bar = look.bar(o, { href: "#plans", click: click("landing_bar") }), box = document.querySelector("[data-offer-box]");
   bar.classList.add("qbs-stick");
   document.body.prepend(bar);
-  document.documentElement.style.scrollPaddingTop = bar.offsetHeight + "px"; // the bar stays on top: what a link jumps to starts below it
+  function room() { document.documentElement.style.scrollPaddingTop = bar.offsetHeight + "px"; } // the bar stays on top: what a link jumps to starts below it
+  room();
+  if (window.ResizeObserver) new ResizeObserver(room).observe(bar); // its height changes with the font, the language and the screen
   document.querySelector('.top nav a[href="#plans"]').dataset.sale = "-" + o.percent + "%";
   box.querySelector("b").textContent = look.title(o) + ": " + o.left + (o.left === 1 ? " spot" : " spots") + " left";
   box.querySelector("b").after(look.balls(o));
