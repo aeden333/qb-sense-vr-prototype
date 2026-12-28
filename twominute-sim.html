@@ -164,7 +164,8 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p><b>Level: <span id="lvlVal">1</span>/10</b><br><input type="range" id="lvl" min="1" max="10" value="1"></p>
 <p><b>Playbook:</b> <span id="pbStatus">Default plays</span></p>
 <p><button class="btn" id="start">Start drive</button></p>
-<details class="how"><summary>Rules and levels</summary><p data-flag-text="levels">The starting clock (0:10 to 2:00) and the number of timeouts (1 to 3) are picked at random for every drive. Play calls and coverages are random every snap. The pass rush is always full and blitzes are random. Level 10 = real pass-rush timing. Levels 1-9 add training time. More blitzers shorten the pressure window. The game clock counts down in real time during plays and stays running between snaps after an in-bounds play. Use a timeout or spike to stop it. A timeout stops that clock for free. A spike costs 2 seconds and a down. The drive ends on a touchdown, a made or missed field goal, an interception, a turnover on downs or when time runs out. Your score is saved to the Progress tab. If players have been added to the Players tab, you can pick one to save to that player instead.</p></details>
+<script>/* Pressed before the page has loaded: start as soon as the rest of the drill is here. */document.getElementById("start").addEventListener("click",function(e){var b=this;if(document.readyState!=="loading")return;e.stopImmediatePropagation();if(b.wait)return;b.wait=true;document.addEventListener("readystatechange",function(){if(b.wait){b.wait=false;b.click()}})})</script>
+<details class="how"><summary>Rules and levels</summary><p>In 2D: green ring = the man to throw to, red ring = who covered him. Levels 1 to 3 also have a gold ring: look there now.</p><p data-flag-text="levels">The starting clock (0:10 to 2:00) and the number of timeouts (1 to 3) are picked at random for every drive. Play calls and coverages are random every snap. The pass rush is always full and blitzes are random. Level 10 = real pass-rush timing. Levels 1-9 add training time. More blitzers shorten the pressure window. The game clock counts down in real time during plays and stays running between snaps after an in-bounds play. Use a timeout or spike to stop it. A timeout stops that clock for free. A spike costs 2 seconds and a down. The drive ends on a touchdown, a made or missed field goal, an interception, a turnover on downs or when time runs out. Your score is saved to the Progress tab. If players have been added to the Players tab, you can pick one to save to that player instead.</p></details>
 </div>
 <div id="game" class="card hidden">
 <div class="fsbar" id="fsbar"><button class="btn ghost hidden" id="fsBack">&larr; Back to drill</button><button class="btn ghost hidden" id="fsEnter">Full screen</button></div>
@@ -197,7 +198,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p id="dSave" style="font-weight:800"></p>
 <button class="btn" id="again">Run another drive</button> <button class="btn ghost hidden" id="reel3d">Watch every play in 3D</button> <a class="btn ghost" id="dLink" href="index.html#progress">Open Progress tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
 </div>
-<div class="card"><b>Coaching cues</b><ul data-flag-text="cues"><li>Look at the safeties first. Two deep safeties often mean Cover 2 or man. One deep safety often means Cover 1 or Cover 3. No deep safety means Cover 0 and a blitz.</li><li>Defenders close to the line over your receivers usually mean man coverage.</li><li>Sidelines and incompletions stop the clock. Middle-of-the-field catches do not.</li><li>With the clock running and under about 30 seconds, call a timeout or spike before you snap.</li><li>Throwing it away is a good play. It stops the clock and keeps the drive alive.</li><li>Do not force it. An interception ends the drive.</li></ul></div>
+<div class="card"><b>Coaching cues</b><ul data-flag-text="cues"><li>Look at the safeties first. Two deep safeties often mean Cover 2 or man. One deep safety often means Cover 1 or Cover 3. No deep safety means Cover 0 and a blitz.</li><li>Defenders close to the line over your receivers usually mean man coverage.</li><li>Sidelines and incompletions stop the clock. Middle-of-the-field catches do not.</li><li>With the clock running and under about 30 seconds, call a timeout or spike before you snap.</li><li>Throwing it away is a good play. It stops the clock and keeps the drive alive.</li></ul></div>
 </main>
 <script src="playbook.js"></script>
 <script src="play-calls.js"></script>
@@ -344,7 +345,7 @@ $('toN').textContent=G.timeouts;
 $('pl').textContent=G.plays;
 $('okN').textContent=G.correct;
 $('clkS').textContent=phase==='end'?'Drive over':
-(phase==='read'||phase==='yac'||G.running)?
+(phase==='read'||phase==='yac'||phase==='fly'&&st.over&&st.over.flight||G.running)?
 'Clock RUNNING.':'Clock stopped.';
 $('clkS').style.color=G.running?'#FCA5A5':'#6EE7A0';
 $('situation').textContent='You are down '+G.deficit+'. '+(G.deficit===2?'A field goal wins.':G.deficit===3?'A field goal ties — a touchdown wins.':'You need a touchdown.');}
@@ -352,9 +353,9 @@ function draw(){
 var GLy=LOSY-G.ball*PX;
 g.clearRect(0,0,W,H);
 g.fillStyle='#1a5c2e';g.fillRect(0,0,W,H);
-if(GLy>0){if(window.QBFlag&&QBFlag.endZone2d)QBFlag.endZone2d(g,0,GLy-60,W,60);else{g.fillStyle='#14432a';g.fillRect(0,Math.max(0,GLy-60),W,Math.min(60,GLy))}}
+if(GLy>-600){if(window.QBFlag&&QBFlag.endZone2d)QBFlag.endZone2d(g,0,GLy-60,W,60);else{g.fillStyle='#14432a';g.fillRect(0,Math.max(0,GLy-60),W,Math.min(60,GLy))}}
 for(var n=0;n<=100;n+=5){
-var y=GLy+n*PX;if(y<0||y>H)continue;
+var y=GLy+n*PX;if(y<-600||y>H)continue;
 g.strokeStyle=n===0?'#fff':'rgba(255,255,255,.22)';g.lineWidth=n===0?4:1;
 g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();
 if(n%10===0&&n>0&&n<100){g.fillStyle='rgba(255,255,255,.4)';g.font='bold 13px sans-serif';g.textAlign='left';g.fillText(String(n>50?100-n:n),14,y-3)}
@@ -369,8 +370,8 @@ al.cd.concat(al.sf,al.lb).forEach(function(o){dot(o.x,o.y)});
 g.strokeStyle='rgba(255,255,255,.5)';g.setLineDash([6,6]);g.lineWidth=2;
 for(i=0;i<st.play.r.length;i++){var a2=pts(i);g.beginPath();g.moveTo(a2[0][0],a2[0][1]);for(var k2=1;k2<a2.length;k2++)g.lineTo(a2[k2][0],a2[k2][1]);g.stroke()}
 g.setLineDash([]);drawBlockers(g,blockersOf(st.play,LOSY));
-for(j=0;j<st.play.r.length;j++){var s0=pts(j)[0];g.fillStyle='#fff';g.beginPath();g.arc(s0[0],s0[1],15,0,7);g.fill();g.fillStyle='#0A1628';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText(readLabel(st.play,j),s0[0],s0[1]+5);g.fillStyle='#fff';g.font='11px sans-serif';g.fillText(st.play.r[j].n,s0[0],s0[1]+30)}
-g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='left';g.fillText('Play call: '+st.play.name+'  |  Read the defense. The coverage is not labeled.',10,H-12)
+for(j=0;j<st.play.r.length;j++){var s0=pts(j)[0];g.fillStyle='#fff';g.beginPath();g.arc(s0[0],s0[1],13,0,7);g.fill();g.fillStyle='#0A1628';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText(readLabel(st.play,j),s0[0],s0[1]+5);g.fillStyle='#fff';g.font='11px sans-serif';g.fillText(st.play.r[j].n,s0[0],s0[1]+30)}
+g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='left';g.fillText(st.play.name,10,H-12)
 }
 if(phase==='read'){
 el=Date.now()-st.t0;p=cl(el/(st.dur*0.75));
@@ -379,16 +380,17 @@ for(i=0;i<st.play.r.length;i++){var a=pts(i);g.beginPath();g.moveTo(a[0][0],a[0]
 g.setLineDash([]);
 g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='left';
 g.fillText(st.play.name,10,H-12);
-var engine=typeof drawDefense==='function';if(engine)drawDefense(el,p);else{var al2=align(false);
+var engine=typeof drawDefense==='function';if(!engine){var al2=align(false);
 al2.sf.concat(al2.lb).forEach(function(o){dot(o.x,o.y)})}
-var scan=Math.min(st.play.r.length-1,Math.floor((el/(st.dur*0.5))*st.play.r.length));
+var scan=st.over||st.shot||!st.rep?-1:st.rep.scan(el/1000);
 drawBlockers(g,blockersOf(st.play,LOSY));
 for(j=0;j<st.play.r.length;j++){
 var r=rpos(j,p);if(!engine){var d=dpos(j,p);
 dot(d.x,d.y,'D')}
-g.fillStyle=scan===j?'#F59E0B':'#fff';g.beginPath();g.arc(r.x,r.y,15,0,7);g.fill();
+g.fillStyle=scan===j?'#F59E0B':'#fff';g.beginPath();g.arc(r.x,r.y,13,0,7);g.fill();
 g.fillStyle='#0A1628';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText(readLabel(st.play,j),r.x,r.y+5);
 g.fillStyle='#fff';g.font='11px sans-serif';g.fillText(st.play.r[j].n,r.x,r.y+30)}
+if(engine)drawDefense(el,p);
 if(!engine){var q=cl(el/st.press),xs=[170,270,370,470];
 for(j=0;j<4;j++){var rx=xs[j]+(QBX-xs[j])*q,ry=LOSY-8+(QBY-(LOSY-8))*q;g.fillStyle='#7F1D1D';g.beginPath();g.arc(rx,ry,12,0,7);g.fill();g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('R',rx,ry+4)}
 var q2=cl(el/(st.press*0.85));
@@ -450,7 +452,7 @@ st.pv=false;
 st.t0=Date.now();
 $('msg').style.color='#F4F1EA';
 var reads=readNumbers(st.play);
-$('msg').textContent=st.play.name+'. Read '+reads.join(', ')+' before the rush gets home.';
+$('msg').textContent=st.play.name+'. Read '+reads.join(', ')+(window.QBFlag&&QBFlag.on?' before the clock runs out.':' before the rush gets home.');
 $('covNote').textContent='';
 $('clk').style.width='100%';
 setPhase('read')
@@ -510,7 +512,7 @@ after({t:'catch',gain:gain,oob:kind==='oob',dec:st.dec,yt:Y.t,kind:kind})
 }
 function after(o){
 var m=$('msg'),extra='',cost=o.dec||0,stop=false;
-$('covNote').textContent=threeD?'The defense was in '+st.cvg+'. '+(st.note3d||''):'The defense was in '+st.cvg+(st.extra?' with '+st.extra+' extra rusher'+(st.extra>1?'s':''):' with no extra rushers')+'. '+(COVNOTE[st.cvg]||'');
+$('covNote').textContent=threeD?'The defense was in '+st.cvg+'. '+(st.note3d||''):(COVNOTE[st.cvg]?QBFlag.brief(COVNOTE[st.cvg],null,o.t==='catch'):'The defense was in '+st.cvg+'.')+(st.extra?' '+st.extra+' extra rusher'+(st.extra>1?'s':'')+' came.':'');
 if(o.t==='int'){endDrive('Interception',false);return}
 if(o.t==='sack'){G.ball=Math.min(99,G.ball+7);G.toGo+=7;G.down++;cost+=2;sbFlag('Sack','bad')}
 else if(o.t==='inc'){G.down++;cost+=2;stop=true}
@@ -521,7 +523,7 @@ G.toGo-=o.gain;
 if(G.toGo<=0){G.down=1;G.toGo=Math.min(10,G.ball);extra=' First down.';sbFlag('First down')}else{G.down++}
 stop=o.oob;
 m.style.color=m.style.color||'#6EE7A0';
-m.textContent=m.textContent.replace(/ He runs until.*$/,'')+' '+(o.kind==='oob'?'He ran out of bounds':'A defender touched him and he was down')+' after a '+o.gain+'-yard gain.'+extra
+m.textContent=m.textContent.replace(/ He runs until.*$/,'')+' '+(o.kind==='oob'?'He ran out of bounds':'A defender touched him and he was down')+(o.gain>0?' after a '+o.gain+'-yard gain.':o.gain<0?' for a loss of '+-o.gain+'.':' for no gain.')+extra
 }
 if(G.down>4){upd();endDrive('Turnover on downs',false);return}
 if(G.clock<=0){upd();endDrive('Time expired',false);return}
@@ -564,14 +566,14 @@ cv.addEventListener('click',function(e){
 if(phase!=='read')return;
 var b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*H/b.height;
 var p=cl((Date.now()-st.t0)/(st.dur*0.75)),best=-1,bd=60;
-for(var i=0;i<st.play.r.length;i++){var r=rpos(i,p),d=Math.hypot(r.x-x,r.y-y);if(d<bd){bd=d;best=i}}
+for(var i=0;i<st.play.r.length;i++){var r=rpos(i,p),d=Math.hypot(r.x-x,(window.QBLens?QBLens.y(r.y):r.y)-y);if(d<bd){bd=d;best=i}}
 if(best>=0)throwTo(best)
 });
 $('go').addEventListener('click',function(){if(phase==='end')showDone();else snap()});
 $('to').addEventListener('click',useTimeout);
 $('sp').addEventListener('click',spike);
 $('fg').addEventListener('click',kick);
-$('ta').addEventListener('click',throwAway);
+$('ta').addEventListener('click',function(){throwAway()});
 // After the drive: every play of it again in the 3D view.
 $('reel3d').addEventListener('click',function(){$('done').classList.add('hidden');$('game').classList.remove('hidden');enterFull();to3d({type:'reel'});focus3d()});
 $('again').addEventListener('click',function(){$('done').classList.add('hidden');$('setup').classList.remove('hidden');phase='setup'});
@@ -664,7 +666,7 @@ function renderSB(){
 if($('scoreboard').classList.contains('hidden'))return;
 setText('sbUs',G.us);setText('sbThem',G.them);
 setText('sbClock',fmt(G.clock));
-var live=phase==='read'||phase==='yac'||(phase==='pre'&&G.running);
+var live=phase==='read'||phase==='yac'||(phase==='fly'&&!!st.over&&!!st.over.flight)||(phase==='pre'&&G.running);
 if(replay3d||hold3d)live=false;
 $('sbClock').classList.toggle('stopped',!live&&phase!=='end');
 $('sbClock').classList.toggle('low',G.clock<=10&&phase!=='end');
@@ -872,6 +874,7 @@ tick();
 <script src="try-11.js"></script>
 <script src="play-pick.js"></script>
 <script src="line-calls.js"></script>
+<script src="drive-2d.js"></script>
 <script type="module" src="auth-guard.js"></script>
 <script type="module" src="plan-gate.js"></script>
 <script type="module" src="results-sync.js"></script>

@@ -608,7 +608,6 @@
         var st = window.st, game = document.getElementById('game');
         if (window.phase !== 'pre' || !st || !st.call || (game && game.classList.contains('hidden'))) return;
         var call = Object.assign({}, st.call), mine = ownPlay(), origPlay = st.play;
-        var msg = document.getElementById('msg');
         var names, card, labels = null, keep = call.concept;
         if (mine) {
           var own = ownBoxes(call);
@@ -619,8 +618,8 @@
           // The drill's own play for its call, so an audible can be judged against it (and switched back to).
           if (!card.built[call.concept] && st.play && st.play.r) card.built[call.concept] = st.play;
         }
-        var last = !window.threeD && msg && window.G && window.G.plays ? 'Last play: ' + msg.textContent : '';
-        if (audible.note) { last = audible.note + (last ? ' ' + last : ''); audible.note = ''; }
+        var last = '';
+        if (audible.note) { last = audible.note; audible.note = ''; }
         QBPick.choose({ options: names, labels: labels, mine: mine ? card.mine : null, draw: card.draw, ball: flagOn() ? 0 : 320, sub: situation(), last: last }, function (concept) {
           if (window.phase !== 'pre') return; // the drive moved on while the boxes were up
           if (concept !== keep) {

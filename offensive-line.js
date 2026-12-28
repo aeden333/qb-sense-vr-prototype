@@ -15,7 +15,7 @@ var pxPerFoot=(SR-SL)/160,stanceFeet=2;
 var guardOffset=(stanceFeet+2)*pxPerFoot;
 var tackleOffset=guardOffset+(stanceFeet+3)*pxPerFoot;
 var offsets=[-tackleOffset,-guardOffset,0,guardOffset,tackleOffset];
-var labels=['LT','LG','C','RG','RT'],radius=stanceFeet*pxPerFoot/2;
+var labels=['T','G','C','G','T'],radius=stanceFeet*pxPerFoot/2;
 // The pocket sets about halfway back to the quarterback (shotgun depth).
 var startY=LOSY+radius+2,endY=LOSY+(QBY-LOSY)*.55;
 ctx.save();ctx.setLineDash([]);ctx.globalAlpha=1;
@@ -28,11 +28,9 @@ var x=QBX+offsets[i]+sign*progress*(i===0||i===4?1.5:.5)*pxPerFoot;
 var y=startY+stagger+(endY-startY-stagger)*progress;
 // After the snap the line follows its protection (slides, doubles, blitz pickups): see qbOLPos.
 if(phase==='read'&&typeof window.qbOLPos==='function'&&st._def&&st._def.prot){var olp=window.qbOLPos(i,now);x=olp.x;y=olp.y}
-ctx.fillStyle='#2563EB';ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
-ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();
-ctx.font='bold 8px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
-ctx.lineWidth=3;ctx.strokeStyle='#0A1628';ctx.strokeText(labels[i],x,y+radius+3);
-ctx.fillStyle='#fff';ctx.fillText(labels[i],x,y+radius+3);
+ctx.fillStyle='#2563EB';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
+ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+ctx.fillStyle='#fff';ctx.fillText(labels[i],x,y+3.2);
 }
 ctx.restore();
 }
@@ -84,19 +82,24 @@ if(/twominute-sim\.html$/.test(location.pathname))Object.assign(PROB,{
 'Simulated Blitz':{Q:0.45,M:0.36,D:0.22}
 });
 Object.assign(COVNOTE,{
-'Man':'Man: this teaching package uses two-high man-under, the same family as Cover 2 Man.',
-'Cover 2 Man':'Cover 2 Man: man underneath with two deep safeties. Read leverage and help.',
-'Tampa 2':'Tampa 2: two deep safeties, and the middle linebacker ran down the middle of the field. Throw the flats, the hole behind the corners, or the dig in front of the linebacker.',
-'Cover 3 Cloud':'Cover 3 Cloud: the corner to the strength sat in the flat and the safety behind him took the deep third. Throw the hole behind the squatting corner, or the soft middle underneath.',
-'Cover 3 Match':'Cover 3 Match: three deep. Corners carry #1 if he goes vertical and pass off short routes; the underneath players carry #2 up the seam. Work the middle and short.',
-'Cover 6':'Cover 6: quarters to receiver strength and a deep half opposite in this teaching package.',
-'Prevent':'Prevent: four defenders stay very deep and the rest keep everything in front of them. Take the easy throw and get out of bounds.',
-'Cover 4 Palms':'Cover 4 Palms: the safeties read #2, carrying him vertical or helping over #1, with a trips poach check. Throw underneath.',
-'Fire Zone':'Fire Zone: five rush, three deep, three under. Get rid of it fast, hot to where the blitz came from.',
-'Simulated Blitz':'Simulated Blitz: shows extra pressure, but a linebacker and the strong-side end drop out, so only four rush. Read the real rush, not the look.',
-'Cover 3 Rotate':'Cover 3 Rotate: it showed two deep safeties, then one rotated down at the snap and the other took the middle. Read the safeties after the snap, not before.',
-'Cover 1 Robber':'Cover 1 Robber: it showed two deep safeties, then one ran to the middle and the other dropped into the hole to rob crossers. Man everywhere else.',
-'Corner Blitz':'Corner Blitz: the corner blitzed off the edge and the safety on his side rotated over the top. Throw hot to where the corner left.'
+'Man':'Man: every receiver has his own defender. Look for the one who shakes him off.',
+'Cover 0':'Cover 0: man, nobody deep, and a blitz. Get the ball out fast.',
+'Cover 1':'Cover 1: man, with one safety deep in the middle. Throw outside.',
+'Cover 2':'Cover 2: two safeties deep, the corners short. Throw behind the corners or between the safeties.',
+'Tampa 2':'Tampa 2: two safeties deep, and a linebacker deep in the middle. Throw in front of him, or behind the corners.',
+'Cover 3':'Cover 3: three deep, four under. Look for the curl and the seam between them.',
+'Cover 3 Cloud':'Cover 3 Cloud: one corner sits in the flat, and the safety behind him takes the deep third. Throw behind that corner.',
+'Cover 3 Match':'Cover 3 Match: zone that turns into man when a receiver runs deep. Throw quick, or to a crosser.',
+'Cover 3 Rotate':'Cover 3 Rotate: two safeties deep before the snap, then one comes down. Watch the safeties after the snap.',
+'Cover 4':'Cover 4: four deep. Verticals are hard to complete. Take what is underneath.',
+'Cover 4 Palms':'Cover 4 Palms: four deep, but the corner jumps a quick out by the inside man. Throw inside.',
+'Cover 2 Man':'Cover 2 Man: man underneath, two safeties deep. Look short, for the one who shakes his man off.',
+'Cover 1 Robber':'Cover 1 Robber: man, one safety deep, and a second one waiting in the middle. Throw outside, quick.',
+'Cover 6':'Cover 6: Cover 4 to the side with more receivers, Cover 2 to the other. Throw short to the Cover 4 side.',
+'Prevent':'Prevent: everybody is deep. Take the easy throw and get out of bounds.',
+'Fire Zone':'Fire Zone: five rush, three deep, three under. Throw quick, to where the blitz came from.',
+'Simulated Blitz':'Simulated Blitz: it looks like a blitz, but only four rush. Find the man who dropped.',
+'Corner Blitz':'Corner Blitz: a corner rushes and a safety takes his place deep. Throw to where he left.'
 });
 var coach=document.querySelector('#setup .coach');
 var select=document.getElementById('coverageChoice');
@@ -258,7 +261,6 @@ add(lb,'U'+k,x,mug?2:tampa?6:look.lb,'LB',mug?'show pressure; one rushes, one dr
 for(var b=0;b<extras;b++)add(lb,'BL'+b,center+strong*(b?5:1.5)*scaleX,2,'BL','rush');
 return{cd:cd,sf:sf,lb:lb};
 };
-if(coach){var note=document.createElement('small');note.textContent='Formation-aware pre-snap teaching package: depths in yards, strength checks, bunch spacing and red-zone adjustments. Man uses a two-high man-under default. Coverage cannot be identified with certainty from alignment. After the snap every defender plays his assignment: man defenders trail and switch on bunched receivers, zone defenders drop and carry routes into their area, match defenders carry vertical routes and pass off short ones, and simulated pressure drops a linebacker and an end. Some snaps show a three-man front with eight in coverage, a line stunt, a two-deep shell that rotates at the snap, or a corner blitz.';var more=document.createElement('details'),sum=document.createElement('summary');more.className='how';sum.style.cssText='cursor:pointer;font-weight:800;padding:6px 0';sum.textContent='How the defense plays';more.append(sum,note);coach.parentNode.insertBefore(more,coach.nextSibling)}
 })();
 (function(){
 if(typeof CONCEPTS==='undefined')return;
@@ -315,7 +317,7 @@ else if(/^receiver (\d+)/.test(a))job={type:'man',target:Number(/^receiver (\d+)
 else if(a==='outside deep / match')job=matchCov&&side[0]?{type:'match',target:side[0].i,lx:d.x,ld:16,half:9}:{type:'zone',lx:d.x,ld:16,half:9,deep:true};
 else if(a==='flat / reroute')job={type:'zone',lx:d.x+n*SX*2,ld:5,half:7,deep:false};
 else if(a==='middle third / post')job={type:'zone',lx:QBX,ld:17,half:11,deep:true};
-else if(a==='deep half')job={type:'zone',lx:d.x,ld:17,half:13,deep:true};
+else if(a==='deep half')job={type:'zone',lx:d.x,ld:17,half:16,deep:true};
 else if(/read #3|poach/.test(a)){var trips=sd.strong>0?sd.right:sd.left;job=trips[2]?{type:'match',target:trips[2].i,lx:QBX,ld:15,half:10}:{type:'zone',lx:QBX,ld:15,half:10,deep:true}}
 else if(/read #2|quarters/.test(a))job=side[1]?{type:'match',target:side[1].i,lx:d.x,ld:15,half:9}:{type:'zone',lx:d.x,ld:15,half:9,deep:true};
 else if(/show pressure/.test(a))job=d.id==='U0'?{type:'rush',arrive:1}:{type:'zone',lx:d.x+sd.strong*3*SX,ld:8,half:7,deep:false,late:.25};
@@ -340,10 +342,22 @@ return{id:d.id,job:job,sx:d.x,sy:d.y,x:d.x,y:d.y,speed:Math.max(5,speed),state:j
 });
 return{play:st.play,cvg:c,defs:defs,last:0,banjo:false,close:null};
 }
+function winner(S){
+if(!S.prot)return null;
+if(S.win===undefined){
+var rush=S.defs.filter(function(d){return d.job.type==='rush'}),free=rush.filter(function(d){return !/^DL/.test(d.id)&&!S.prot.blocked[d.id]}),dl=rush.filter(function(d){return /^DL/.test(d.id)});
+// A stunt gets home with the man who loops inside.
+var loop=st.stunt?dl.filter(function(d){return d.id===(st.stunt<0?'DL0':'DL3')}):[];
+S.win=(free[0]||loop[0]||dl[Math.floor(Math.random()*dl.length)]||{}).id||null;
+}
+return S.win;
+}
 function manAim(d,recv,t){
 var r=recv[d.job.target];if(!r)return{x:d.x,y:d.y};
-var inside=r.x<QBX?1:-1;
-return{x:r.x+inside*.75*SX,y:r.y-(t<.4?0:.4*PX)};
+var inside=r.x<QBX?1:-1,x=r.x,y=r.y;
+// He sees the break a moment late (d.lag, longer for a beaten man) and until then runs on the way his man was going.
+if(d.lag&&t>d.lag+.1){var sec=st.dur*.75/1000,now=rpos(r.i,(t-d.lag)/sec),was=rpos(r.i,(t-d.lag-.1)/sec);x=now.x+(now.x-was.x)*10*d.lag;y=now.y+(now.y-was.y)*10*d.lag}
+return{x:x+inside*.75*SX,y:y-(t<.4?0:.4*PX)};
 }
 function zoneAim(d,recv,t){
 var j=d.job,lx=j.lx,ly=LOSY-j.ld*PX,best=null,wide=Math.abs(lx-QBX)/SX,side=lx<QBX?-1:1;
@@ -354,13 +368,13 @@ var third=j.deep&&j.ld>=16&&j.ld<=17&&j.half<=11;
 // him, even past the edge of his zone. Before, the flat was outside his zone and left open.
 // A linebacker with the back on his side takes him first when he swings out toward that sideline, leading him.
 if(j.rb&&t>.35){var sw=recv.filter(function(r){return r.back&&!r.block&&(r.x<QBX)===(lx<QBX)&&depthYd(r.y)<2&&(r.vx||0)/SX*side>3})[0];
-if(sw){var to=sw.x+(sw.vx||0)*.5,edgeB=(SR-SL)/2-1.5*SX;to=Math.max(QBX-edgeB,Math.min(QBX+edgeB,to));return{x:to+(sw.x<QBX?1:-1)*.8*SX,y:Math.min(sw.y+(sw.vy||0)*.5+.9*PX,LOSY-.5*PX)}}}
+if(sw){d.on=sw.i;var to=sw.x+(sw.vx||0)*.5,edgeB=(SR-SL)/2-1.5*SX;to=Math.max(QBX-edgeB,Math.min(QBX+edgeB,to));return{x:to+(sw.x<QBX?1:-1)*.8*SX,y:Math.min(sw.y+(sw.vy||0)*.5+.9*PX,LOSY-.5*PX)}}}
 if(!j.deep&&wide>=8&&t>.35){var flat=null;
 recv.forEach(function(r){if(r.block)return;var dep=depthYd(r.y),rx=(r.x-QBX)/SX,vx=(r.vx||0)/SX,out=vx*side;
 if(dep>=5||dep<-4||(rx<0?-1:1)!==side||!(Math.abs(rx)>=wide-3||out>3))return;
 if(!flat||Math.abs(rx)>Math.abs((flat.x-QBX)/SX))flat=r});
 // He takes an angle to where the receiver is going (0.5 s ahead), not to where he is, so he does not trail him.
-if(flat){var ahead=flat.x+(flat.vx||0)*.5,edge=(SR-SL)/2-1.5*SX;ahead=Math.max(QBX-edge,Math.min(QBX+edge,ahead));return{x:ahead+(flat.x<QBX?1:-1)*.8*SX,y:Math.min(flat.y+(flat.vy||0)*.5+.9*PX,LOSY-.5*PX)}}}
+if(flat){d.on=flat.i;var ahead=flat.x+(flat.vx||0)*.5,edge=(SR-SL)/2-1.5*SX;ahead=Math.max(QBX-edge,Math.min(QBX+edge,ahead));return{x:ahead+(flat.x<QBX?1:-1)*.8*SX,y:Math.min(flat.y+(flat.vy||0)*.5+.9*PX,LOSY-.5*PX)}}}
 recv.forEach(function(r){
 if(r.block||Math.abs(r.x-lx)/SX>j.half)return;
 var dep=depthYd(r.y);
@@ -371,14 +385,14 @@ if(j.deep&&dep<12&&Math.abs(r.vy||0)/PX<2&&Math.abs(r.vx||0)/SX<2)return;
 var score=j.deep?dep-(third?(wide<4?.15:.4)*Math.abs(r.x-lx)/SX:0):-yards(r,{x:lx,y:ly});
 if(!best||score>best.score)best={r:r,score:score};
 });
-if(best&&t>.35){var r=best.r,inside=r.x<QBX?1:-1;
+if(best&&t>.35){d.on=j.deep?-1:best.r.i;var r=best.r,inside=r.x<QBX?1:-1;
 // A deep third closes his cushion from 6 yards to 2.5 as the route gets deeper instead of waiting at his
 // landmark, and an outside third keeps outside leverage, so a post, fade or corner into his third is squeezed.
 if(third){var rd=depthYd(r.y),deepTo=Math.max(11,rd+Math.min(6,Math.max(2.5,6-(rd-7)*.6)),Math.min(j.ld-4,rd+6));
 return{x:r.x+inside*(wide>=15?-1:1)*.8*SX,y:LOSY-deepTo*PX}}
 return j.deep?{x:r.x+inside*.8*SX,y:Math.min(r.y-2.5*PX,ly)}:{x:r.x+inside*SX,y:r.y+1.2*PX}}
 // A linebacker with no one in his zone follows the back if he releases to his side.
-if(j.rb){var back=recv.filter(function(r){return r.back&&!r.block&&depthYd(r.y)>-3&&(r.x<QBX)===(lx<QBX)})[0];if(back&&t>.5)return{x:back.x,y:back.y-PX}}
+if(j.rb){var back=recv.filter(function(r){return r.back&&!r.block&&depthYd(r.y)>-3&&(r.x<QBX)===(lx<QBX)})[0];if(back&&t>.5){d.on=back.i;return{x:back.x,y:back.y-PX}}}
 return{x:lx+Math.sin(t*1.4+d.sx)*.8*SX,y:ly+Math.sin(t*.9+d.sy)*.4*PX};
 }
 function matchAim(d,recv,t){
@@ -422,11 +436,23 @@ if(!st._def||st._def.play!==st.play||st._def.cvg!==st.cvg||el<st._def.last)st._d
 var S=st._def,dt=Math.min(1,Math.max(0,(el-S.last)/1000)),t=el/1000,seconds=st.dur*.75/1000;S.last=el;
 var recv=st.play.r.map(function(r,i){var now=rpos(i,p),prev=rpos(i,Math.max(0,p-.03));return{i:i,x:now.x,y:now.y,vx:(now.x-prev.x)/(.03*seconds),vy:(now.y-prev.y)/(.03*seconds),back:(r.y||0)>20,block:r.c==='BLOCK'}});
 if(!S.banjo)S.banjo=banjo(S,recv,t);
+// Palms: the corner reads the second man on his side. If he breaks out short, the corner jumps him and the safety takes the widest one.
+if(S.cvg==='Cover 4 Palms'&&t>.5&&t<1.8){S.palms=S.palms||{};var two=sides();[['CBL','SL',two.left,-1],['CBR','SR',two.right,1]].forEach(function(m){
+var a=m[2][0]&&recv[m[2][0].i],b=m[2][1]&&recv[m[2][1].i],cb=S.defs.filter(function(d){return d.id===m[0]})[0],sf=S.defs.filter(function(d){return d.id===m[1]})[0];
+if(S.palms[m[3]]||!a||!b||!cb||!sf||depthYd(b.y)>=6.5||b.vx/SX*m[3]<3)return;
+S.palms[m[3]]=true;S.jumped=(S.jumped||[]).concat(b.i);cb.job={type:'man',target:b.i};cb.state='man';cb.lag=.16;sf.job={type:'match',target:a.i,lx:a.x,ld:15,half:9};sf.state='match';
+// The man underneath leaves the flat to the corner and sinks under the curl.
+S.defs.forEach(function(d){if(d.job.type==='zone'&&!d.job.deep&&(d.job.lx-QBX)*m[3]>6*SX)d.job={type:'zone',lx:QBX+m[3]*9.5*SX,ld:9,half:5,deep:false,late:d.job.late}})})}
+var after={};S.defs.forEach(function(d){after[d.id]=d.on;d.on=-1});
 S.defs.forEach(function(d){
 var j=d.job,aim;
 // A blitzer the line or the back picked up (see pass protection below) is stopped at his blocker.
-if(j.type==='rush'&&S.hold&&S.hold[d.id]){var h=S.hold[d.id],w=cl1(el/800);d.x=d.sx+(h.x-d.sx)*w;d.y=d.sy+(h.y-d.sy)*w;return}
-if(j.type==='rush'){var q=cl1(el/(st.press*j.arrive)),side=d.sx<QBX?-1:1,ex=QBX+side*14,ey=QBY-10;
+if(j.type==='rush'&&S.hold&&S.hold[d.id]){var h=S.hold[d.id],hx=(h.x-d.x)/SX,hy=(h.y-d.y)/PX,hl=Math.hypot(hx,hy),hs=Math.min(hl,6*cl1(t/.4)*dt);if(hl>.02){d.x+=hx/hl*hs*SX;d.y+=hy/hl*hs*PX}return}
+if(j.type==='rush'){var side=d.sx<QBX?-1:1,won=d.id===winner(S),ex=QBX+side*(won?11:14),ey=QBY-(won?5:10);
+// The rush in the picture is the clock: one man wins, or the blitzer nobody blocks comes free, and he gets there when
+// the clock runs out. The others stay on their blockers.
+var far=Math.hypot((ex-d.sx)/SX,(ey-d.sy)/PX),wait=won&&!/^DL/.test(d.id)?Math.max(150,Math.min(1000,st.press-far/5.6*1000)):0,q=cl1((el-wait)/(st.press-wait));
+if(!won&&q>.55)q=.55+(q-.55)*.25;
 // A stunt: on one side the tackle crashes outside first and the end loops inside behind him.
 var s=st.stunt,pair=s<0?{DL1:'out',DL0:'loop'}:s>0?{DL2:'out',DL3:'loop'}:{},role=pair[d.id],cx,cy;
 if(role==='out'){cx=d.sx+s*4*SX;cy=LOSY+.5*PX}else if(role==='loop'){cx=QBX+s*1.5*SX;cy=LOSY-2*PX}
@@ -434,10 +460,26 @@ if(role){var a1=1-q;d.x=a1*a1*d.sx+2*a1*q*cx+q*q*ex;d.y=a1*a1*d.sy+2*a1*q*cy+q*q
 else{d.x=d.sx+(ex-d.sx)*q;d.y=d.sy+(ey-d.sy)*q}
 return}
 if(j.late&&t<j.late)return;
-aim=j.type==='man'?manAim(d,recv,t):j.type==='match'?matchAim(d,recv,t):zoneAim(d,recv,t);
-var dx=(aim.x-d.x)/SX,dy=(aim.y-d.y)/PX,far=Math.hypot(dx,dy),step=d.speed*dt;
+// Two underneath zone defenders do not run after the same man: the nearer one has him, the other keeps his zone.
+var left=j.type!=='zone'||j.deep?recv:recv.filter(function(r){return !(S.jumped&&S.jumped.indexOf(r.i)>=0)&&!S.defs.some(function(o){return o!==d&&o.job.type==='zone'&&!o.job.deep&&after[o.id]===r.i&&yards(o,r)<yards(d,r)})});
+aim=j.type==='man'?manAim(d,recv,t):j.type==='match'?matchAim(d,recv,t):zoneAim(d,left,t);
+// Nobody covers grass behind the end zone.
+aim.y=Math.max(aim.y,LOSY-(G.ball+8.5)*PX,14);
+var go=d.speed,mine=(j.type==='man'||d.state==='match')&&recv[j.target];
+// A beaten man does not make the lost step up again.
+if(d.beaten&&mine&&t>st.run.men[j.target].ready-.2&&yards(d,mine)<3.4)go=Math.max(1,Math.hypot(mine.vx/SX,mine.vy/PX)*.8);
+var dx=(aim.x-d.x)/SX,dy=(aim.y-d.y)/PX,far=Math.hypot(dx,dy),step=go*dt;
 if(far<=step){d.x=aim.x;d.y=aim.y}else{d.x+=dx/far*step*SX;d.y+=dy/far*step*PX}
 });
+// Two defenders never stand on one spot: a zone defender makes room.
+S.defs.forEach(function(a,i){S.defs.slice(i+1).forEach(function(b){
+if(a.job.type==='rush'||b.job.type==='rush')return;
+var sa=a.job.type==='man'?0:1,sb=b.job.type==='man'?0:1,dx=(b.x-a.x)/SX,dy=(b.y-a.y)/PX,gap=Math.hypot(dx,dy);
+if(!sa&&!sb||gap>=1.7)return;
+if(gap<.05){dx=b.sx>=a.sx?1:-1;dy=0;gap=1}
+var by=Math.min(3.2*dt,(1.7-Math.min(gap,1.7))/2+.02);
+a.x-=dx/gap*by*sa*(sb?1:2)*SX;a.y-=dy/gap*by*sa*(sb?1:2)*PX;b.x+=dx/gap*by*sb*(sa?1:2)*SX;b.y+=dy/gap*by*sb*(sa?1:2)*PX;
+})});
 // Match the drill's result: the nearest cover defender closes on each covered receiver; open
 // receivers keep at least three yards of space.
 var cover=S.defs.filter(function(d){return d.job.type!=='rush'});
@@ -445,7 +487,7 @@ if(!S.close&&p>=.35){S.close={};var used={};recv.forEach(function(r){if(r.block|
 var shown=S.defs.map(function(d){return{id:d.id,x:d.x,y:d.y,rush:d.job.type==='rush'}});
 if(S.close){var w=cl1((p-.35)/.35);recv.forEach(function(r){var id=S.close[r.i];if(id===undefined)return;var s=shown.filter(function(o){return o.id===id})[0],inside=r.x<QBX?1:-1;if(s){s.x+=(r.x+inside*.7*SX-s.x)*w;s.y+=(r.y-.5*PX-s.y)*w}})}
 recv.forEach(function(r){if(r.block||st.cov[r.i]!==false||p<.4)return;shown.forEach(function(s){if(s.rush)return;if(yards(s,r)<3){var ux=(s.x-r.x)/SX,uy=(s.y-r.y)/PX,len=Math.hypot(ux,uy)||1;s.x=r.x+ux/len*3*SX;s.y=r.y+uy/len*3*PX}})});
-shown.forEach(function(s){g.fillStyle=s.rush?'#7F1D1D':'#DC2626';g.beginPath();g.arc(s.x,s.y,s.rush?12:11,0,7);g.fill();if(s.rush){g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('R',s.x,s.y+4)}});
+shown.forEach(function(s){g.fillStyle=s.rush?'#7F1D1D':'#DC2626';g.beginPath();g.arc(s.x,s.y,s.rush?9:11,0,7);g.fill();if(s.rush){g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('R',s.x,s.y+4)}});
 window.qbDefenseState=S;
 };
 })();

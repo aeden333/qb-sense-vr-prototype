@@ -576,15 +576,170 @@
   function lineup2d(built, view, los) {
     return Object.keys(built.back).map(function (id) { return { id: id, x: view.x0 + built.back[id][0] * view.sx, y: los - built.back[id][1] * view.py }; });
   }
-  // One rep of the 2D diagram, played out before the snap: every defender does his own job and nothing else, and
-  // who is open follows from where they end up. o: { built, view, los, recvAt(p) (receivers in read order on the
-  // canvas), sharp (0-1, how often a defender plays his job well), none (true = look for a rep where nobody is
-  // open) }. A defender who is beaten still does his job, a step and a half late. Returns { frames, cov }.
-  var ROUTE_TIME = 3.4, FRAMES = 85, OPEN = 3;
+  // ---------------------------------------------------------------- One rep of the 2D diagram
+  // Played out before the snap, in seconds and yards: the receivers run their routes at a real speed, every defender
+  // does his one job at a real speed, and who is open follows from where they are at the moment of the throw.
+  // (Until 2026-12-28 every route took the same time whatever its length, so a deep man ran at 18 yards a second,
+  // everybody stood still after it, and a defender needed 19 to keep up.)
+  //
+  // rep2d(o), o: { built, view, los, lines: [{ id, line: [[x, d], ...], name }] in read order and in yards (the
+  // first point is where he stands), press (seconds until the rush or the clock ends the play), sharp (0-1, how
+  // often a defender plays his job well), none (true = look for a rep where nobody gets open, false = where
+  // somebody does), ball (yards to the goal line, when the end zone is in reach), ms (how long it may look) }.
+  // The frames go on for two seconds after the rush: a ball thrown at the last moment still gets there.
+  // Returns { built, frames, cov (true = never clearly open), ready (when each comes out of his break), at(i, t),
+  // state(i, t) -> 'early' | 'open' | 'covered', first(t), scan(t) }.
+  var DT = 1 / 30, OPEN = 2.8;
+  var SETTLE = /^(hitch|curl|stick|sit|snag|comeback|option|checkdown|back)$/i;
+  function runner(line, name, o) {
+    var pts = line.map(function (p) { return p.slice(); }), back = pts[0][1] < -2, half = o.half - 2, k;
+    // A repeated point is no part of a route.
+    pts = pts.filter(function (p, i) { return !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.05; });
+    if (pts.length < 2) return { at: function () { return pts[0]; }, ready: 0.8, still: true };
+    var last = pts[pts.length - 1], prev = pts[pts.length - 2], len = Math.hypot(last[0] - prev[0], last[1] - prev[1]), ux = (last[0] - prev[0]) / len, ud = (last[1] - prev[1]) / len;
+    var drawn = 0;
+    for (k = 1; k < pts.length; k++) drawn += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    var settle = SETTLE.test(name || '') || ud < -0.25;
+    if (!settle) {
+      // He keeps running the way his route points, inside the field; at the sideline a man going deep turns up it.
+      var room = ux > 0.02 ? (half - last[0]) / ux : ux < -0.02 ? (-half - last[0]) / ux : 99, up = ud > 0.02 ? (o.deep - last[1]) / ud : 99, go = Math.max(0, Math.min(room, up, 30));
+      if (go > 0.3) pts.push([last[0] + ux * go, last[1] + ud * go]);
+      if (room < up && ud > 0.5) pts.push([last[0] + ux * go, o.deep]);
+    }
+    // A man running straight up is judged once he is about nine yards deep (less near the goal line): before that nobody
+    // knows yet who wins.
+    var deepRun = !back && (/^fade$/i.test(name || '') || KIND[(name || '').toLowerCase()] === 'D');
+    var top = back ? 6.8 : KIND[(name || '').toLowerCase()] === 'D' || last[1] - pts[0][1] > 15 ? 8 : 7.3;
+    // How fast he may be at each point: a sharp cut costs speed, a comeback almost all of it.
+    var at = [0], slow = [top], L = 0;
+    for (k = 1; k < pts.length; k++) {
+      L += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); at.push(L);
+      if (k === pts.length - 1) { slow.push(0); break; }
+      var a = [pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]], b = [pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]];
+      var turn = Math.acos(clamp((a[0] * b[0] + a[1] * b[1]) / (Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1])), -1, 1)) * 57.3;
+      slow.push(turn < 28 ? top : turn < 65 ? top * 0.72 : turn < 115 ? top * 0.5 : top * 0.15);
+      if (turn >= 35 && at[k] <= drawn + 0.01) var cut = k;
+    }
+    var track = [], s = 0, v = 0, passed = [0], ready = null, done = null, mark = Math.max(0.45 * drawn, deepRun && cut === undefined ? Math.min(9, 0.6 * pts[pts.length - 1][1]) : 0);
+    for (var t = 0; t <= 9; t += DT) {
+      var limit = top;
+      for (k = 1; k < pts.length; k++) if (at[k] >= s - 0.01) limit = Math.min(limit, Math.sqrt(slow[k] * slow[k] + 2 * 13 * Math.max(0, at[k] - s)));
+      if (t > 0.05) { v = Math.min(limit, v + 15 * DT * (v > 5 ? 0.6 : 1)); s = Math.min(L, s + v * DT); }
+      for (k = 1; k < pts.length - 1 && at[k] < s; k++);
+      var u = (s - at[k - 1]) / Math.max(0.001, at[k] - at[k - 1]), q = [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * u, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * u];
+      if (done === null && s >= L - 0.15) done = t;
+      // His route is over and the ball is not out: he works back a little and stays on the move.
+      if (done !== null) { var over = Math.max(0, t - done - 0.3); q[0] = clamp(q[0] + 1.4 * Math.sin(over * 1.2) * (q[0] > 0 ? -1 : 1), -half, half); if (q[1] > 6) q[1] -= Math.min(2.5, over * 1.1); }
+      track.push(q);
+      // A back behind the line is no throw yet.
+      if (ready === null && (!back || q[1] > -1) && s >= mark && (cut === undefined || s >= Math.min(at[cut] + 0.6, L - 0.3)) && (!settle || s >= L - 0.4)) ready = t;
+    }
+    return { at: function (t) { var f = clamp(t / DT, 0, track.length - 1), i = Math.floor(f), j = Math.min(track.length - 1, i + 1), u = f - i; return [track[i][0] + (track[j][0] - track[i][0]) * u, track[i][1] + (track[j][1] - track[i][1]) * u]; },
+      ready: clamp(ready === null ? 2.4 : ready, 0.6, 2.4), still: false, back: back };
+  }
+  // A page's routes in yards. pts(i): the corners of route i on the canvas.
+  function lines2d(n, pts, names, ids, view, los) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push({ id: ids ? ids[i] : 'R' + i, name: names[i], line: pts(i).map(function (p) { return [(p[0] - view.x0) / view.sx, (los - p[1]) / view.py]; }) });
+    return out;
+  }
+  // The receivers of a play, each with at(t) in yards. o: { view, los, lines, ball }.
+  function run2d(o) {
+    var v = o.view, wide = on ? RULES.width / 2 : 80 / 3, deep = Math.min((o.los - 14) / v.py, o.ball ? o.ball + 9 : 99);
+    var men = o.lines.map(function (r) { return runner(r.line, r.name, { half: Math.min(wide, (v.x0 - 12) / v.sx + 1.2), deep: deep }); });
+    // The first read comes first: a back is the outlet, and in a progression (order) so is every later read. They count once
+    // the first one is out of his break. Against a blitz (quick) the fast throw is right at once.
+    if (!o.quick && !men[0].still) men.forEach(function (r, i) {
+      var wait = Math.min(men[0].ready, 1.8);
+      if (i && !r.still && (o.order || r.back) && r.ready < wait) { r.own = r.ready; r.ready = wait; }
+    });
+    return men;
+  }
+  function track2d(run, lines, count) {
+    var path = [];
+    for (var f = 0; f <= count; f++) path.push(run.map(function (r, i) { var q = r.at(f * DT); return { id: lines[i].id, x: q[0], d: q[1] }; }));
+    path.forEach(function (row, f) { row.forEach(function (r, i) { var was = path[Math.max(0, f - 3)][i], n = Math.min(3, f); r.vd = n ? (r.d - was.d) / (n * DT) : 0; r.vx = n ? (r.x - was.x) / (n * DT) : 0; }); });
+    return path;
+  }
+  // Open right now: nobody within three yards, nobody over the top of a deep ball, nobody in the throwing lane.
+  function openness(run, path, frames, jobs, qb) {
+    var cover = Object.keys(jobs).filter(function (id) { return jobs[id].type !== 'rush'; }), taken = [];
+    var open = path[0].map(function (_, i) {
+      var list = [], by = [];
+      for (var n = 0; n < frames.length; n++) {
+        var r = path[n][i], ok = true, F = frames[n], hit = null, low = 99;
+        if (run[i].still) { list.push(false); by.push(null); continue; }
+        for (var k = 0; k < cover.length; k++) {
+          var p = F[cover[k]], gap = Math.hypot(p[0] - r.x, p[1] - r.d), job = jobs[cover[k]];
+          if (gap < OPEN) { ok = false; if (gap < low) { low = gap; hit = { id: cover[k], how: 'near', gap: gap }; } }
+          // Running deep into a deep defender who waits up there: the ball would come down where he stands. (Not a slant: it is
+          // caught well in front of him.)
+          else if (r.vd > 4 && (r.d > 9 || Math.abs(r.vx) < r.vd * 0.8) && job.type !== 'man' && job.deep && Math.abs(p[0] - r.x) <= 3.5 && p[1] >= r.d - 0.5 && p[1] - r.d <= (r.d > 9 ? 6 : 8)) { ok = false; hit = hit || { id: cover[k], how: 'top', gap: gap }; }
+          else if (gap < 6 && r.d < 16) {
+            var lx = r.x - qb[0], ld = r.d - qb[1], L = Math.hypot(lx, ld), along = ((p[0] - qb[0]) * lx + (p[1] - qb[1]) * ld) / L, side = Math.abs((p[0] - qb[0]) * ld - (p[1] - qb[1]) * lx) / L;
+            if (along < L && along > 0 && side < 0.9) { ok = false; hit = hit || { id: cover[k], how: 'lane', gap: gap }; }
+          }
+        }
+        list.push(ok); by.push(hit);
+      }
+      taken.push(by);
+      return list;
+    });
+    return { open: open, who: taken };
+  }
+  // What a page asks about a rep. b: { frames, cov, open, who }.
+  function answers2d(o, run, press, b) {
+    var v = o.view, ready = run.map(function (r) { return r.ready; }), looks = [0];
+    // When to look at whom: at each receiver in turn as he comes out of his break, but never longer than the rhythm
+    // of the drop: off the first one after 1.2 seconds at the latest, then half a second each.
+    ready.forEach(function (t, i) { looks.push(Math.max(looks[i] + 0.35, Math.min(t + 0.3, 1.2 + 0.5 * i))); });
+    // A throw may leave a third of a second before he is out of his break. Not to a back: he has to be across the line.
+    var lead = run.map(function (r) { return r.back ? 0.1 : 0.35; });
+    var out = { built: o.built, frames: b.frames, cov: b.cov, ready: ready, press: press, label: o.label,
+      // Thrown to a man who is free but not his turn yet.
+      skipped: function (i, t) { return run[i].own !== undefined && t >= run[i].own - lead[i] && t < ready[i] - lead[i]; },
+      at: function (i, t) { var q = run[i].at(t); return { x: v.x0 + q[0] * v.sx, y: o.los - q[1] * v.py }; },
+      state: function (i, t) {
+        if (t < ready[i] - lead[i]) return 'early';
+        var from = Math.round(Math.max(t, ready[i]) / DT), sum = 0;
+        for (var n = from; n < from + 9; n++) sum += b.open[i][Math.min(b.open[i].length - 1, n)] ? 1 : 0;
+        return sum >= 5 ? 'open' : 'covered';
+      },
+      first: function (t) { for (var i = 0; i < ready.length; i++) if (out.state(i, t) === 'open') return i; return -1; },
+      why: function (i, t) {
+        var from = Math.round(Math.max(t, ready[i] - 0.3) / DT), seen = null;
+        for (var n = from; n < from + 9 && !seen; n++) seen = b.who[i][Math.min(b.who[i].length - 1, n)];
+        return seen || { id: Object.keys(b.frames[0])[0], how: 'near', gap: 3 };
+      },
+      // The gold ring is a help for the first three levels.
+      scan: function (t) { if (level2d() > 3) return -1; for (var i = ready.length - 1; i > 0; i--) if (!run[i].still && t >= looks[i]) return i; return 0; },
+      // Yards from him to the nearest defender in coverage.
+      room: function (i, t) {
+        var F = b.frames[clamp(Math.round(t / DT), 0, b.frames.length - 1)], q = run[i].at(t), jobs = o.built.jobs;
+        return Object.keys(F).reduce(function (low, id) { return jobs[id] && jobs[id].type === 'rush' ? low : Math.min(low, Math.hypot(F[id][0] - q[0], F[id][1] - q[1])); }, 99);
+      } };
+    return out;
+  }
+  function level2d() { return (window.G && window.G.level) || (window.S && window.S.level) || 1; }
+  // A rep that another engine played out (the 11v11 drives, offensive-line.js), judged by the same rules. o: as in
+  // rep2d, with built: { jobs }, run (from run2d), frames ([{ id: [x, d] }, ...] in yards, one every 1/30 s), qb ([x, d])
+  // and label(id), the letters on a defender.
+  function rate2d(o) {
+    var path = track2d(o.run, o.lines, o.frames.length + 12), seen = openness(o.run, path, o.frames, o.built.jobs, o.qb || [0, -5]), stop = Math.round((o.press - 0.1) / DT);
+    var cov = seen.open.map(function (list, i) { return share2d(list, o.run[i].ready, stop) < 0.5; });
+    return answers2d(o, o.run, o.press, { frames: o.frames, cov: cov, open: seen.open, who: seen.who });
+  }
+  // How much of the read he is open for, from the moment he comes out of his break.
+  function share2d(list, ready, stop) {
+    var from = Math.min(Math.round(ready / DT), stop - 6), to = Math.min(stop, from + 40), sum = 0;
+    for (var n = from; n <= to; n++) if (list[n]) sum++;
+    return sum / (to - from + 1);
+  }
   function rep2d(o) {
-    var b = o.built, v = o.view, ids = Object.keys(b.back), dt = ROUTE_TIME / FRAMES, path = [];
-    for (var f = 0; f <= FRAMES; f++) path.push(o.recvAt(f / FRAMES).map(function (r) { return { id: r.id, x: (r.x - v.x0) / v.sx, d: (o.los - r.y) / v.py }; }));
-    for (f = 0; f <= FRAMES; f++) path[f].forEach(function (r, i) { var was = path[Math.max(0, f - 3)][i]; r.vd = f ? (r.d - was.d) / (Math.min(3, f) * dt) : 0; r.vx = f ? (r.x - was.x) / (Math.min(3, f) * dt) : 0; });
+    var b = o.built, v = o.view, ids = Object.keys(b.back), wide = on ? RULES.width / 2 : 80 / 3, press = o.press || 4;
+    o.quick = b.blitzers > 0;
+    var deepest = Math.min((o.los - 14) / v.py, o.ball ? o.ball + 9 : 99), FRAMES = Math.ceil((press + 2) / DT), run = run2d(o), path = track2d(run, o.lines, FRAMES + 12);
+    var ready = run.map(function (r) { return r.ready; }), stop = Math.min(FRAMES, Math.round(Math.max(1.2, press - 0.1) / DT));
     // Banjo, as in the 3D drills: man defenders on receivers on the same side lined up within 3.5 yards (5 in 5v5) of
     // the next one (a stack, a bunch, a tight split; at most three) switch once the routes declare (4.5 yards
     // upfield or 2.5 across, between 0.6 and 1.3 s; see banjo below). Crossers that start apart are trailed.
@@ -600,15 +755,20 @@
       });
       if (g.length > 1) groups.push(g);
     });
-    var best = null;
-    for (var tries = 0; tries < 40; tries++) {
+    // The middle linebacker of a Tampa 2 really runs down the middle.
+    var jobsOf = SEVEN && b.coverage === 'Tampa 2' ? Object.assign({}, b.jobs, { LB1: deep(0, 15, 5) }) : b.jobs;
+    // Two men who cross in one deep zone (Scissors): in this rep he goes with the one breaking in, or with the one breaking out.
+    var pick = Math.random() < 0.5 ? 1 : -1;
+    var best = null, began = performance.now();
+    // Up to 40 tries, but never so long that the page stops for it: a slow phone takes the best one so far.
+    for (var tries = 0; tries < 40 && (performance.now() - began < (o.ms || 90) || (best.bad >= 9 && performance.now() - began < (o.ms || 220))); tries++) {
       var rep = once();
       // Every receiver should be clearly open or clearly covered, so the picture is a fair question.
       var bad = rep.doubt + (o.none !== undefined && (rep.cov.indexOf(false) < 0) !== o.none ? 10 : 0);
-      if (!best || bad < best.bad) best = { bad: bad, frames: rep.frames, cov: rep.cov };
-      if (bad < 0.05) break;
+      if (!best || bad < best.bad) { best = rep; best.bad = bad; }
+      if (bad < 0.12) break;
     }
-    return { built: b, frames: best.frames, cov: best.cov };
+    return answers2d(o, run, press, best);
 
     // Each group takes whoever comes to it: of all the ways to pair its defenders with its receivers, the
     // one with the shortest total distance to where the receivers will be 0.4 s later. It switches only if
@@ -616,8 +776,8 @@
     function banjo(target, n, t, pos) {
       if (t < 0.6) return false;
       var at = function (rid) { return path[n].filter(function (r) { return r.id === rid; })[0]; };
-      var ready = t >= 1.3 || groups.some(function (g) { return g.some(function (id) { var s = startOf(target[id]), r = at(target[id]); return r.d - s.d >= 4.5 || Math.abs(r.x - s.x) >= 2.5; }); });
-      if (!ready) return false;
+      var declared = t >= 1.3 || groups.some(function (g) { return g.some(function (id) { var s = startOf(target[id]), r = at(target[id]); return r.d - s.d >= 4.5 || Math.abs(r.x - s.x) >= 2.5; }); });
+      if (!declared) return false;
       var soon = function (rid) { var r = at(rid); return [r.x + r.vx * 0.4, r.d + r.vd * 0.4]; };
       var cost = function (g, recs) { return g.reduce(function (sum, id, k) { var q = soon(recs[k]); return sum + Math.hypot(pos[id][0] - q[0], pos[id][1] - q[1]); }, 0); };
       var orders = function (list) { return list.length < 2 ? [list] : list.reduce(function (all, x, i) {
@@ -630,77 +790,214 @@
       return true;
     }
     function once() {
-      var good = {}, frames = [], pos = {}, target = {}, switched = !groups.length;
-      ids.forEach(function (id) { good[id] = Math.random() < (o.sharp === undefined ? 0.6 : o.sharp); pos[id] = b.back[id].slice(); target[id] = b.jobs[id].target; });
+      var good = {}, fast = {}, bite = {}, hold = {}, frames = [], pos = {}, vel = {}, target = {}, switched = !groups.length, jobs = Object.assign({}, jobsOf), palms = (b.palms || []).slice(), jumped = [];
+      ids.forEach(function (id) {
+        good[id] = Math.random() < (o.sharp === undefined ? 0.6 : o.sharp); fast[id] = 0.97 + Math.random() * 0.06;
+        // A safety who plays it badly comes up on a dig or a crosser now and then: the post behind him is open.
+        bite[id] = !good[id] && jobs[id].type === 'zone' && jobs[id].deep && Math.abs(jobs[id].x) < 13.8 && /^(FS|SS|S\d)$/.test(id) && Math.random() < 0.6;
+        pos[id] = b.back[id].slice(); pos[id][1] = Math.min(pos[id][1], deepest); vel[id] = [0, 0]; target[id] = b.jobs[id].target;
+      });
       frames.push(copy(pos));
       for (var n = 1; n <= FRAMES; n++) {
-        var t = n * dt, now = path[n];
+        var t = n * DT, stood = copy(pos);
         if (!switched) switched = banjo(target, n - 1, t, pos);
+        if (t > 0.5 && t < 1.8) palms = palms.filter(function (m) {
+          var two = path[n].filter(function (r) { return r.id === m.two; })[0], one = path[n].filter(function (r) { return r.id === m.one; })[0];
+          if (!(two.d < 6.5 && two.vx * m.side > 3)) return true;
+          jobs[m.cb] = { type: 'man', target: m.two }; target[m.cb] = m.two; jumped.push(m.two);
+          jobs[m.safety] = deep(one.x, 12, 8);
+          // The man underneath leaves the flat to the corner and sinks under the curl.
+          ids.forEach(function (id) { if (jobs[id].type === 'zone' && !jobs[id].deep && jobs[id].x * m.side > 6) jobs[id] = under(9.5 * m.side, 9, 5); });
+          return false;
+        });
         ids.forEach(function (id) {
-          var job = b.jobs[id], me = pos[id], aim, speed;
+          var job = jobs[id], me = pos[id], aim = null, speed = 0, push = 24;
           if (job.type === 'rush') return;
           if (job.type === 'man') {
-            var i = now.findIndex(function (r) { return r.id === target[id]; }), r = now[i];
-            if (good[id] || t < 0.7) {
-              var seen = path[Math.max(0, n - 3)][i];
-              aim = [seen.x + (seen.x < 0 ? 0.8 : -0.8), seen.d + Math.max(0.7, 3 - t * 1.8)]; speed = 9.2;
-            } else {
-              // Beaten on the break: he chases his own man, three and a half yards behind.
-              var k = n; while (k > 0 && Math.hypot(path[k][i].x - r.x, path[k][i].d - r.d) < 3.6) k--;
-              aim = [path[k][i].x, path[k][i].d]; speed = 8.6;
-              if (Math.hypot(me[0] - r.x, me[1] - r.d) < 3.6 && t > 1.2) speed = 3;
-            }
+            // He sees the break a moment late and until then runs on the way his man was going. A beaten man
+            // needs longer, and he does not make the lost step up again.
+            var late = good[id] ? 5 : 13, i = path[0].findIndex(function (r) { return r.id === target[id]; }), seen = path[Math.max(0, n - late)][i], real = path[n][i];
+            var ahead = late * DT, x = seen.x + seen.vx * ahead, d = seen.d + seen.vd * ahead, off = Math.max(0.2, (b.back[id][1] - Math.max(0, startOf(target[id]).d)) * (1 - t / 1.5));
+            aim = [x + (x < 0 ? 0.8 : -0.8), Math.max(1, d + off)]; speed = (good[id] ? 7.8 : 7.3) * fast[id]; push = good[id] ? 26 : 17;
+            if (!good[id] && t > ready[i] - 0.2 && Math.hypot(me[0] - real.x, me[1] - real.d) < 3.4) speed = Math.max(1, Math.hypot(real.vx, real.vd) * 0.8);
           } else {
-            // A deep defender who does it badly gives too much cushion; he never lets a man behind him. One
-            // underneath reacts late.
-            if (t < (good[id] ? 0.15 : job.deep ? 0.25 : 0.5)) return;
-            var z = zoneAim(id, b.jobs, good[id] || job.deep ? now : path[Math.max(0, n - 9)], good[id] ? 1.5 : 4.4);
-            aim = z.at; speed = good[id] || job.deep ? 9.4 : 6.5;
-            // Late to his man: he closes, but not all the way.
-            if (!good[id] && z.who && !job.deep) { var w = now.filter(function (q) { return q.id === z.who; })[0], gap = Math.hypot(me[0] - w.x, me[1] - w.d); if (gap < 3.5) speed = 1.5; }
+            // Zone: he reads the snap, gets to his spot, and takes whoever comes through it. A deep defender who does
+            // it badly gives too much cushion; one underneath reacts late.
+            var wait = good[id] ? 0.2 : job.deep ? 0.3 : 0.5;
+            if (t >= wait) {
+              var seenNow = path[Math.max(0, n - (good[id] ? 4 : job.deep ? 6 : 12))], under8 = bite[id] && t > 1 ? seenNow.filter(function (r) { return r.d > 7 && r.d < 17 && Math.abs(r.vx) > 3.5 && Math.abs(r.vd) < 4 && Math.abs(r.x - job.x) < job.half + 2; }) : [];
+              if (under8.length) seenNow = seenNow.filter(function (r) { return under8.indexOf(r) >= 0 || r.d < 7; });
+              if (jumped.length && !job.deep) seenNow = seenNow.filter(function (r) { return jumped.indexOf(r.id) < 0; });
+              // The man who has the flat takes the one running into it, and stays with him: the corner route comes open behind.
+              if (!job.deep && Math.abs(job.x) >= (on ? RULES.width : 160 / 3) * 0.24) {
+                var side = Math.sign(job.x), into = seenNow.filter(function (r) { return r.d < 5 && r.x * side > 0 && Math.abs(r.x - job.x) < job.half + 4 && (r.vx * side > 3 || hold[id] === r.id); })[0];
+                hold[id] = into ? into.id : null;
+                if (into) seenNow = [into].concat(seenNow.filter(function (r) { return r.d > 7; }));
+              }
+              if (job.deep) {
+                var cross = seenNow.filter(function (r) { return r.d > 7 && Math.abs(r.vx) > 2 && r.vd > 2 && Math.abs(r.x - job.x) <= job.half + 2; });
+                if (cross.length === 2 && cross[0].vx * cross[1].vx < 0 && Math.hypot(cross[0].x - cross[1].x, cross[0].d - cross[1].d) < 9) {
+                  var leave = cross[0].vx * (job.x < 0 ? 1 : -1) * pick > 0 ? cross[1] : cross[0];
+                  seenNow = seenNow.filter(function (r) { return r !== leave; });
+                }
+              }
+              var z = zoneAim(id, jobs, seenNow, good[id] || under8.length ? 1.6 : 3.8);
+              aim = z.at; speed = (job.deep ? 7.4 : 6.6) * fast[id]; push = good[id] ? 22 : 16;
+              // A deep corner stays over the widest man on his side until somebody comes into his zone.
+              if (!z.who && job.deep && /^CB/.test(id)) {
+                var edge = seenNow.reduce(function (far, r) { return r.x * job.x > 0 ? Math.max(far, Math.abs(r.x)) : far; }, 0) - 1;
+                if (edge > Math.abs(aim[0])) aim = [Math.min(edge, Math.abs(job.x) + job.half) * (job.x < 0 ? -1 : 1), aim[1]];
+              }
+              // A corner with the flat gets to where the man is going, not to where he was.
+              if (z.who && !job.deep) {
+                var wideOut = seenNow.filter(function (r) { return r.id === z.who; })[0], pace = wideOut ? wideOut.vx * Math.sign(job.x) : 0;
+                if (hold[id] === z.who && pace > 3) aim = [aim[0] + Math.sign(job.x) * Math.min(4.5, pace * 0.6), Math.max(aim[1], wideOut.d + 0.8)];
+              }
+              // A half safety leans to the man running up the sideline before he gets to him.
+              if (!z.who && job.deep && job.half >= 13 && Math.abs(job.x) > 8) {
+                var ups = seenNow.filter(function (r) { return r.x * job.x > 0 && r.d > 3 && r.vd > 4.5; }).map(function (r) { return r.x; });
+                if (ups.length) aim = [(Math.min.apply(null, ups) + Math.max.apply(null, ups)) / 2 * 0.85, aim[1]];
+              }
+              if (!good[id] && z.who && !job.deep) { var w = path[n].filter(function (q) { return q.id === z.who; })[0]; if (Math.hypot(me[0] - w.x, me[1] - w.d) < 3.4) speed = 2.2; }
+            }
           }
-          var dx = aim[0] - me[0], dd = aim[1] - me[1], far = Math.hypot(dx, dd), step = speed * dt;
-          pos[id] = far <= step ? aim.slice() : [me[0] + dx / far * step, me[1] + dd / far * step];
+          var want = [0, 0];
+          if (aim) {
+            var dx = aim[0] - me[0], dd = aim[1] - me[1], far = Math.hypot(dx, dd), go = Math.min(speed, far * 5);
+            if (far > 0.05) want = [dx / far * go, dd / far * go];
+          }
+          var ax = want[0] - vel[id][0], ad = want[1] - vel[id][1], jump = Math.hypot(ax, ad), most = push * DT;
+          if (jump > most) { ax *= most / jump; ad *= most / jump; }
+          vel[id] = [vel[id][0] + ax, vel[id][1] + ad];
+          me[0] = clamp(me[0] + vel[id][0] * DT, -wide + 0.6, wide - 0.6); me[1] = Math.min(deepest, me[1] + vel[id][1] * DT);
         });
+        // Two defenders never stand on one spot.
+        ids.forEach(function (a, i) { ids.slice(i + 1).forEach(function (c) {
+          if (b.jobs[a].type === 'rush' || b.jobs[c].type === 'rush') return;
+          var dx = pos[c][0] - pos[a][0], dd = pos[c][1] - pos[a][1], gap = Math.hypot(dx, dd);
+          if (gap >= 1.7) return;
+          if (gap < 0.05) { dx = b.back[c][0] >= b.back[a][0] ? 1 : -1; dd = 0; gap = 1; }
+          var by = Math.min(0.04, (1.7 - Math.min(gap, 1.7)) / 2 + 0.02), sa = b.jobs[a].type === 'man' ? 0 : 1, sc = b.jobs[c].type === 'man' ? 0 : 1;
+          if (!sa && !sc) return;
+          pos[a][0] -= dx / gap * by * sa * (sc ? 1 : 2); pos[a][1] -= dd / gap * by * sa * (sc ? 1 : 2);
+          pos[c][0] += dx / gap * by * sc * (sa ? 1 : 2); pos[c][1] += dd / gap * by * sc * (sa ? 1 : 2);
+        }); });
+        // Making room for a teammate does not make anybody faster.
+        ids.forEach(function (id) { var dx = pos[id][0] - stood[id][0], dd = pos[id][1] - stood[id][1], far = Math.hypot(dx, dd); if (far > 8 * DT) pos[id] = [stood[id][0] + dx * 8 * DT / far, stood[id][1] + dd * 8 * DT / far]; });
         frames.push(copy(pos));
       }
-      var doubt = 0, from = Math.round(FRAMES * 0.6), cover = ids.filter(function (id) { return b.jobs[id].type !== 'rush'; });
-      var cov = path[0].map(function (_, i) {
-        var sum = 0, low = 99, count = 0;
-        for (var n = from; n <= FRAMES; n++) {
-          var r = path[n][i], space = Math.min.apply(null, cover.map(function (id) { return Math.hypot(frames[n][id][0] - r.x, frames[n][id][1] - r.d); }));
-          sum += space; count++; low = Math.min(low, space);
-        }
-        var r2 = path[FRAMES][i], end = Math.min.apply(null, cover.map(function (id) { return Math.hypot(frames[FRAMES][id][0] - r2.x, frames[FRAMES][id][1] - r2.d); }));
-        var open = sum / count >= OPEN - 0.5 && end >= OPEN;
-        doubt += open ? Math.max(0, OPEN - 0.6 - low) : Math.max(0, end - OPEN + 0.2) + Math.max(0, sum / count - OPEN + 0.2);
-        return !open;
+      var doubt = 0, seen = openness(run, path, frames, jobs, [0, -5]);
+      var cov = seen.open.map(function (list, i) {
+        var share = share2d(list, ready[i], stop);
+        doubt += share < 0.5 ? share : 1 - share;
+        // Reps where nobody should be open: he may not come open later either.
+        if (o.none) for (var n = Math.min(stop, Math.round(ready[i] / DT) + 40); n <= stop; n++) if (list[n]) doubt += 0.02;
+        return share < 0.5;
       });
-      return { frames: frames, cov: cov, doubt: doubt };
+      return { frames: frames, cov: cov, open: seen.open, who: seen.who, doubt: doubt };
     }
     function copy(p) { var c = {}; ids.forEach(function (id) { c[id] = p[id].slice(); }); return c; }
   }
   // Where the defenders are now. o: { rep (from rep2d), view, los, el (ms since the snap), press (ms until the
-  // rush gets there), p (0-1 along the routes), qb }.
+  // rush gets there), qb }.
   function defense2d(o) {
-    var b = o.rep.built, v = o.view, qb = [(o.qb.x - v.x0) / v.sx, (o.los - o.qb.y) / v.py], k = clamp(o.p, 0, 1) * FRAMES, i = Math.floor(k), u = k - i;
-    var a = o.rep.frames[i], c = o.rep.frames[Math.min(FRAMES, i + 1)];
+    var b = o.rep.built, v = o.view, qb = [(o.qb.x - v.x0) / v.sx, (o.los - o.qb.y) / v.py], last = o.rep.frames.length - 1, k = clamp(o.el / 1000 / DT, 0, last), i = Math.floor(k), u = k - i;
+    var a = o.rep.frames[i], c = o.rep.frames[Math.min(last, i + 1)];
     return { shown: Object.keys(b.back).map(function (id) {
       var x, d, rusher = b.jobs[id].type === 'rush';
       if (rusher) {
-        var q = Math.pow(clamp(o.el / o.press, 0, 1), 1.2), from = b.back[id];
+        // He goes at the snap at a steady speed, slower on the easy levels, and gets there when the clock runs out.
+        var from = b.back[id], far = Math.hypot(qb[0] - from[0], qb[1] - from[1]), press = o.press / 1000, wait = 0.3;
+        var q = clamp((o.el / 1000 - wait) / (press - wait), 0, 1); q = q < 0.15 ? q * q / 0.3 : (q - 0.075) / 0.925;
         x = from[0] + (qb[0] + (from[0] < 0 ? -0.8 : 0.8) - from[0]) * q; d = from[1] + (qb[1] + 0.9 - from[1]) * q;
       } else { x = a[id][0] + (c[id][0] - a[id][0]) * u; d = a[id][1] + (c[id][1] - a[id][1]) * u; }
       return { id: id, rush: rusher, x: v.x0 + x * v.sx, y: o.los - d * v.py };
     }) };
   }
+  // ---------------------------------------------------------------- The answer to a 2D rep
+  // A throw is judged by the picture at the moment it leaves, not by how the rep ends: too early (he is not out of
+  // his break), covered (by whom, and how) or open. o: { rep, p (the receiver thrown to, or 'away', 'run', 'sack',
+  // 'clock'), el (ms since the snap), names (route names in read order), none (the answer when nobody is open) }.
+  // Returns { right (he was open), first (and first in the order), ans (the receiver to throw to, or -1), cov (for the
+  // rings), by (who covered him), text }.
+  function judge2d(o) {
+    var rep = o.rep, t = o.el / 1000, n = rep.ready.length, name = rep.label || position, who = function (i) { return '#' + (i + 1) + ' (' + o.names[i] + ')'; }, say = function (s) { return (Math.round(s * 10) / 10).toFixed(1) + 's'; };
+    var now = rep.ready.map(function (_, i) { return rep.state(i, t); }), ans = now.indexOf('open'), when = t;
+    // A man further up the order who only just came open does not make the throw wrong: it takes a moment to see him.
+    if (now[o.p] === 'open') for (ans = 0; ans < o.p && !(now[ans] === 'open' && rep.state(ans, t - 0.6) === 'open'); ans++);
+    // Nobody is open yet: the next one who comes open. After a sack: the first one who was.
+    var from = function (i, a) { for (var s = Math.max(a, rep.ready[i]); s < rep.press - 0.15; s += 0.05) if (rep.state(i, s) === 'open') return s; return null; };
+    var soon = function (a) { var best = -1, at = 99; for (var i = 0; i < n; i++) if (!rep.cov[i]) { var s = from(i, a); if (s !== null && s < at - 0.25) { best = i; at = s; } } return best < 0 ? null : { i: best, t: at }; };
+    var out = { right: false, open: false, by: null, cov: now.map(function (s) { return s !== 'open'; }) };
+    var wide = o.p === 'sack' || o.p === 'clock', next = null;
+    // Nobody any more: who was open before, long enough to see him and throw (1 s for a man who was only open for a moment).
+    var before = function () {
+      var best = null;
+      for (var i = 0; i < n; i++) for (var s = rep.ready[i], since = null; s < t; s += 0.05) {
+        since = rep.state(i, s) === 'open' ? since === null ? s : since : null;
+        if (since !== null && s - since >= (rep.cov[i] ? 1 : 0.6)) { if (!best || since < best.t) best = { i: i, t: since }; break; }
+      }
+      return best;
+    };
+    var past = false;
+    if (wide || ans < 0) { next = soon(wide ? 0 : t); if (!next && !wide) past = !!(next = before()); if (next) { ans = next.i; when = next.t; } else ans = -1; }
+    if (wide) out.cov = rep.cov.map(function (c, i) { return i !== ans; });
+    out.ans = ans; out.when = when;
+    var tail = ans < 0 ? (o.none || ' Nobody was open.') : next ? ' ' + who(ans) + (past ? ' was open at ' : ' came open at ') + say(when) + '.' : ' ' + who(ans) + ' was open.';
+    if (wide) out.text = tail.trim();
+    else if (o.p === 'away' || o.p === 'run') { out.right = ans < 0; out.text = ans < 0 ? '' : tail.trim(); }
+    else if (now[o.p] === 'open') {
+      out.open = true; out.right = true; out.first = o.p === ans;
+      out.text = o.p === ans ? 'Correct! ' + who(ans) + ' was open first. The nearest defender was ' + Math.round(rep.room(ans, t)) + ' yards away.' : 'Complete to ' + who(o.p) + '. ' + who(ans) + ' was open first.';
+    } else if (now[o.p] === 'early') { out.early = true; out.text = rep.skipped(o.p, t) ? 'Too early. Look at #1 first.' + (ans === o.p ? '' : tail) : 'Too early. ' + who(o.p) + ' was still in his route.' + (ans === o.p ? (past ? ' He was open at ' : ' He came open at ') + say(when) + '.' : tail); }
+    else {
+      var w = rep.why(o.p, t); out.by = w.id; out.how = w.how; out.gap = w.gap;
+      out.text = (w.how === 'lane' ? 'Covered. The ' + name(w.id) + ' stood in the throwing lane to ' + who(o.p) + '.' : w.how === 'top' ? 'Covered. The ' + name(w.id) + ' was over the top of ' + who(o.p) + '.' : 'Covered. The ' + name(w.id) + ' was on ' + who(o.p) + '.') + (ans === o.p ? ' He came open at ' + say(when) + '.' : tail);
+    }
+    return out;
+  }
+  // After the throw the rep runs on for a moment: the ball flies, or the man who comes open later gets there. Then the
+  // picture goes back to the moment that decided it, and stays: the throw, or when somebody came open.
+  function after2d(o) {
+    var rep = o.rep, flight = null, last = o.el;
+    if (typeof o.p === 'number') { var a = rep.at(o.p, o.el / 1000), yards = Math.hypot((a.x - o.qb.x) / o.view.sx, (a.y - o.qb.y) / o.view.py); flight = { p: o.p, from: o.el, ms: 180 + yards / 22 * 1000 }; last = o.el + flight.ms + 60; }
+    if (o.ver && o.ver.ans >= 0) last = Math.max(last, Math.min(o.ver.when * 1000 + 250, o.el + 1600));
+    last = Math.min(last, (rep.frames.length - 1) * DT * 1000);
+    var later = o.ver && o.ver.ans >= 0 && Math.abs(o.ver.when * 1000 - o.el) > 60;
+    return { t0: performance.now(), el: o.el, last: last, rest: later ? Math.min(last, o.ver.when * 1000 + 120) : Math.min(last, o.el), flight: flight };
+  }
+  function later2d(a) {
+    var t = a.el + performance.now() - a.t0;
+    if (t <= a.last + 450) return Math.min(a.last, t);
+    var u = clamp((t - a.last - 450) / 350, 0, 1);
+    return a.last + (a.rest - a.last) * u * u * (3 - 2 * u);
+  }
+  function ball2d(g, o) {
+    var f = o.after && o.after.flight;
+    if (!f) return;
+    var u = clamp((o.el - f.from) / f.ms, 0, 1), to = o.rep.at(f.p, (f.from + f.ms) / 1000), x = o.qb.x + (to.x - o.qb.x) * u, y = o.qb.y + (to.y - o.qb.y) * u;
+    g.save(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5; g.setLineDash([2, 5]); g.beginPath(); g.moveTo(o.qb.x, o.qb.y); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
+    g.translate(x, y); g.rotate(Math.atan2(to.y - o.qb.y, to.x - o.qb.x)); g.scale(1, 0.62); g.fillStyle = '#8B4A1F'; g.strokeStyle = '#fff'; g.beginPath(); g.arc(0, 0, 5.8, 0, 7); g.fill(); g.stroke(); g.restore();
+  }
+  function ring2d(g, x, y, colour, r) { g.strokeStyle = colour; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r || 22, 0, 7); g.stroke(); }
+  // Under the 2D field a coverage gets two sentences: what it was, and where to throw. The 3D card has room for the rest.
+  // The diagram numbers the receivers, so a note says "#3" and not "Z". ids: the receivers in read order.
+  function brief(note, ids, right) {
+    var s = brief2(note), of = function (id) { return ids && ids.indexOf(id) >= 0 ? '#' + (ids.indexOf(id) + 1) : ''; };
+    s = s.replace(/\bLB1\b/g, 'a linebacker').replace(/\bthen SS comes down to the flat and FS takes the middle/, 'then one comes down to the flat and the other takes the middle');
+    s = s.replace(/\bthe center\b/g, function (t) { return of('C') ? of('C') + ' (the center)' : t; }).replace(/\b([XYZ])\b/g, function (t, id) { return of(id) || t; });
+    // After a right throw only what it was: where to throw is what he just did.
+    return right ? (s.match(/^.*?\.(?=\s|$)/) || [s])[0] : s;
+  }
+  function brief2(note) { var s = note.match(/[^.]+(?:\.(?!\s|$)[^.]*)*\.(?:\s|$)/g) || [note]; return s.length < 3 ? note : (s[0] + s[s.length - 1]).trim(); }
   // CB1 is shown as CB, S2 as S.
   function position(id) { return id === 'Nickel' ? 'N' : id.replace(/\d+$/, ''); }
-  function drawDefense2d(g, state) { state.shown.forEach(function (d) { dot(g, d.x, d.y, d.rush ? '#7F1D1D' : '#DC2626', d.rush ? 'R' : position(d.id), d.rush ? 12 : 11); }); }
+  // "by": the defender who took the receiver away, ringed in red after the throw.
+  function drawDefense2d(g, state, by) { state.shown.forEach(function (d) { dot(g, d.x, d.y, d.rush ? '#7F1D1D' : '#DC2626', d.rush ? 'R' : position(d.id), d.rush ? 12 : 11); if (by && d.id === by) ring2d(g, d.x, d.y, '#F87171', 17); }); }
 
   return { style: style, on: on, kind: kind, seven: SEVEN, IDS: IDS, of: of, setStyle: setStyle, bindSelect: bindSelect, RULES: RULES, spot: spot, toGo: toGo, toGoText: toGoText,
     CONCEPTS: CONCEPTS, COVERAGES: COVERAGES, FORMATIONS: FORMATIONS, SHAPES: SHAPES, CENTER: CENTER, BACK: BACK, build: build, preset: preset,
-    myPlays: myPlays, saveMyPlays: saveMyPlays, myKeys: myKeys, isMine: isMine, randomMine: randomMine, mineActive: mineActive, setMineActive: setMineActive, pick: pick, zoneAim: zoneAim, owns: owns, inZone: inZone, rep2d: rep2d,
+    myPlays: myPlays, saveMyPlays: saveMyPlays, myKeys: myKeys, isMine: isMine, randomMine: randomMine, mineActive: mineActive, setMineActive: setMineActive, pick: pick, zoneAim: zoneAim, owns: owns, inZone: inZone, rep2d: rep2d, run2d: run2d, rate2d: rate2d, lines2d: lines2d, judge2d: judge2d, brief: brief, after2d: after2d, later2d: later2d, ball2d: ball2d, ring2d: ring2d,
     play2d: play2d, field2d: field2d, endZone2d: endZone2d, lineup2d: lineup2d, defense2d: defense2d, drawDefense2d: drawDefense2d, position: position, dot: dot };
   }
 
