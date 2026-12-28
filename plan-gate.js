@@ -866,9 +866,10 @@ function drillLock(plan, uid, need) {
       return;
     }
     endOfDrillCard(uid);
-    if (STYLE_SWITCH && used > 0) return;
     // A drill already started in the last 12 hours stays open: a reload, or coming back to it, is free.
-    if (openedRecently(uid)) return;
+    const open = (STYLE_SWITCH && used > 0) || openedRecently(uid);
+    if ((open || used < FREE_SESSIONS) && VIEW_3D_PAGES.has(page)) start3dView();
+    if (open) return;
     if (used < FREE_SESSIONS) {
       // The free drill is used when the player starts playing, not when the page opens (see countOnFirstPlay).
       countOnFirstPlay(uid);
@@ -882,6 +883,21 @@ function drillLock(plan, uid, need) {
 
 // Drills with both a 2D diagram and a 3D quarterback view (the "view3d" menu).
 const VIEW_3D_PAGES = new Set(['redzone-sim.html', 'twominute-sim.html', 'game-scenarios.html']);
+
+// Without a package a drill opens in the 3D view; the 2D diagram stays in the menu. A player who picked 2D there keeps it
+// for this visit, also when the drill loads again for another style.
+const OWN_VIEW = 'qbsense_own_view';
+if (VIEW_3D_PAGES.has(page)) document.addEventListener('change', (event) => {
+  if (!event.isTrusted || event.target.id !== 'view3d') return;
+  try { sessionStorage.setItem(OWN_VIEW, event.target.value); } catch (error) {}
+});
+function start3dView() {
+  const select = document.getElementById('view3d');
+  if (!select || select.value === '3d') return;
+  try { if (sessionStorage.getItem(OWN_VIEW) === '2d') return; } catch (error) {}
+  select.value = '3d';
+  select.dispatchEvent(new Event('change', { bubbles: true })); // the drill puts the menu back if a session is already on
+}
 
 function limit3dView(plan) {
   if (LEVEL[plan] >= LEVEL.pro) return;
@@ -921,6 +937,12 @@ function homeGate(plan, uid) {
   // Drill list: mark what is locked and show the free sample. A card with a button for each view (2D
   // and 3D pages) marks the locked button itself, so the open one still reads as open.
   document.querySelectorAll('#drills .qb-badge').forEach((badge) => badge.remove());
+  // Blitz Recognition has a page for each view: without a package its 3D button is the first one, which is also the
+  // one drills-tab.js suggests.
+  document.querySelectorAll('#drills .dr-views, #drills .dr-modes').forEach((row) => {
+    const flat = row.querySelector('a[href^="blitz-sim.html"]'), deep = row.querySelector('a[href^="blitz-3d.html"]');
+    if (flat && deep) { if (plan === 'none') flat.before(deep); else deep.before(flat); }
+  });
   document.querySelectorAll('#drills .drill a[href]').forEach((link) => {
     const file = link.getAttribute('href').split('#')[0].toLowerCase();
     const need = DRILL_NEEDS[file] || PAGES[file];

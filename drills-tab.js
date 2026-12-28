@@ -52,5 +52,7 @@ function render(){
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-page="drills"],[data-goto="drills"]'))setTimeout(render,0)});
 window.addEventListener('storage',render);
 window.addEventListener('pageshow',render);
+// plan-gate.js reports the account after sign-in: locked drills and the order of the 2D and 3D buttons are known then.
+window.addEventListener('qbplan',render);
 render();
 })();
