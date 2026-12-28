@@ -97,7 +97,10 @@
     e.preventDefault();
     showBanner();
   });
-  if (needsAsking) {
+  // Not by itself in a drill: on a phone held sideways the bar lies over the Snap button. The pages around the drills ask,
+  // and until there is an answer nothing is loaded.
+  var DRILL = /^(blitz-sim|blitz-3d|pocket-pressure-3d|redzone-sim|twominute-sim|twominute-fix|game-scenarios|progression-sim|read-throw)(\.html)?$/;
+  if (needsAsking && !DRILL.test(location.pathname.split('/').pop())) {
     if (document.body) showBanner();
     else document.addEventListener('DOMContentLoaded', showBanner);
   }
@@ -143,7 +146,7 @@
     if (link) {
       var url = new URL(link.href, location.href);
       var drill = url.pathname.split('/').pop();
-      if (url.origin === location.origin && /^(blitz-sim|blitz-3d|pocket-pressure-3d|redzone-sim|twominute-sim|twominute-fix|game-scenarios|progression-sim|read-throw)\.html$/.test(drill)) event('drill_open', {drill_name: drill.replace('.html', '')});
+      if (url.origin === location.origin && DRILL.test(drill)) event('drill_open', {drill_name: drill.replace('.html', '')});
     }
     // checkout_click is sent by pricing-checkout.js (and parents.html) only when the player is really sent to
     // Stripe (since 2026-12-18); a press that stops first is checkout_blocked {reason}.
