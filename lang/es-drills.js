@@ -162,8 +162,6 @@ qbLang.add({
   "Slot right away.": "Al slot de inmediato.",
   "Slant is acceptable before 1.5 s.": "El slant es aceptable antes de 1.5 s.",
   "Clues: the Nickel walks in and the FS slides left.": "Pistas: el nickel se acerca y el FS se mueve a la izquierda.",
-  "Tap a receiver on the map to look at him.": "Toca a un receptor en el mapa para mirarlo.",
-  "To throw, hold Bullet, Touch or Lob until the ring is green.": "Para lanzar, mantén Bala, Toque o Globo hasta que el aro esté verde.",
   "Turn your phone sideways to see more.": "Gira tu teléfono de lado para ver más.",
   "Double A-Gap": "Double A-Gap",
   "A-Gap Blitz": "A-Gap Blitz",
