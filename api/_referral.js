@@ -11,7 +11,10 @@
 // Stored in Firestore, written only by this server (the Firebase service account):
 //   referralCodes/{CODE}    { uid, createdAt }           whose invite code this is
 //   referralOwners/{uid}    { code, createdAt }          a player's own invite code
-//   referrals/{friendUid}   { inviter, code, createdAt, status, ... }   one per invited friend:
+//   ambassadors/{CODE}      { name, active, createdAt }   a code made by an admin for someone who promotes QB Sense
+//                                                         (api/accounts.js). It earns no reward: it shows who came from them.
+//   referrals/{friendUid}   { inviter, code, createdAt, status, ... }   one per invited friend
+//                           (with an ambassador's code: "ambassador" instead of "inviter"):
 //     status "joined"    the friend signed up with the link
 //            "earned"    the friend bought a package: the inviter's reward is waiting
 //            "credited"  the reward is on the inviter's Stripe account ("amount" in cents)
@@ -23,6 +26,15 @@ export const REWARD_RATE = 25;
 // Rewards earned before REWARD_RATE was set have no "rate" and keep the old 50%.
 const OLD_RATE = 50;
 export const rewardCents = (plan, rate = REWARD_RATE) => (MONTH_PRICE[plan] ? Math.round(MONTH_PRICE[plan] * rate / 100) : null);
+// A code as it was typed or came with a link: capitals and digits only. A player's code has 8 of them.
+export const cleanCode = (code) => { const raw = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return raw.length >= 3 && raw.length <= 20 ? raw : null; };
+export const playerCode = (raw) => (raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null);
+// Whose code this is: { ambassador: CODE }, { uid } of a player, or null.
+export async function codeOwner(raw, token) {
+  const [ambassador, player] = await Promise.all([getDoc(`ambassadors/${raw}`, token), playerCode(raw) ? getDoc(`referralCodes/${playerCode(raw)}`, token) : null]);
+  if (ambassador) return ambassador.data.active ? { ambassador: raw } : null;
+  return player ? { uid: player.data.uid } : null;
+}
 const PAYING = new Set(['active', 'trialing', 'past_due']);
 
 // A friend (uid) just paid for a package: if a player invited them, that player earns their reward.

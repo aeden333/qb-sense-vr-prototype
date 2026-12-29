@@ -3,16 +3,22 @@
 //
 // POST /api/referral  with the player's Firebase ID token (Authorization: Bearer ...) and a JSON body:
 //   { action: 'status' }        the player's invite code (made on first use) and how their invites are going
-//   { action: 'claim', code }   a new player records the invite they signed up with
+//   { action: 'claim', code }   a new player records the code they signed up with: a friend's or an ambassador's
+// Without a login, for the sign-up form (signup-code.js):
+//   { action: 'check', code }   is this a code?
 import { googleToken, verifyUser, readAttrs, accountCreatedAt, ownPlanOf, getDoc, createDoc, queryEqual, newCode, stripe } from './_firebase.js';
-import { rewardCents, creditRewards } from './_referral.js';
+import { rewardCents, creditRewards, cleanCode, playerCode, codeOwner } from './_referral.js';
 
 // An invite only counts for a new account, made within this many days.
 const NEW_ACCOUNT_DAYS = 14;
-const cleanCode = (code) => {
-  const raw = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null;
-};
+// A few checks per visitor, so that nobody can try out codes (kept per server instance).
+const checks = new Map();
+function tooMany(ip) {
+  const now = Date.now(), list = (checks.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+  if (checks.size > 5000) checks.clear();
+  checks.set(ip, [...list, now]);
+  return list.length >= 20;
+}
 
 // The player's own invite code, made the first time they ask for it.
 async function ownCode(uid, token) {
@@ -32,10 +38,20 @@ async function ownCode(uid, token) {
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Invites are not set up on the server yet.' });
-  const user = await verifyUser(request);
-  if (!user) return response.status(401).json({ error: 'Sign in first.' });
   let body;
   try { body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {}; } catch (error) { body = {}; }
+  if (body.action === 'check') {
+    if (tooMany(String(request.headers['x-forwarded-for'] || '').split(',')[0])) return response.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
+    try {
+      const raw = cleanCode(body.code), found = raw && await codeOwner(raw, await googleToken());
+      return found ? response.status(200).json({ ok: true }) : response.status(404).json({ error: 'That code is not valid.' });
+    } catch (error) {
+      console.error('Referral check:', error.message);
+      return response.status(500).json({ error: 'Something went wrong. Try again in a minute.' });
+    }
+  }
+  const user = await verifyUser(request);
+  if (!user) return response.status(401).json({ error: 'Sign in first.' });
   try {
     const token = await googleToken();
     const action = String(body.action || '');
@@ -73,10 +89,10 @@ export default async function handler(request, response) {
     if (action === 'claim') {
       const code = cleanCode(body.code);
       if (!code) return response.status(400).json({ error: 'That invite code is not valid.', reason: 'invalid' });
-      const owner = await getDoc(`referralCodes/${code}`, token);
+      const owner = await codeOwner(code, token);
       if (!owner) return response.status(404).json({ error: 'That invite code is not valid.', reason: 'unknown' });
-      const inviter = owner.data.uid;
-      if (inviter === user.uid) return response.status(400).json({ error: 'That is your own invite link.', reason: 'own' });
+      const inviter = owner.uid;
+      if (inviter && inviter === user.uid) return response.status(400).json({ error: 'That is your own invite link.', reason: 'own' });
       const created = await accountCreatedAt(user.uid, token);
       if (!created || Date.now() - created > NEW_ACCOUNT_DAYS * 24 * 60 * 60 * 1000) {
         return response.status(409).json({ error: 'Invite links are for new accounts.', reason: 'not-new' });
@@ -85,7 +101,7 @@ export default async function handler(request, response) {
       if (attrs.subscription || ownPlanOf(attrs) !== 'none') {
         return response.status(409).json({ error: 'Invite links are for players who have not bought a package yet.', reason: 'has-package' });
       }
-      const saved = await createDoc('referrals', user.uid, { inviter, code, status: 'joined', createdAt: Date.now() }, token);
+      const saved = await createDoc('referrals', user.uid, { ...(inviter ? { inviter, code: playerCode(code) } : { ambassador: owner.ambassador, code }), status: 'joined', createdAt: Date.now() }, token);
       if (!saved) return response.status(409).json({ error: 'You already joined with an invite.', reason: 'already' });
       return response.status(200).json({ ok: true });
     }

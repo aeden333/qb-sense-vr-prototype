@@ -1,6 +1,6 @@
 // Invite links (see api/referral.js and api/_referral.js).
 // On every page that loads it (landing, login, home): a visit with ?ref=CODE remembers the code on this
-// device. On the home page (index.html), once the visitor is signed in, the remembered code is sent to
+// device; signup-code.js shows it on the sign-up form, where a code can also be typed. On the home page (index.html), once the visitor is signed in, the remembered code is sent to
 // the server once, and the player's own invite link is shown: a button at the top, a card on Home and a pop-up
 // (invite.js), and on the Pricing page a card with the rules and how their invites are going.
 // Load it as a module after the page's other Firebase scripts.
@@ -8,7 +8,7 @@ const KEY = 'qbsense_ref';
 const DAYS = 30;
 const clean = (code) => {
   const raw = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null;
+  return raw.length >= 3 && raw.length <= 20 ? raw : null; // a player's code has 8, an ambassador's any number
 };
 try {
   const code = clean(new URLSearchParams(location.search).get('ref'));

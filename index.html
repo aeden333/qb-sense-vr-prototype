@@ -663,7 +663,10 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
             <label style="display:block;font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;">Email address</label>
             <input id="signupEmail" class="auth-input" type="email" placeholder="you@example.com" required style="width:100%;padding:14px 15px;margin-bottom:14px;border:1px solid var(--border);border-radius:12px;font-size:16px;background:var(--panel);box-sizing:border-box;">
             <label style="display:block;font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;">Password</label>
-            <input id="signupPassword" class="auth-input" type="password" placeholder="Create a password" required minlength="6" style="width:100%;padding:14px 15px;margin-bottom:18px;border:1px solid var(--border);border-radius:12px;font-size:16px;background:var(--panel);box-sizing:border-box;">
+            <input id="signupPassword" class="auth-input" type="password" placeholder="Create a password" required minlength="6" style="width:100%;padding:14px 15px;margin-bottom:14px;border:1px solid var(--border);border-radius:12px;font-size:16px;background:var(--panel);box-sizing:border-box;">
+            <label for="signupCode" style="display:block;font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;">Referral code</label>
+            <input id="signupCode" class="auth-input" type="text" placeholder="Optional" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:100%;padding:14px 15px;margin-bottom:18px;border:1px solid var(--border);border-radius:12px;font-size:16px;background:var(--panel);box-sizing:border-box;">
+            <p id="signupCodeNote" role="status" hidden style="margin:-10px 0 14px;font-size:13px;font-weight:800;"></p>
             <button type="submit" style="width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(135deg,#0C4660,#166534);color:#fff;font-size:15px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;">Create account</button>
           </form>
 
@@ -1961,7 +1964,8 @@ const AUTH_ERRORS={
 };
 function authError(error){return AUTH_ERRORS[error&&error.code]||"Something went wrong. Try again, or email hello@qbsense.com.";}
 
-document.getElementById("signupForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Creating account...");joining=true;try{
+let codeAsked=false; // signup-code.js: a wrong referral code is said before the account is made
+document.getElementById("signupForm").addEventListener("submit",async e=>{e.preventDefault();if(codeAsked)return;if(window.qbCodeFine){codeAsked=true;const fine=await qbCodeFine();codeAsked=false;if(!fine){setMessage("");return;}}setMessage("Creating account...");joining=true;try{
   const userCredential = await createUserWithEmailAndPassword(
     auth,
     document.getElementById("signupEmail").value.trim(),
@@ -1983,7 +1987,7 @@ document.getElementById("signupForm").addEventListener("submit",async e=>{e.prev
   setMessage(authError(error));
 }finally{joining=false;goBack();}});
 document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Logging in...");try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);setMessage("Logged in successfully!","#86EFAC");}catch(error){const code=error&&error.code;setMessage(["auth/network-request-failed","auth/too-many-requests","auth/user-disabled","auth/invalid-email"].includes(code)?authError(error):"Incorrect email or password.");}});
-document.getElementById("googleSignIn")?.addEventListener("click",async()=>{setMessage("Opening Google sign-in...","#86EFAC");joining=true;try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}finally{joining=false;goBack();}});
+document.getElementById("googleSignIn")?.addEventListener("click",async()=>{if(window.qbCodeWrong&&qbCodeWrong()){document.getElementById("signupCode").focus();return;}setMessage("Opening Google sign-in...","#86EFAC");joining=true;try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser)noteSignup("google");}catch(error){setMessage(authError(error));}finally{joining=false;goBack();}});
 document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#86EFAC");try{await sendPasswordResetEmail(auth,email);setMessage("If this email has a password here, a reset link is on its way. It can take a few minutes, so check spam too. Joined with Google? "+(window.qbApp?"See the note above.":"Use Continue with Google instead."),"#86EFAC");}catch(error){setMessage(authError(error));}});
 onAuthStateChanged(auth,user=>{if(user){showApp(user);goBack();}else{showLogin();}window.qbLaunchDone();});
 window.logoutQB=async function(){await signOut(auth);};
@@ -1995,6 +1999,7 @@ window.logoutQB=async function(){await signOut(auth);};
 <script type="module" src="account-password.js"></script>
 <script type="module" src="account-delete.js"></script>
 <script type="module" src="results-sync.js"></script>
+<script src="signup-code.js"></script>
 <script type="module" src="referral.js"></script>
 </body>
 </html>
