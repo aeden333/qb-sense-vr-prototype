@@ -2,7 +2,7 @@
 import numpy as np, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 from scipy.io import wavfile
-R=48000; LEN=36.8; N=int(R*LEN); B=.4; BAR=1.6
+R=48000; LEN=38.4; N=int(R*LEN); B=.4; BAR=1.6
 rng=np.random.default_rng(12)
 def t(d): return np.arange(int(R*d))/R
 def f(x,lo=None,hi=None,o=2):
@@ -88,7 +88,7 @@ def harmony(bar,ch,stabs=True,arp=True,g=1.):
 # ---- the film, bar by bar
 x=t(LEN); rain=np.stack([f(noise(LEN),1400,9000)*.5,f(noise(LEN),1400,9000)*.5],1); amb.b+=rain*.030
 crowd=np.stack([f(noise(LEN),260,1500),f(noise(LEN),260,1500)],1); level=np.full(N,.018)
-for at,g,fall in ((1.6,.05,1.2),(3.2,.09,1.4),(9.6,.05,1.2),(12.8,.045,1.4),(24.0,.12,2.4),(32.0,.13,3.2)):
+for at,g,fall in ((1.6,.05,1.2),(3.2,.09,1.4),(9.6,.05,1.2),(12.8,.045,1.4),(25.6,.12,2.4),(33.6,.13,3.2)):
     q=x-at; level+=np.where(q>0,np.exp(-q/fall)*np.minimum(q/.12,1),np.exp(q/.25)*.25*(q>-.8))*g
 level*=1+.35*np.sin(2*np.pi*.37*x)*np.sin(2*np.pi*.13*x+1); amb.b+=crowd*level[:,None]*1.5
 # 1. the ball comes
@@ -124,9 +124,10 @@ fx.add(boom(2.4),4.8,.7)
 for b in (3,4): beat(b); harmony(b,b-3)
 # 4. the game
 fx.add(whoosh(.5,400,6000,.9),7.55,.5)
-for b in (5,6): beat(b); harmony(b,b-3)
-for s in (9.6,10.0,10.4): fx.add(taiko(.7,64),s,.5); fx.add(whoosh(.24,700,6000,.5),s-.1,.35)
+for b in (5,6,7): beat(b); harmony(b,b-3)
+for s in (9.6,10.4,11.2): fx.add(taiko(.7,64),s,.5); fx.add(whoosh(.24,700,6000,.5),s-.1,.35)
 # 5. three things an ambassador does
+EARLY+=[k+S for k in KICKS]; KICKS.clear(); S=6.4
 for b in (7,8,9,10): beat(b); harmony(b,b-7)
 for s in (11.2,13.2,15.6): fx.add(whoosh(.45,350,6500,.85),s-.38,.55); fx.add(taiko(.8,60),s,.45)
 for i in range(8): fx.add(click(1500+rng.random()*500),13.2+(12+3*i)/30,.17,.2)

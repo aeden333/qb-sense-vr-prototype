@@ -1,6 +1,6 @@
 # Ambassador recruiting video
 
-A 37-second vertical video (1080 x 1920, 30 pictures a second) for Instagram: ambassadors get free access and earn
+A 38-second vertical video (1080 x 1920, 30 pictures a second) for Instagram: ambassadors get free access and earn
 commission (said first, from 1.6 s), spots are limited (4.8 s, and again before the call to apply), QB Sense wants
 more, and the form link is in the story of @qbsense_. The players, stadium and gameplay are the site's own 3D; the
 sound is made by `sound.py`, so there is no music licence to clear. The video itself is not kept in git.

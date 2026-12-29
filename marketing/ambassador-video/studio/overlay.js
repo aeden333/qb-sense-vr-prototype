@@ -1,4 +1,4 @@
-// Type, graphics and cuts. render(f) draws picture f of 1104 (30 a second; a beat is 12, a bar 48).
+// Type, graphics and cuts. render(f) draws picture f of 1152 (30 a second; a beat is 12, a bar 48).
 const F='/frames/', $=(id)=>document.getElementById(id), pad=n=>String(n).padStart(4,'0');
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), lerp=(a,b,k)=>a+(b-a)*k, ease=k=>{k=clamp(k);return k*k*(3-2*k)}, out=(k,p=3)=>1-Math.pow(1-clamp(k),p);
 const back=(k,s=1.7)=>{k=clamp(k)-1;return 1+(s+1)*k*k*k+s*k*k};
@@ -31,20 +31,20 @@ const SCENES=[
   top:n?'':T('THIS SPOT',430,212,hit(f,48,93),'sh')+T('<span class="cy">IS OPEN.</span>',614,262,hit(f,60,93)+';'+split(f,60),'sh'), shade:n?'':'linear-gradient(180deg,rgba(2,8,20,.35),rgba(2,8,20,.35) 45%,rgba(2,8,20,0) 62%)'}}},
 {from:384,to:432,pic:f=>F+'g11/b'+pad(8+f)+'.jpg',zoom:f=>1.30+f*.0012,draw(f){return{shade:'linear-gradient(180deg,rgba(3,9,22,.97) 0%,rgba(3,9,22,.88) 26%,rgba(3,9,22,.35) 42%,rgba(3,9,22,0) 56%)',
   top:`<div class="g brand" style="top:248px;${rise(f,1)}"><img src="/images/logo-mark.png" style="width:300px"><div class="w">QB <b>Sense</b></div></div>`+T('QUARTERBACK<br>TRAINING <span class="cy">IN 3D.</span>',560,148,hit(f,12,1e9,{from:1.2}),'sh')}}},
-{from:432,to:444,pic:f=>F+'g23/b'+pad(1+f)+'.jpg',zoom:f=>1.42+f*.004,word:['READ.',0]},
-{from:444,to:456,pic:f=>F+'g23/b'+pad(30+f)+'.jpg',zoom:f=>1.36+f*.004,word:['DECIDE.',0]},
-{from:456,to:480,pic:f=>F+'g23/b'+pad(66+f)+'.jpg',zoom:f=>1.22+f*.003,word:['THROW.',1]},
-{from:480,to:540,shot:'back',item:1,size:1.37,lift:-306,draw(f){return{shade:LOWER,top:eyebrow(f,1)+T('REP<br><span class="cy">QB SENSE.</span>',1116,204,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh')+T('To your team and your followers.',1492,52,rise(f,20),'sub')}}},
-{from:540,to:612,shot:'helmet',item:2,dim:.2,size:1.24,lift:-190,draw(f){const word='YOURNAME',n=clamp(Math.floor((f-12)/3),0,8),k=back((f-1)/12,1.2);return{shade:'linear-gradient(180deg,rgba(2,8,20,.30),rgba(2,8,20,.12) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.94))',
+{from:432,to:456,pic:f=>F+'g23/b'+pad(1+f)+'.jpg',zoom:f=>1.42+f*.003,word:['READ.',0]},
+{from:456,to:480,pic:f=>F+'g23/b'+pad(30+f)+'.jpg',zoom:f=>1.36+f*.003,word:['DECIDE.',0]},
+{from:480,to:528,pic:f=>F+'g23/b'+pad(62+f)+'.jpg',zoom:f=>1.22+f*.002,word:['THROW.',1]},
+{from:528,to:588,shot:'back',item:1,size:1.37,lift:-306,draw(f){return{shade:LOWER,top:eyebrow(f,1)+T('REP<br><span class="cy">QB SENSE.</span>',1116,204,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh')+T('To your team and your followers.',1492,52,rise(f,20),'sub')}}},
+{from:588,to:660,shot:'helmet',item:2,dim:.2,size:1.24,lift:-190,draw(f){const word='YOURNAME',n=clamp(Math.floor((f-12)/3),0,8),k=back((f-1)/12,1.2);return{shade:'linear-gradient(180deg,rgba(2,8,20,.30),rgba(2,8,20,.12) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.94))',
   top:eyebrow(f,99)+`<div class="code" style="top:${690+(1-k)*150}px;opacity:${clamp(f/5)};transform:perspective(1500px) rotateX(${(1-k)*22}deg) rotateY(${lerp(-7,5,f/72)}deg) scale(${1+f*.0006})"><label>Referral code</label><div class="box">${word.slice(0,n)}${f%14<9||n<8?'<i></i>':''}</div></div>`
   +T('GET YOUR<br><span class="cy">OWN CODE.</span>',1116,204,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh')+T('Friends type it in when they sign up.',1492,52,rise(f,20),'sub')}}},
-{from:612,to:672,pic:f=>F+'g5/b'+pad(18+f)+'.jpg',zoom:f=>1.24+f*.0012,item:3,draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.62) 0%,rgba(2,8,20,.12) 30%,rgba(2,8,20,0) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.95) 100%)',
+{from:660,to:720,pic:f=>F+'g5/b'+pad(18+f)+'.jpg',zoom:f=>1.24+f*.0012,item:3,draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.62) 0%,rgba(2,8,20,.12) 30%,rgba(2,8,20,0) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.95) 100%)',
   top:eyebrow(f,99)+T('GET MORE QB<span style="text-transform:none">s</span><br><span class="cy">MORE REPS.</span>',1130,188,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh qbs')+T('11v11, 7v7 and flag.',1492,52,rise(f,20),'sub')}}},
-{from:672,to:768,shot:'take',draw(f){const t=TRACK.take?.[f]||[.5,.42],k=back((f-6)/10,2);return{shade:f<48?'':'linear-gradient(180deg,rgba(2,8,20,.55),rgba(2,8,20,.42) 36%,rgba(2,8,20,0) 52%)',
+{from:720,to:816,shot:'take',draw(f){const t=TRACK.take?.[f]||[.5,.42],k=back((f-6)/10,2);return{shade:f<48?'':'linear-gradient(180deg,rgba(2,8,20,.55),rgba(2,8,20,.42) 36%,rgba(2,8,20,0) 52%)',
   behind:T('TAKE',352,262,hit(f,48,1e9)+';'+split(f,48),'sh')+T('<span class="cy">THE SPOT.</span>',580,262,hit(f,54,1e9)+';'+split(f,54),'sh')+T('<span class="rd">BEFORE IT’S GONE.</span>',822,132,hit(f,66,1e9,{from:1.4})+';'+split(f,66),'sh'),
   top:f>=5?`<div class="tag" style="left:${t[0]*1080}px;top:${t[1]*1920-(f<48?92:92)}px;transform:translateX(-50%) scale(${Math.max(0,k)*(1+.35*Math.exp(-Math.max(0,f-48)/4)*(f>=48))});opacity:${f<48?1:1-clamp((f-49)/4)}">YOU</div>`:''}}},
-{from:768,to:960,shot:'sky',draw:apply},
-{from:960,to:1104,shot:'full',size:1.13,lift:122,draw(f){const p=1+.02*Math.sin(Math.max(0,f-64)/12*Math.PI*.5);return{shade:'linear-gradient(180deg,rgba(2,8,20,.45),rgba(2,8,20,.30) 50%,rgba(2,8,20,0) 68%)',
+{from:816,to:1008,shot:'sky',draw:apply},
+{from:1008,to:1152,shot:'full',size:1.13,lift:122,draw(f){const p=1+.02*Math.sin(Math.max(0,f-64)/12*Math.PI*.5);return{shade:'linear-gradient(180deg,rgba(2,8,20,.45),rgba(2,8,20,.30) 50%,rgba(2,8,20,0) 68%)',
   top:`<div class="g brand" style="top:228px;gap:18px;${rise(f,3)}"><img src="/images/logo-mark.png" style="width:240px"><div class="w" style="font-size:62px">QB <b>Sense</b></div></div>`
   +T('BECOME AN',474,118,hit(f,1,1e9,{from:1.2}),'sh')+T('<span class="cy">AMBASSADOR.</span>',590,194,hit(f,12,1e9,{from:1.3})+';'+split(f,12),'sh')
   +T('FREE ACCESS <span class="au">+ COMMISSION</span>',794,92,hit(f,24,1e9,{from:1.2,blur:8}),'sh')
@@ -78,7 +78,7 @@ function apply(f){
 }
 const TRACK={}; for(const s of ['spot','take']){try{TRACK[s]=await(await fetch(F+s+'/track-0.json')).json()}catch(e){TRACK[s]={}}}
 // how hard the picture jumps on each hit: [picture, pixels, light]
-const HITS=[[48, 34, 1], [60, 12, 0.08], [96, 26, 0.42], [108, 10, 0.06], [144, 20, 0.3], [156, 16, 0.1], [162, 6, 0.04], [168, 6, 0.04], [174, 6, 0.04], [180, 10, 0.06], [192, 10, 0.05], [204, 9, 0.1], [216, 9, 0.1], [228, 9, 0.1], [240, 14, 0.16], [288, 16, 0.22], [300, 16, 0.1], [348, 12, 0.08], [384, 14, 0.3], [432, 8, 0.07], [444, 8, 0.07], [456, 14, 0.12], [480, 14, 0.24], [540, 12, 0.18], [612, 12, 0.18], [720, 30, 0.62], [738, 14, 0.1], [768, 14, 0.24], [816, 8, 0.14], [960, 28, 0.6], [972, 12, 0.12], [984, 8, 0.1]];
+const HITS=[[48, 34, 1], [60, 12, 0.08], [96, 26, 0.42], [108, 10, 0.06], [144, 20, 0.3], [156, 16, 0.1], [162, 6, 0.04], [168, 6, 0.04], [174, 6, 0.04], [180, 10, 0.06], [192, 10, 0.05], [204, 9, 0.1], [216, 9, 0.1], [228, 9, 0.1], [240, 14, 0.16], [288, 16, 0.22], [300, 16, 0.1], [348, 12, 0.08], [384, 14, 0.3], [432, 8, 0.07], [456, 8, 0.07], [480, 14, 0.12], [528, 14, 0.24], [588, 12, 0.18], [660, 12, 0.18], [768, 30, 0.62], [786, 14, 0.1], [816, 14, 0.24], [864, 8, 0.14], [1008, 28, 0.6], [1020, 12, 0.12], [1032, 8, 0.1]];
 const loaded=(img,src)=>new Promise((ok,no)=>{if(img.dataset.s===src)return ok();img.dataset.s=src;img.onload=()=>ok();img.onerror=()=>no(new Error(src));img.src=src});
 window.render=async(f)=>{
   const s=SCENES.find(s=>f>=s.from&&f<s.to), n=f-s.from, d=s.draw(n);

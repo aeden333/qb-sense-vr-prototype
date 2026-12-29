@@ -18,6 +18,6 @@ python3 -c "
 from PIL import Image
 b=Image.open('../frames/take/b0080.jpg').convert('RGBA');b.alpha_composite(Image.open('../frames/take/f0080.webp').convert('RGBA'))
 b.convert('RGB').resize((720,1280)).save('../frames/story.jpg',quality=92)"
-for r in "0 276" "276 552" "552 828" "828 1104"; do node compose.js $r & P="$P $!"; done; wait $P
+for r in "0 288" "288 576" "576 864" "864 1152"; do node compose.js $r & P="$P $!"; done; wait $P
 python3 sound.py ../sound.wav
 bash mux.sh medium
