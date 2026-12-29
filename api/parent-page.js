@@ -1,13 +1,15 @@
 // The parent page (parents.html) asks this before it lets a parent pay, and again after paying.
 //
-// POST /api/parent-page  { player, stats }  ->  { found, plan, stats }
+// POST /api/parent-page  { player, stats }  ->  { found, plan, failed, stats }
 //   player  the player's account id, carried by the link the player shared ("Show my parent")
 //   found   whether that account exists, so nobody pays for an account that does not
 //   plan    the account's package (none, starter, pro or team), so nobody pays for one it already has
+//   failed  whether the last payment for its package failed. Stripe tries again, and the package is off until then:
+//           change the card, no second subscription (also asked by plan-gate.js for the player's own page)
 //   stats   only when asked ({ stats: true }) and the account has no package: counts from the player's
 //           saved results (see resultStats), or null
 // Nothing else about the account (no name, no email, no single result) is ever returned.
-import { googleToken, readAttrs, listDocs, ADMIN_UIDS, LEVEL } from './_firebase.js';
+import { googleToken, readAttrs, listDocs, stripe, ADMIN_UIDS, LEVEL } from './_firebase.js';
 
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
@@ -23,11 +25,14 @@ export default async function handler(request, response) {
     if (!attrs) return response.status(200).json({ found: false, plan: 'none' });
     const plan = ADMIN_UIDS.has(player) ? 'team' : Object.hasOwn(LEVEL, attrs.plan) ? attrs.plan : 'none';
     // Results help a parent decide, so only while there is something to buy; a failed read just leaves them out.
-    let stats = null;
+    let stats = null, failed = false;
+    if (plan === 'none' && attrs.subscription) {
+      try { failed = ['past_due', 'unpaid'].includes((await stripe(`subscriptions/${encodeURIComponent(attrs.subscription)}`)).status); } catch (error) { console.error('Parent page payment:', error.message); }
+    }
     if (plan === 'none' && body.stats) {
       try { stats = await resultStats(player, token); } catch (error) { console.error('Parent page results:', error.message); }
     }
-    return response.status(200).json({ found: true, plan, stats });
+    return response.status(200).json({ found: true, plan, failed, stats });
   } catch (error) {
     console.error('Parent page:', error.message);
     return response.status(500).json({ error: 'The account could not be checked. Try again in a minute.' });

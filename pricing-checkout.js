@@ -63,7 +63,7 @@ if(waiting&&waiting===plan.value+billing.value)showWaiting();
 function showOffer(){
 var account=window.qbAccount;
 var has=account&&(account.admin||(account.plan&&account.plan!=='none'));
-var on=Boolean(offer&&!has);
+var on=Boolean(offer&&!has&&!failed());
 var banner=pricing.querySelector('#offerBanner');
 if(!on){if(banner)banner.remove();}
 else{
@@ -91,7 +91,7 @@ if(!key)return;
 sources[key]=source;
 var choose=source.querySelector('button');
 if(choose&&plans[key].comingSoon){choose.disabled=true;choose.textContent='Coming soon';choose.title='All-Pro launches with VR training. Rookie and Varsity are available now.';return;}
-if(choose)choose.addEventListener('click',function(event){event.preventDefault();plan.value=key;update();card.scrollIntoView({behavior:'smooth',block:'start'});(subscriber()?button:plan).focus({preventScroll:true});});
+if(choose)choose.addEventListener('click',function(event){event.preventDefault();plan.value=key;update();card.scrollIntoView({behavior:'smooth',block:'start'});(subscriber()||failed()?button:plan).focus({preventScroll:true});});
 });
 // One line of the price box: when, how much, and what comes after.
 function line(when,amount,note){
@@ -103,11 +103,18 @@ row.appendChild(label);row.appendChild(value);total.appendChild(row);
 // Someone who already has a package and is not an admin: the button leads to Stripe's page for changing or
 // cancelling it, instead of a second payment, also while checkout is paused. Only with a package of their own: one from a team is the coach's.
 function subscriber(){var account=window.qbAccount;return account&&account.uid&&!account.admin&&account.plan&&account.plan!=='none'?account:null;}
+// The last payment of their package failed (plan-gate.js): they change the card, and do not start a second subscription.
+function failed(){var account=window.qbAccount;return Boolean(account&&account.failed);}
 function update(){
 var member=subscriber();
-plan.show(!member);billing.show(!member);
+plan.show(!member&&!failed());billing.show(!member&&!failed());
 button.hidden=Boolean(member&&member.team);button.textContent=member?'Manage subscription':'Continue to secure checkout';
-card.querySelector('.ck-fine').hidden=button.hidden;
+card.querySelector('.ck-fine').hidden=button.hidden||failed();
+if(failed()){
+card.querySelector('h2').textContent='Your last payment did not work';card.querySelector('.ck-intro').hidden=true;
+total.textContent='Change your card. Your package comes back when the payment works. Did a parent pay? Use their email.';
+status.textContent='';button.textContent='Change card';button.disabled=false;return;
+}
 if(member){
 card.querySelector('h2').textContent=member.team?'Your package':'Your subscription';card.querySelector('.ck-intro').hidden=true;
 total.textContent='You have '+(plans[member.plan]?plans[member.plan].name:'a package')+(member.team?' through your team.':'.');
@@ -151,11 +158,11 @@ var presses=0,waiting='';
 function showWaiting(){button.disabled=true;status.textContent='Opening checkout…';}
 button.addEventListener('click',async function(){
 var member=subscriber();
-if(member){
-if(member.team)return;
-var manage=new URL(PORTAL_LINK);
-if(member.email)manage.searchParams.set('prefilled_email',member.email);
-track('manage_click',{plan_name:member.plan});window.location.assign(manage.href);
+if(member||failed()){
+if(member&&member.team)return;
+var manage=new URL(PORTAL_LINK),email=window.qbAccount.email;
+if(email)manage.searchParams.set('prefilled_email',email);
+track('manage_click',member?{plan_name:member.plan}:{plan_name:'none',from:'failed_checkout'});window.location.assign(manage.href);
 return;
 }
 var selected=plans[plan.value];if(!selected||!selected.link||selected.comingSoon)return;
@@ -175,6 +182,13 @@ if(account.admin){status.textContent=ADMIN_TEXT;track('checkout_blocked',{reason
 // They pressed "checkout" before their package was known. The card now says what they have: do not send them on to
 // Stripe's login page, which is not what they asked for.
 if(subscriber()){track('checkout_blocked',{reason:'has_package'});return;}
+// They have bought before: wait until it is known whether that payment failed.
+if(account.failing){
+waiting=picked;showWaiting();
+var bad=await account.failing;
+waiting='';update();
+if(bad||!wanted()){if(bad)track('checkout_blocked',{reason:'payment_failed'});return;}
+}
 // The last spots can go while this page is open: check again, and show the normal price before paying.
 // A quick press comes before the server has said whether there is an offer: wait for it, and ask once more if it could
 // not say. Without this the player went to the payment at the full price.
@@ -214,6 +228,7 @@ card.insertBefore(manage,button);
 }
 // Also when another player logs in on the open page: update() clears the previous player's message and button.
 window.addEventListener('qbplan',function(){update();showManage();showOffer();});
+window.addEventListener('qbfailed',function(){update();showOffer();});
 showManage();
 update();
 // "Buy it myself" (plan-gate.js; from a drill index.html?buy=pro#pricing): straight to this card, with that package picked.

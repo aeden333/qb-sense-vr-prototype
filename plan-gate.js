@@ -142,6 +142,7 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-plan-note.qb-has-go{display:flex;align-items:center;justify-content:space-between;gap:10px 16px}
 .qb-note-go{flex:none;min-height:44px;padding:9px 16px;border:2px solid #FACC15;border-radius:10px;background:transparent;color:#FACC15;font:700 15px/1.2 Barlow,"Segoe UI",Arial,sans-serif;cursor:pointer}
 .qb-plan-note[data-used] .qb-note-go{background:#FACC15;color:#0A1628}
+.qb-teaser a.qb-card-go{display:inline-flex;align-items:center;min-height:44px;margin:2px 0 6px;padding:6px 22px;border-radius:10px;background:#F2A33A;color:#0A1628;font-weight:800;text-decoration:none}
 html[data-plan="none"] #mainNav [data-page="pricing"]:not(.active){color:#FACC15;border-color:rgba(250,204,21,.6)}
 @media(max-width:640px){.qb-plan-note.qb-has-go{flex-direction:column;align-items:stretch}#mainNav [data-sale]{position:relative}#mainNav [data-sale]::after{position:absolute;top:-10px;right:3px;margin:0;padding:1px 6px;font-size:11px}
 /* A player with no package reads less on a phone. Home: no introduction, and no empty numbers before the first drill. */
@@ -240,6 +241,64 @@ function miniStats() {
     box.append(cell);
   });
   return box;
+}
+
+// The last payment for the package failed (no money on the card, or it has expired). Stripe tries again; until that works the
+// package is off, and the account only knows the number of its subscription, so the server is asked (api/parent-page.js).
+// window.qbAccount.failing: a promise, true when it failed. getOffer and pricing-checkout.js wait for it, so that nobody is
+// offered, or starts, a second subscription next to the first. Without an answer everything goes on as for any other player.
+const CARD_PAGE = 'https://billing.stripe.com/p/login/00wcMYf6m0of0Vidijdwc00'; // the same as PORTAL_LINK in pricing-checkout.js
+let boughtBefore = false; // set by readPlan
+async function lastPayment(account) {
+  const stop = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => { if (stop) stop.abort(); }, 5000);
+  let result = {};
+  try {
+    const answer = await fetch('/api/parent-page', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player: account.uid }), signal: stop ? stop.signal : undefined });
+    if (answer.ok) result = await answer.json();
+  } catch (error) { /* no internet, or too slow */ }
+  clearTimeout(timer);
+  account.failed = Boolean(result.failed);
+  if (window.qbAccount !== account) return account.failed; // someone else by now
+  if (account.failed) showFailed(account);
+  else if (isHome) homeTeaser(account.plan, account.uid);
+  // It has worked in the meantime, and only the login kept on this device is older.
+  if (result.plan && result.plan !== 'none') { account.back = true; lookForUpgrade(); }
+  return account.failed;
+}
+function failedNote(from, head) {
+  const title = document.createElement(head), text = document.createElement('p'), go = document.createElement('a');
+  title.textContent = 'Your last payment did not work';
+  text.textContent = 'Change your card. Your package comes back when the payment works. Did a parent pay? Use their email.';
+  const url = new URL(CARD_PAGE);
+  if (window.qbAccount.email) url.searchParams.set('prefilled_email', window.qbAccount.email);
+  go.href = url.href;
+  go.target = '_top';
+  go.textContent = 'Change card';
+  go.addEventListener('click', () => trackClick('manage_click', { from: `failed_${from}` }));
+  return [title, text, go];
+}
+function showFailed(account) {
+  css();
+  const home = document.getElementById('home');
+  if (isHome && home) {
+    const box = document.createElement('div'), [title, text, go] = failedNote('home', 'b');
+    box.id = 'qbFailed';
+    box.className = 'qb-teaser qb-own';
+    title.className = 'qb-teaser-head';
+    go.className = 'qb-card-go';
+    box.append(title, text, go);
+    home.prepend(box);
+    pricingParent(false);
+    const packages = document.querySelector('#qbSampleNote .qb-note-go');
+    if (packages) packages.remove();
+  }
+  // Locked drills, and locked parts of the home page.
+  document.querySelectorAll('.qb-lock-card').forEach((card) => {
+    const back = [...card.querySelectorAll('a')].filter((a) => a.textContent === 'Back to drills');
+    card.replaceChildren(...failedNote('lock', 'h2'), ...back);
+  });
+  track('payment_failed_view', { from: isHome ? 'home' : 'drill' });
+  window.dispatchEvent(new CustomEvent('qbfailed', { detail: account })); // pricing-checkout.js
 }
 
 // "Buy it myself" and "Show my parent" next to each other. need: the package to start with in the checkout step of the
@@ -377,11 +436,12 @@ function varsityTeaser(from, uid) {
 // first free drill they are in the box at the top, above "Send this to a parent". Before that, and once the box has been
 // closed, they are a card of their own under the start button, so that they are always somewhere on Home.
 function homeTeaser(plan, uid) {
-  ['qbTeaser', 'qbHomePackages', 'qbFreeLine'].forEach((id) => { const old = document.getElementById(id); if (old) old.remove(); });
+  ['qbTeaser', 'qbHomePackages', 'qbFreeLine', 'qbFailed'].forEach((id) => { const old = document.getElementById(id); if (old) old.remove(); });
   const home = document.getElementById('home');
   let closed = null;
   try { closed = localStorage.getItem(TEASER_CLOSED(uid)); } catch (error) {}
   if (!home || plan !== 'none' || !uid) return;
+  if (window.qbAccount && window.qbAccount.failing && window.qbAccount.failed !== false) return; // lastPayment comes back here
   freeLine(home, uid);
   if (closed || sampleUsed(uid) < 1 || inFirst(uid)) { ownPackages(home, uid); return; }
   const box = varsityTeaser('home', uid);
@@ -471,7 +531,8 @@ function getOffer() {
     .then((result) => (result.ok ? result.json() : null))
     .then((data) => (data && data.offer && data.offer.left > 0 && data.offer.percent > 0 ? data.offer : null))
     .catch(() => null);
-  return offerAsked;
+  const failing = window.qbAccount && window.qbAccount.failing; // lastPayment: no offer next to a payment that failed
+  return failing ? failing.then((failed) => (failed ? null : offerAsked)) : offerAsked;
 }
 const spotsLeft = (offer) => `${offer.left} ${offer.left === 1 ? 'spot' : 'spots'} left`;
 
@@ -1205,6 +1266,7 @@ function apply(plan, user, team = false) {
   if (!user && isGuestPage()) { guestMode(); return; }
   window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan, team, admin: ADMIN_UIDS.has(user.uid) } : { uid: null, email: '', plan };
   document.documentElement.dataset.plan = plan;
+  if (plan === 'none' && user && boughtBefore && window === window.top) window.qbAccount.failing = lastPayment(window.qbAccount);
   if (plan === 'none' && user) countGuestSeries(user.uid);
   if (isHome) homeGate(plan, user && user.uid);
   else drillPageGate(plan, user && user.uid);
@@ -1224,7 +1286,8 @@ async function readPlan(force) {
   }
   const plan = LEVEL[token.claims.plan] ? token.claims.plan : 'none';
   // The same rule as ownPlanOf in api/_firebase.js.
-  const { ownPlan, team } = token.claims;
+  const { ownPlan, team, subscription } = token.claims;
+  boughtBefore = Boolean(subscription);
   return { plan, user, team: Boolean(team) && !LEVEL[ownPlan] };
 }
 
@@ -1345,7 +1408,7 @@ let touched = false; // a tap or a key: on a drill page the player may be in the
 ['pointerdown', 'keydown'].forEach((type) => window.addEventListener(type, () => { touched = true; }, { capture: true, once: true }));
 async function lookForUpgrade() {
   const account = window.qbAccount;
-  if (window !== window.top || !account || !account.uid || account.admin || account.team || account.plan !== 'starter') return;
+  if (window !== window.top || !account || !account.uid || account.admin || account.team || !(account.plan === 'starter' || account.failed || account.back)) return;
   if (Date.now() - askedForUpgrade < 20000) return;
   askedForUpgrade = Date.now();
   try {

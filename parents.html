@@ -247,6 +247,13 @@ details p { margin-top:7px; }
     } else if (result.plan !== 'none') {
       allow(false); $('plans').hidden = true; saleBar();
       say('Your player already has ' + (NAMES[result.plan] || 'a package') + '. There is nothing to pay.', true);
+    } else if (result.failed) {
+      // Stripe tries that payment again: a second subscription would be paid twice.
+      allow(false); $('plans').hidden = true; saleBar();
+      say('Your player’s last payment did not work. Change the card. The package comes back when the payment works. Use the email you paid with.');
+      var card = document.createElement('a');
+      card.className = 'jump'; card.href = 'https://billing.stripe.com/p/login/00wcMYf6m0of0Vidijdwc00'; card.textContent = 'Change card';
+      $('account').append(card);
     } else if (!PAYMENTS_ON) {
       allow(false);
       say('Checkout is paused for now. Every drill is free to use while it is.');
