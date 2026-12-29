@@ -1,4 +1,4 @@
-# The narrator: the Cartesia voice "Zander" (Sonic 3.6). One recording of ../voice-script.txt is cut into its lines and
+# The narrator: the Cartesia voice "Daniel" (Sonic 3.6), as in the other QB Sense videos. One recording of ../voice-script.txt is cut into its lines and
 # every line is put on its scene, while the music steps back.
 #   python3 voice.py <recording>     sound.wav + the recording -> ../sound-voice.wav
 # For another recording, write down again where each line starts and ends in it.
@@ -9,33 +9,33 @@ from scipy.signal import butter, sosfilt
 R=48000; HERE=os.path.dirname(os.path.abspath(__file__))
 # at (seconds in the video), until (it may last), from and to (seconds in the recording), what he says
 LINES=[
- ( 0.08, 1.60, 0.21, 1.72,'Heads up, quarterbacks.'),
- ( 1.63, 3.28, 3.19, 4.95,'Ambassadors get free access.'),
- ( 3.32, 4.80, 6.37, 7.25,'And earn commission.'),
- ( 4.86, 6.60, 8.70, 9.90,'But spots are limited.'),
- ( 7.10, 9.50,11.46,13.50,'QB Sense already has ambassadors.'),
- ( 9.66,11.10,15.09,16.08,'Now we want more.'),
- (11.24,12.60,17.75,18.61,'This spot is open.'),
- (12.70,14.36,20.16,21.90,'Quarterback training in 3D.'),
- (14.46,15.10,23.67,24.15,'Read.'),
- (15.26,15.90,24.54,25.01,'Decide.'),
- (16.06,16.80,25.52,25.82,'Throw.'),
- (17.94,19.60,27.34,28.77,'Rep QB Sense.'),
- (19.94,21.96,30.20,31.14,'Get your own code.'),
- (22.12,24.00,32.68,34.52,'Get more QBs more reps.'),
- (25.58,27.20,36.02,37.50,"Take the spot before it's gone."),
- (27.32,28.60,39.17,39.64,'Want in?'),
- (28.74,30.55,41.16,42.92,'The form is in our Instagram story.'),
- (30.62,33.20,43.26,44.65,'Tap the link, and apply.'),
- (33.72,35.70,46.30,48.19,'Become a QB Sense ambassador.'),
- (35.84,36.70,48.47,49.23,'Spots are limited.'),
- (36.80,37.90,49.47,50.16,'Apply now.'),
+ ( 0.08, 1.60, 0.14, 1.48,'Heads up, quarterbacks.'),
+ ( 1.63, 3.28, 3.03, 4.62,'Ambassadors get free access.'),
+ ( 3.32, 4.80, 6.23, 7.02,'And earn commission.'),
+ ( 4.86, 6.60, 8.65, 9.59,'But spots are limited.'),
+ ( 7.10, 9.50,11.17,13.14,'QB Sense already has ambassadors.'),
+ ( 9.66,11.10,14.70,15.51,'Now we want more.'),
+ (11.24,12.60,17.18,17.93,'This spot is open.'),
+ (12.78,14.36,19.55,21.11,'Quarterback training in 3D.'),
+ (14.52,15.10,22.83,23.17,'Read.'),
+ (15.28,15.90,23.71,24.17,'Decide.'),
+ (16.08,16.80,24.61,24.84,'Throw.'),
+ (17.94,19.60,26.50,27.75,'Rep QB Sense.'),
+ (19.94,21.96,29.38,30.14,'Get your own code.'),
+ (22.12,24.00,31.71,33.34,'Get more QBs more reps.'),
+ (25.58,27.20,35.03,36.34,"Take the spot before it's gone."),
+ (27.32,28.60,38.05,38.40,'Want in?'),
+ (28.74,30.55,40.08,41.55,'The form is in our Instagram story.'),
+ (30.62,33.20,41.99,43.23,'Tap the link, and apply.'),
+ (33.72,35.70,44.93,46.59,'Become a QB Sense ambassador.'),
+ (35.84,36.70,46.92,47.75,'Spots are limited.'),
+ (36.80,37.90,48.06,48.52,'Apply now.'),
 ]
 def ff(args,x=None): return np.frombuffer(subprocess.run(['ffmpeg','-v','error',*args,'-ac','1','-ar',str(R),'-f','f32le','-'],input=x,capture_output=True,check=True).stdout,np.float32).astype(float)
 def cut(rec):
     x=ff(['-i',rec])
     for at,until,a,b,text in LINES:
-        y=x[max(0,int((a-.05)*R)):int((b+.09)*R)].copy(); n=int(.02*R); y[:n]*=np.linspace(0,1,n); y[-n:]*=np.linspace(1,0,n); q=max(1,(b-a)/(until-at))
+        y=x[max(0,int((a-.05)*R)):int((b+.16)*R)].copy(); n=int(.02*R); y[:n]*=np.linspace(0,1,n); y[-n:]*=np.linspace(1,0,n); q=max(1,(b-a)/(until-at))
         if q>1.005: y=ff(['-f','f32le','-ar',str(R),'-ac','1','-i','-','-af',f'atempo={q:.4f}'],y.astype(np.float32).tobytes())
         print(f'{at:5.2f} to {at+(b-a)/q:5.2f}, tempo {q:.2f}  {text}'); yield max(0,at-.05/q),y
 def bp(x,lo=None,hi=None):
@@ -46,11 +46,12 @@ def mix(rec):
     for at,x in cut(rec):
         x=bp(x,85); loud=np.sqrt((x[np.abs(x)>.01]**2).mean()); x=x*.155/loud; k=np.abs(x); x=np.where(k>.24,np.sign(x)*(.24+(k-.24)*.45),x)   # every line equally loud, peaks held
         s=int(at*R); x=x[:len(v)-s]; v[s:s+len(x)]+=x*1.4; spans.append((s,s+len(x)))
-    # the music makes room, line by line: as much as it takes for the words to stand CLEAR decibels above it, 4 dB at least and 13 at most
-    CLEAR=19; words=bp(m,900,4200); m=m-words*.35*(np.convolve(np.abs(v)>.002,np.ones(4800)/4800,'same')>.05)[:,None]
+    # the music makes room, line by line: as much as it takes for the words to stand CLEAR decibels above it, 4 dB at least and 13 at most;
+    # more under the three lines of the offer (free access, commission, limited), which fall on the loudest drums
+    CLEAR,OFFER=19,(1,2,3); words=bp(m,900,4200); m=m-words*.35*(np.convolve(np.abs(v)>.002,np.ones(4800)/4800,'same')>.05)[:,None]
     vb,mb=bp(v,300,4200),bp(m,300,4200).mean(1); level=lambda z:20*np.log10(np.sqrt((z**2).mean())+1e-9); dip=np.zeros(len(v)); snr=[]
-    for a,b in spans:
-        d=level(vb[a:b])-level(mb[a:b]); need=min(13,max(4,CLEAR-d)); snr.append(d+need); i,j=max(0,a-int(.05*R)),b+int(.05*R); dip[i:j]=np.maximum(dip[i:j],need)
+    for k,(a,b) in enumerate(spans):
+        d=level(vb[a:b])-level(mb[a:b]); more=5*(k in OFFER); need=min(13+more,max(4,CLEAR+more-d)); snr.append(d+need); i,j=max(0,a-int(.05*R)),b+int(.05*R); dip[i:j]=np.maximum(dip[i:j],need)
     n=int(.09*R); w=np.hanning(n); dip=np.convolve(dip,w/w.sum(),'same'); y=m*10**(-dip/20)[:,None]+v[:,None]
     y=np.tanh(y*1.15); wavfile.write(HERE+'/../sound-voice.wav',R,(y/np.abs(y).max()*.94*32767).astype(np.int16)); print('words above the music, line by line (dB):',' '.join('%.0f'%q for q in snr))
 if __name__=='__main__': mix(sys.argv[1])
