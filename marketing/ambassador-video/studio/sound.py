@@ -92,7 +92,7 @@ for at,g,fall in ((1.6,.05,1.2),(3.2,.09,1.4),(9.6,.05,1.2),(12.8,.045,1.4),(25.
     q=x-at; level+=np.where(q>0,np.exp(-q/fall)*np.minimum(q/.12,1),np.exp(q/.25)*.25*(q>-.8))*g
 level*=1+.35*np.sin(2*np.pi*.37*x)*np.sin(2*np.pi*.13*x+1); amb.b+=crowd*level[:,None]*1.5
 # 1. the ball comes
-fx.add(taiko(1.2,58),0,.95); fx.add(taiko(1.2,66),.667,1.05); fx.add(pad([29,41,53],1.65,420),0,.8)
+fx.add(taiko(1.2,58),0,.95); fx.add(taiko(1.2,66),.64,.70); fx.add(pad([29,41,53],1.65,420),0,.8)
 d=1.62;q=t(d);k=q/d; spin=np.sin(2*np.pi*np.cumsum(5+34*k**3)/R)*.5+.5; fx.add(f(noise(d),500,2600)*spin*(.05+.8*k**4),0,.55)
 fx.add(whoosh(1.0,260,7000,.94),.64,.9); fx.add(f(np.sin(2*np.pi*np.cumsum(90+900*k**4)/R),60,3000)*k**3,0,.20)
 # 2. the hit, then the lamps

@@ -47,8 +47,8 @@ def mix(recs):
         x=bp(x,85); loud=np.sqrt((x[np.abs(x)>.01]**2).mean()); x=x*.155/loud; k=np.abs(x); x=np.where(k>.24,np.sign(x)*(.24+(k-.24)*.45),x)   # every line equally loud, peaks held
         s=int(at*R); x=x[:len(v)-s]; v[s:s+len(x)]+=x*1.4; spans.append((s,s+len(x)))
     # the music makes room, line by line: as much as it takes for the words to stand CLEAR decibels above it, 4 dB at least and 13 at most;
-    # more under the three lines of the offer (free access, commission, limited), which fall on the loudest drums
-    CLEAR,OFFER=19,(1,2,3); words=bp(m,900,4200); m=m-words*.35*(np.convolve(np.abs(v)>.002,np.ones(4800)/4800,'same')>.05)[:,None]
+    # more under the hook and the offer (free access, commission, limited), which fall on the loudest drums
+    CLEAR,OFFER=19,(0,1,2,3); words=bp(m,900,4200); m=m-words*.35*(np.convolve(np.abs(v)>.002,np.ones(4800)/4800,'same')>.05)[:,None]
     vb,mb=bp(v,300,4200),bp(m,300,4200).mean(1); level=lambda z:20*np.log10(np.sqrt((z**2).mean())+1e-9); dip=np.zeros(len(v)); snr=[]
     for k,(a,b) in enumerate(spans):
         d=level(vb[a:b])-level(mb[a:b]); more=5*(k in OFFER); need=min(13+more,max(4,CLEAR+more-d)); snr.append(d+need); i,j=max(0,a-int(.05*R)),b+int(.05*R); dip[i:j]=np.maximum(dip[i:j],need)
