@@ -1,0 +1,6 @@
+studio/node_modules/
+studio/package-lock.json
+frames/
+*.wav
+*.mp4
+*.log
