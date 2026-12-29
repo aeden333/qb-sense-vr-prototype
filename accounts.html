@@ -28,7 +28,7 @@ main{padding-bottom:72px}
 h1{margin:26px 0 2px;font:800 50px/1 var(--display);text-transform:uppercase}
 #new7{min-height:23px;margin:0 0 22px;color:#D5DEEA}
 /* Who is shown: one bar with the numbers. */
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px;border:1px solid var(--line);border-radius:16px;background:rgba(20,31,54,.92)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px;border:1px solid var(--line);border-radius:16px;background:rgba(20,31,54,.92)}
 .tabs button{padding:12px 2px 11px;border:0;border-radius:11px;background:none;color:var(--muted);font-size:14.5px;font-weight:600;line-height:1.2}
 .tabs b{display:block;margin-bottom:2px;color:var(--chalk);font:700 30px/1 var(--display)}
 .tabs button:hover{background:#1B2947}
@@ -96,6 +96,20 @@ form input{display:block;margin-top:5px;color:var(--chalk)}
 .acts .soft{padding:9px 6px;border-color:transparent;background:none;color:var(--muted);font-weight:500}
 .acts .soft:hover{border-color:transparent;color:var(--chalk);text-decoration:underline;text-underline-offset:3px}
 .acts button:disabled{opacity:.6}
+/* The weekly challenge: one week at a time, the best score on top. */
+.week{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);text-align:center}
+.week button{height:62px;border:0;border-radius:13px;background:none}
+.week button::before{content:"";display:inline-block;width:12px;height:12px;border:solid var(--gold);border-width:0 0 3px 3px;transform:translateX(2px) rotate(45deg)}
+#after::before{transform:translateX(-2px) rotate(225deg)}
+.week button:hover{background:#1B2947}
+.week button:disabled{opacity:.25;cursor:default;background:none}
+.week b{display:block;font-size:17px;line-height:1.3}
+.week span{color:var(--muted);font-size:14.5px}
+.ava.top{border-color:var(--green)}
+.ava.mid{border-color:var(--gold)}
+.ava.low{border-color:#F87171}
+.plays{display:flex;flex-wrap:wrap;gap:4px}
+.plays span{width:33px;padding:3px 0;border-radius:8px;background:#26375A;text-align:center;font-weight:600}
 .note{margin:22px 2px;color:var(--muted)}
 .warn{margin:16px 2px 0;color:#FDE68A}
 #wait i{display:block;height:68px;margin-top:10px;border-radius:16px;background:var(--panel);animation:wait 1.2s ease-in-out infinite alternate}
@@ -112,9 +126,10 @@ form input{display:block;margin-top:5px;color:var(--chalk)}
 .bar,main{padding-left:14px;padding-right:14px}
 h1{margin-top:14px;font-size:42px}
 #new7{margin-bottom:16px}
-.tabs{gap:3px;padding:4px}
-.tabs button{padding:10px 0 9px;font-size:12.5px;letter-spacing:-.01em}
-.tabs b{font-size:27px}
+.tabs{grid-template-columns:repeat(6,1fr);gap:3px;padding:4px}
+.tabs button{grid-column:span 2;padding:9px 0 8px;font-size:14px}
+.tabs button:nth-child(n+4){grid-column:span 3}
+.tabs b{font-size:25px}
 .line{grid-template-columns:42px minmax(0,1fr) auto 9px;gap:0 12px;padding-right:14px;padding-left:12px}
 .line .ava,.line .tag,.line .when,.line::after{grid-row:1/3}
 .line .ava{grid-column:1}
@@ -136,7 +151,6 @@ form .go{grid-column:1/-1}
 .nums div{min-width:48px}
 .acts button{padding:9px 13px}
 }
-@media (max-width:350px){.tabs button{font-size:11.5px}}
 </style>
 </head>
 <body>
@@ -160,6 +174,11 @@ form .go{grid-column:1/-1}
 <label>Code<input id="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MIKE"></label>
 <button class="go">Make code</button>
 </form>
+</div>
+<div class="week" id="week" hidden>
+<button id="before" type="button" aria-label="Week before"></button>
+<div role="status"><b id="weekName"></b><span id="weekSum"></span></div>
+<button id="after" type="button" aria-label="Week after"></button>
 </div>
 <p id="say" role="status"></p>
 <p class="warn" id="warn" hidden>Stripe did not answer. Trial and payment dates are missing.</p>
@@ -230,12 +249,12 @@ function state(a) {
 const initials = (text) => { const found = text.split(/[\s@]+/).map((word) => (word.match(/[\p{L}\p{N}]/u) || [''])[0]).filter(Boolean); return (text.includes('@') ? found.slice(0, 1) : [found[0], found.length > 1 ? found[found.length - 1] : '']).join('').toUpperCase() || '?'; };
 
 // One line that opens with a tap. facts: [label, text, button or link]
-function line({ ava, plan, title, mail, text, help, tag, when }, facts) {
+function line({ ava, ring, plan, title, mail, text, help, tag, when }, facts) { // ring: the circle holds a score
   const li = el('li'), box = el('details'), head = el('summary'), row = el('div', 'line'), left = el('div', 'left'), more = el('dl');
   left.append(el('div', 'who', title));
   if (mail) left.append(el('div', 'mail', mail));
-  row.append(el('span', `ava ${plan}`, ava), left);
-  row.firstChild.setAttribute('aria-hidden', 'true');
+  row.append(el('span', `ava ${ring || plan}`, ava), left);
+  if (!ring) row.firstChild.setAttribute('aria-hidden', 'true');
   const stat = el('div', 'stat');
   if (text) { row.classList.add('st'); stat.append(el('div', help ? 'pay bad' : 'pay', text)); }
   if (help) stat.append(el('div', 'help', help));
@@ -340,13 +359,51 @@ function people() {
   return [['Codes', all.filter((m) => m.active), person], ['Turned off', all.filter((m) => !m.active), person]];
 }
 
+// The weekly challenge. Every week is asked for once and then kept.
+const weeks = new Map();
+let week = null, nowWeek = null; // null: this week, until the server has said which one that is
+function getWeek(n) {
+  if (!weeks.has(n)) weeks.set(n, ask({ action: 'challenge', ...(n ? { week: n } : {}) }).then((got) => { nowWeek = got.now; weeks.set(got.week, weeks.get(n)); return got; }, (error) => { weeks.delete(n); throw error; }));
+  return weeks.get(n);
+}
+function played(p) {
+  const button = el('button', '', 'Copy'), list = el('div', 'plays'); button.type = 'button'; button.addEventListener('click', () => copy(p.email, button));
+  list.append(...p.scores.map((s) => el('span', '', s)));
+  const facts = [['Email', p.email || 'No email', p.email && button], ['Five plays', '', list]];
+  if (!p.admin) facts.push(['Package', NAMES[p.plan] || p.plan]);
+  if (p.made) facts.push(['Joined', long(p.made)]);
+  return line({ ava: p.score, ring: p.score >= 75 ? 'top' : p.score >= 50 ? 'mid' : 'low', plan: p.admin ? 'admin' : p.plan, title: p.name || p.email || 'No name', mail: p.name && (p.email || 'No email'),
+    text: p.at ? date(p.at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '', tag: p.admin ? 'Admin' : p.plan !== 'none' && (NAMES[p.plan] || p.plan) }, facts);
+}
+async function drawWeek() {
+  const n = week, here = () => tab === 'week' && week === n;
+  // Until the answer is here: the old lines must not stand under the new week.
+  $('weekName').textContent = n ? `Week ${n}` : 'This week'; $('weekSum').textContent = 'Loading…';
+  $('before').disabled = $('after').disabled = $('more').hidden = true; $('list').replaceChildren();
+  try {
+    const got = await getWeek(n);
+    if (!here()) return;
+    const all = got.players, ago = got.now - got.week;
+    $('weekName').textContent = `Week ${got.week}: ${!ago ? 'this week' : ago === 1 ? 'last week' : `${short(got.starts)} to ${short(got.ends)}`}`;
+    $('weekSum').textContent = all.length ? `${all.length} played, average score ${Math.round(all.reduce((sum, p) => sum + p.score, 0) / all.length)}` : '';
+    $('before').disabled = got.week <= 1; $('after').disabled = !ago;
+    show([['Best score first', all, played]], ago ? 'Nobody played this week.' : 'Nobody has played this week yet.');
+    if (got.missed) $('list').prepend(el('p', 'warn', `${got.missed} accounts could not be checked. Reload the page.`));
+  } catch (error) {
+    if (!here()) return;
+    $('weekSum').textContent = ''; $('before').disabled = !(n > 1);
+    $('list').replaceChildren(el('p', 'note', 'The scores could not be loaded. Try again in a minute.'));
+  }
+}
+
 function draw(fresh) {
   if (fresh) shown = STEP;
-  const codes = tab === 'people';
+  const codes = tab === 'people', game = tab === 'week';
   $('tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-  $('new').hidden = !codes || adding; $('add').hidden = !codes || !adding; $('find').hidden = codes; $('warn').hidden = codes || data.stripe;
-  $('chip').hidden = codes || !only; $('chip').textContent = only ? `From ${nameOf(only)} ✕` : '';
+  $('new').hidden = !codes || adding; $('add').hidden = !codes || !adding; $('find').hidden = codes || game; $('warn').hidden = codes || game || data.stripe; $('week').hidden = !game;
+  $('chip').hidden = codes || game || !only; $('chip').textContent = only ? `From ${nameOf(only)} ✕` : '';
   if (codes) { show(data.ambassadors ? people() : [], data.ambassadors ? 'No ambassadors yet.' : 'The codes could not be loaded. Reload the page.'); return; }
+  if (game) { drawWeek(); return; }
   const find = $('find').value.trim().toLowerCase();
   const hits = data.accounts.filter((a) => TABS[tab][1](a) && (!only || a.from === only) && (!find || a.name.toLowerCase().includes(find) || a.email.toLowerCase().includes(find)));
   const groups = find ? [['Found', hits, make]] : tab === 'yes' && !only ? packages(hits) : byDate(hits);
@@ -358,12 +415,17 @@ function start() {
   const add = (key, label, number) => {
     const b = el('button'); b.type = 'button'; b.dataset.tab = key;
     b.append(el('b', '', number), label);
-    b.addEventListener('click', () => { tab = key; back = null; adding = false; tell(''); if (key === 'people') only = null; draw(true); });
+    b.addEventListener('click', () => { tab = key; back = null; adding = false; tell(''); if (key === 'people') only = null; week = null; draw(true); });
     $('tabs').append(b);
     return b.firstChild;
   };
   for (const [key, [label, test]] of Object.entries(TABS)) add(key, label, data.accounts.filter(test).length);
   const count = add('people', 'Ambassadors', (data.ambassadors || []).length);
+  // The number of this week comes a moment later, so the other lists do not wait for it.
+  const games = add('week', 'Challenge', '…'), go = (step) => { week = (week || nowWeek) + step; draw(true); };
+  getWeek(null).then((got) => { games.textContent = got.players.length; }, () => { games.textContent = '–'; });
+  $('before').addEventListener('click', () => go(-1));
+  $('after').addEventListener('click', () => go(1));
   $('chip').addEventListener('click', () => { only = null; draw(true); });
   $('new').addEventListener('click', () => { adding = true; tell(''); draw(); $('name').focus(); });
   // The code follows the first name until it is changed by hand.

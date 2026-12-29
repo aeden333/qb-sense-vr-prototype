@@ -4,12 +4,13 @@
 //   { action: 'list' }                        every account and every ambassador's code (only reads)
 //   { action: 'add', name, code }             a new code for somebody who promotes QB Sense (api/_referral.js)
 //   { action: 'switch', code, active }        switch a code off, or on again
+//   { action: 'challenge', week }             who finished the weekly challenge, and the score (this week without "week")
 //
 // The package comes from the account itself (what the drills check). Stripe adds how it is paid: trial, dates, failed
 // payments. If Stripe does not answer, the list still comes, with "stripe: false".
 //
 // Settings needed on the server: FIREBASE_SERVICE_ACCOUNT, STRIPE_SECRET_KEY.
-import { ADMIN_UIDS, PROJECT_ID, googleToken, verifyUser, ownPlanOf, getDoc, createDoc, replaceDoc, listDocs, stripe } from './_firebase.js';
+import { ADMIN_UIDS, PROJECT_ID, googleToken, verifyUser, ownPlanOf, getDoc, createDoc, replaceDoc, listDocs, queryIdRange, stripe } from './_firebase.js';
 import { cleanCode, playerCode } from './_referral.js';
 
 const RUNNING = new Set(['trialing', 'active', 'past_due', 'unpaid']), PAID = new Set(['trialing', 'active']);
@@ -58,6 +59,42 @@ async function ambassadorsOf(token) {
     from: new Map(friends.filter((d) => d.data.ambassador).map((d) => [d.id, d.data.ambassador])) };
 }
 
+// The weekly challenge: the same START and WEEK as in weekly-challenge.js, which must never move.
+const START = Date.UTC(2026, 11, 21, 8), WEEK = 7 * 864e5, DAY = 864e5, KEY = 'qbsense_readthrow_results';
+const attrsOf = (u) => { try { return JSON.parse(u.customAttributes || '{}'); } catch (error) { return {}; } };
+
+// A finished challenge is a Read & Throw result with the week in it, on the player's own account. Nobody else can read those.
+async function finished(uid, week, from, to, token) {
+  const at = (t) => `${KEY}_${new Date(t).toISOString()}`;
+  return (await queryIdRange(`users/${uid}`, 'results', at(from), at(to), token))
+    .map((d) => { try { return JSON.parse(d.data.data); } catch (error) { return null; } })
+    // Played on two devices: the first one counts, as on the player's Home tab.
+    .filter((r) => r && r.challenge === week).sort((a, b) => new Date(a.date) - new Date(b.date))[0] || null;
+}
+
+async function challenge(body, token, response) {
+  const now = Math.max(1, Math.floor((Date.now() - START) / WEEK) + 1), week = body.week === undefined ? now : body.week;
+  if (!Number.isInteger(week) || week < 1 || week > now) return response.status(400).json({ error: 'That week does not exist.' });
+  const starts = START + (week - 1) * WEEK, ends = starts + WEEK;
+  // Saving a result needs a fresh sign-in token, so somebody who was not here since the week began cannot have played it.
+  // Two days of room: that time may be a day old.
+  const users = (await allUsers(token)).filter((u) => !u.lastRefreshAt || Math.max(Date.parse(u.lastRefreshAt), Number(u.lastLoginAt) || 0) > starts - 2 * DAY);
+  const number = (n) => Math.min(100, Math.max(0, Math.round(Number(n) || 0)));
+  const players = [];
+  let next = 0, missed = 0;
+  // A day more on both sides: clocks that are wrong, and a try that ends up to 12 hours after its week.
+  await Promise.all(Array.from({ length: 25 }, async () => {
+    while (next < users.length) {
+      const u = users[next++], look = () => finished(u.localId, week, starts - DAY, ends + DAY, token);
+      const r = await look().catch(look).catch((error) => { console.error('Challenge result failed:', error.message); missed++; return null; });
+      if (r) players.push({ name: u.displayName || '', email: u.email || '', made: Number(u.createdAt) || 0, admin: ADMIN_UIDS.has(u.localId), plan: attrsOf(u).plan || 'none',
+        score: number(r.score), scores: (Array.isArray(r.scores) ? r.scores : []).slice(0, 5).map(number), at: Date.parse(r.date) || 0 });
+    }
+  }));
+  players.sort((a, b) => b.score - a.score || a.at - b.at);
+  return response.status(200).json({ week, now, starts, ends, players, missed });
+}
+
 async function addCode(body, token, response) {
   const name = String(body.name || '').trim().slice(0, 60), code = cleanCode(body.code);
   if (!name) return response.status(400).json({ error: 'Enter a name.' });
@@ -88,6 +125,7 @@ export default async function handler(request, response) {
     const token = await googleToken();
     if (body.action === 'add') return await addCode(body, token, response);
     if (body.action === 'switch') return await switchCode(body, token, response);
+    if (body.action === 'challenge') return await challenge(body, token, response);
 
     const quiet = (what) => (error) => { console.error(what, error.message); return null; };
     const [users, subscriptions, ambassadors] = await Promise.all([allUsers(token), allSubscriptions().catch(quiet('Stripe list failed:')), ambassadorsOf(token).catch(quiet('Ambassador list failed:'))]);
@@ -97,8 +135,7 @@ export default async function handler(request, response) {
     const matched = new Set();
 
     const accounts = users.map((u) => {
-      let attrs = {};
-      try { attrs = u.customAttributes ? JSON.parse(u.customAttributes) : {}; } catch (error) { /* unreadable: no package */ }
+      const attrs = attrsOf(u); // unreadable: no package
       const own = [...new Set([byId.get(attrs.subscription), ...(byUid.get(u.localId) || [])])].filter(Boolean);
       own.forEach((s) => matched.add(s.id));
       // The one that runs now, or else the newest.
