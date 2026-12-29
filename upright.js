@@ -24,7 +24,7 @@
     GAME + ' > .acts:has(#go),' + GAME + ' > #go{position:sticky;bottom:max(6px,env(safe-area-inset-bottom));z-index:4}',
     GAME + ' > #msg{order:8;margin:4px 0}',
     // 3D without full screen: the view is a little lower, so that Snap fits under it, and nothing lies over its throw
-    // buttons. It stays taller than wide, or it would count as a phone held sideways and have no field map.
+    // buttons. It stays taller than wide, or it would count as a phone held sideways.
     GAME + ' > #wrap3d #frame3d{height:max(62vh,102vw);height:max(62dvh,102vw)}' + GAME + ' > #wrap3d #help3d{display:none}',
     GAME + ':has(> #wrap3d:not(.hidden)) > .acts,' + GAME + ':has(> #wrap3d:not(.hidden)) > #go{position:static}',
     // Red Zone in full-screen 3D: the spot and the button share a row, the message gets a line of its own under them.
