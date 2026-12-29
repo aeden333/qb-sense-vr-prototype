@@ -2,7 +2,7 @@
 // view shows only the middle of the field, so outside receivers are off screen, and a 2D field is small (sideways.js
 // lets it fill a sideways screen). A screen asks the player to turn the phone sideways and goes away by itself
 // once they do. "Play upright" closes it for this visit (some phones have rotation lock on); upright, the
-// field map (field-map.js) then shows every receiver.
+// player then turns the view to find his receivers.
 // For a few hours on 2026-12-22 this was a small note instead; the user asked for the full screen back.
 // The events carry style 'screen' (the note's were 'tip').
 // Not on computers or tablets, inside another drill (?drive), or for a replay.

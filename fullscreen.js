@@ -97,6 +97,7 @@
   function showTip() {
     if (tip || tipClosed()) return;
     tip = document.createElement('div');
+    tip.className = 'qb-fs-tip';
     tip.setAttribute('role', 'status');
     tip.style.cssText = 'position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147482990;' +
       'display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 8px 8px 16px;border-radius:999px;' +

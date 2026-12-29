@@ -72,6 +72,8 @@
     { key: 'qbsense_throw_sound', label: 'Sound', type: 'select', def: 'on', options: [['on', 'On'], ['off', 'Off']], note: 'Sounds, and vibration on phones that have it.' },
     { key: 'qbsense_graphics', label: 'Graphics', type: 'select', def: 'auto', options: [['auto', 'Auto'], ['high', 'High'], ['light', 'Light']], note: window.qbApp ? 'High has real shadows and reflections; Light runs smoother on older phones.' : 'High has real shadows and reflections; Light is for phones and slower computers.' }
   ];
+  // On phones and tablets a pass goes to the receiver who is tapped (read-throw.html, "Tap to throw"): there is nothing to steady.
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) SETTINGS = SETTINGS.filter(function (s) { return s.key !== 'qbsense_throw_help_level'; });
   // The iPhone app has no mouse.
   if (window.qbApp) SETTINGS = SETTINGS.filter(function (s) { return s.key !== 'qbsense_mouse_speed'; });
   // Until March 1, 2027, the same day as in winter.js.
