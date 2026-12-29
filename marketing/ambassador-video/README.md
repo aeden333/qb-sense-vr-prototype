@@ -9,8 +9,8 @@ sound is made by `sound.py`, so there is no music licence to clear. The video it
   pictures are still in `frames/`.
 - Change the camera or the players: `studio/shots.js`.
 - Look at single pictures first: `node still.js 0,85,130,180,1080` (needs `PORT=8766 node serve.js` running and a `look/` folder).
-- Narrator: the Cartesia voice "Daniel" (Sonic 3.6), as in the other videos, one recording of `voice-script.txt`, not kept in git. From
-  `studio/`: `python3 voice.py <recording>`, then `mux.sh medium -1`. For a new recording, write its times into `LINES`
-  in `voice.py`; when a scene moves, move its line too.
+- Narrator: the Cartesia voice "Daniel" (Sonic 3.6), as in the other videos, reading `voice-script.txt`. Two recordings, not
+  kept in git: the first line, and the rest. From `studio/`: `python3 voice.py <rest> <first line>`, then `mux.sh medium -1`.
+  For a new recording, write its times into `LINES` in `voice.py`; when a scene moves, move its line too.
 
 A beat is 12 pictures and a bar 48; cuts and sounds share that grid, so move them together.
