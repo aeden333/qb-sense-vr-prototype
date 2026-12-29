@@ -35,9 +35,10 @@
       + '.qb-pick p.qb-pick-last{display:block;width:fit-content;margin:0 auto 18px;max-width:640px;padding:9px 16px;border:1px solid rgba(148,163,184,.18);border-radius:12px;background:rgba(19,35,61,.7);color:#E2E8F0;font-size:14px;line-height:1.45}'
       + '.qb-pick p.qb-pick-note{margin:18px 0 0;color:#64748B;font-size:13px}'
       + '.qb-pick p.qb-pick-how{max-width:640px;margin:14px auto 0;color:#94A3B8;font-size:14px;line-height:1.5;text-wrap:pretty}.qb-pick p.qb-pick-how b{color:#E2E8F0}'
+      + '.qb-pick p.qb-pick-how:has(.qb-how-open) b{white-space:nowrap}.qb-pick p.qb-pick-how button.qb-how-open{display:inline-block;margin:6px 0 0 6px;padding:9px 16px;border:1px solid rgba(250,204,21,.55);border-radius:999px;background:none;box-shadow:none;color:#FACC15;font-size:14px;font-weight:700;line-height:1.2;animation:none}@media (orientation:portrait) and (max-width:600px){.qb-pick p.qb-pick-how button.qb-how-open{display:block;margin:12px auto 0}}'
       + '.qb-how-up{display:none}@media (orientation:portrait){.qb-how-up{display:inline}.qb-how-side{display:none}}'
       + '.qb-pick p.qb-pick-how+p.qb-pick-how{margin-top:4px}'
-      + '.qb-pick p.qb-pick-how b.qb-how-far{color:#FACC15}.qb-howto .qb-how-far{display:block;margin:6px 0}@media (min-height:600px){.qb-pick .qb-how-far{display:block;margin:4px 0}}'
+      + '.qb-pick p.qb-pick-how b.qb-how-far{color:#FACC15}.qb-pick p.qb-pick-how .qb-how-eyes{display:block;color:#FACC15;font-weight:700}.qb-howto .qb-how-far{display:block;margin:6px 0}@media (min-height:600px){.qb-pick .qb-how-far{display:block;margin:4px 0}}'
       + '.qb-pick kbd{display:inline-block;min-width:18px;margin:0 2px;padding:1px 6px;border:1px solid #334155;border-bottom-width:2px;border-radius:6px;background:#0F1B30;color:#CBD5E1;font:600 12px/1.5 system-ui,Arial,sans-serif}'
       + '@keyframes qbPickIn{from{opacity:0}to{opacity:1}}@keyframes qbPickUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'
       + '@media (prefers-reduced-motion:reduce){.qb-pick-in,.qb-pick button{animation:none;transition:none}}'
@@ -110,6 +111,12 @@
     } catch (error) { return null; }
   }
 
+  function tapThrow() { return Boolean(window.QBThrowLesson && window.QBThrowLesson.on()); }
+  // The controls once, on a card of their own (how-to.js), where the Call the play screen has not shown them.
+  function teach() {
+    if (tapThrow()) window.QBThrowLesson.teach();
+    else if (window.QBHowTo) window.QBHowTo.once('throwing', controls());
+  }
   // The controls of the 3D view, for a phone or a computer: under the boxes, and on the how-to card (how-to.js). A phone
   // held upright has the field map (field-map.js) and other words, which change as it is turned.
   function controls() {
@@ -117,6 +124,17 @@
     var line = document.createElement('p'), far = ' <b class="qb-how-far">The longer you hold, the farther the ball goes.</b> ', go = "Let go to throw: the ring turns green on your receiver's spot.",
       drag = '<span>Drag to look around. After the snap, hold <b>Bullet</b>, <b>Touch</b> or <b>Lob</b>.</span>' + far + '<span>' + go + '</span>';
     line.className = 'qb-pick-how';
+    // Phones where the receiver himself is tapped (throw-lesson.js): the throws in one line, and the card that shows them.
+    if (tapThrow()) {
+      line.innerHTML = '<span class="qb-how-eyes">Keep looking at your receiver. Look away and the pass is cancelled.</span> <span><b>Tap</b> his button: lob.</span> <span><b>Tap twice</b>: touch.</span> <span><b>Hold, let go</b>: bullet.</span> ';
+      var how = document.createElement('button');
+      how.type = 'button';
+      how.className = 'qb-how-open';
+      how.textContent = 'How to throw';
+      how.addEventListener('click', window.QBThrowLesson.show);
+      line.append(how);
+      return line;
+    }
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) line.innerHTML = '<span>Move the mouse to look around. After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob).</span>' + far + '<span>' + go + '</span> <span><b>T</b> throws it away.</span>';
     else if (Math.min(screen.width, screen.height) >= 600) line.innerHTML = drag;
     else line.innerHTML = '<span class="qb-how-side">' + drag + '</span><span class="qb-how-up"><span>Tap a receiver on the map to look at him. To throw, hold Bullet, Touch or Lob until the ring is green.</span>' + far + '</span>';
@@ -210,7 +228,7 @@
     document.addEventListener('webkitfullscreenchange', place);
     // While the boxes are up the drill takes no keys (Space would snap the play underneath).
     var keys = function (event) {
-      if (document.querySelector('.qb-lock')) return; // a plan-gate card is on top and has the keys
+      if (document.querySelector('.qb-lock') || (window.QBHowTo && window.QBHowTo.isOpen())) return; // a card is on top and has the keys
       var k = event.key;
       if (k === '1' || k === '2' || k === '3') {
         var name = options[Number(k) - 1];
@@ -228,6 +246,8 @@
     cover.tabIndex = -1;
     cover.style.outline = 'none';
     try { cover.focus({ preventScroll: true }); } catch (error) { cover.focus(); }
+    // The first time on a phone, how to throw comes on top of the boxes: they wait under it.
+    if ((o.controls || window.threeD === true) && tapThrow()) teach();
   }
 
   // Up to three different names from draw(), which may repeat; the pool fills any gap.
@@ -244,12 +264,16 @@
     return out;
   }
 
-  window.QBPick = { choose: choose, close: close, controls: controls, three: three, linesOf2d: linesOf2d, linesOfFlag: linesOfFlag, isOpen: function () { return Boolean(open); } };
+  window.QBPick = { choose: choose, close: close, controls: controls, teach: teach, three: three, linesOf2d: linesOf2d, linesOfFlag: linesOfFlag, isOpen: function () { return Boolean(open); } };
 
   // ---------------------------------------------------------------- Hooks for the drill pages
   // Loaded last on a drill page, after every script that replaces nextPlay or startRep.
   var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
   if (window.self !== window.top) return;
+
+  // Beside the 3D view of a drive, outside full screen: what a phone does, not the keys of a computer.
+  var help = document.getElementById('help3d');
+  if (help && tapThrow()) help.textContent = 'Tap Snap to start the play. Drag the field to look at a receiver: his button appears. Keep looking at him: look away and the pass is cancelled. Tap his button for a lob, tap twice for a touch pass, or hold and let go for a bullet.';
 
   // Two-Minute Drill and Game Situations: nextPlay() sets up each snap, then the drive waits for Snap. The
   // boxes come up after it, and the chosen concept is set up again with the same defense: while "forced" is
@@ -687,7 +711,7 @@
     // A rep without the boxes: in 3D the controls come once, on a card of their own, after the drill has gone full screen.
     var plain = function (self, args) {
       var out = baseStart.apply(self, args);
-      if (window.threeD === true && window.QBHowTo) setTimeout(function () { window.QBHowTo.once('throwing', controls()); }, 0);
+      if (window.threeD === true && window.QBHowTo) setTimeout(teach, 0);
       return out;
     };
     window.startRep = function () {
