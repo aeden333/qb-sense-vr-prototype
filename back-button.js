@@ -24,6 +24,14 @@ bar.innerHTML='<a class="qb-brand" href="index.html" aria-label="QB Sense VR hom
 document.body.insertBefore(bar,document.body.firstChild);
 }
 })();
+// Today's 5 minutes (home-today.js) starts on Home, so the ways out of the drill lead back there.
+if(/[?&]daily=/.test(location.search)){
+document.querySelectorAll('a[href="index.html#drills"]').forEach(function(x){
+x.href='index.html';
+if(x.className==='qb-back'){x.setAttribute('aria-label','Back to Home');x.querySelector('span:last-child').textContent='Back to Home'}
+else if(x.classList.contains('btn'))x.textContent='Back to Home';
+});
+}
 // Two-Minute and Game Situations own their defense controls in offensive-line.js.
 // Do not reinstall the obsolete align() override or a competing selector here.
 (function(){

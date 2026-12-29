@@ -66,7 +66,7 @@ window.drillLabel = function (name, record) {
     return box;
   }
   function place() {
-    [['#home .stats'], ['#drills .dr-grid'], ['#resultsTop'], ['#progress .pg-hero']].forEach(function (spot) {
+    [['#drills .dr-grid'], ['#resultsTop'], ['#progress .pg-hero']].forEach(function (spot) {
       var at = document.querySelector(spot[0]);
       if (!at) return;
       var old = at.previousElementSibling;

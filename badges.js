@@ -3,6 +3,7 @@
 //   qbBadges.list()    every badge with its progress, for the Results tab (progress-metrics.js)
 //   qbBadges.medal(b)  the medal as SVG
 //   qbBadges.view(id)  the same card for one badge, from the Results tab
+//   qbBadges.run()     the days in a row, for Home (home-today.js) and the Progress tab
 // A badge is worked out from the saved results, so past training counts and it is the same on every device. Once earned it
 // stays (qbsense_badges in this browser). Only a result saved on this page can bring the pop-up: results that arrive from the
 // account, and the badges a player had before this file existed, are marked as earned quietly.
@@ -15,6 +16,9 @@
   // The saved results, as in result-keys.js, which not every drill loads.
   var KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d'].map(function (k) { return 'qbsense_' + k + '_results'; });
   var ENOUGH = 5; // plays a session needs before its score counts for a badge
+  // Days in a row. A timeout covers a day without training: the run goes on, and that day does not add to it. Every player
+  // starts with one and earns one every 7 days in a row, two at most.
+  var TIMEOUTS = 2, EARN = 7;
 
   // tier: 1 bronze, 2 silver, 3 gold, 4 diamond. mark: the text on the medal. only3d: needs the 3D drills.
   // value(s) is compared with goal; s is what add() below collects. unit: "12 reps to go".
@@ -68,17 +72,27 @@
     return Object.keys(seen).map(function (id) { return seen[id]; }).filter(function (x) { return !isNaN(new Date(x.r.date)); })
       .sort(function (a, b) { return new Date(a.r.date) - new Date(b.r.date); });
   }
-  function day(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  function noon(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); }
+  // The days without training after the last one with, and before "until".
+  function missed(s, until) {
+    if (!s.last) return;
+    for (var d = new Date(s.last); s.run;) {
+      d.setDate(d.getDate() + 1);
+      if (d >= until) return;
+      if (s.timeouts) { s.timeouts--; s.days[d.toDateString()] = 't'; } else s.run = 0;
+    }
+  }
   function add(s, key, r) {
     // Blitz Recognition always has 10 reps; its older sessions were saved without the number.
     var accuracy = Number(r.accuracy) || 0, plays = key === 'blitz' ? 10 : Number(r.plays || r.att || r.total || 0), enough = plays >= ENOUGH;
     var score = typeof r.score === 'number' && isFinite(r.score) && (r.parts && r.parts.reps ? r.parts.reps : plays) >= ENOUGH ? r.score : 0;
-    var time = Number(r.avgTime) || 0, when = new Date(r.date), today = day(when);
+    var time = Number(r.avgTime) || 0, when = noon(new Date(r.date));
     s.sessions++; s.reps += plays; s.drills[key] = true;
     s.modes[r.style === '5v5' || r.style === '7v7' ? r.style : '11v11'] = true;
-    if (today !== s.last) {
-      s.run = s.last && day(new Date(when.getFullYear(), when.getMonth(), when.getDate() - 1)) === s.last ? s.run + 1 : 1;
-      s.last = today; s.streak = Math.max(s.streak, s.run);
+    if (when - s.last) {
+      missed(s, when);
+      s.run++; s.last = when; s.days[when.toDateString()] = 'd'; s.streak = Math.max(s.streak, s.run);
+      if (s.run % EARN === 0 && s.timeouts < TIMEOUTS) s.timeouts++;
     }
     if (enough) s.accuracy = Math.max(s.accuracy, accuracy); // Pocket Pressure and 3D Blitz save every rep on its own
     s.score = Math.max(s.score, score);
@@ -101,13 +115,20 @@
   }
   // { s, earned: { id: the date of the result that earned it } }
   function count() {
-    var s = { sessions: 0, reps: 0, drills: {}, modes: {}, last: '', run: 0, streak: 0, accuracy: 0, score: 0, greats: 0, perfect: 0, quick: 0, top: 0, secure: 0, wins: 0, untouched: 0, touchdowns: 0, blitz: 0, pocket: 0 };
+    var s = { sessions: 0, reps: 0, drills: {}, modes: {}, last: null, run: 0, streak: 0, timeouts: 1, days: {}, accuracy: 0, score: 0, greats: 0, perfect: 0, quick: 0, top: 0, secure: 0, wins: 0, untouched: 0, touchdowns: 0, blitz: 0, pocket: 0 };
     var earned = {}, open = LIST.slice();
     results().forEach(function (x) {
       add(s, x.key, x.r);
       open = open.filter(function (b) { if (b.value(s) < b.goal) return true; earned[b.id] = x.r.date; return false; });
     });
     return { s: s, earned: earned };
+  }
+
+  // The days in a row up to today. days: 'd' for a day with training and 't' for one a timeout covered, by toDateString().
+  function run() {
+    var s = count().s;
+    missed(s, noon(new Date()));
+    return { n: s.run, best: s.streak, timeouts: s.timeouts, most: TIMEOUTS, every: EARN, days: s.days, today: s.days[new Date().toDateString()] === 'd' };
   }
 
   // ---------------------------------------------------------------- Who has which badge
@@ -350,7 +371,7 @@
     card(list().filter(function (b) { return ids.indexOf(b.id) >= 0; }), true);
   }
   window.qbBadges = {
-    list: list, medal: medal, tiers: TIERS,
+    list: list, medal: medal, tiers: TIERS, run: run,
     view: function (id) { var b = find(id) && list().filter(function (x) { return x.id === id; }); if (b) card(b, false); },
     saved: function () { try { refresh(true); setTimeout(show, 0); } catch (e) { /* a badge never stops a drill */ } }
   };

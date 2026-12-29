@@ -147,8 +147,17 @@
     open = null;
   }
 
+  // Today's 5 minutes, from Home (home-today.js): the drill draws the concept of each rep itself, without the boxes.
+  var daily = /[?&]daily=/.test(location.search), dailyDone = [];
   function choose(o, onPick) {
     close();
+    if (daily) {
+      var own = (o.options || []).slice(0, 3), next = own.filter(function (n) { return dailyDone.indexOf(n) < 0; })[0] || own[0];
+      dailyDone.push(next);
+      onPick(next);
+      if (window.threeD === true && window.QBHowTo) setTimeout(teach, 0);
+      return;
+    }
     css();
     var options = (o.options || []).slice(0, 3);
     var cover = document.createElement('div');
@@ -692,7 +701,10 @@
     var mode = document.getElementById('mode');
     // The concept menu starts on Random, so the boxes come up unless a concept is chosen by hand, and says so.
     var randOption = mode && mode.querySelector('option[value="rand"]');
-    if (randOption) {
+    if (randOption && daily) {
+      mode.value = 'rand';
+      if (typeof window.setMode === 'function') { try { window.setMode('rand'); } catch (error) {} }
+    } else if (randOption) {
       randOption.textContent = 'Call the play: pick 1 of 3 concepts each rep';
       var baseMode = window.setMode, note = document.getElementById('modeNote');
       if (typeof baseMode === 'function') {

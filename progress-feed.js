@@ -1,12 +1,12 @@
 (function(){
 var KEYS=QB_RESULT_KEYS;
-function load(every){
+function load(){
   var me=localStorage.getItem('qbsense_user')||'guest',all=[];
   KEYS.forEach(function(k){
     try{
       JSON.parse(localStorage.getItem(k[0])||'[]').forEach(function(r){
         if((r.email||'guest')===me){
-          if(!every&&window.QBMode&&!QBMode.keep(r))return;
+          if(window.QBMode&&!QBMode.keep(r))return;
           all.push({drill:drillLabel(k[1],r),date:r.date,level:r.level||1,acc:Number(r.accuracy)||0,score:QBGrades.hasScore(r)?r.score:null,parts:r.parts||null,time:r.avgTime!=null?Number(r.avgTime):null,pr:r.pressureResponse!=null?Number(r.pressureResponse):(r.pressureAtt?Number(r.pressureComp)/Number(r.pressureAtt)*100:null),concept:r.concept||'',cov:r.coverage||'',result:r.result||'',tot:Number(r.total)||0,pa:Number(r.passAtt)||0,pc:Number(r.passComp)||0,py:Number(r.passYds)||0,pt:Number(r.passTd)||0,pi:Number(r.passInt)||0,forced:Number(r.forced)||0,pAtt:Number(r.pressureAtt)||0,pComp:Number(r.pressureComp)||0});
         }
       });
@@ -53,54 +53,15 @@ function coachFocus(list){
 }
 // The average over all sessions with a score: the same number on Home and on the Progress tab.
 function meanScore(all){return Math.round(avg(scoredOf(all).map(scoreOf)))}
-// The score card on Home is there once the player has a session with a score.
-function homeScore(all){
-  var box=document.querySelector('#home .stats'),card=box&&box.querySelector('.hm-score'),on=scoredOf(all).length>0;
-  if(!box)return;
-  box.classList.toggle('has-score',on);
-  if(!on){if(card)card.remove();return}
-  if(!card){
-    card=mk('div',null,{'class':'stat-card hm-score',title:'The average score of your 3D throws, out of 100.'});
-    card.innerHTML='<div class="stat-top"><div><div class="label">Avg score</div><div class="stat"></div></div><div class="icon green">AVG</div></div><div class="bar"><span></span></div>';
-    box.appendChild(card);
-  }
-  var v=meanScore(all);
-  card.querySelector('.stat').textContent=v+' · '+QBGrades.letter(v)[0];
-  card.querySelector('.bar span').style.width=v+'%';
-}
-function homeRender(){
-  var cards=document.querySelectorAll('#home .stat-card');
-  if(!cards.length)return;
-  var all=load(),recent=all.slice(-10);
-  homeScore(all);
-  var prs=recent.filter(function(a){return a.pr!=null}).map(function(a){return a.pr});
-  var prA=avg(prs);
-  var ts=recent.filter(function(a){return a.time!=null}).map(function(a){return a.time});
-  var tA=avg(ts);
-  var weekAgo=Date.now()-7*864e5;
-  var reps=all.filter(function(a){return new Date(a.date).getTime()>=weekAgo}).reduce(function(s,a){return s+a.tot},0);
-  var ps=all.filter(function(a){return a.pa>0}).slice(-10),rt=null;
-  if(ps.length){
-    var A=0,C=0,Y=0,T=0,I=0;
-    ps.forEach(function(a){A+=a.pa;C+=a.pc;Y+=a.py;T+=a.pt;I+=a.pi});
-    rt=rate(A,C,Y,T,I);
-  }
-  cards.forEach(function(c){
-    var lb=c.querySelector('.label'),v=c.querySelector('.stat'),b=c.querySelector('.bar span');
-    if(!lb||!v)return;
-    var name=lb.textContent.trim(),txt='--',w=0;
-    if(name==='QB Rating'){
-      c.title='NFL passer rating (0 to 158.3) from your passing stats: completions, yards, touchdowns and interceptions per attempt.';
-      if(rt!==null){txt=rt.toFixed(1);w=Math.round(rt/158.3*100)}
-    }
-    else if(name==='Decision Time'){if(ts.length){txt=tA.toFixed(1)+'s';w=Math.max(5,Math.min(100,Math.round(100-(tA-1)*25)))}}
-    else if(name==='Pressure Response'){if(prs.length){txt=Math.round(prA)+'%';w=Math.round(prA)}}
-    else if(name==='Reps This Week'){txt=String(reps);w=Math.min(100,Math.round(reps/70*100))}
-    else return;
-    v.textContent=txt;
-    if(b)b.style.width=w+'%';
-  });
-}
+// The numbers on Home (home-today.js): the average score (without one, the average accuracy), and from the latest ten
+// sessions the decision time, the passer rating (0 to 158.3, from completions, yards, touchdowns and interceptions per
+// attempt) and the share of good plays under pressure. null: nothing to show yet.
+window.qbNumbers=function(){
+  var all=load(),recent=all.slice(-10),last=all.filter(function(a){return a.pa>0}).slice(-10),scored=scoredOf(all).length>0;
+  function mean(k){var l=recent.filter(function(a){return a[k]!=null});return l.length?avg(l.map(function(a){return a[k]})):null}
+  function sum(k){return last.reduce(function(s,a){return s+a[k]},0)}
+  return {sessions:all.length,score:scored?meanScore(all):null,accuracy:all.length&&!scored?Math.round(avg(all.map(accOf))):null,time:mean('time'),press:mean('pr'),rating:last.length?rate(sum('pa'),sum('pc'),sum('py'),sum('pt'),sum('pi')):null};
+};
 // ---- Progress tab ----------------------------------------------------------------------------
 // The tab is drawn here from the saved results: a summary banner, this week's rings, the score
 // chart (and an accuracy chart for the sessions without a score), a coaching tip, a tile per drill and the latest sessions.
@@ -158,13 +119,6 @@ function addStyles(){
 function grade(v){return v>=80?'pg-good':v>=60?'pg-ok':'pg-low'}
 // The same three colours for a score: A and B are good, C is OK.
 function gradeS(v){return v>=75?'pg-good':v>=60?'pg-ok':'pg-low'}
-// Days in a row with at least one session, ending today (or yesterday, if today has none yet).
-function streakOf(list){
-  var days={};list.forEach(function(a){var d=new Date(a.date);days[d.toDateString()]=true});
-  var d=new Date();if(!days[d.toDateString()])d.setDate(d.getDate()-1);
-  var n=0;while(days[d.toDateString()]){n++;d.setDate(d.getDate()-1)}
-  return n;
-}
 function ring(value,max,label,text,color){
   var box=mk('div',null,{'class':'pg-ring'}),r=40,c=2*Math.PI*r,f=Math.max(0,Math.min(1,max?value/max:0));
   var svg=svgEl('svg',{viewBox:'0 0 100 100',role:'img','aria-label':label+': '+text});
@@ -215,7 +169,6 @@ function emptyState(sec){
   card.appendChild(b);sec.appendChild(card);
 }
 function render(){
-  homeRender();
   var sec=document.getElementById('progress');
   if(!sec)return;
   addStyles();
@@ -240,7 +193,7 @@ function render(){
   var t=n+' session'+(n===1?'':'s')+' saved.';
   if(trend)t+=(S?' Your latest '+last.length+' scored sessions are ':' Your latest '+last.length+' sessions are ')+(diff>=0?'up ':'down ')+Math.abs(diff)+' point'+(Math.abs(diff)===1?'':'s')+' on your first '+first.length+'.';
   hero.appendChild(mk('p',t));
-  var streak=streakOf(load(true)),kpis=mk('div',null,{'class':'pg-kpis'});
+  var streak=qbBadges.run().n,kpis=mk('div',null,{'class':'pg-kpis'});
   [[String(n),'Sessions'],[S?overall+' · '+QBGrades.letter(overall)[0]:overall+'%',S?'Avg score':'Avg accuracy'],[trend?(diff>=0?'▲ ':'▼ ')+Math.abs(diff):'–','Trend (points)',trend?(diff>=0?'pg-up':'pg-down'):''],[String(streak),'Day streak']].forEach(function(k){
     var d=mk('div',null,{'class':'pg-kpi'}),b=mk('b',k[0]);if(k[2])b.className=k[2];d.appendChild(b);d.appendChild(mk('span',k[1]));kpis.appendChild(d);
   });

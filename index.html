@@ -59,30 +59,19 @@ html body .nav-wrap nav.nv[data-fit~="d"]#mainNav #moreTab{justify-content:cente
 /* Opened by a link (index.html#drills), every tab starts at the top of the page, not behind the menu bar. */
 .page{scroll-margin-top:1000px}
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-.hero{position:relative;overflow:hidden;border-radius:12px;padding:44px 28px;color:#fff;background:var(--navy);margin-bottom:20px}
-.hero:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 90px)}
-.hero:after{content:'';position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--ball)}
-.hero>*{position:relative}
 .badge{display:inline-block;background:var(--ball);color:#0A1628;padding:6px 12px;border-radius:4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-.hero h2{margin:16px 0 10px;font-size:clamp(30px,6vw,48px);line-height:1.05;font-weight:900;letter-spacing:-.02em;text-transform:uppercase}
-.hero p{margin:0 0 22px;max-width:620px;color:#CBD5E1;font-size:15px;line-height:1.55}
-.hero-actions{display:flex;gap:10px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:6px;padding:14px 20px;font-weight:800;cursor:pointer;transition:.15s;font-size:13px;letter-spacing:.05em;text-transform:uppercase}
 .btn.primary{background:var(--ball);color:#0A1628}
 .btn.primary:hover{background:#FFB95C}
 .btn.ghost{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.4)}
 .btn.ghost:hover{border-color:#fff;background:rgba(255,255,255,.08)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px}
-.stat-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px}
 .label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:800}
 .icon{width:38px;height:38px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:900;flex:0 0 auto}
 .icon.blue{background:#1B3160;color:#93c5fd}
 .icon.green{background:#1A3440;color:var(--route)}
 .icon.purple{background:#2E2A5A;color:#c4b5fd}
 .icon.orange{background:#3A2E30;color:#fdba74}
-.stat{font-size:32px;font-weight:900;color:var(--chalk);letter-spacing:-.02em}
 .bar{height:6px;background:#2A3A58;border-radius:2px;overflow:hidden;margin-top:12px}
 .bar span{display:block;height:100%;background:var(--ball)}
 .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.05);margin-bottom:14px}
@@ -132,74 +121,8 @@ input,select,textarea{width:100%;max-width:520px;padding:11px;border:1px solid v
 .pricing-table td{padding:12px 10px;border-bottom:1px solid var(--border);color:#d5deea;vertical-align:top}
 .pricing-table tr:last-child td{border-bottom:0}
 .pricing-table td:first-child{font-weight:900;color:var(--chalk)}
-@media(max-width:640px){header{flex-direction:column;align-items:flex-start;gap:8px}.vest{text-align:left}.hero{padding:32px 20px}.hero-actions .btn{width:100%}.price-card.featured{border-width:2px}}
-/* Home (index.html #home, training-plan.js, progress-feed.js) */
-.hm-hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:24px;align-items:center;background:linear-gradient(135deg,#0A1628 0%,#12305A 58%,#0C4660 100%);border-radius:18px;padding:34px 30px}
-.hm-hero:before{background:radial-gradient(circle at 85% 10%,rgba(34,211,238,.22),transparent 40%),repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 2px,transparent 2px 90px)}
-.hm-hero:after{background:linear-gradient(90deg,var(--route),#22D3EE)}
-.hm-hero #welcomeBanner{margin:0 0 14px!important;background:none!important;border:0!important;padding:0!important}
-.hm-hero #welcomeBanner span:first-child{font-size:14px!important;color:#B9C7DB!important}
-.hm-hero #welcomeName{font-size:14px!important;color:#fff}
-.hm-hero h2{margin:12px 0 10px}
-.hm-line{margin:0 0 22px!important;color:#E2E8F0!important;font-weight:600}
-.hm-panel{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:18px;backdrop-filter:blur(4px)}
-.hm-panel .rs-kicker{margin-bottom:10px}
-.hm-week{display:flex;align-items:center;gap:16px}
-.hm-week svg{width:104px;height:104px;flex:none}
-.hm-week b{display:block;font-size:22px;font-weight:900;color:#fff;line-height:1.1}
-.hm-week small{display:block;color:#B9C7DB;font-size:12px;margin-top:4px;font-weight:600}
-.hm-streak{display:inline-flex;align-items:center;gap:6px;margin-top:10px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.4);color:#FDE68A;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:800}
-.hm-last{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)}
-.hm-last div{min-width:0}
-.hm-last span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#B9C7DB}
-/* A long drill name takes two lines, so the score at its end is always in view. */
-.hm-last b{display:block;color:#fff;font-size:14px;margin-top:2px;line-height:1.3;text-wrap:balance}
-.hm-last a{flex:none;background:var(--panel);color:var(--chalk);text-decoration:none;border-radius:99px;padding:8px 14px;font-size:12px;font-weight:900;letter-spacing:.04em}
-.hm-last a:hover{background:#1D4038}
-#home .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
-#home .stat-card{border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.05);transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden}
-#home .stat-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
-#home .stat-card .icon{border-radius:12px}
-#home .stat-card .bar{border-radius:99px;height:7px}
-#home .stat-card .bar span{border-radius:99px}
-#home .stat-card:nth-child(1) .bar span{background:linear-gradient(90deg,#60A5FA,#1D4ED8)}
-#home .stat-card:nth-child(2) .bar span{background:linear-gradient(90deg,#4ADE80,#0C4660)}
-#home .stat-card:nth-child(3) .bar span{background:linear-gradient(90deg,#A78BFA,#6D28D9)}
-#home .stat-card:nth-child(4) .bar span{background:linear-gradient(90deg,#FDBA74,#C2410C)}
-/* The average score (progress-feed.js) comes first, once there is a session with a score */
-#home .stats.has-score{grid-template-columns:repeat(5,minmax(0,1fr))}
-#home .stat-card.hm-score{order:-1}
-#home .stat-card.hm-score .bar span{background:linear-gradient(90deg,#22D3EE,#16A34A)}
-.hm-plan h3{font-size:17px}
-.hm-focus{display:flex;gap:10px;align-items:center;background:#2C2C38;border:1px solid #6E5A2C;border-left:5px solid var(--gold);border-radius:12px;padding:10px 14px;margin:4px 0 14px;color:#fde68a;font-weight:600;font-size:13.5px}
-.hm-focus b{color:#fcd34d;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
-.hm-drills{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.hm-drill{display:flex;flex-direction:column;gap:8px;border:1px solid var(--border);border-radius:14px;padding:16px;background:linear-gradient(180deg,#16213A,#111B2F);transition:transform .15s,box-shadow .15s,border-color .15s}
-.hm-drill:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.35);border-color:#2B7A8F}
-.hm-num{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--navy);color:#fff;font-weight:900;font-size:14px}
-.hm-drill:first-child .hm-num{background:var(--ball)}
-.hm-drill h4{margin:4px 0 0;font-size:15px;color:var(--chalk)}
-.hm-drill p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45;flex:1}
-.hm-drill .btn{padding:10px 14px;text-decoration:none;align-self:flex-start}
-@media(max-width:900px){.hm-hero{grid-template-columns:minmax(0,1fr)}#home .stats,#home .stats.has-score{grid-template-columns:repeat(2,minmax(0,1fr))}#home .stat-card.hm-score{grid-column:1/-1}}
-@media(max-width:640px){.hm-hero{padding:24px 18px}.hm-week svg{width:84px;height:84px}#home .stat-card{padding:14px}#home .stat{font-size:26px}}
+@media(max-width:640px){header{flex-direction:column;align-items:flex-start;gap:8px}.vest{text-align:left}.price-card.featured{border-width:2px}}
 /* "Get the app" strip on the Home tab: home-screen.js shows it only where the app can be added */
-.hm-weekly{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 14px;padding:20px 24px;border-radius:18px;border:1px solid rgba(245,158,11,.5);background:radial-gradient(circle at 92% 0%,rgba(245,158,11,.22),transparent 46%),linear-gradient(135deg,#0A1628,#14294A);overflow:hidden}
-.hm-weekly[hidden]{display:none}
-.hm-weekly:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--gold)}
-.hm-weekly .wk-text{min-width:0}
-.hm-weekly .rs-kicker{margin-bottom:6px}
-.hm-weekly h3{margin:0;font-size:24px;line-height:1.15;color:#fff;text-wrap:balance}
-.hm-weekly p{margin:6px 0 0;color:#D5DEEA;font-size:14.5px;line-height:1.45}
-.hm-weekly small{display:block;margin-top:10px;color:#B9C7DB;font-size:12.5px;font-weight:700}
-.hm-weekly .wk-side{flex:none}
-.hm-weekly .btn{display:inline-block;min-height:48px;box-sizing:border-box;padding:14px 20px;text-decoration:none;text-align:center}
-.wk-marks{display:flex;gap:6px;margin-top:12px}
-.wk-marks span{display:grid;place-items:center;min-width:42px;height:34px;border-radius:8px;color:#070F1E;font-weight:900;font-size:16px}
-.hm-weekly.wk-here{animation:wk-here 1.6s ease-out 1}
-@keyframes wk-here{0%{box-shadow:0 0 0 0 rgba(245,158,11,.75)}100%{box-shadow:0 0 0 22px rgba(245,158,11,0)}}
-@media(max-width:640px){.hm-weekly{flex-direction:column;align-items:stretch;gap:14px;padding:18px}.hm-weekly .btn{width:100%}}
-@media(prefers-reduced-motion:reduce){.hm-weekly.wk-here{animation:none}}
 .hm-app{display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:14px}
 .hm-app[hidden]{display:none}
 .hm-app img{flex:none;width:44px;height:44px;border-radius:10px}
@@ -598,7 +521,8 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 <script src="home-screen.js"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="night.css?v=1">
+<link rel="stylesheet" href="night.css?v=2">
+<link rel="stylesheet" href="home-today.css?v=1">
 </head>
 <body>
 <!-- A player who was signed in last time sees the logo while Firebase checks the account, instead of the
@@ -818,30 +742,14 @@ if(location.hash==='#signup'||location.hash==='#challenge'){qbAuthTab("signup");
 </div>
 
 <section id="home" class="page active">
-<div class="hero hm-hero">
-<div class="hm-copy">
-<div id="welcomeBanner" hidden style="margin-bottom:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:14px 18px;color:#fff;overflow-wrap:anywhere">
-<span style="font-size:13px;font-weight:800;letter-spacing:.05em;color:#CBD5E1">Welcome back, </span><span id="welcomeName" style="font-size:22px;font-weight:900"></span>
-</div>
-<span class="badge">QB Training System</span>
-<h2>Train like it’s game day.</h2>
-<p id="homeLine">QB Sense VR helps quarterbacks read defenses, recognize pressure, move in the pocket, and make faster decisions—without taking real hits.</p>
-<div class="hero-actions">
-<button class="btn primary" data-goto="drills">Start today’s workout →</button>
-<button class="btn ghost" data-goto="live">Enter live training</button>
-</div>
-</div>
-<aside class="hm-panel" id="homePanel" aria-label="This week"></aside>
-</div>
-<!-- The weekly challenge (weekly-challenge.js fills it) -->
-<div class="hm-weekly" id="weeklyCard" hidden></div>
+<!-- The same as in the app. home-today.js fills it, weekly-challenge.js the challenge, and plan-gate.js puts the packages in #homeOffer -->
+<div class="ht-hero" id="homeToday"></div>
+<button type="button" class="ht-run" id="homeRun" aria-haspopup="dialog"></button>
+<div class="ht-offer" id="homeOffer"></div>
+<div class="ht-week" id="weeklyCard" hidden></div>
+<button type="button" class="ht-nums" id="homeScores" data-goto="progress" hidden></button>
+<div class="ht-more" id="homeMore"></div>
 <div class="hm-app" data-qb-install hidden><img src="/icon-192.png" alt="" width="44" height="44" loading="lazy"><p><b>QB Sense app</b>Full screen. Free.</p><button type="button" class="btn primary">Get the app</button></div>
-<div class="stats">
-<div class="stat-card"><div class="stat-top"><div><div class="label">QB Rating</div><div class="stat">--</div></div><div class="icon blue">QB</div></div><div class="bar"><span style="width:0%"></span></div></div>
-<div class="stat-card"><div class="stat-top"><div><div class="label">Decision Time</div><div class="stat">--</div></div><div class="icon green">DT</div></div><div class="bar"><span style="width:0%"></span></div></div>
-<div class="stat-card"><div class="stat-top"><div><div class="label">Pressure Response</div><div class="stat">--</div></div><div class="icon purple">PR</div></div><div class="bar"><span style="width:0%"></span></div></div>
-<div class="stat-card"><div class="stat-top"><div><div class="label">Reps This Week</div><div class="stat">--</div></div><div class="icon orange">REP</div></div><div class="bar"><span style="width:0%"></span></div></div>
-</div>
 </section>
 
 <section id="drills" class="page">
@@ -1901,25 +1809,13 @@ if(location.hash==='#replays'){go('replays');}
 if(location.hash==='#results'){go('results');}
 if(location.hash==='#progress'){go('progress');}
 </script>
-<script>
-(function(){
- try{
-  const email=localStorage.getItem('qbsense_user');
-  const users=JSON.parse(localStorage.getItem('qbsense_users')||'{}');
-  const user=email && Object.prototype.hasOwnProperty.call(users,email) ? users[email] : null;
-  if(!user || typeof user.name!=='string' || !user.name.trim())return;
-  document.getElementById('welcomeName').textContent=user.name.trim();
-  document.getElementById('welcomeBanner').hidden=false;
- }catch(error){}
-})();
-</script>
 <script src="result-keys.js?v=3"></script>
-<script src="replays.js"></script><script src="results-feed.js"></script><script src="progress-feed.js"></script>
-<script src="badges.js"></script><script src="progress-metrics.js"></script>
+<script src="badges.js"></script><script src="replays.js"></script><script src="results-feed.js"></script><script src="progress-feed.js"></script>
+<script src="progress-metrics.js"></script>
 <script src="weekly-challenge.js"></script>
 <script src="clip-review.js"></script>
 <script src="sale.js"></script><script src="pricing-checkout.js"></script>
-<script src="training-plan.js"></script>
+<script src="home-today.js"></script>
 <script src="drills-tab.js"></script>
 
 <script type="module">
@@ -1933,12 +1829,10 @@ const auth=getAuth(app);
 if(window.qbLang&&qbLang.tag)auth.languageCode=qbLang.tag;
 const authOverlay=document.getElementById("authOverlay");
 const authMessage=document.getElementById("authMessage");
-const welcomeBanner=document.getElementById("welcomeBanner");
-const welcomeName=document.getElementById("welcomeName");
 const googleProvider=new GoogleAuthProvider();
 
-function showApp(user){authOverlay.style.display="none";localStorage.setItem("qbsense_user",user.email);if(welcomeBanner&&welcomeName){welcomeName.textContent=user.displayName||user.email.split("@")[0];welcomeBanner.hidden=false;}}
-function showLogin(){authOverlay.style.display="flex";localStorage.removeItem("qbsense_user");if(welcomeBanner)welcomeBanner.hidden=true;}
+function showApp(user){authOverlay.style.display="none";localStorage.setItem("qbsense_user",user.email);}
+function showLogin(){authOverlay.style.display="flex";localStorage.removeItem("qbsense_user");}
 // qbBackTo: see above. Not while a new account is still being saved; Back then leads to Home, not here again.
 let joining=false;
 function goBack(){if(!window.qbBackTo||joining||!auth.currentUser)return;const to=window.qbBackTo;window.qbBackTo="";history.replaceState(null,"","index.html");window.location.assign(to);}

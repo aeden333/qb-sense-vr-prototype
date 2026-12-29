@@ -521,15 +521,10 @@ qbLang.add({
   "Week #": "Woche #",
   "out of #": "von #",
   "plays. One try.": "Spielzüge. Ein Versuch.",
-  "Five plays. One try.": "Fünf Spielzüge. Ein Versuch.",
   "Same five plays for everyone. One try.": "Dieselben fünf Spielzüge für alle. Ein Versuch.",
   "Same five plays for everyone.": "Dieselben fünf Spielzüge für alle.",
   "Can you beat it?": "Schaffst du mehr?",
   "What is your score?": "Wie viele Punkte schaffst du?",
-  "Everyone gets the same five 3D plays. Score 0 to 100, then share it with your friends.": "Alle bekommen dieselben fünf 3D-Spielzüge. Hol 0 bis 100 Punkte und teile dein Ergebnis mit deinen Freunden.",
-  "Play the challenge": "Challenge spielen",
-  "Finish the challenge": "Challenge beenden",
-  "You have played # of # plays. Finish your try.": "Du hast # von # Spielzügen gespielt. Beende deinen Versuch.",
   "A friend scored #. Can you beat it?": "Ein Freund hat # Punkte. Schaffst du mehr?",
   "You scored # out of #": "Du hast # von # Punkten",
   "You scored #. Your friend has #": "Du hast # Punkte. Dein Freund hat #",
@@ -545,14 +540,12 @@ qbLang.add({
   "Post your score on your story and we will repost it.": "Poste deine Punktzahl in deiner Story und wir teilen sie.",
   "Watch my plays": "Meine Spielzüge ansehen",
   "Back to Home": "Zurück zu Home",
-  "Share your picture and see who can beat it.": "Teile dein Bild und schau, wer mehr schafft.",
   "Your score counts for this week.": "Deine Punktzahl zählt für diese Woche.",
   "This challenge is over.": "Diese Challenge ist vorbei.",
   "New plays are ready on Home.": "Neue Spielzüge warten auf Home.",
   "New plays in # hour": "Neue Spielzüge in # Stunde",
   "New plays in # hours": "Neue Spielzüge in # Stunden",
   "New plays in # days": "Neue Spielzüge in # Tagen",
-  "Last week: #": "Letzte Woche: #",
   "Play #: #": "Spielzug #: #",
   "I scored # out of # in the QB Sense Weekly Challenge.": "Ich habe # von # Punkten in der Wochen-Challenge von QB Sense.",
   "Link copied. Save the picture and send both to a friend.": "Link kopiert. Speichere das Bild und schick beides einem Freund.",
@@ -564,6 +557,5 @@ qbLang.add({
   // Weekly challenge
   "Play #": "Spielzug #",
   // Weekly challenge
-  "All five plays are done. See your score.": "Alle fünf Spielzüge sind gespielt. Sieh dir deine Punktzahl an.",
   "See my score": "Meine Punktzahl ansehen"
 }, {decimal:',', thousands:'.', nouns:true});
