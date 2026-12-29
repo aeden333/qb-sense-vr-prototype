@@ -6,6 +6,7 @@
     { "path": "/api/reminder-email", "schedule": "0 17 * * *" }
   ],
   "functions": {
+    "api/accounts.js": { "maxDuration": 60 },
     "api/reminder-email.js": { "maxDuration": 60 },
     "api/delete-account.js": { "maxDuration": 60 }
   }

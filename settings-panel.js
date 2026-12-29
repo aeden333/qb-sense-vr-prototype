@@ -36,6 +36,7 @@
     + '.qb-set-row select{grid-column:2/4;padding:7px 9px;border:1px solid rgba(148,163,184,.35);border-radius:8px;background:#13233D;color:#fff;font:600 14px system-ui,Arial,sans-serif}'
     + '.qb-set-row output{min-width:86px;text-align:right;color:#CBD5E1;font-size:13px}'
     + '.qb-set-row small{grid-column:1/4;margin-top:-4px;color:#94A3B8;font-size:12px;line-height:1.35}'
+    + '.qb-set-admin{display:block;margin-bottom:10px;padding:11px 14px;border:1px solid rgba(250,204,21,.5);border-radius:10px;color:#FACC15;font-weight:800;text-decoration:none}.qb-set-admin[hidden]{display:none}'
     + '.qb-set-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}'
     + '.qb-set-foot button{padding:10px 16px;border-radius:10px;font:800 14px system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}'
     + '.qb-set-done{background:#FACC15;color:#0A1628;border:0}'
@@ -99,6 +100,15 @@
   var box = document.createElement('div');
   box.className = 'qb-set-box';
   box.innerHTML = '<h2 id="qbSetTitle">Settings</h2><p class="qb-set-sub">Saved on this device and used in every drill.</p>';
+  // Admin accounts only: the list of every account and its package. The server checks it again (api/accounts.js).
+  var accounts = document.createElement('a');
+  accounts.href = 'accounts.html';
+  accounts.className = 'qb-set-admin';
+  accounts.textContent = 'All accounts →';
+  function forAdmin() { accounts.hidden = !(window.qbAccount && window.qbAccount.admin) || Boolean(window.qbApp); }
+  forAdmin();
+  window.addEventListener('qbplan', forAdmin);
+  box.append(accounts);
   var controls = [];
   SETTINGS.forEach(function (s) {
     if (s.group) { var h = document.createElement('h3'); h.textContent = s.group; box.append(h); return; }
