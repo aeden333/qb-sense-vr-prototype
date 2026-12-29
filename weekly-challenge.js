@@ -235,15 +235,16 @@
     s.textContent = '.qb-wk{position:fixed;inset:0;z-index:2147481900;display:grid;place-items:center;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));overflow-y:auto;background:rgba(4,9,18,.9);font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#fff}'
       + '.qb-wk>div{position:relative;width:min(400px,100%);box-sizing:border-box;padding:16px;border-radius:22px;background:linear-gradient(180deg,#14233F,#0A1628);border:1px solid rgba(245,158,11,.55);box-shadow:0 24px 70px rgba(0,0,0,.6);text-align:center}'
       + '.qb-wk h2{margin:2px 34px 12px;font:800 25px/1.15 "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:none;letter-spacing:.01em;color:#fff}'
-      + '.qb-wk img{display:block;width:100%;height:auto;max-height:calc(100dvh - 250px);object-fit:contain;aspect-ratio:4/5;border-radius:14px;background:#070F1E}'
+      + '.qb-wk img{display:block;width:100%;height:auto;max-height:calc(100dvh - 318px);object-fit:contain;aspect-ratio:4/5;border-radius:14px;background:#070F1E}'
       + '.qb-wk p{margin:10px 0 0;color:#CBD5E1;font-size:14px;line-height:1.4}'
+      + '.qb-wk .wk-tag{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:0 12px;margin-top:12px;padding:9px 14px;border-radius:12px;background:rgba(46,196,230,.13);text-align:left;font-size:14px;line-height:1.35;color:#D8E2F0;text-wrap:balance}.qb-wk .wk-tag svg{grid-row:1/3;width:30px;height:30px;color:#6ADAF2}.qb-wk .wk-tag b{font-size:16px;color:#fff}'
       + '.qb-wk .wk-row{display:flex;gap:10px;margin-top:12px}'
       + '.qb-wk .wk-row>*{flex:1;display:grid;place-items:center;box-sizing:border-box;min-height:48px;padding:8px 10px;border-radius:12px;border:1px solid #3A4D72;background:transparent;color:#fff;font:800 17px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.02em;text-transform:none;text-decoration:none;cursor:pointer}'
       + '.qb-wk .wk-row>.main{border-color:#F59E0B;background:#F59E0B;color:#0A1628}'
       + '.qb-wk .wk-row>*:focus-visible,.qb-wk .wk-x:focus-visible{outline:3px solid #fff;outline-offset:2px}.qb-wk [hidden]{display:none!important}'
       + '.qb-wk .wk-x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;background:none;color:#B9C7DB;font:400 28px/1 Arial,sans-serif;cursor:pointer}'
       // A phone held sideways: the picture on the left, the buttons beside it.
-      + '@media (orientation:landscape) and (max-height:520px){.qb-wk>div{width:min(640px,100%);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-content:center;text-align:left}.qb-wk img{grid-row:1/6;width:auto;height:calc(100dvh - 62px);max-height:none}.qb-wk h2{margin:4px 40px 4px 0}.qb-wk .wk-row{margin-top:8px}.qb-wk .wk-row>*{min-height:44px}.qb-wk p{margin:2px 0}}';
+      + '@media (orientation:landscape) and (max-height:520px){.qb-wk>div{width:min(640px,100%);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-content:center;text-align:left}.qb-wk img{grid-row:1/7;width:auto;height:calc(100dvh - 62px);max-height:none}.qb-wk h2{margin:4px 40px 4px 0}.qb-wk .wk-row,.qb-wk .wk-tag{margin-top:8px}.qb-wk .wk-row>*{min-height:44px}.qb-wk p{margin:2px 0}}';
     document.head.appendChild(s);
   }
   function el(tag, props) { var e = document.createElement(tag); Object.keys(props || {}).forEach(function (k) { e[k] = props[k]; }); return e; }
@@ -260,6 +261,9 @@
     var row = el('div', { className: 'wk-row' }), share = el('button', { type: 'button', className: 'main', textContent: 'Share my score', disabled: true });
     var save = el('a', { textContent: 'Save picture', download: 'qb-sense-challenge-' + n + '.png' });
     var row2 = el('div', { className: 'wk-row' }), note = el('p', { textContent: left(week()) + '. Your score counts for this week.' });
+    // The story only shows up in our Instagram when the player tags the account.
+    var tag = el('div', { className: 'wk-tag', hidden: n !== week(), innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>' });
+    tag.append(el('b', { textContent: 'Tag @qbsense_ on Instagram' }), el('span', { textContent: 'Post your score on your story and we will repost it.' }));
     if (n !== week()) note.textContent = 'This challenge is over. New plays are ready on Home.';
     note.setAttribute('role', 'status');
     row.append(share, save);
@@ -272,7 +276,7 @@
     var x = el('button', { type: 'button', className: 'wk-x', textContent: '×' });
     x.setAttribute('aria-label', 'Close');
     x.addEventListener('click', close);
-    box.append(head, pic, row, row2, note, x);
+    box.append(head, pic, tag, row, row2, note, x);
     cover.append(box);
     cover.addEventListener('click', function (e) { if (e.target === cover && from !== 'drill') close(); });
     document.body.append(cover);

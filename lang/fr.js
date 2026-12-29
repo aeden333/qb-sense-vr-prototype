@@ -542,6 +542,8 @@ qbLang.add({
   "Your challenge score": "Ton score du défi",
   "Share my score": "Partager mon score",
   "Save picture": "Enregistrer l’image",
+  "Tag @qbsense_ on Instagram": "Identifie @qbsense_ sur Instagram",
+  "Post your score on your story and we will repost it.": "Mets ton score dans ta story et on la repartage.",
   "Watch my plays": "Revoir mes jeux",
   "Back to Home": "Retour à l’accueil",
   "Share your picture and see who can beat it.": "Partage ton image et vois qui peut faire mieux.",
