@@ -558,7 +558,7 @@ function show(s, link, uid) {
     settings.before(top);
   }
 
-  const weekly = document.getElementById('weeklyCard');
+  const weekly = null; // Rron, 29 December 2026: no invite card on Home, the button at the top is enough
   if (weekly) {
     const go = el('button', { type: 'button', className: 'btn primary', textContent: 'Invite a friend' });
     go.addEventListener('click', () => open('home'));
@@ -937,6 +937,7 @@ shop.lock = (card, need) => {
 };
 shop.bar = (from) => { const bar = window.qbSale.bar(shop.offer, { click: () => openPackages() }); bar.classList.add('qbs-round'); return bar; };
 shop.home = () => { homeTeaser('none', UID); invite.show(STATUS, LINK, UID); salePopup(shop.offer, window.qbSale, UID); };
+shop.friend = () => invite.show(STATUS, LINK, UID); // a player with a package: the invite, without the sale
 shop.pricing = (page) => {
   page.append(PAGE.content.cloneNode(true));
   shop.checkout();

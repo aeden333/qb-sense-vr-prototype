@@ -18,24 +18,29 @@ An app for the App Store and Google Play. Step 1, now: a clickable mock-up that 
 
 ## What the founders decided
 - "The website" means its signed-in tabs (`index.html` on `main`), not `landing.html`.
-- Home, the drill order (Two-Minute, Game Situations, Read & Throw, Blitz, 3D Pocket Pressure, Red-Zone, Progression), every drill's options and its play are the same as on the site.
+- The drill order (Two-Minute, Game Situations, Read & Throw, Blitz, 3D Pocket Pressure, Red-Zone, Progression), every drill's options and its play are the same as on the site.
+- Home is the app's own since 29 December 2026 (Rron): "Today's 5 minutes", the days in a row, the weekly challenge, the scores, three drills. One picture, few words and one orange button per screen; no crowded offer boxes.
+- "Today's 5 minutes" comes with a package. Without one, a player can use the 3 free drills for it.
 - One wanted difference: in the first Read & Throw series ("Try a drill"), every snap is a different concept with a different first read.
-- Pricing and "Invite" are as visible as on the site. Parts that have not launched (All-Pro, VR, Live Training) stay hidden, as the site does inside its iPhone app (`app-mode.js`).
+- Pricing is as visible as on the site. "Invite" stays at the top of every page; its card on Home is gone (Rron, 29 December 2026). Parts that have not launched (All-Pro, VR, Live Training) stay hidden, as the site does inside its iPhone app (`app-mode.js`).
 
 ## How it works
 - `mockup/index.html`: all screens, plain HTML, CSS and JavaScript, no build step. `V` holds the screens, `acts` the buttons, `S` the state.
 - `mockup/play-draw.js`: the site's own drawing engine for plays.
 - `mockup/game/`: the site's 8 drill pages in a frame. The page address carries the settings after `#`. The pages talk to the app by `postMessage` (`qbGame`), and results are kept in `window.qbStore`, in memory only.
+- The daily habit, in `index.html` from `STEPS` to `habitActs`, styles in `mockup/habit.css`. A day counts with five snaps, or one series in a drill that saves whole series. `S.h` holds the days (`log`: `d` trained, `t` covered by a timeout), the timeouts (`to`, 2 at most, one more every 7 days in a row) and the best run. `daily()` picks the short drill with the lowest best score, never the same one two days running. `drive()` draws the days in a row as a drive down the field, with the next streak badge (3, 7, 14, 30) in the end zone. `dayDone()` is the end of the day. These rules are proposals until both founders have tried them.
+- `mockup/medals.js`: the site's 26 badges and their medals.
 - `mockup/shop.js`: pricing, sale and invites. Nothing is sold or sent. The spots left (7 of 10) and the invite code (DEMO-2026) are examples.
-- A new account starts empty: no results, no plays, 3 free drills. Jordan (47 reps, four plays, 2 free drills left) is only the sample player, for "Log in" and for the list beside the phone. Every number on Home, Progress and the badges comes from `S.best`, `S.reps` and the results in `qbStore`.
-- Free drills work as on the site: a drill counts at its first tap, not when it is opened; a started drill stays open for 12 hours; after three, `lock()` shows the packages. The weekly challenge is always free. The list beside the phone opens everything (`any:true`).
+- A new account starts empty: no results, no plays, 3 free drills. Jordan (Varsity, 5 days in a row, four plays) is only the sample player, for "Log in" and for the lists beside the phone; his decision time (2.1 s, 2.8 s the month before) is invented. To see the app without a package: "Sans forfait" beside the phone, or create an account. Every number on Home, Progress and the badges comes from `S.best`, `S.reps` and the results in `qbStore`.
+- Free drills work as on the site: a drill counts at its first tap, not when it is opened; a started drill stays open for 12 hours; after three, `lock()` shows the packages. The weekly challenge is always free. "Pendant l’exercice" beside the phone opens its drill in any case (`any:true`). "Finir la séance" and "Jour suivant" move the days, to try the rules.
 - Titles beside "Invite": `fit()` first hides "25% off", then makes the title smaller. Check a new screen at 320 pixels wide.
-- Do not edit `game/`, `shop.js`, `shop.css`, `lang.js` or the files in `lang/` (except `lang/*-mock.js`) by hand: change the script in `tools/` and run it again. This is also what to do when the site changes. From this folder, with the site's code beside it:
+- Do not edit `game/`, `medals.js`, `shop.js`, `shop.css`, `lang.js` or the files in `lang/` (except `lang/*-mock.js`) by hand: change the script in `tools/` and run it again. This is also what to do when the site changes. From this folder, with the site's code beside it:
 
 ```
 git fetch origin main && git worktree add --detach ../qb-site origin/main
 python3 -I tools/build_game.py ../qb-site mockup/game mockup/game/three.module.min.js
 python3 -I tools/build_shop.py ../qb-site mockup
+python3 -I tools/build_badges.py ../qb-site mockup
 python3 -I tools/build_lang.py ../qb-site mockup
 node tools/parity.cjs ../qb-site
 ```
@@ -56,6 +61,7 @@ node tools/parity.cjs ../qb-site
 - An older public link (FVG9fokr9EXJfjUo13gw3e) is out of date. Leave it alone.
 
 ## Open points
+- Before the daily habit goes into the real app: the site's streak badges count strict days, so `badges.js` must learn the timeouts; the days and the timeouts must be saved on the account; Rookie has only 2D drills, so its drill of the day must be a 2D one.
 - Not tested yet on a real phone. Start with the Two-Minute Drill in 3D.
 - The film's source files (Blender scripts, pictures) are on Rron's computer, not here.
 - How often the opening plays in the real app: proposed, not decided. The whole film the first time, the short one at a real restart, at most once a day.

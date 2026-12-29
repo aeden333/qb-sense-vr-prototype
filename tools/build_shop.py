@@ -79,6 +79,7 @@ inv=phone(inv).replace('export ','');inv=re.sub(r'localStorage\.','shopStore.',i
 inv=one(inv,'document.body.append(veil)',APP+'.append(veil)')
 inv=one(inv,"document.querySelector('#home.active')","document.querySelector('#home:not([hidden]) ~ #play[hidden]')")
 inv=one(inv,"location.hash === '#invite'",'false')
+inv=one(inv,"const weekly = document.getElementById('weeklyCard');",'const weekly = null; // Rron, 29 December 2026: no invite card on Home, the button at the top is enough')
 inv=re.sub(r"  try \{\n    await navigator\.share\(\{.*?\n  \} catch \(error\) \{ return; \} // closed the share menu\n","  window.qbShop.toast('Mock-up: your phone’s share menu opens here.');\n",inv,flags=re.S);assert 'navigator.share({' not in inv
 inv=inv.replace('if (navigator.share) {','if (true) {')
 card=re.search(r'(function el\(tag, props.*?)(?=// The card on the Pricing page)',ref,re.S)[1]+re.search(r'// The card on the Pricing page\.\n(function card.*)',ref,re.S)[1]
@@ -143,6 +144,7 @@ shop.lock = (card, need) => {
 };
 shop.bar = (from) => { const bar = window.qbSale.bar(shop.offer, { click: () => openPackages() }); bar.classList.add('qbs-round'); return bar; };
 shop.home = () => { homeTeaser('none', UID); invite.show(STATUS, LINK, UID); salePopup(shop.offer, window.qbSale, UID); };
+shop.friend = () => invite.show(STATUS, LINK, UID); // a player with a package: the invite, without the sale
 shop.pricing = (page) => {
   page.append(PAGE.content.cloneNode(true));
   shop.checkout();
