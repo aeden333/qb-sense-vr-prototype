@@ -8,95 +8,188 @@
 <title>Accounts | QB Sense</title>
 <link rel="icon" href="/images/logo-mark.png">
 <link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap">
 <!-- For admin accounts only. The page itself holds nothing: api/accounts.js checks who asks and sends the list.
      English only, like the other admin parts (team.js). -->
 <style>
+:root{--bg:#0B1424;--panel:#141F36;--line:#263655;--chalk:#F4F1EA;--muted:#A9B8CE;--gold:#FACC15;--ball:#F2A33A;--cyan:#6ADAF2;--red:#FCA5A5;--green:#6EE7A0;--display:"Barlow Condensed","Arial Narrow",Arial,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#0A1628;color:#E2E8F0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
-main{max-width:760px;margin:0 auto;padding:8px 16px 60px}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto;padding:16px}
-.bar>a:last-child{color:#CBD5E1;font-weight:700;font-size:14px;text-decoration:none;padding:8px 0}
-h1{margin:14px 0 16px;color:#fff;font-size:28px;line-height:1.15}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-@media (max-width:560px){.tabs{grid-template-columns:1fr 1fr}}
-.tabs button{padding:12px 8px;border:1px solid rgba(148,163,184,.25);border-radius:12px;background:#0F1F38;color:#CBD5E1;font-family:inherit;font-weight:700;font-size:13px;line-height:1.3;cursor:pointer}
-.tabs b{display:block;color:#fff;font-size:24px;line-height:1.2}
-.tabs button[aria-pressed=true]{border-color:#FACC15;background:#1A2C4A;color:#fff}
-.tabs button:focus-visible,input:focus-visible,.more:focus-visible,a:focus-visible{outline:2px solid #FACC15;outline-offset:2px}
-.sum{margin:12px 2px 0;color:#A9B8CC;font-size:14px}
-.warn{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#3A2A0B;color:#FDE9B0;font-size:14px}
-.warn b,.warn span{display:block}
-.warn a{display:inline-block;padding:8px 0 2px;color:#FACC15;font-weight:700}
-input{width:100%;margin:14px 0 6px;padding:12px 14px;border:1px solid rgba(148,163,184,.35);border-radius:10px;background:#13233D;color:#fff;font-family:inherit;font-size:16px}
-input::placeholder{color:#94A3B8}
-ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:13px 2px;border-top:1px solid rgba(148,163,184,.16)}
-li:first-child{border-top:0}
-.who{color:#fff;font-weight:700;overflow-wrap:anywhere}
-.mail,.when{color:#A9B8CC;font-size:14px;overflow-wrap:anywhere}
-.when{margin-top:4px}
-.right{text-align:right}
-.pill{display:inline-block;padding:3px 11px;border-radius:99px;font-size:13px;font-weight:800;background:rgba(148,163,184,.14);color:#CBD5E1}
-.pill.starter{background:#38BDF8;color:#06202F}
-.pill.pro,.pill.team{background:#FACC15;color:#221A00}
-.pay{grid-column:1/-1;color:#CBD5E1;font-size:14px}
-.pay.bad{color:#FCA5A5;font-weight:700}
-.more{display:block;width:100%;margin-top:14px;padding:12px;border:1px solid rgba(148,163,184,.35);border-radius:10px;background:transparent;color:#fff;font-family:inherit;font-weight:700;font-size:15px;cursor:pointer}
-.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.acts button,.chip,form button{padding:9px 13px;border:1px solid rgba(148,163,184,.35);border-radius:10px;background:transparent;color:#fff;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer}
-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin:18px 0 10px;padding:14px;border:1px solid rgba(148,163,184,.25);border-radius:12px;background:#0F1F38}
-form label{color:#A9B8CC;font-size:13px;font-weight:700}
-form input{margin:5px 0 0}
+html{overflow-y:scroll;background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--chalk);font:400 16px/1.4 Barlow,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+/* The stadium lights behind the title, fading into the page. */
+.page{min-height:100vh;background:linear-gradient(180deg,rgba(11,20,36,.1) 60px,var(--bg) 280px),linear-gradient(90deg,rgba(11,20,46,.75),rgba(11,20,46,.15) 80%),url("images/lp-night.webp") 66% -110px/150vw auto no-repeat}
+button,input{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+:is(button,input,a,summary):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bar,main{max-width:920px;margin:0 auto;padding:0 20px}
+.bar{display:flex;align-items:center;justify-content:space-between;padding-top:14px;padding-bottom:14px}
+.bar>a:last-child{padding:12px 0;color:var(--chalk);font-weight:600;text-decoration:none}
+main{padding-bottom:72px}
+h1{margin:26px 0 2px;font:800 50px/1 var(--display);text-transform:uppercase}
+#new7{min-height:23px;margin:0 0 22px;color:#D5DEEA}
+/* Who is shown: one bar with the numbers. */
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px;border:1px solid var(--line);border-radius:16px;background:rgba(20,31,54,.92)}
+.tabs button{padding:12px 2px 11px;border:0;border-radius:11px;background:none;color:var(--muted);font-size:14.5px;font-weight:600;line-height:1.2}
+.tabs b{display:block;margin-bottom:2px;color:var(--chalk);font:700 30px/1 var(--display)}
+.tabs button:hover{background:#1B2947}
+.tabs button[aria-pressed=true],.tabs button[aria-pressed=true] b{background:var(--gold);color:#1B1600}
+.tool{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+input{width:100%;min-height:48px;padding:10px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:16px}
+input::placeholder{color:#8496B0}
+.group{margin-top:26px}
+h2{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:8px;margin:0;padding:8px 2px;background:var(--bg);font-size:17px;font-weight:700;line-height:1.3}
+h2 span{color:var(--muted);font-weight:500}
+ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+li+li{border-top:1px solid rgba(38,54,85,.75)}
+.look h2{color:var(--red)}
+.look ul{border-color:rgba(252,165,165,.45)}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:rgba(255,255,255,.025)}
+summary:focus-visible{outline-offset:-3px;border-radius:14px}
+.line{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 92px 9px;align-items:center;gap:0 14px;min-height:68px;padding:11px 18px 11px 14px}
+.line::after{content:"";width:9px;height:9px;border:solid #7587A6;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+[open] .line::after{transform:translateY(2px) rotate(225deg)}
+.ava{display:grid;place-items:center;width:42px;height:42px;border:2px solid #34466B;border-radius:50%;background:#1C2A46;color:#E3EAF4;font-size:15px;font-weight:700}
+.ava.starter{border-color:#38BDF8}
+.ava.pro,.ava.team{border-color:var(--gold)}
+.look .ava{border-color:var(--red)}
+.who{font-weight:600;overflow-wrap:anywhere}
+.mail,.help,.when{color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
+.pay{font-size:15.5px;color:#DCE4EF}
+.pay.bad{color:var(--red);font-weight:600}
+.tag{padding:3px 11px;border-radius:99px;background:#34466B;color:#fff;font-size:13.5px;font-weight:700}
+.line .tag,.line .when{justify-self:end;text-align:right}
+.tag.starter{background:#38BDF8;color:#06202F}
+.tag.pro,.tag.team{background:var(--gold);color:#221A00}
+/* Opened with a tap: everything about one player. */
+dl{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:baseline;gap:7px 14px;margin:0;padding:2px 18px 18px 70px;font-size:15px}
+dt{color:var(--muted)}
+dd{margin:0;overflow-wrap:anywhere}
+dd button,dd a{margin:-8px 0 -8px 8px;padding:8px 0;border:0;background:none;color:var(--gold);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+dd a{display:inline-block;margin:-8px 0}
+.good{display:flex;align-items:center;gap:9px;margin:22px 2px -4px;color:var(--green);font-weight:600}
+.more,.chip,.acts button{min-height:46px;padding:9px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px;font-weight:600}
+:is(.more,.chip,.acts button):hover{border-color:#56698F}
+.more{display:block;width:100%;margin-top:18px}
+.chip{border-color:var(--gold);color:var(--gold)}
+/* Ambassadors */
+.go{min-height:48px;padding:10px 20px;border:0;border-radius:12px;background:var(--ball);color:#0A1628;font-weight:700}
+.go:disabled{opacity:.6}
+form{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;width:100%}
+form label{color:var(--muted);font-size:14.5px;font-weight:500}
+form input{display:block;margin-top:5px;color:var(--chalk)}
 #code{text-transform:uppercase}
-form button{padding:13px 18px;border:0;background:#FACC15;color:#221A00}
-form button:disabled{opacity:.6}
-#say{grid-column:1/-1;margin:0;font-size:14px;color:#86EFAC}
-#say.bad{color:#FCA5A5}
+#say{margin:12px 2px 0;color:var(--green);font-weight:600}
+#say.bad{color:var(--red)}
 #say:empty{display:none}
-@media (max-width:560px){form{grid-template-columns:1fr}}
-.chip{margin:2px 0 6px;border-color:#FACC15;color:#FACC15}
-.off .who{color:#A9B8CC}
-.code{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em;background:#13233D;color:#FACC15}
-.note{padding:26px 2px;color:#A9B8CC}
+#say button{padding:6px 10px;border:0;background:none;color:var(--gold);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.person{display:grid;grid-template-columns:42px minmax(0,1fr) auto 296px;align-items:center;gap:12px 14px;padding:14px}
+.code{color:var(--gold);font-weight:600;font-size:14.5px;letter-spacing:.05em}
+.off{opacity:.75}
+.nums{display:flex;gap:20px;padding:0;margin-right:12px}
+.nums div{display:flex;flex-direction:column-reverse;min-width:56px}
+.nums dt{font-size:13.5px}
+.nums dd{font:700 24px/1.1 var(--display)}
+.acts{display:flex;justify-content:flex-end;gap:8px}
+.acts button{white-space:nowrap}
+.acts .soft{padding:9px 6px;border-color:transparent;background:none;color:var(--muted);font-weight:500}
+.acts .soft:hover{border-color:transparent;color:var(--chalk);text-decoration:underline;text-underline-offset:3px}
+.acts button:disabled{opacity:.6}
+.note{margin:22px 2px;color:var(--muted)}
+.warn{margin:16px 2px 0;color:#FDE68A}
+#wait i{display:block;height:68px;margin-top:10px;border-radius:16px;background:var(--panel);animation:wait 1.2s ease-in-out infinite alternate}
+@keyframes wait{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){#wait i{animation:none}}
 [hidden]{display:none!important}
+@media (max-width:860px){
+.person{grid-template-columns:42px minmax(0,1fr) auto}
+.nums{margin-right:0}
+.acts{grid-column:2/-1;justify-content:flex-start}
+}
+@media (max-width:640px){
+.page{background:linear-gradient(180deg,rgba(11,20,36,.1) 40px,var(--bg) 215px),linear-gradient(90deg,rgba(11,20,46,.7),rgba(11,20,46,.1) 80%),url("images/lp-night-s.webp") 72% -8px/230vw auto no-repeat}
+.bar,main{padding-left:14px;padding-right:14px}
+h1{margin-top:14px;font-size:42px}
+#new7{margin-bottom:16px}
+.tabs{gap:3px;padding:4px}
+.tabs button{padding:10px 0 9px;font-size:12.5px;letter-spacing:-.01em}
+.tabs b{font-size:27px}
+.line{grid-template-columns:42px minmax(0,1fr) auto 9px;gap:0 12px;padding-right:14px;padding-left:12px}
+.line .ava,.line .tag,.line .when,.line::after{grid-row:1/3}
+.line .ava{grid-column:1}
+.line .left{grid-column:2}
+.line .tag,.line .when{grid-column:3}
+.line::after{grid-column:4}
+.line .stat{grid-column:2;grid-row:2}
+.line.one .left{grid-row:1/3}
+.line.one .stat{display:none}
+.line.st .mail{display:none}
+dl{grid-template-columns:76px minmax(0,1fr);padding-left:66px;padding-right:14px}
+.nums,dl.nums{padding:0}
+form{grid-template-columns:1fr 1fr}
+form .go,.tool>.go{width:100%}
+form .go{grid-column:1/-1}
+.person{grid-template-columns:42px minmax(0,1fr);gap:10px 12px}
+.nums,.acts{grid-column:2;flex-wrap:wrap}
+.nums{gap:14px}
+.nums div{min-width:48px}
+.acts button{padding:9px 13px}
+}
+@media (max-width:350px){.tabs button{font-size:11.5px}}
 </style>
 </head>
 <body>
+<div class="page">
 <div class="bar">
 <a class="qb-brand" href="index.html" aria-label="QB Sense home"><img src="/images/logo-mark.png" alt="" width="77" height="32"><span class="w"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
 <a href="index.html">Back</a>
 </div>
 <main>
 <h1>Accounts</h1>
-<p class="note" id="note" role="status">Loading…</p>
+<p id="new7" role="status">Loading…</p>
+<div id="wait" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div id="all" hidden>
 <div class="tabs" id="tabs"></div>
-<p class="sum" id="sum" hidden></p>
-<div id="warn"></div>
+<div class="tool">
 <input id="find" type="search" placeholder="Search name or email" aria-label="Search name or email" autocomplete="off">
 <button class="chip" id="chip" type="button" hidden></button>
+<button class="go" id="new" type="button" hidden>New code</button>
 <form id="add" hidden>
 <label>Name<input id="name" maxlength="60" autocomplete="off" placeholder="Mike Jones"></label>
 <label>Code<input id="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MIKE"></label>
-<button>Make code</button>
-<p id="say" role="status"></p>
+<button class="go">Make code</button>
 </form>
-<ul id="list"></ul>
+</div>
+<p id="say" role="status"></p>
+<p class="warn" id="warn" hidden>Stripe did not answer. Trial and payment dates are missing.</p>
+<div id="list"></div>
 <button class="more" id="more" type="button" hidden>Show more</button>
 </div>
 </main>
+</div>
 <script type="module" src="auth-guard.js"></script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 // Names and emails are typed by strangers: they only ever go in as text.
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; e.textContent = text ?? ''; return e; };
 const NAMES = { none: 'No package', starter: 'Rookie', pro: 'Varsity', team: 'All-Pro' }, STEP = 50;
-const day = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+// Dates, as short as they can be: "tomorrow", "in 3 days", "Jan 10". The year only when it is far away.
+const date = (t, how) => new Date(t).toLocaleDateString('en-US', how);
+const daysTo = (t) => Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+const long = (t) => date(t, { month: 'short', day: 'numeric', year: 'numeric' });
+const short = (t) => (Math.abs(daysTo(t)) > 300 ? long(t) : date(t, { month: 'short', day: 'numeric' }));
+const near = (t) => { const n = daysTo(t); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 1 && n < 8 ? `in ${n} days` : ''; };
+
 const has = (a) => !a.admin && a.plan !== 'none';
 const runs = (a) => Boolean(a.sub && a.sub.status !== 'ended');
-let data = { accounts: [] }, tab = 'all', shown = STEP, only = null; // only: the ambassador whose players are shown
+let data = { accounts: [] }, tab = 'yes', shown = STEP, adding = false;
+let only = null, back = null; // only: the ambassador whose players are shown. back: the list that was open before a search
 
-const TABS = { all: ['All', () => true], yes: ['With a package', has], no: ['No package', (a) => !a.admin && !has(a)] };
+// A payment that failed takes the package away: these players still stand with the packages, on top (needsLook).
+const needsLook = (a) => Boolean(state(a).help), customer = (a) => has(a) || needsLook(a);
+const TABS = { yes: ['Packages', customer], no: ['No package', (a) => !a.admin && !customer(a)], all: ['All', () => true] };
 const pays = (a) => has(a) && a.own !== 'none' && Boolean(a.sub) && a.sub.status === 'active';
 const nameOf = (code) => (data.ambassadors || []).find((m) => m.code === code)?.name || code;
 const plain = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -107,101 +200,172 @@ async function ask(body) {
   if (!answer.ok) throw Object.assign(new Error(got.error || 'Something went wrong. Try again in a minute.'), { status: answer.status });
   return got;
 }
+async function copy(text, button) {
+  const before = button.textContent;
+  try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; setTimeout(() => { button.textContent = before; }, 2000); } catch (error) { prompt('Copy this:', text); }
+}
+const copyLink = (code, button) => copy(`https://qbsense.com/?ref=${code}`, button);
 
 // Until when a running subscription goes.
 function term(s) {
-  const until = day(s.until);
-  if (s.status === 'trialing') return `Free trial until ${until}${s.stops ? ', then it stops' : ''}`;
-  return s.stops ? `Paid until ${until}, then it stops` : `Pays ${s.yearly ? 'yearly' : 'monthly'}, next on ${until}`;
+  const soon = near(s.until);
+  if (s.status === 'trialing') return `Free trial ends ${soon || `on ${short(s.until)}`}${s.stops ? ', then it stops' : ''}`;
+  return s.stops ? `Paid until ${soon.startsWith('in') || !soon ? short(s.until) : soon}, then it stops` : `Next payment ${soon || short(s.until)}`;
+}
+// How somebody stands, in one short line. With "help" it needs a look.
+function state(a) {
+  const s = a.sub;
+  if (a.admin) return {};
+  if (runs(a)) {
+    if (s.status === 'past_due') return { text: 'Payment failed', help: 'Stripe tries the card again by itself.' };
+    if (s.status === 'unpaid') return { text: 'Payment failed', help: 'Stripe has stopped trying this card.' };
+    if (a.own === 'none') return { text: 'Pays, but has no package', help: 'Look for the email in Stripe.' };
+    return { text: term(s) };
+  }
+  if (a.team && a.plan !== 'none') return { text: 'From a team' };
+  if (has(a)) return data.stripe ? { text: 'Has a package, but pays nothing', help: 'Fine if it was a gift.' } : {};
+  return s ? { text: `Had a package${s.until ? ` until ${short(s.until)}` : ''}` } : {};
+}
+
+const initials = (text) => { const found = text.split(/[\s@]+/).map((word) => (word.match(/[\p{L}\p{N}]/u) || [''])[0]).filter(Boolean); return (text.includes('@') ? found.slice(0, 1) : [found[0], found.length > 1 ? found[found.length - 1] : '']).join('').toUpperCase() || '?'; };
+
+// One line that opens with a tap. facts: [label, text, button or link]
+function line({ ava, plan, title, mail, text, help, tag, when }, facts) {
+  const li = el('li'), box = el('details'), head = el('summary'), row = el('div', 'line'), left = el('div', 'left'), more = el('dl');
+  left.append(el('div', 'who', title));
+  if (mail) left.append(el('div', 'mail', mail));
+  row.append(el('span', `ava ${plan}`, ava), left);
+  row.firstChild.setAttribute('aria-hidden', 'true');
+  const stat = el('div', 'stat');
+  if (text) { row.classList.add('st'); stat.append(el('div', help ? 'pay bad' : 'pay', text)); }
+  if (help) stat.append(el('div', 'help', help));
+  if (!text) row.classList.add('one');
+  row.append(stat, tag ? el('span', `tag ${plan}`, tag) : el('span', 'when', when || ''));
+  for (const [label, value, extra] of facts) {
+    const dd = el('dd', '', value);
+    if (extra) dd.append(extra);
+    more.append(el('dt', '', label), dd);
+  }
+  head.append(row); box.append(head, more); li.append(box);
+  return li;
+}
+function row(a, brief) { // brief: under "Free trial", which says it already
+  const now = state(a), s = a.sub, facts = [];
+  const button = el('button', '', 'Copy'); button.type = 'button'; button.addEventListener('click', () => copy(a.email, button));
+  facts.push(['Email', a.email || 'No email', a.email && button]);
+  if (!a.admin) facts.push(['Package', NAMES[a.plan] || a.plan]);
+  if (runs(a)) facts.push(['Pays', s.yearly ? 'Every year' : 'Every month']);
+  if (runs(a) && s.until && !now.help) facts.push([s.status === 'trialing' ? 'Trial ends' : s.stops ? 'Stops' : 'Next', long(s.until)]);
+  if (a.made) facts.push(['Joined', long(a.made)]);
+  if (a.from) facts.push(['Came from', nameOf(a.from)]);
+  return line({ ava: initials(a.name || a.email), plan: a.admin ? 'admin' : a.plan, title: a.name || a.email || 'No name', mail: a.name && (a.email || 'No email'),
+    text: brief && now.text ? now.text.replace('Free trial ends', 'Ends') : now.text, help: now.help, tag: a.admin ? 'Admin' : a.plan !== 'none' && (NAMES[a.plan] || a.plan), when: a.made && !now.help && short(a.made) }, facts);
 }
 // Paid for in Stripe, but the account is gone.
 function lost(s) {
-  const box = el('p', 'warn'), link = el('a', '', 'Open in Stripe');
+  const link = el('a', '', 'Open in Stripe'), price = `$${s.cents / 100} a ${s.yearly ? 'year' : 'month'}`;
   link.href = `https://dashboard.stripe.com/subscriptions/${encodeURIComponent(s.id)}`; link.target = '_blank'; link.rel = 'noopener';
-  box.append(el('b', '', 'Payment without an account'), el('span', '', `$${s.cents / 100} a ${s.yearly ? 'year' : 'month'}, started ${day(s.began)}`),
-    el('span', '', `${term(s)}.${s.stops ? ' Nothing to do.' : ''}`), link);
-  return box;
+  return line({ ava: '$', plan: 'none', title: 'Payment without an account', mail: price, text: term(s), help: s.stops ? '' : 'Look at it in Stripe.' },
+    [['Price', price], ['Started', long(s.began)], ['Look at it', '', link]]);
 }
 
-// How the package is paid, in one short line. [text, needs a look]
-function pay(a) {
-  if (a.admin) return null;
-  const s = a.sub, until = s && s.until ? day(s.until) : '';
-  if (runs(a)) {
-    if (s.status === 'past_due' || s.status === 'unpaid') return ['Payment failed', true];
-    if (a.own === 'none') return ['Pays in Stripe, but has no package here', true];
-    return [term(s)];
-  }
-  if (a.team && a.plan !== 'none') return ['From a team'];
-  if (has(a)) return data.stripe ? ['No running payment in Stripe', true] : null;
-  return s ? [`Had a package${until ? ` until ${until}` : ''}`] : null;
-}
-
-function row(a) {
-  const li = el('li'), left = el('div'), right = el('div', 'right'), line = pay(a);
-  left.append(el('div', 'who', a.name || a.email || 'No name'));
-  if (a.name) left.append(el('div', 'mail', a.email || 'No email'));
-  right.append(el('span', `pill ${a.admin ? 'admin' : a.plan}`, a.admin ? 'Admin' : NAMES[a.plan] || a.plan), el('div', 'when', a.made ? `Joined ${day(a.made)}` : ''));
-  li.append(left, right);
-  if (line) li.append(el('div', line[1] ? 'pay bad' : 'pay', line[0]));
-  if (a.from) li.append(el('div', 'pay', `Came from ${nameOf(a.from)}`));
-  return li;
-}
+const make = (x) => (x.cents === undefined ? row(x) : lost(x));
 
 // One ambassador: the code, who came with it, and the link to send.
 function person(m) {
-  const mine = data.accounts.filter((a) => a.from === m.code), li = el('li', m.active ? '' : 'off'), acts = el('div', 'acts'), right = el('div', 'right');
-  const button = (text, run) => { const b = el('button', '', text); b.type = 'button'; b.addEventListener('click', () => run(b)); acts.append(b); };
-  right.append(el('span', 'pill code', m.code));
-  li.append(el('div', 'who', m.name + (m.active ? '' : ' (off)')), right,
-    el('div', 'pay', `${mine.length} signed up, ${mine.filter(has).length} with a package, ${mine.filter(pays).length} paying`), acts);
-  if (m.active) button('Copy link', async (b) => {
-    const link = `https://qbsense.com/?ref=${m.code}`;
-    try { await navigator.clipboard.writeText(link); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 2000); } catch (error) { prompt('Copy this link:', link); }
-  });
-  if (mine.length) button('See players', () => { only = m.code; tab = 'all'; shown = STEP; draw(); });
+  const mine = data.accounts.filter((a) => a.from === m.code), li = el('li', m.active ? 'person' : 'person off'), left = el('div'), nums = el('dl', 'nums'), acts = el('div', 'acts'), ava = el('span', 'ava', initials(m.name));
+  const button = (text, run, soft) => { const b = el('button', soft ? 'soft' : '', text); b.type = 'button'; b.addEventListener('click', () => run(b)); acts.append(b); };
+  ava.setAttribute('aria-hidden', 'true');
+  left.append(el('div', 'who', m.name), el('div', 'code', m.code));
+  for (const [label, test] of [['signed up', () => true], ['packages', has], ['paying', pays]]) {
+    const box = el('div'); box.append(el('dt', '', label), el('dd', '', mine.filter(test).length)); nums.append(box);
+  }
+  li.append(ava, left, nums, acts);
+  if (m.active) button('Copy link', (b) => copyLink(m.code, b));
+  if (mine.length) button('See players', () => { only = m.code; tab = 'all'; $('find').value = ''; tell(''); draw(true); });
   button(m.active ? 'Turn off' : 'Turn on', async (b) => {
     if (m.active && !confirm(`Turn off the code ${m.code}? New players cannot use it any more.`)) return;
     b.disabled = true;
-    try { await ask({ action: 'switch', code: m.code, active: !m.active }); m.active = !m.active; draw(); } catch (error) { b.disabled = false; tell(error.message, true); }
-  });
+    try { await ask({ action: 'switch', code: m.code, active: !m.active }); m.active = !m.active; tell(''); draw(); } catch (error) { b.disabled = false; tell(error.message, true); }
+  }, true);
   return li;
 }
 function tell(text, bad) { $('say').textContent = text; $('say').className = bad ? 'bad' : ''; }
 
-function draw() {
-  const people = tab === 'people';
-  $('add').hidden = !people; $('find').hidden = people; $('sum').hidden = people || !data.stripe; $('warn').hidden = people;
-  $('chip').hidden = people || !only; $('chip').textContent = only ? `From ${nameOf(only)} ✕` : '';
-  if (people) {
-    $('tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    $('more').hidden = true;
-    const came = (m) => data.accounts.filter((a) => a.from === m.code).length;
-    $('list').replaceChildren(...[...(data.ambassadors || [])].sort((a, b) => b.active - a.active || came(b) - came(a) || b.made - a.made).map(person));
-    if (!data.ambassadors) $('list').append(el('p', 'note', 'The codes could not be loaded. Reload the page.'));
-    else if (!data.ambassadors.length) $('list').append(el('p', 'note', 'No ambassadors yet.'));
-    return;
+// groups: [heading, items, item to line, extra class]. "Show more" counts over all groups.
+function show(groups, empty) {
+  let left = shown, total = 0;
+  const out = [];
+  for (const [heading, items, make, className] of groups) {
+    total += items.length;
+    const now = items.slice(0, Math.max(0, left));
+    left -= items.length;
+    if (!now.length) continue;
+    const box = el('section', `group ${className || ''}`), head = el('h2', '', heading), ul = el('ul');
+    head.append(el('span', '', items.length));
+    ul.append(...now.map((item) => make(item)));
+    box.append(head, ul);
+    out.push(box);
   }
+  $('list').replaceChildren(...(out.length ? out : [el('p', 'note', empty)]));
+  $('more').hidden = total <= shown;
+}
+
+function packages(accounts) {
+  const running = (a) => runs(a) && a.own !== 'none' && !needsLook(a), next = (a, b) => (a.sub.until || 0) - (b.sub.until || 0);
+  const gone = data.noAccount || [];
+  return [
+    ['Needs a look', [...accounts.filter(needsLook), ...gone.filter((s) => !s.stops)], make, 'look'],
+    ['Paying', accounts.filter((a) => running(a) && a.sub.status !== 'trialing').sort(next), make],
+    ['Free trial', accounts.filter((a) => running(a) && a.sub.status === 'trialing').sort(next), (a) => row(a, true)],
+    [data.stripe ? 'From a team' : 'Packages', accounts.filter((a) => !needsLook(a) && !running(a)), make],
+    ['Without an account', gone.filter((s) => s.stops), make],
+  ];
+}
+// The newest first: today, yesterday, the last days, then by month.
+function byDate(accounts) {
+  const by = new Map(), now = new Date();
+  for (const a of accounts) {
+    const ago = -daysTo(a.made), made = new Date(a.made), year = made.getFullYear() === now.getFullYear();
+    const name = !a.made ? 'Earlier' : ago < 1 ? 'Today' : ago === 1 ? 'Yesterday' : ago < 7 ? 'Last 7 days'
+      : year && made.getMonth() === now.getMonth() ? `Earlier in ${date(a.made, { month: 'long' })}` : date(a.made, year ? { month: 'long' } : { month: 'long', year: 'numeric' });
+    if (!by.has(name)) by.set(name, []);
+    by.get(name).push(a);
+  }
+  return [...by].map(([name, list]) => [name, list, make]);
+}
+function people() {
+  const came = (m) => data.accounts.filter((a) => a.from === m.code).length;
+  const all = [...data.ambassadors].sort((a, b) => came(b) - came(a) || b.made - a.made);
+  return [['Codes', all.filter((m) => m.active), person], ['Turned off', all.filter((m) => !m.active), person]];
+}
+
+function draw(fresh) {
+  if (fresh) shown = STEP;
+  const codes = tab === 'people';
+  $('tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+  $('new').hidden = !codes || adding; $('add').hidden = !codes || !adding; $('find').hidden = codes; $('warn').hidden = codes || data.stripe;
+  $('chip').hidden = codes || !only; $('chip').textContent = only ? `From ${nameOf(only)} ✕` : '';
+  if (codes) { show(data.ambassadors ? people() : [], data.ambassadors ? 'No ambassadors yet.' : 'The codes could not be loaded. Reload the page.'); return; }
   const find = $('find').value.trim().toLowerCase();
   const hits = data.accounts.filter((a) => TABS[tab][1](a) && (!only || a.from === only) && (!find || a.name.toLowerCase().includes(find) || a.email.toLowerCase().includes(find)));
-  $('tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-  $('list').replaceChildren(...hits.slice(0, shown).map(row));
-  if (!hits.length) $('list').append(el('p', 'note', 'Nobody found.'));
-  $('more').hidden = hits.length <= shown;
+  const groups = find ? [['Found', hits, make]] : tab === 'yes' && !only ? packages(hits) : byDate(hits);
+  show(groups, 'Nobody found.');
+  if (tab === 'yes' && !find && !only && data.stripe && !groups[0][1].length) $('list').prepend(el('p', 'good', '✓ Everything looks good'));
 }
 
 function start() {
-  for (const [key, [label, test]] of Object.entries(TABS)) {
+  const add = (key, label, number) => {
     const b = el('button'); b.type = 'button'; b.dataset.tab = key;
-    b.append(el('b', '', data.accounts.filter(test).length), label);
-    b.addEventListener('click', () => { tab = key; shown = STEP; draw(); });
+    b.append(el('b', '', number), label);
+    b.addEventListener('click', () => { tab = key; back = null; adding = false; tell(''); if (key === 'people') only = null; draw(true); });
     $('tabs').append(b);
-  }
-  const people = el('button'), count = el('b', '', (data.ambassadors || []).length); people.type = 'button'; people.dataset.tab = 'people';
-  people.append(count, 'Ambassadors');
-  people.addEventListener('click', () => { tab = 'people'; only = null; tell(''); draw(); });
-  $('tabs').append(people);
-  $('chip').addEventListener('click', () => { only = null; draw(); });
+    return b.firstChild;
+  };
+  for (const [key, [label, test]] of Object.entries(TABS)) add(key, label, data.accounts.filter(test).length);
+  const count = add('people', 'Ambassadors', (data.ambassadors || []).length);
+  $('chip').addEventListener('click', () => { only = null; draw(true); });
+  $('new').addEventListener('click', () => { adding = true; tell(''); draw(); $('name').focus(); });
   // The code follows the first name until it is changed by hand.
   let own = false;
   $('name').addEventListener('input', () => { if (!own) $('code').value = plain($('name').value.trim().split(/\s+/)[0] || '').slice(0, 20); });
@@ -213,18 +377,22 @@ function start() {
     try {
       const { code } = await ask({ action: 'add', name, code: $('code').value });
       data.ambassadors = [{ code, name, active: true, made: Date.now() }, ...(data.ambassadors || [])];
-      count.textContent = data.ambassadors.length; $('add').reset(); own = false; draw(); tell(`${code} is ready.`);
+      count.textContent = data.ambassadors.length; $('add').reset(); own = false; adding = false; draw();
+      const link = el('button', '', 'Copy link'); link.type = 'button'; link.addEventListener('click', () => copyLink(code, link));
+      tell(`${code} is ready.`); $('say').append(link);
     } catch (error) { tell(error.message, true); }
     button.disabled = false;
   });
-  const running = data.accounts.filter((a) => has(a) && runs(a) && a.own !== 'none'), trial = running.filter((a) => a.sub.status === 'trialing').length;
-  const paying = running.filter((a) => a.sub.status === 'active').length;
-  if (data.stripe) $('sum').textContent = `${paying} paying, ${trial} in the free trial`;
-  else $('warn').append(el('p', 'warn', 'Stripe did not answer. Trial and payment dates are missing.'));
-  $('warn').append(...(data.noAccount || []).map(lost));
-  $('find').addEventListener('input', () => { shown = STEP; draw(); });
+  // A search looks through all accounts; an empty box brings the list from before back.
+  $('find').addEventListener('input', () => {
+    const find = $('find').value.trim();
+    if (find && tab !== 'all') { back = tab; tab = 'all'; } else if (!find && back) { tab = back; back = null; }
+    draw(true);
+  });
   $('more').addEventListener('click', () => { shown += STEP; draw(); });
-  $('note').hidden = true; $('all').hidden = false;
+  const fresh = data.accounts.filter((a) => a.made && daysTo(a.made) > -7).length;
+  $('new7').textContent = fresh ? `${fresh} new in the last 7 days` : '';
+  $('wait').hidden = true; $('all').hidden = false;
   draw();
 }
 
@@ -235,7 +403,8 @@ try {
     start();
   }
 } catch (error) {
-  $('note').textContent = error.status === 403 ? 'This page is private.' : 'The list could not be loaded. Try again in a minute.';
+  $('wait').hidden = true;
+  $('new7').textContent = error.status === 403 ? 'This page is private.' : 'The list could not be loaded. Try again in a minute.';
 }
 </script>
 </body>
