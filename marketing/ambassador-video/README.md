@@ -9,5 +9,8 @@ sound is made by `sound.py`, so there is no music licence to clear. The video it
   pictures are still in `frames/`.
 - Change the camera or the players: `studio/shots.js`.
 - Look at single pictures first: `node still.js 0,85,130,180,1080` (needs `PORT=8766 node serve.js` running and a `look/` folder).
+- Narrator (not recorded yet): "Daniel" from Cartesia, like the other videos. Paste `voice-script.txt` into the Cartesia
+  playground, download the recording, then `python3 studio/voice.py split <recording>`, `python3 studio/voice.py mix` and
+  `mux.sh`. When a scene moves, move its line in `LINES` in `voice.py`.
 
 A beat is 12 pictures and a bar 48; cuts and sounds share that grid, so move them together.
