@@ -72,9 +72,9 @@
   }
   function finish(name, good, points) {
     if (good) sbScore(points);
-    var m = margin();
+    var m = margin(), why = !good && !threeD && st.shot && st.shot.why ? st.shot.why + ' ' : '';
     endDrive((G.td ? 'Touchdown, ' : '') + name + (good ? ' good' : ' failed') + ' (' + (m > 0 ? 'win' : m === 0 ? 'tie' : 'loss') + ')', m > 0 || (m === 0 && (good || G.td > 0)));
-    say((good ? 'The ' + name.toLowerCase() + ' is good. ' : 'The ' + name.toLowerCase() + ' failed. ') + (m > 0 ? 'You win.' : m === 0 ? 'The game is tied.' : 'You come up ' + -m + ' short.'), good ? GREEN : RED);
+    say(why + (good ? 'The ' + name.toLowerCase() + ' is good. ' : 'The ' + name.toLowerCase() + ' failed. ') + (m > 0 ? 'You win.' : m === 0 ? 'The game is tied.' : 'You come up ' + -m + ' short.'), good ? GREEN : RED);
     sbFlag(good ? 'Try is good' : 'No good', good ? '' : 'bad', true);
   }
 })();

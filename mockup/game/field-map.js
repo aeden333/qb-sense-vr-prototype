@@ -4,7 +4,8 @@
 // receiver turns the view to him (read-throw.html keeps following him), a tap or a drag anywhere else looks
 // at that spot. Before the snap it also shows the play's routes, in place of the play card.
 // It never marks who is open or what the coverage is: the white ring only means "the receiver you tapped".
-// Not on computers or tablets, and not sideways, where the whole field fits.
+// Not on computers or tablets, and not sideways, where the whole field fits. Since the receiver himself is tapped to throw to him
+// (read-throw.html, "Tap to throw"), only the weekly challenge has it: elsewhere he has to be found with the eyes.
 (function () {
   'use strict';
   var computer = matchMedia('(hover: hover) and (pointer: fine)').matches;

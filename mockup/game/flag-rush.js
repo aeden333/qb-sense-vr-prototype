@@ -325,33 +325,18 @@ window.QBRush = (function () {
     R.blitz.forEach(function (id) { var p = cast[id]; if (!R.sack && p.state === 'free' && dist(p, qb) < 0.95) { R.sack = { by: id, at: t }; p.state = 'sack'; R.events.push('sack'); } });
   }
 
-  // ---------------------------------------------------------------- 2D Blitz Recognition
-  // Pixels on its 700 by 420 board: 25 a yard across (the field is as wide as the board) and 10 a yard deep.
-  function rep2d(lvl) {
-    var defs = [['CB', 110, 200], ['S', 215, 205], ['LB', 350, 200], ['S', 365, 140], ['CB', 590, 200]].map(function (d) { return { role: d[0], x: d[1], y: d[2], x0: d[1], y0: d[2] }; });
-    var side = Math.random() < 0.25 ? 'None' : pick(['Left', 'Middle', 'Right']), two = lvl >= 5 && Math.random() < 0.5, lb = Math.random() < 0.5, bl = [];
-    var come = function (i, x) { var d = defs[i]; d.x = x; d.y = 178; d.blitz = true; bl.push(d); };
-    if (side === 'Middle') { come(2, two ? 325 : pick([335, 350, 365])); if (two) come(3, 378); }
-    // When a corner rushes, the deep safety slides over to take his receiver.
-    if (side === 'Left') { if (two || lb) come(2, two ? 272 : pick([245, 270])); if (two || !lb) { come(0, 190); defs[3].x = 130; } }
-    if (side === 'Right') { if (two || lb) come(2, two ? 430 : pick([430, 455])); if (two || !lb) { come(4, 510); defs[3].x = 575; } }
-    // Bluffs: a defender leans in, but short of the 7-yard marker, so he may not rush.
-    if (lvl >= 4) defs.filter(function (d) { return !d.blitz && d.y0 > 180; }).sort(function () { return Math.random() - 0.5; }).slice(0, lvl >= 7 ? 2 : 1).forEach(function (d) { d.decoy = true; d.y = 191; });
-    return { f: '5v5 flag', defs: defs, side: side, bl: bl };
-  }
-  var OFFENCE_2D = [[100, 258], [212, 262], [587, 258], [350, 262]];
-  function why2d(c) { return c.side === 'None' ? 'Nobody set up at the 7-yard marker to rush, so you have the full 7-second pass clock.' : 'Rush from the ' + c.side.toLowerCase() + ': ' + c.bl.map(function (d) { return d.role; }).join(' + ') + ', starting 7 yards off the line.'; }
+  // ---------------------------------------------------------------- 2D Blitz Recognition (its diagram: blitz-2d.js)
   function intro2d() {
     var card = document.getElementById('setup');
     card.querySelector('h2').textContent = 'Find the rusher';
-    card.querySelector('[data-intro]').textContent = '5v5 flag: a defender may only rush if he starts at least 7 yards off the line (the dashed line). Study the defense before the snap. A rusher shows a gold arrow pointing at the QB. Pick where the rush is coming from, or choose No rush, before time runs out. You get 10 reps per session.';
-    card.querySelector('small').textContent = 'Level 1 = longest timer, rushers circled, clear arrows. Level 10 = shortest timer, faint arrows, and defenders who bluff just short of the 7-yard marker.';
+    card.querySelector('[data-intro]').textContent = '5v5 flag: a defender may only rush from 7 yards off the line, the dashed line. Watch who stands on it before the snap. Say where the rush comes from, or No rush, before time runs out. 10 reps.';
+    card.querySelector('small').textContent = 'Levels 1 and 2 show you the rusher with an arrow. Higher levels: less time, later rushes, and defenders who bluff. Hot throw = the quick pass that beats the rush.';
     document.querySelector('[data-a="None"]').textContent = 'No rush';
   }
 
   return {
     five: five, style: five ? '5v5' : '11v11', bindSelect: bindSelect, keepStyle: keepStyle, WIDTH: WIDTH, LENGTH: LENGTH, FROM_BACK: FROM_BACK, paint: paint, marker: marker, flags: flags,
     ROSTER: ROSTER, DEFENCE: DEFENCE, BASE: BASE, LOOKS: LOOKS, RUSH: RUSH, blitzWords: blitzWords, blitzPlay: blitzPlay, pocketWords: pocketWords, pocketPlay: pocketPlay, CALLS: CALLS,
-    rep2d: rep2d, OFFENCE_2D: OFFENCE_2D, why2d: why2d, intro2d: intro2d
+    intro2d: intro2d
   };
 })();

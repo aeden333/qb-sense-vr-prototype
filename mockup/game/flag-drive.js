@@ -80,16 +80,18 @@
     // "Extra" rushers are the ones beyond the usual single rusher: a double rush counts as a blitz.
     st.cvg = call.coverage; st.extra = call.blitz;
     var none = Math.random() < 0.25, has, n = st.play.r.length;
-    // The rep is played out first: who is open follows from how each defender does his job (flag-football.js).
-    st.rep = flag.rep2d({ built: st.built, view: VIEW, los: LOSY, none: none, sharp: 0.6 + (TWO ? 0 : (G.level - 1) * 0.02),
-      recvAt: function (p) { return st.play.r.map(function (r, j) { var q = rpos(j, p); return { id: r.id, x: q.x, y: q.y }; }); } });
-    st.cov = st.rep.cov; has = st.cov.indexOf(false) >= 0;
-    st.ans = has ? st.cov.indexOf(false) : n;
-    st.dur = 3000;
     // Nobody rushes in some defenses: then the 7-second pass clock is all you have to beat. In 7v7 that is every
     // play: 4 seconds at level 10, a little more on the easier levels.
     st.press = st.built.rushers ? (st.built.rushers > 1 ? 2600 : 3150) + (10 - G.level) * 150 : RULES.passClock * 1000 + (SEVEN ? (10 - G.level) * 150 : 0);
+    st.dur = (st.press + 2000) / 0.75;
+    // The rep is played out first: who is open follows from how each defender does his job (flag-football.js).
+    if (threeD) { st.rep = null; return; }
+    st.rep = flag.rep2d({ built: st.built, view: VIEW, los: LOSY, none: none, sharp: 0.6 + (TWO ? 0 : (G.level - 1) * 0.02), press: st.press / 1000, ball: G.ball,
+      lines: flag.lines2d(n, pts, st.play.r.map(function (r) { return r.n; }), st.play.r.map(function (r) { return r.id; }), VIEW, LOSY) });
+    st.cov = st.rep.cov; has = st.cov.indexOf(false) >= 0;
+    st.ans = has ? st.cov.indexOf(false) : n;
   };
+  rpos = function (i, p) { if (st.rep) return st.rep.at(i, p * st.dur * 0.75 / 1000); var a = pts(i)[0]; return { x: a[0], y: a[1] }; };
   // The routes are already drawn for this field.
   pts = function (i) {
     var R = st.play.r[i], y = LOSY + R.y;
@@ -127,26 +129,17 @@
       caption([st.built.concept, st.built.formationName]);
     }
     if (phase === 'read') {
-      var el = Date.now() - st.t0, p = cl(el / (st.dur * 0.75)), n = st.play.r.length, scan = Math.min(n - 1, Math.floor(el / (st.dur * 0.5) * n));
+      var el = Date.now() - st.t0, p = cl(el / (st.dur * 0.75)), scan = st.over || st.shot ? -1 : st.rep.scan(el / 1000);
       $('clk').style.width = Math.max(0, 1 - el / st.press) * 100 + '%';
       routeLines('rgba(255,255,255,.2)');
       var recv = st.play.r.map(function (r, j) { var q = rpos(j, p); return { id: r.id, x: q.x, y: q.y }; });
       st.def = flag.defense2d({ rep: st.rep, view: VIEW, los: LOSY, el: el, press: st.press, p: p, qb: { x: QBX, y: QBY } });
-      flag.drawDefense2d(g, st.def);
+      // The defense goes on top of the receivers: a covered man must look covered.
       recv.forEach(function (q, j) { receiver(q.x, q.y, String(j + 1), st.play.r[j].n, scan === j); });
+      flag.drawDefense2d(g, st.def);
       caption([st.built.concept, st.built.formationName]);
     }
-    if (phase === 'yac' && st.y) {
-      st.y.defs.forEach(function (d) { flag.dot(g, d.x, d.y, '#DC2626', 'D'); });
-      receiver(st.y.x, st.y.y, 'WR');
-    } else { g.fillStyle = '#F59E0B'; g.beginPath(); g.arc(QBX, QBY, 14, 0, 7); g.fill(); g.fillStyle = '#0A1628'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('QB', QBX, QBY + 4); }
-  };
-  // After the catch he runs until a defender pulls his flag. The defenders start from where they really are.
-  startYac = function (i, p) {
-    var at = rpos(i, p), defs = (st.def && st.def.shown || []).filter(function (d) { return !d.rush; }).map(function (d) { return { x: d.x, y: d.y, l: 'D' }; });
-    st.y = { x: at.x, y: at.y, t: 0, last: Date.now(), oob: !!st.play.r[i].oob, defs: defs };
-    $('msg').textContent = $('msg').textContent.replace(/ He runs until.*$/, SEVEN ? ' He runs until a defender touches him.' : ' He runs until a defender pulls his flag.');
-    setPhase('yac');
+    g.fillStyle = '#F59E0B'; g.beginPath(); g.arc(QBX, QBY, 14, 0, 7); g.fill(); g.fillStyle = '#0A1628'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('QB', QBX, QBY + 4);
   };
   // The rusher got there, or nobody rushed and the pass clock ran out.
   sack = function () {
@@ -159,7 +152,7 @@
 
   // ---------------------------------------------------------------- What a play leads to
   after = function (o) {
-    $('covNote').textContent = 'The defense was in ' + (threeD ? st.cvg + '. ' + (st.note3d || '') : st.built.note);
+    $('covNote').textContent = threeD ? 'The defense was in ' + st.cvg + '. ' + (st.note3d || '') : flag.brief(st.built.note, st.play.r.map(function (r) { return r.id; }), o.t === 'catch');
     if (G.tryPts) { tryOver(o); return; }
     if (G.ot) { overtimeOver(o); return; }
     if (o.t === 'int') { endDrive('Interception', false); return; }
@@ -360,13 +353,13 @@
   $('help3d').textContent = $('help3d').textContent.replace('M, P and K call a timeout, spike or kick.', SEVEN ? 'The ball has to be out before the throw clock runs out: 4 seconds at level 10.' : 'M and P call a timeout or a spike. If nobody rushes, you have 7 seconds before the pass clock runs out.');
   var RULE_TEXT = 'The field is 50 yards long and 25 wide. A drive starts on your own 5: four downs to cross midfield, then four downs to score. There is no kicking. Everybody can catch a pass, the center too. You may not run past the line. A rusher starts 7 yards off the line and nobody may block him. If nobody rushes, the 7-second pass clock ends the play: the down is lost and the ball comes back to the same spot. A pulled flag ends the run. Inside the 5 is the no-run zone, where only pass plays are allowed. A touchdown is 6 points, then a try for 1 point from the 5 or 2 points from the 10. Leagues differ in small ways, so check your own rule book.';
   var LEVELS7 = 'The plays and defenses change with the down, the spot and the clock. At level 10 you have the real 4 seconds of a 7v7 tournament to throw, and each easier level adds 0.15 seconds. The game clock counts down in real time and never stops, not even for an incompletion, so get to the line and snap it.' + (TWO ? ' Each drive starts with a random clock (0:10 to 2:00).' : '') + ' Your score is saved to the Progress tab.';
-  var CUES7 = ['Nobody rushes but for one blitz a game, so the clock is your pass rush. Know your first two reads before the snap.', 'Find the safeties: one deep means Cover 1 or Cover 3, two deep Cover 2, Tampa 2 or Cover 2 Man, four across Cover 4, nobody deep Cover 0. Then check again after the snap: Cover 3 Rotate and Inverted Cover 2 change the picture.', 'See who runs with your receivers. Defenders who follow them are in man: use crossers and rubs. Defenders who stay home are in zone: throw into the space between two of them.', 'Know your line: the 25, then the 10, then the goal line. You only have three downs.', 'The running back is your last read. Two deep safeties often leave him open underneath.', 'The clock never stops. Late in the game, do not waste time on a throw that does not help you.', 'A throwaway costs a down but no yards. An interception ends the drive.'];
+  var CUES7 = ['Find the safeties: one deep means Cover 1 or Cover 3, two deep Cover 2, Tampa 2 or Cover 2 Man, four across Cover 4, nobody deep Cover 0. Then check again after the snap: Cover 3 Rotate and Inverted Cover 2 change the picture.', 'See who runs with your receivers. Defenders who follow them are in man: use crossers and rubs. Defenders who stay home are in zone: throw into the space between two of them.', 'Know your line: the 25, then the 10, then the goal line. You only have three downs.', 'The clock never stops. Late in the game, do not waste time on a throw that does not help you.', 'A throwaway costs a down but no yards. An interception ends the drive.'];
   if (SEVEN) RULE_TEXT = 'Half a football field at full width. A drive starts on the 40: three downs to reach the 25, three to reach the 10, then three to score. Five receivers against seven defenders. Nobody rushes, but the ball has to be out of your hand before the throw clock runs out, or the down is lost. The defense has one blitz a game, never on a snap from the 40: then the clock is off and nobody may block. Overtime is one throw each from the 40, and the longest completion wins. The center only snaps the ball, and you may not run. One hand on the ball carrier ends the play. The game clock never stops and there are no timeouts and no kicks. A touchdown is 6 points, then a try for 1 point from the 5 or 2 points from the 10. Tournaments write their own rules, so check yours: some allow one blitz a game, or four downs inside the 10.';
   document.querySelectorAll('[data-flag-text]').forEach(function (el) {
     var key = el.getAttribute('data-flag-text');
     if (key === 'rules') el.textContent = RULE_TEXT;
     if (key === 'levels') el.textContent = SEVEN ? LEVELS7 : 'The plays and defenses change with the down, the spot and the clock. At level 10 one rusher reaches you in 3.15 seconds in the 2D diagram, and each easier level adds 0.15 seconds. Two rushers get there sooner. The game clock counts down in real time. An incompletion, a throwaway or a run out of bounds stops it; a catch in bounds does not. A timeout stops it for free, and a spike (last two minutes) costs a down.' + (TWO ? ' Each drive starts with a random clock (0:10 to 2:00) and 1 or 2 timeouts.' : '') + ' Your score is saved to the Progress tab.';
-    if (key === 'cues') el.innerHTML = (SEVEN ? CUES7 : ['Count the rushers first. Nobody 7 yards off and coming means you have 7 seconds.', 'Find the safeties: one deep often means man with a free safety, two deep Cover 2 or a 2-1-2, three deep Cover 3 or a 3-1, four across Cover 4, nobody deep Cover 0 or a blitz.', 'The center is a receiver. Nobody is on him in Cover 1, Cover 2 Man and Double Rush.', 'Know your line: midfield first, then the goal line. Fourth down before midfield needs a throw past the line, not short of it.', 'Sidelines and incompletions stop the clock. Catches in the middle do not.', 'A throwaway costs a down but no yards. An interception ends the drive.', 'Inside the 5 you have to pass, so the defense sits on it. Use rubs, slants and quick outs.']).map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    if (key === 'cues') el.innerHTML = (SEVEN ? CUES7 : ['Count the rushers first. Nobody 7 yards off and coming means you have 7 seconds.', 'The center is a receiver. Nobody is on him in Cover 1, Cover 2 Man and Double Rush.', 'Know your line: midfield first, then the goal line. Fourth down before midfield needs a throw past the line, not short of it.', 'Sidelines and incompletions stop the clock. Catches in the middle do not.', 'A throwaway costs a down but no yards. An interception ends the drive.']).map(function (t) { return '<li>' + t + '</li>'; }).join('');
   });
   if (typeof showView === 'function') showView();
 })();

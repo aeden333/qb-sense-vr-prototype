@@ -13,6 +13,7 @@
   if (!F.on) return;
   var SEVEN = F.seven, RULES = F.RULES, NAME = SEVEN ? '7v7' : '5v5';
   var V = { x0: 320, sx: SEVEN ? 11 : 16, py: SEVEN ? 10 : 12 }, BALL = RULES.start;
+  var LOOK = 1300;
   QB.y = LOS + 5 * V.py;
 
   // ---------------------------------------------------------------- Menus
@@ -50,18 +51,22 @@
     st.routes = cfg.fixed; st.rn = cfg.lab.slice();
     var level = S.level || 1;
     // A rep where somebody gets open: this drill asks for the first open receiver.
-    for (var tries = 0; tries < 4; tries++) {
-      st.rep = F.rep2d({ built: cfg.built, view: V, los: LOS, none: false, sharp: 0.55 + level * 0.02,
-        recvAt: function (p) { return cfg.ids.map(function (id, j) { var q = rpos(j, p); return { id: id, x: q.x, y: q.y }; }); } });
+    for (var tries = 0, began = performance.now(); tries < 12 && (tries < 4 || performance.now() - began < 250); tries++) {
+      // "Random": another defense when this one takes everybody away.
+      if (tries && tries % 3 === 0 && S.cvSel === 'Random') { st.cvg = covers[Math.floor(Math.random() * covers.length)]; cfg = make(S.mode, st.cvg); st.routes = cfg.fixed; st.rn = cfg.lab.slice(); }
+      st.rushOn = cfg.built.rushers > 0;
+      st.press = st.rushOn ? (cfg.built.rushers > 1 ? 2600 : 3150) + (10 - level) * 150 : RULES.passClock * 1000 + (SEVEN ? (10 - level) * 150 : 0);
+      st.dur = (st.press + 2000) / 0.55;
+      // Each new try lets a few more defenders be late.
+      st.rep = F.rep2d({ built: cfg.built, view: V, los: LOS, order: true, none: false, ms: 60, sharp: 0.55 + level * 0.02 - (S.cvSel === 'Random' ? tries % 3 : tries) * 0.25, press: st.press / 1000, ball: BALL,
+        lines: F.lines2d(cfg.n, pts, cfg.lab, cfg.ids, V, LOS) });
       if (st.rep.cov.indexOf(false) >= 0) break;
     }
+    st.view = V; st.after = st.ver = null;
     st.cov = st.rep.cov;
     st.ans = st.cov.indexOf(false);
-    if (st.ans < 0) { st.cov[0] = false; st.ans = 0; }
-    st.rushOn = cfg.built.rushers > 0;
-    st.dur = 3000;
-    st.press = st.rushOn ? (cfg.built.rushers > 1 ? 2600 : 3150) + (10 - level) * 150 : RULES.passClock * 1000 + (SEVEN ? (10 - level) * 150 : 0);
-    st.t0 = Date.now(); st.on = true; st.done = false;
+    // A moment to look at the defense before the snap.
+    st.t0 = Date.now() + LOOK; st.on = true; st.done = false;
     $('repN').textContent = S.rep; $('go').disabled = true; $('clk').style.width = '100%';
     $('msg').style.color = '#F4F1EA'; $('covNote').textContent = '';
     $('msg').textContent = cfg.name + ' vs ' + st.cvg + '. Read ' + seq(cfg.n) + '. Who is the first open receiver?';
@@ -70,9 +75,14 @@
   finish = function (p) {
     var was = st.on;
     baseFinish(p);
-    if (!was) return;
-    $('covNote').textContent = cfg.built.note;
-    if (p === -2) $('msg').textContent = $('msg').textContent.replace('Read timeout. No rush, but you ran out of time.', SEVEN ? 'The throw clock ran out.' : 'The ' + RULES.passClock + '-second pass clock ran out.');
+    if (!was || st.on) return;
+    $('covNote').textContent = QBFlag.brief(cfg.built.note, cfg.ids, st.ver && st.ver.first);
+    if (p === -2) $('msg').textContent = $('msg').textContent.replace('Out of time.', SEVEN ? 'The throw clock ran out.' : 'The ' + RULES.passClock + '-second pass clock ran out.');
+  };
+  // Where a receiver is: p is the share of the rep that is over (the page works in shares, the rep in seconds).
+  rpos = function (i, p) {
+    if (st.rep && (st.on || st.done)) return st.rep.at(i, p * st.dur * 0.55 / 1000);
+    var a = pts(i)[0]; return { x: a[0], y: a[1] };
   };
 
   // ---------------------------------------------------------------- Drawing
@@ -83,18 +93,21 @@
       g.strokeStyle = live ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.5)'; g.setLineDash([6, 6]); g.lineWidth = 2;
       for (i = 0; i < n; i++) { var a = pts(i); g.beginPath(); g.moveTo(a[0][0], a[0][1]); for (k = 1; k < a.length; k++) g.lineTo(a[k][0], a[k][1]); g.stroke(); }
       g.setLineDash([]);
-      if (live && st.rep && st.rep.built === cfg.built) { st.def = F.defense2d({ rep: st.rep, view: V, los: LOS, el: el, press: st.press, p: p, qb: { x: QB.x, y: QB.y } }); F.drawDefense2d(g, st.def); }
-      else F.lineup2d(cfg.built, V, LOS).forEach(function (d) { F.dot(g, d.x, d.y, '#DC2626', F.position(d.id)); });
-      g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.textAlign = 'left'; g.fillText(cfg.name + (live ? ' | ' + st.cvg : ''), 10, 22);
     }
-    var scan = Math.min(n - 1, Math.floor((el / (st.dur * 0.5)) * n));
+    var scan = st.rep && live ? st.rep.scan(el / 1000) : 0;
     for (var j = 0; j < n; j++) {
       var q = rpos(j, p);
       g.fillStyle = (st.on && scan === j) ? '#F59E0B' : '#fff'; g.beginPath(); g.arc(q.x, q.y, 15, 0, 7); g.fill();
       g.fillStyle = '#0A1628'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText('' + (j + 1), q.x, q.y + 5);
       g.fillStyle = '#fff'; g.font = '11px sans-serif'; g.fillText(cfg.lab[j], q.x, q.y + 30);
-      if (st.done && !st.cov[j]) { g.strokeStyle = '#4ADE80'; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, 22, 0, 7); g.stroke(); }
+      if (st.done && ringed(j)) F.ring2d(g, q.x, q.y, '#4ADE80');
     }
+    // The defense goes on top of the receivers: a covered man must look covered.
+    if (cfg.built) {
+      if (live && st.rep && st.rep.built === cfg.built) { st.def = F.defense2d({ rep: st.rep, view: V, los: LOS, el: el, press: st.press, qb: { x: QB.x, y: QB.y } }); F.drawDefense2d(g, st.def, st.done && st.ver && st.ver.by); }
+      else F.lineup2d(cfg.built, V, LOS).forEach(function (d) { F.dot(g, d.x, d.y, '#DC2626', F.position(d.id)); });
+    }
+    if (st.done) F.ball2d(g, { after: st.after, rep: st.rep, el: el, qb: QB });
     g.fillStyle = '#F59E0B'; g.beginPath(); g.arc(QB.x, QB.y, 15, 0, 7); g.fill();
     g.fillStyle = '#0A1628'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('QB', QB.x, QB.y + 4);
   };

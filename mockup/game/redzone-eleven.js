@@ -1,24 +1,20 @@
 /* QB Sense VR: 11v11 Red-Zone Decisions in 2D, played out before the snap. Load it after redzone-sim.html's own
    script, flag-football.js and eleven-cover.js. In 5v5 and 7v7 it does nothing: those reps are already played out.
 
-   Until 2026-12-17 each receiver was drawn "covered" or "open" at random by route type and coverage, and one
-   red dot per receiver walked toward him if he was covered. Now seven defenders line up for the called
-   coverage (eleven-cover.js, shared with Progression Reads), each does one job (a man, a zone, or rush), they
-   play the rep with the same rules as the 5v5 and 7v7 drills (QBFlag.rep2d in flag-football.js), and who is
-   open follows from where they end up. Deep zones stop at the back of the end zone. The front four still rush
-   as one "R", as before. */
+   Seven defenders line up for the called coverage (eleven-cover.js, shared with Progression Reads), each does one
+   job (a man, a zone, or rush), they play the rep with the same rules as the 5v5 and 7v7 drills (QBFlag.rep2d in
+   flag-football.js), and who is open follows from where they are when the ball leaves. Deep zones stop at the back
+   of the end zone. The linemen and the front four are in front-2d.js. */
 (function () {
   'use strict';
   if (window.QBFlag && window.QBFlag.on) return;
   if (!/redzone-sim\.html$/.test(qbPath)) return;
-  if (typeof startRep !== 'function' || typeof rpos !== 'function' || !window.QBFlag || !QBFlag.rep2d || !window.QBEleven) return;
+  if (typeof startRep !== 'function' || typeof rpos !== 'function' || !window.QBFlag || !QBFlag.rep2d || !window.QBEleven || !window.QBFront) return;
   var X0 = 320, SXY = 12;
   function view() { return { x0: X0, sx: SXY, py: PX }; }
 
   // The 3D drills' other two red-zone coverages, in the menu and in "Random" (Prevent is not played inside the 20).
   function addCoverages() {
-    // The drill's own setup still looks the coverage up in its old chance table before the rep is played out here.
-    if (typeof PROB !== 'undefined') { PROB['Cover 3 Rotate'] = PROB['Cover 3 Rotate'] || PROB['Cover 3']; PROB['Corner Blitz'] = PROB['Corner Blitz'] || PROB['Fire Zone'] || PROB['Cover 3']; }
     if (typeof ALLCOV !== 'undefined') ['Cover 3 Rotate', 'Corner Blitz'].forEach(function (name) { if (ALLCOV.indexOf(name) < 0) ALLCOV.push(name); });
   }
   ['Cover 3 Rotate', 'Corner Blitz'].forEach(function (name) {
@@ -29,54 +25,63 @@
   // The receivers in yards: x right of the ball, d past the line (a back is behind it). In the user's own plays they are not
   // always drawn where they stand, so those say it themselves (cfg.off).
   function receivers() { return cfg.sx.map(function (x, i) { return { id: 'R' + i, x: (x - X0) / SXY, d: -(cfg.off ? cfg.off[i] : cfg.sy[i] / PX) }; }); }
+  // Near the goal line every deep zone stops at the back of the end zone.
   function build() {
-    // Near the goal line every deep zone stops at the back of the end zone.
-    var floor = st.d + 8, tight = st.d <= 12 ? Math.max(0.55, Math.min(1, 0.45 + st.d * 0.045)) : 1;
-    // The routes here are drawn short for the small field, so a deep defender plays just over the deepest
-    // route on this play, not at a full-field depth behind all of them.
-    var reach = Math.max.apply(null, cfg.sx.map(function (_, i) { var a = pts(i); return Math.max.apply(null, a.map(function (q) { return (st.los - q[1]) / PX; })); }));
-    floor = Math.min(floor, reach + 1.5);
-    return QBEleven.build(st.cvg, receivers(), { floor: floor, tight: tight });
+    var tight = st.d <= 12 ? Math.max(0.55, Math.min(1, 0.45 + st.d * 0.045)) : 1;
+    return QBEleven.build(st.cvg, receivers(), { floor: Math.min(st.d + 8.5, (st.los - 14) / PX), tight: tight });
   }
 
   // ---------------------------------------------------------------- The rep
-  var baseStart = startRep;
-  startRep = function () {
-    // Another script sets the list after this file loads, so the two are added again before each rep.
-    addCoverages();
-    var out = baseStart.apply(this, arguments);
-    if (threeD || !st.on) return out;
+  // Is there room to run? The quarterback leaves the pocket around a tackle: the side is free when no defender is
+  // within reach of that spot from the moment the lane shows until the rush closes in. Otherwise the nearest one is waiting for him.
+  function lane() {
+    var at = [0.4, 0.55, 0.7, 0.85].map(function (u) { return st.rep.frames[Math.min(st.rep.frames.length - 1, Math.round(st.press * u / 1000 * 30))]; }), best = null;
+    var blitz = st.front.blitz.filter(function (b) { return Math.abs(b[0]) > 2.2; }).map(function (b) { return b[0] < 0 ? -1 : 1; });
+    [-1, 1].forEach(function (side) {
+      var near = null;
+      // Not around the end who gets loose, nor past a blitzer off the edge.
+      if (blitz.length ? blitz[0] === side : !st.front.blitz.length && st.rushOn && st.front.win === (side < 0 ? 0 : 3)) return;
+      Object.keys(st.built11.jobs).forEach(function (id) {
+        if (st.built11.jobs[id].type === 'rush') return;
+        var gap = Math.min.apply(null, at.map(function (F) { return Math.hypot(F[id][0] - side * 6.5, F[id][1] - 1.5); }));
+        if (!near || gap < near.gap) near = { gap: gap, id: id, side: side };
+      });
+      if (!best || near.gap > best.gap) best = near;
+    });
+    st.lane = best.gap > 4.2; st.side = best.side; st.spy = st.lane ? null : best.id;
+  }
+  // Called by the page's startRep: the rep is played out before the snap.
+  playOut = function (none) {
+    var level = S.level || 1, held = cfg.held || [];
     st.built11 = build();
-    var level = S.level || 1;
-    st.rep11 = QBFlag.rep2d({ built: st.built11, view: view(), los: st.los, sharp: 0.55 + level * 0.02,
-      recvAt: function (p) { return cfg.sx.map(function (_, j) { var q = rpos(j, p); return { id: 'R' + j, x: q.x, y: q.y }; }); } });
-    st.cov = st.rep11.cov.slice();
-    // A fade, corner or post with a deep defender over the top is covered (eleven-cover.js).
-    var ends = cfg.sx.map(function (_, j) { var q = rpos(j, 1); return { x: (q.x - X0) / SXY, d: (st.los - q.y) / PX, vertical: (cfg.kinds ? cfg.kinds[j] : CLS[cfg.lab[j]]) === 'V' }; });
-    QBEleven.overTop(st.built11, st.rep11.frames[st.rep11.frames.length - 1], ends, st.cov);
-    var has = st.cov.indexOf(false) >= 0;
-    st.ans = has ? st.cov.indexOf(false) : (st.lane ? RUN : AWAY);
+    st.rep = st.rep11 = QBFlag.rep2d({ built: st.built11, view: view(), los: st.los, sharp: 0.55 + level * 0.02, none: none, press: st.press / 1000, ball: st.d,
+      lines: QBFlag.lines2d(RECV, pts, cfg.lab, null, view(), st.los) });
     st.rep11.for = cfg;
-    return out;
+    st.front = QBFront.plan({ blitz: Object.keys(st.built11.jobs).filter(function (id) { return st.built11.jobs[id].type === 'rush'; }).map(function (id) { return st.built11.back[id]; }),
+      drop: st.built11.drop, missing: 5 - RECV - held.length, backs: cfg.sy.some(function (y) { return y >= 30; }) || held.some(function (b) { return b[2]; }), side: cfg.sx.filter(function (x) { return x > 320; }).length > RECV / 2 ? -1 : 1 });
+    lane();
   };
+  // The two coverages the list on the page does not have are added again before each rep (another script sets it).
+  var baseStart = startRep;
+  startRep = function () { addCoverages(); return baseStart.apply(this, arguments); };
 
   // ---------------------------------------------------------------- Drawing
-  function live() { return st.rep11 && st.rep11.for === cfg && (st.on || st.done); }
-  function shown() {
-    var el = elapsed(), p = cl(el / st.routeMs);
-    return QBFlag.defense2d({ rep: st.rep11, view: view(), los: st.los, el: el, press: st.press, p: p, qb: { x: QB.x, y: QY() } });
-  }
-  // The drill's own per-receiver dots are not drawn; the real defenders are drawn on top.
-  var baseDpos = dpos;
-  dpos = function (i, p) {
-    if (!live()) return baseDpos(i, p);
-    var q = rpos(i, p), best = null;
-    shown().shown.forEach(function (d) { if (d.rush) return; var g2 = Math.hypot((d.x - q.x) / SXY, (d.y - q.y) / PX); if (!best || g2 < best.g) best = { g: g2, x: d.x, y: d.y }; });
-    return best ? { x: best.x, y: best.y } : baseDpos(i, p);
+  function live() { return st.rep11 && st.rep11.for === cfg && (st.on || st.done || st.redPre); }
+  // The page draws the field, the routes and the receivers; the line comes under them, the seven defenders over them, in
+  // the same places before the snap and after it.
+  under = function () {
+    if (!live() || threeD) return false;
+    var el = st.redPre ? 0 : elapsed(), qb = { x: QB.x, y: QY() };
+    QBFront.draw(g, st.front, { view: view(), los: st.los, t: el / 1000, press: st.press / 1000, rush: st.rushOn, qb: qb });
+    if (st.lane && el > 1000) {
+      var x = QB.x + st.side * 6.5 * SXY, y = st.los - 1.5 * PX;
+      g.strokeStyle = '#4ADE80'; g.lineWidth = 3; g.setLineDash([8, 6]); g.beginPath(); g.moveTo(qb.x, qb.y); g.lineTo(QB.x + st.side * 5 * SXY, st.los + 25); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#4ADE80'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('LANE', x, y - 6);
+    }
+    return true;
   };
-  var baseDraw = draw;
-  draw = function () {
-    baseDraw.apply(this, arguments);
-    if (live() && !threeD) QBFlag.drawDefense2d(g, shown());
+  // The coverage goes on top of the receivers: a covered man must look covered.
+  over = function () {
+    QBFlag.drawDefense2d(g, { shown: QBFlag.defense2d({ rep: st.rep11, view: view(), los: st.los, el: st.redPre ? 0 : elapsed(), press: st.press, qb: { x: QB.x, y: QY() } }).shown.filter(function (d) { return !d.rush; }) }, st.done && st.ver && st.ver.by);
   };
 })();

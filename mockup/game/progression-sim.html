@@ -14,6 +14,8 @@ body{margin:0;background:var(--bg);font-family:system-ui,Arial,sans-serif;color:
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;gap:16px;align-items:center}
 header a{color:#9CA3AF;text-decoration:none}
 main{max-width:760px;margin:0 auto;padding:18px 14px 48px}
+.how summary{cursor:pointer;font-weight:800;color:#86efac;padding:6px 0}
+.how p{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
 h2{text-transform:uppercase;margin:0 0 8px}
 .btn{background:var(--ball);color:#0A1628;border:0;border-radius:6px;padding:12px 18px;font-weight:800;cursor:pointer;text-transform:uppercase;text-decoration:none;display:inline-block}
@@ -48,7 +50,7 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <body>
 <header><a href="index.html#drills">&larr; Drills</a><span class="qb-brand" aria-label="QB Sense VR"><img src="../img/logo-mark.png" alt="" width="77" height="32"><span class="w" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></span></header>
 <main>
-<div class="card"><h2>Progression Reads</h2><p>Read the receivers in order and throw to the first one who is open (defender has separation). Choose a 3, 4 or 5 receiver concept and a defensive coverage. Tap a receiver or press its number before the clock runs out. A session is 10 reps.</p></div>
+<div class="card"><h2>Progression Reads</h2><p>Read the receivers in order and throw to the first open one. Tap him or press his number before the clock runs out. A session is 10 reps.</p></div>
 <div id="setup" class="card">
 <h2>Session setup</h2>
 <div class="coach">
@@ -66,8 +68,9 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 </div>
 <p id="modeNote" style="font-size:13px;color:var(--muted)"></p>
 <p><b>Level: <span id="lvlVal">1</span>/10</b><br><input type="range" id="lvl" min="1" max="10" value="1"></p>
-<small>Level 10 = real pass-rush timing. Levels 1-9 add training time. With the pass rush on, you have about 2.70 seconds at Level 10 before the rush gets home. Each level below 10 adds 0.15 seconds of training time. With the pass rush off, the rep ends as a read timeout, not a sack. The Random concept button picks one 4 or 5 receiver concept for the session. Your score is saved to the Results tab. If players have been added to the Players tab, you can pick one to save the session to the Players tab instead.</small>
 <p><button class="btn" id="start">Start session</button></p>
+<script>/* Pressed before the page has loaded: start as soon as the rest of the drill is here. */document.getElementById("start").addEventListener("click",function(e){var b=this;if(document.readyState!=="loading")return;e.stopImmediatePropagation();if(b.wait)return;b.wait=true;document.addEventListener("readystatechange",function(){if(b.wait){b.wait=false;b.click()}})})</script>
+<details class="how"><summary>Rules and levels</summary><p>In 2D: green ring = the man to throw to, red ring = who covered him. Levels 1 to 3 also have a gold ring: look there now.</p><p>Level 10 = real pass-rush timing. Levels 1-9 add training time. With the pass rush on, you have about 2.70 seconds at Level 10 before the rush gets home. Each level below 10 adds 0.15 seconds of training time. With the pass rush off, the rep ends as a read timeout, not a sack. The Random concept button picks one 4 or 5 receiver concept for the session. Your score is saved to the Results tab. If players have been added to the Players tab, you can pick one to save the session to the Players tab instead.</p></details>
 </div>
 <div id="game" class="card hidden">
 <div class="stats"><span>Rep <b id="repN">0</b>/10</span><span>Correct <b id="okN">0</b></span><span>Level <b id="lvN">1</b></span><span>Last read <b id="rt">-</b></span></div>
@@ -84,36 +87,36 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 <p id="dSave" style="font-weight:800"></p>
 <button class="btn" id="again">Train again</button> <a class="btn ghost" id="dLink" href="index.html#results">Open Results tab</a> <a class="btn ghost" href="index.html#drills">Back to drills</a>
 </div>
-<div class="card"><b>Coaching cues</b><ul><li>Read before the drop ends.</li><li>Throw the first open receiver, not the deepest.</li><li>Do not peek at #2 before checking #1.</li><li>Cover 2 leaves the deep middle and the short sidelines soft. Cover 3 leaves the short and medium zones soft.</li><li>Four Verticals: identify the safety shell first. Against two high, look to the seams. Against one high, look outside.</li><li>Flood: read the flat defender. If he widens with the flat, throw the sail behind him. If he sinks under the sail, throw the flat.</li><li>Yankee: key the middle safety. If he drives on the cross, throw the post. If he runs with the post, throw the cross. If both are capped, check down.</li><li>Dagger: the dig is the primary read. If a hook defender sinks under it, the curl opens. The flat is the outlet.</li><li>Levels: read the hook defender. If he drops under the dig, throw the shallow in. If he sits on the in, throw the dig.</li><li>Snag: scan from the arrow to the snag to the corner, then the backside.</li><li>Mesh: against man, hit the drag coming clean out of traffic. Against zone, work corner, sit, drag, back.</li><li>Scissors: the corner and post cross. If the deep defender follows the post inside, throw the corner; if he sits on the corner, throw the post. Then the dig, the shallow and the back.</li><li>Drive: read the hook defender. If he drops under the dig, throw the shallow; if he jumps the shallow, throw the dig behind him.</li><li>Post-Wheel: watch the flat defender. If he sinks with the post or stays inside, throw the wheel up the sideline; if he carries the wheel, the post is open inside.</li><li>Post-Dig: key the deep middle defender. If he comes up on the dig, throw the post over him; if he stays deep, throw the dig underneath.</li></ul></div>
+<div class="card"><b>Coaching cues</b><ul id="cues"><li>Read before the drop ends.</li><li>Throw the first open receiver, not the deepest.</li><li>Do not peek at #2 before checking #1.</li><li>Cover 2 is soft behind the corners and deep between the safeties. Cover 3 is soft in the curl and the seams.</li><li data-for="fv">Four Verticals: find the safeties first. One deep: throw the seam he does not take. Two deep: throw between the corner and the safety. If the corners stay deep too, check down.</li><li data-for="flood">Flood: read the flat defender. If he widens with the flat, throw the sail behind him. If he sinks under the sail, throw the flat.</li><li data-for="yankee">Yankee: key the middle safety. If he drives on the cross, throw the post. If he runs with the post, throw the cross. If both are capped, check down.</li><li data-for="dagger dagger5">Dagger: the dig is the primary read. If a hook defender sinks under it, the curl opens. The flat is the outlet.</li><li data-for="levels">Levels: read the hook defender. If he drops under the dig, throw the shallow in. If he sits on the in, throw the dig.</li><li data-for="snag">Snag: scan from the corner to the snag to the arrow, then the backside.</li><li data-for="mesh">Mesh: against man, hit the drag coming clean out of traffic. Against zone, work corner, sit, drag, back.</li><li data-for="scissors scissorsTR scissorsTL">Scissors: the corner and post cross. If the deep defender follows the post inside, throw the corner; if he sits on the corner, throw the post. Then the dig, the shallow and the back.</li><li data-for="drive">Drive: read the hook defender. If he drops under the dig, throw the shallow; if he jumps the shallow, throw the dig behind him.</li><li data-for="postWheel">Post-Wheel: watch the flat defender. If he sinks with the post or stays inside, throw the wheel up the sideline; if he carries the wheel, the post is open inside.</li><li data-for="postDig">Post-Dig: key the deep middle defender. If he comes up on the dig, throw the post over him; if he stays deep, throw the dig underneath.</li></ul></div>
 </main>
 <script>
 var cv=document.getElementById('c'),g=cv.getContext('2d');
 var W=640,H=440,LOS=310,QB={x:320,y:395};
 var RT3=[
 {Slant:[[0,-25],[60,-80]],Out:[[0,-70],[-60,-70]],Hitch:[[0,-70],[0,-55]]},
-{Curl:[[0,-130],[10,-110]],Dig:[[0,-130],[-110,-130]],In:[[0,-120],[100,-120]]},
+{Curl:[[0,-130],[-10,-110]],Dig:[[0,-130],[-110,-130]],In:[[0,-85],[-100,-85]]},
 {Post:[[0,-170],[-110,-250]],Go:[[0,-250]],Corner:[[0,-170],[60,-250]]}
 ];
 var CFG={
-p3:{n:3,name:'3-receiver progression',sx:[120,320,520],sy:[0,0,0],lab:['Short','Medium','Deep'],note:'Short, medium and deep receivers run random routes. Read 1, 2, then 3.'},
-fv:{n:4,name:'Four Verticals',sx:[200,440,560,320],sy:[0,0,0,45],lab:['Seam','Seam','Go','Checkdown'],fixed:[[[0,-250]],[[0,-250]],[[0,-250]],[[70,-30]]],note:'Two seams and a go up the field, with the running back (#4) as the checkdown.'},
-yankee:{n:4,name:'Yankee',sx:[480,420,140,320],sy:[0,0,0,45],lab:['Post','Dig','Crosser','Checkdown'],fixed:[[[0,-170],[-130,-250]],[[0,-120],[-110,-120]],[[0,-60],[220,-170]],[[-70,-30]]],note:'Shot play: deep post (#1), dig (#2), deep crosser (#3) and a checkdown (#4).'},
-dagger:{n:4,name:'Dagger',sx:[560,200,420,320],sy:[0,0,0,45],lab:['Dig','Curl','Go','Flat'],fixed:[[[0,-120],[-110,-120]],[[0,-130],[10,-110]],[[0,-250]],[[70,-30]]],note:'The dig (#1) is the primary read, then the curl (#2), the clear-out go (#3) and the flat outlet (#4).'},
+p3:{n:3,name:'3-receiver progression',sx:[120,410,540],sy:[0,0,0],lab:['Short','Medium','Deep'],note:'Short, medium and deep receivers run random routes. Read 1, 2, then 3.'},
+fv:{n:5,name:'Four Verticals',sx:[200,440,560,80,364],sy:[0,0,0,0,70],lab:['Seam','Seam','Go','Go','Checkdown'],fixed:[[[0,-250]],[[0,-250]],[[0,-250]],[[0,-250]],[[58,-94]]],note:'Two seams (#1 and #2) and two go routes (#3 and #4), with the running back (#5) as the checkdown.'},
+yankee:{n:4,name:'Yankee',sx:[480,420,140,276],sy:[0,0,0,70],lab:['Post','Dig','Crosser','Checkdown'],fixed:[[[0,-170],[-130,-250]],[[0,-120],[-110,-120]],[[0,-60],[220,-170]],[[-58,-94]]],note:'Shot play: deep post (#1), dig (#2), deep crosser (#3) and a checkdown (#4).'},
+dagger:{n:4,name:'Dagger',sx:[560,200,420,364],sy:[0,0,0,70],lab:['Dig','Curl','Go','Flat'],fixed:[[[0,-120],[-110,-120]],[[0,-130],[10,-110]],[[0,-250]],[[30,-53],[110,-86]]],note:'The dig (#1) is the primary read, then the curl (#2), the clear-out go (#3) and the flat outlet (#4).'},
 levels:{n:4,name:'Levels',sx:[440,380,560,100],sy:[0,0,0,0],lab:['Dig','Shallow In','Go','Out'],fixed:[[[0,-120],[-110,-120]],[[0,-55],[-100,-55]],[[0,-250]],[[0,-80],[-50,-80]]],note:'Two in-breaking routes at different depths: dig (#1) and shallow in (#2), then the go (#3) and the backside out (#4).'},
-snag:{n:4,name:'Snag',sx:[320,540,440,120],sy:[45,0,0,0],lab:['Arrow','Snag','Corner','Slant'],fixed:[[[150,-20]],[[0,-70],[0,-60]],[[0,-120],[40,-170]],[[0,-25],[60,-80]]],note:'Scan from the arrow (#1) to the snag (#2) to the corner (#3), then the backside slant (#4).'},
-flood:{n:5,name:'Flood + backside + checkdown',sx:[540,450,370,120,320],sy:[0,0,0,0,45],lab:['Clear','Sail','Flat','Slant','Checkdown'],fixed:[[[0,-250]],[[0,-120],[50,-140]],[[40,-30],[90,-40]],[[0,-25],[60,-80]],[[-60,-30]]],note:'Flood to the right: clear (#1), sail (#2) and flat (#3), then the backside slant (#4) and the running back checkdown (#5).'},
-mesh:{n:5,name:'Mesh',sx:[540,330,200,440,320],sy:[0,0,0,0,45],lab:['Corner','Sit','Drag','Drag','Back'],fixed:[[[0,-120],[50,-170]],[[0,-100],[0,-90]],[[0,-55],[220,-55]],[[0,-65],[-220,-65]],[[80,-30]]],note:'Two shallow drags cross in the middle. Read the corner (#1), the sit (#2), the two drags (#3 and #4), then the back (#5).'},
-dagger5:{n:5,name:'Dagger (full)',sx:[560,200,100,380,320],sy:[0,0,0,0,45],lab:['Dig','Curl','Go','Go','Flat'],fixed:[[[0,-120],[-120,-120]],[[0,-130],[10,-110]],[[0,-250]],[[0,-250]],[[70,-30]]],note:'Dig (#1) is the primary read, then the curl (#2), the two clear-out go routes (#3 and #4) and the flat outlet (#5).'},
+snag:{n:4,name:'Snag',sx:[440,540,364,120],sy:[0,0,70,0],lab:['Corner','Snag','Arrow','Slant'],fixed:[[[0,-120],[40,-170]],[[0,-50],[-25,-70],[-25,-64]],[[30,-53],[120,-70]],[[0,-25],[60,-80]]],note:'Read the corner (#1), the snag in the window (#2) and the arrow in the flat (#3), then the backside slant (#4).'},
+flood:{n:5,name:'Flood + backside + checkdown',sx:[540,450,370,120,276],sy:[0,0,0,0,70],lab:['Clear','Sail','Flat','Slant','Checkdown'],fixed:[[[0,-250]],[[0,-120],[50,-140]],[[40,-30],[90,-40]],[[0,-25],[60,-80]],[[-58,-94]]],note:'Flood to the right: clear (#1), sail (#2) and flat (#3), then the backside slant (#4) and the running back checkdown (#5).'},
+mesh:{n:5,name:'Mesh',sx:[540,376,200,450,364],sy:[0,0,0,0,70],lab:['Corner','Sit','Drag','Drag','Back'],fixed:[[[0,-120],[50,-170]],[[-10,-74],[-26,-122],[-26,-114]],[[0,-55],[220,-55]],[[0,-65],[-220,-65]],[[58,-94]]],note:'Two shallow drags cross in the middle. Read the corner (#1), the sit (#2), the two drags (#3 and #4), then the back (#5).'},
+dagger5:{n:5,name:'Dagger (full)',sx:[560,200,100,380,364],sy:[0,0,0,0,70],lab:['Dig','Curl','Go','Go','Flat'],fixed:[[[0,-120],[-120,-120]],[[0,-130],[10,-110]],[[0,-250]],[[0,-250]],[[30,-53],[110,-86]]],note:'Dig (#1) is the primary read, then the curl (#2), the two clear-out go routes (#3 and #4) and the flat outlet (#5).'},
 // Scissors: the inside receiver's corner crosses the outside receiver's post.
-scissors:{n:5,name:'Scissors (2x2)',sx:[450,550,90,190,320],sy:[0,0,0,0,45],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[60,-190]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[0,-30],[220,-30]],[[-60,-30]]],note:'Scissors to the right: the slot\'s corner (#1) crosses the outside post (#2). Then the backside dig (#3), the shallow (#4) and the back (#5).'},
-scissorsTR:{n:5,name:'Scissors (Trips Right)',sx:[470,550,90,410,285],sy:[0,0,0,0,45],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[60,-190]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[0,-30],[-220,-30]],[[-50,-30]]],note:'Scissors from trips right: corner (#1) and post (#2) cross, then the backside dig (#3), the shallow under them (#4) and the back (#5).'},
-scissorsTL:{n:5,name:'Scissors (Trips Left)',sx:[170,90,550,230,355],sy:[0,0,0,0,45],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[-60,-190]],[[0,-120],[90,-220]],[[0,-120],[-110,-120]],[[0,-30],[220,-30]],[[50,-30]]],note:'Scissors from trips left: corner (#1) and post (#2) cross, then the backside dig (#3), the shallow under them (#4) and the back (#5).'},
+scissors:{n:5,name:'Scissors (2x2)',sx:[486,550,90,190,276],sy:[0,0,0,0,70],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[60,-190]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[0,-30],[220,-30]],[[-58,-94]]],note:'Scissors to the right: the slot\'s corner (#1) crosses the outside post (#2). Then the backside dig (#3), the shallow (#4) and the back (#5).'},
+scissorsTR:{n:5,name:'Scissors (Trips Right)',sx:[486,550,90,410,276],sy:[0,0,0,0,70],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[60,-190]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[0,-30],[-220,-30]],[[-58,-94]]],note:'Scissors from trips right: corner (#1) and post (#2) cross, then the backside dig (#3), the shallow under them (#4) and the back (#5).'},
+scissorsTL:{n:5,name:'Scissors (Trips Left)',sx:[154,90,550,230,364],sy:[0,0,0,0,70],lab:['Corner','Post','Dig','Shallow','Checkdown'],fixed:[[[0,-120],[-60,-190]],[[0,-120],[90,-220]],[[0,-120],[-110,-120]],[[0,-30],[220,-30]],[[58,-94]]],note:'Scissors from trips left: corner (#1) and post (#2) cross, then the backside dig (#3), the shallow under them (#4) and the back (#5).'},
 // Drive: the outside receiver's shallow runs under the slot's dig (a high-low on the hook defender).
-drive:{n:5,name:'Drive',sx:[550,450,90,190,320],sy:[0,0,0,0,45],lab:['Shallow','Dig','Post','Flat','Checkdown'],fixed:[[[-10,-25],[-80,-30],[-330,-30]],[[0,-120],[-230,-122]],[[0,-120],[90,-220]],[[-20,-10],[-70,-25],[-110,-30]],[[-60,-30]]],note:'Drive to the right: the shallow (#1) runs under the dig (#2). Read the hook defender: if he drops, throw the shallow; if he jumps it, the dig. Then the backside post (#3), the flat (#4) and the back (#5).'},
+drive:{n:5,name:'Drive',sx:[550,450,90,190,276],sy:[0,0,0,0,70],lab:['Shallow','Dig','Post','Flat','Checkdown'],fixed:[[[-10,-25],[-80,-30],[-330,-30]],[[0,-120],[-230,-122]],[[0,-120],[90,-220]],[[-20,-10],[-70,-25],[-110,-30]],[[-58,-94]]],note:'Drive to the right: the shallow (#1) runs under the dig (#2). Read the hook defender: if he drops, throw the shallow; if he jumps it, the dig. Then the backside post (#3), the flat (#4) and the back (#5).'},
 // Post-Wheel: the outside receiver's post pulls the defense inside; the slot wheels up the sideline.
-postWheel:{n:5,name:'Post-Wheel',sx:[450,550,90,190,320],sy:[0,0,0,0,45],lab:['Wheel','Post','Dig','Drag','Checkdown'],fixed:[[[30,-15],[80,-35],[115,-70],[120,-260]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[5,-20],[60,-25],[300,-25]],[[-60,-30]]],note:'Post-Wheel to the right: the wheel (#1) beats a flat defender who sinks with the post, then the post (#2), the backside dig (#3), the drag (#4) and the back (#5).'},
+postWheel:{n:5,name:'Post-Wheel',sx:[450,550,90,190,276],sy:[0,0,0,0,70],lab:['Wheel','Post','Dig','Drag','Checkdown'],fixed:[[[30,-15],[80,-35],[115,-70],[120,-260]],[[0,-120],[-90,-220]],[[0,-120],[110,-120]],[[5,-20],[60,-25],[300,-25]],[[-58,-94]]],note:'Post-Wheel to the right: the wheel (#1) beats a flat defender who sinks with the post, then the post (#2), the backside dig (#3), the drag (#4) and the back (#5).'},
 // Post-Dig (Mills): the outside receiver's post over the slot's dig puts the deep middle defender in a bind.
-postDig:{n:5,name:'Post-Dig',sx:[550,450,90,190,320],sy:[0,0,0,0,45],lab:['Post','Dig','Curl','Drag','Checkdown'],fixed:[[[0,-120],[-90,-220]],[[0,-120],[-200,-122]],[[0,-130],[10,-110]],[[5,-20],[60,-25],[300,-25]],[[-60,-30]]],note:'Post-Dig to the right: key the deep middle defender. If he comes up on the dig, throw the post (#1); if he stays deep, the dig (#2). Then the backside curl (#3), the drag (#4) and the back (#5).'}
+postDig:{n:5,name:'Post-Dig',sx:[550,450,90,190,276],sy:[0,0,0,0,70],lab:['Post','Dig','Curl','Drag','Checkdown'],fixed:[[[0,-120],[-90,-220]],[[0,-120],[-200,-122]],[[0,-130],[10,-110]],[[5,-20],[60,-25],[300,-25]],[[-58,-94]]],note:'Post-Dig to the right: key the deep middle defender. If he comes up on the dig, throw the post (#1); if he stays deep, the dig (#2). Then the backside curl (#3), the drag (#4) and the back (#5).'}
 };
 var RANDIDS=['fv','yankee','dagger','levels','snag','flood','mesh','dagger5','scissors','scissorsTR','scissorsTL','drive','postWheel','postDig'];
 var OPEN={
@@ -148,15 +151,15 @@ var CLS={
 'Cover 3 Cloud':{t:{S:0.5,M:0.45,D:0.2,C:0.6},b:{Flat:-0.15,Arrow:-0.15,Out:-0.1,Corner:0.2,Sail:0.2,Curl:0.1}}
 };
 var COVNOTE={
-'Man':'Man: there are no zones to find. Win with routes that separate quickly.',
-'Cover 0':'Cover 0: man with no deep safety and extra rushers. Get the ball out quickly.',
-'Cover 1':'Cover 1: man with one deep middle safety. Throw away from the safety and keep it quick.',
-'Cover 2':'Cover 2: two deep safeties. Look underneath and for the sideline holes behind the corners.',
-'Tampa 2':'Tampa 2: the middle linebacker runs the seam. Attack the corner and sail holes and the void he leaves.',
-'Cover 3':'Cover 3: three deep. The short and medium zones are soft.',
-'Cover 3 Cloud':'Cover 3 Cloud: one corner sits in the flat and the safety behind him takes the deep third. Throw the corner or sail behind the squatting corner, or the soft middle.',
-'Cover 4':'Cover 4: four deep defenders. Take the flats, hitches and crossers underneath. Do not force verticals.',
-'Cover 6':'Cover 6: quarters to one side and Cover 2 to the other. Watch crossers moving between the two.'
+'Man':'Man: every receiver has his own defender. Look for the one who shakes him off.',
+'Cover 0':'Cover 0: man, nobody deep, and a blitz. Get the ball out fast.',
+'Cover 1':'Cover 1: man, with one safety deep in the middle. Throw outside.',
+'Cover 2':'Cover 2: two safeties deep, the corners short. Throw behind the corners or between the safeties.',
+'Tampa 2':'Tampa 2: two safeties deep, and a linebacker deep in the middle. Throw in front of him, or behind the corners.',
+'Cover 3':'Cover 3: three deep, four under. Look for the curl and the seam between them.',
+'Cover 3 Cloud':'Cover 3 Cloud: one corner sits in the flat, and the safety behind him takes the deep third. Throw behind that corner.',
+'Cover 4':'Cover 4: four deep. Verticals are hard to complete. Take what is underneath.',
+'Cover 6':'Cover 6: Cover 4 to the side with more receivers, Cover 2 to the other. Throw short to the Cover 4 side.'
 };
 var cfg=CFG.p3;
 var st={on:false,done:false,t0:0,fz:0,dur:3000,press:4000,cov:[],ans:0,routes:[],rn:[],cvg:'',rush:true,rushOn:true,rx:320};
@@ -187,7 +190,7 @@ var sg=cfg.sx[i]<320?-1:1;
 var ox=st.cov[i]?10:sg*52,oy=st.cov[i]?14:34;
 return{x:r.x+ox*b,y:r.y+12+(oy-12)*b}
 }
-function elapsed(){return st.on?Date.now()-st.t0:st.fz}
+function elapsed(){return st.on?Date.now()-st.t0:st.after?QBFlag.later2d(st.after):st.fz}
 function draw(){
 var n=cfg.n;
 g.clearRect(0,0,W,H);
@@ -200,29 +203,36 @@ if(live){
 g.strokeStyle='rgba(255,255,255,.18)';g.setLineDash([6,6]);g.lineWidth=2;
 for(var i=0;i<n;i++){var a=pts(i);g.beginPath();g.moveTo(a[0][0],a[0][1]);for(var k=1;k<a.length;k++)g.lineTo(a[k][0],a[k][1]);g.stroke()}
 g.setLineDash([]);
-g.fillStyle='#fff';g.font='bold 13px sans-serif';g.textAlign='left';g.fillText(cfg.name+' | '+st.cvg,10,22);
 }
-var scan=Math.min(n-1,Math.floor((el/(st.dur*0.5))*n));
+// The line, the rush and the seven defenders (progression-eleven.js).
+var full=under(el);
+var scan=st.rep&&live?st.rep.scan(el/1000):Math.min(n-1,Math.floor((el/(st.dur*0.5))*n));
 for(var j=0;j<n;j++){
 var r=rpos(j,p);
-if(live){var d=dpos(j,p);g.fillStyle='#DC2626';g.beginPath();g.arc(d.x,d.y,11,0,7);g.fill();g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('D',d.x,d.y+4)}
+if(live&&!full){var d=dpos(j,p);g.fillStyle='#DC2626';g.beginPath();g.arc(d.x,d.y,11,0,7);g.fill();g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('D',d.x,d.y+4)}
 g.fillStyle=(st.on&&scan===j)?'#F59E0B':'#fff';
 g.beginPath();g.arc(r.x,r.y,15,0,7);g.fill();
 g.fillStyle='#0A1628';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText(''+(j+1),r.x,r.y+5);
 g.fillStyle='#fff';g.font='11px sans-serif';g.fillText(live?st.rn[j]:cfg.lab[j],r.x,r.y+30);
-if(st.done&&!st.cov[j]){g.strokeStyle='#4ADE80';g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,22,0,7);g.stroke()}
+if(st.done&&ringed(j)){g.strokeStyle='#4ADE80';g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,22,0,7);g.stroke()}
 }
-if(live&&st.rushOn){
+if(full)over(el);
+if(live&&st.rushOn&&!full){
 var q=cl(el/st.press),rx=st.rx+(QB.x-st.rx)*q,ry=LOS-10+(QB.y-(LOS-10))*q;
 g.fillStyle='#7F1D1D';g.beginPath();g.arc(rx,ry,13,0,7);g.fill();
 g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('R',rx,ry+4)}
 g.fillStyle='#F59E0B';g.beginPath();g.arc(QB.x,QB.y,15,0,7);g.fill();
 g.fillStyle='#0A1628';g.font='bold 12px sans-serif';g.textAlign='center';g.fillText('QB',QB.x,QB.y+4);
+if(st.done&&st.after)QBFlag.ball2d(g,{after:st.after,rep:st.rep,el:el,qb:QB});
 }
+function under(){return false}
+function over(){}
+// The green ring: the man to throw to, and a completion to somebody else.
+function ringed(j){return !!st.ver&&(st.ver.ans===j||st.ver.right&&st.p===j)}
 function tick(){
 if(st.on){
 var el=Date.now()-st.t0;
-$('clk').style.width=(Math.max(0,1-el/st.press)*100)+'%';
+$('clk').style.width=(Math.min(1,Math.max(0,1-el/st.press))*100)+'%';
 if(el>=st.press)finish(st.rushOn?-1:-2)
 }
 draw();requestAnimationFrame(tick)
@@ -260,16 +270,19 @@ $('msg').textContent=cfg.name+' vs '+st.cvg+'. Read '+seq(n)+'. Who is the first
 }
 function finish(p){
 if(!st.on)return;
-var el=Date.now()-st.t0,rt=(el/1000).toFixed(1);
-st.fz=Math.min(el,st.press);st.on=false;st.done=true;
-var m=$('msg');
+// Before the snap there is nothing to throw to yet.
+var el=Date.now()-st.t0;if(el<0)return;
+el=Math.min(el,st.press);var rt=(el/1000).toFixed(1);
+st.fz=el;st.on=false;st.done=true;st.p=p;
+var m=$('msg'),v=st.ver=QBFlag.judge2d({rep:st.rep,p:p===-1?'sack':p===-2?'clock':p,el:el,names:st.rn});
+st.cov=v.cov;st.ans=v.ans;st.after=QBFlag.after2d({rep:st.rep,p:p<0?null:p,el:el,ver:v,view:st.view,qb:QB});
 if(p===-1){S.sacks++}else{S.times.push(el/1000)}
-if(p===st.ans){S.correct++;m.textContent='Correct! #'+(st.ans+1)+' ('+st.rn[st.ans]+') was the first open receiver ('+rt+'s).';m.style.color='#6EE7A0'}
-else if(p===-1){m.textContent='Sacked! The rush got home. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCA5A5'}
-else if(p===-2){m.textContent='Read timeout. No rush, but you ran out of time. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCD34D'}
-else if(p>=0&&st.cov[p]===false){S.correct++;m.textContent='Completion to an open receiver: #'+(p+1)+' ('+st.rn[p]+'). Next level: #'+(st.ans+1)+' ('+st.rn[st.ans]+') was open first.';m.style.color='#6EE7A0'}
-else{m.textContent='Missed. #'+(p+1)+' was '+(st.cov[p]?'covered':'open but not first')+'. First open was #'+(st.ans+1)+' ('+st.rn[st.ans]+').';m.style.color='#FCA5A5'}
-$('covNote').textContent=COVNOTE[st.cvg]||'';
+// This drill trains the order: a completion to a later man counts only when nobody before him was open.
+if(v.first)S.correct++;
+else if(v.right)v.text='Complete, but #'+(v.ans+1)+' ('+st.rn[v.ans]+') was open first. No point.';
+m.textContent=(p===-1?'Sacked! ':p===-2?'Out of time. ':'')+v.text;
+m.style.color=v.first?'#6EE7A0':v.right||v.early||p===-2?'#FCD34D':'#FCA5A5';
+$('covNote').textContent=QBFlag.brief(COVNOTE[st.cvg]||'',null,v.first);
 $('okN').textContent=S.correct;$('rt').textContent=p===-1?'-':rt+'s';
 $('go').disabled=false;
 $('go').textContent=S.rep>=S.total?'See results':'Next rep';
@@ -380,7 +393,13 @@ tick();
 <script src="flag-football.js"></script>
 <script src="progression-flag.js"></script>
 <script src="eleven-cover.js"></script>
+<script src="front-2d.js"></script>
 <script src="progression-eleven.js"></script>
+<script>
+// Fourteen cues at once are too many: the general ones, and the one for the concept you picked.
+(function(){function show(){[].forEach.call($('cues').children,function(li){var f=li.getAttribute('data-for');li.style.display=!f||f.split(' ').indexOf($('mode').value)>=0?'':'none'})}
+$('mode').addEventListener('change',show);$('rnd').addEventListener('click',function(){setTimeout(show,0)});show()})();
+</script>
 <script src="back-button.js"></script>
 <script src="play-pick.js"></script>
 </body>

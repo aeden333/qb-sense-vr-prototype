@@ -2,6 +2,8 @@
 // the drill's settings. So no instructions lie over the field while the defense is being read.
 //   QBHowTo.once('blitz-3d', element)   shows a copy of the element, only if this drill's card was never closed here
 //   QBHowTo.show('blitz-3d', element)   shows it always
+// A list of elements makes a card of several pages, with "Next" in between.
+// The card's title is the element's data-title, or "How it works". How to throw on a phone has a card with pictures (throw-lesson.js).
 // Read & Throw and the drives have their controls on the Call the play screen (play-pick.js); they use this card when
 // that screen does not come up first (a guest's first rep, a concept picked by hand). Below that screen and the free-drill note of plan-gate.js,
 // which also leaves a tap on this card out when it counts free drills.
@@ -36,21 +38,28 @@
     open = null;
   }
   function show(name, element) {
-    if (!element || open) return;
+    var pages = [].concat(element || []), page = 0;
+    if (!pages.length || open) return;
     css();
     var cover = document.createElement('div'), inner = document.createElement('div'), title = document.createElement('h2');
     var text = document.createElement('div'), ok = document.createElement('button');
     cover.className = 'qb-howto';
     cover.setAttribute('role', 'dialog');
     cover.setAttribute('aria-modal', 'true');
-    cover.setAttribute('aria-label', 'How it works');
-    title.textContent = 'How it works';
     text.className = 'qb-howto-text';
-    Array.prototype.forEach.call(element.childNodes, function (node) { text.append(node.cloneNode(true)); });
-    Array.prototype.forEach.call(text.querySelectorAll('[id]'), function (part) { part.removeAttribute('id'); });
+    var fill = function () {
+      title.textContent = pages[page].getAttribute('data-title') || 'How it works';
+      cover.setAttribute('aria-label', title.textContent);
+      text.textContent = '';
+      Array.prototype.forEach.call(pages[page].childNodes, function (node) { text.append(node.cloneNode(true)); });
+      Array.prototype.forEach.call(text.querySelectorAll('[id]'), function (part) { part.removeAttribute('id'); });
+      ok.textContent = page < pages.length - 1 ? 'Next' : 'Got it';
+      cover.scrollTop = 0;
+    };
+    var next = function () { if (page < pages.length - 1) { page += 1; fill(); } else close(); };
+    fill();
     ok.type = 'button';
-    ok.textContent = 'Got it';
-    ok.addEventListener('click', close);
+    ok.addEventListener('click', next);
     inner.append(title, text, ok);
     cover.append(inner);
     // In full screen only the full-screen element is shown, so the card goes inside it and moves with it.
@@ -71,7 +80,7 @@
       if (event.target instanceof Element && event.target.closest('a')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (!event.repeat && (event.key === ' ' || event.key === 'Enter' || event.key === 'Escape')) close();
+      if (!event.repeat && (event.key === ' ' || event.key === 'Enter' || event.key === 'Escape')) next();
     };
     window.addEventListener('keydown', keys, true);
     window.addEventListener('blur', back);

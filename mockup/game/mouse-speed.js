@@ -14,7 +14,7 @@
   function label(v) { return v.toFixed(1) + '×' + (v < 0.85 ? ' slow' : v > 1.25 ? ' fast' : ' normal'); }
   function mount() {
     var slot = document.querySelector('[data-mouse-speed]');
-    if (!slot || !window.matchMedia || !matchMedia('(pointer: fine)').matches) return;
+    if (!slot || window.qbApp || !window.matchMedia || !matchMedia('(pointer: fine)').matches) return;
     var v = get();
     slot.innerHTML = '<label for="mouseSpeed">Mouse speed:</label> <input id="mouseSpeed" type="range" min="' + MIN +
       '" max="' + MAX + '" step="0.1" value="' + v + '"> <span id="mouseSpeedText">' + label(v) + '</span>';

@@ -7,15 +7,15 @@
    run at a real speed, every defender does his job in that engine (man, zone, match, rotation, rush, the line's
    protection), and who is open follows from where they end up. What you see in the read is that same rep.
 
-   Speeds are in yards a second: a receiver reaches about 7.6 after a short start; a man defender about the same as the receiver, a
+   Speeds are in yards a second: a receiver reaches 7 to 8 after a short start; a man defender about the same as the receiver, a
    deep zone defender 7.0, an underneath one 6.4, each a little faster or slower and a little quicker or later to
    react from rep to rep, and sharper on the higher levels. */
 (function () {
   'use strict';
   if (window.QBFlag && window.QBFlag.on) return;
   if (!/(?:twominute-sim|game-scenarios)\.html$/.test(qbPath)) return;
-  if (typeof nextPlay !== 'function' || typeof rpos !== 'function' || typeof pts !== 'function' || typeof window.drawDefense !== 'function') return;
-  var SX = (SR - SL) / (160 / 3), FPS = 60, OPEN = 3;
+  if (!window.QBFlag || !QBFlag.rate2d || typeof nextPlay !== 'function' || typeof rpos !== 'function' || typeof pts !== 'function' || typeof window.drawDefense !== 'function') return;
+  var SX = (SR - SL) / (160 / 3), FPS = 60;
 
   // ---------------------------------------------------------------- The 3D drills' other concepts
   // Slant-Flat, Snag, Bunch Rub, Y-Option and Fade-Out are in the 3D drills and in the play calls (play-calls.js)
@@ -27,47 +27,41 @@
       if (!CONCEPTS.some(function (k) { return k.name === c[0]; })) CONCEPTS.push({ name: c[0], rb: c[1] });
     });
   }
-  var WR_SPEED = 7.6, START = 0.35, REACT = 0.05;
+  var VIEW = { x0: 320, sx: SX, py: PX };
   function cl1(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function seconds() { return st.dur * 0.75 / 1000; }
 
   // ---------------------------------------------------------------- Receivers at a real speed
-  // The drill moves a receiver by how much of his route is done, so every route took the same time and a
-  // 40-yard seam was run at 18 yards a second. Here he covers the yards a receiver really covers in that time.
-  function path(i) {
-    var a = pts(i), seg = [], L = 0;
-    for (var k = 1; k < a.length; k++) { var d = Math.hypot((a[k][0] - a[k - 1][0]) / SX, (a[k][1] - a[k - 1][1]) / PX); seg.push(d); L += d; }
-    return { a: a, seg: seg, L: L };
-  }
-  function ran(t) { t -= REACT; if (t <= 0) return 0; return t < START ? 0.5 * WR_SPEED / START * t * t : WR_SPEED * (t - START / 2); }
-  rpos = function (i, p) {
-    var P = path(i), r = st.play.r[i];
-    if (!P.L || (r && r.c === 'BLOCK')) return { x: P.a[0][0], y: P.a[0][1] };
-    var left = Math.min(P.L, ran(cl1(p) * seconds()));
-    for (var k = 0; k < P.seg.length; k++) {
-      if (left <= P.seg[k] || k === P.seg.length - 1) {
-        var q = P.seg[k] ? Math.min(1, left / P.seg[k]) : 1;
-        return { x: P.a[k][0] + (P.a[k + 1][0] - P.a[k][0]) * q, y: P.a[k][1] + (P.a[k + 1][1] - P.a[k][1]) * q };
-      }
-      left -= P.seg[k];
-    }
-    return { x: P.a[0][0], y: P.a[0][1] };
+  // Near the goal line a route that would run out the back of the end zone is squeezed, breaks and all.
+  var basePts = pts;
+  pts = function (i) {
+    var a = basePts(i), room = Math.min((LOSY - 14) / PX, G.ball + 8.5), high = Math.max.apply(null, a.map(function (p) { return (LOSY - p[1]) / PX; }));
+    return high <= room ? a : a.map(function (p) { var d = (LOSY - p[1]) / PX; return [p[0], d > 0 ? LOSY - d * room / high * PX : p[1]]; });
   };
-  // When he gets to the end of his route (or the end of the read, whichever is first).
-  // Who is open is judged in the first JUDGE seconds, around each route's break (the read the open/covered
-  // rates were tuned on); the receivers keep running after that until the rush gets home.
-  var JUDGE = 2.25;
-  function routeDone(i) { var L = path(i).L, t = REACT; while (ran(t) < L && t < JUDGE) t += 0.02; return t; }
+  // They run as in the other 2D drills (QBFlag.run2d in flag-football.js): 7 to 8 yards a second, slower into a cut.
+  function runs() {
+    if (!st.run || st.run.play !== st.play) {
+      var lines = QBFlag.lines2d(st.play.r.length, pts, st.play.r.map(function (r) { return r.n; }), null, VIEW, LOSY);
+      st.run = { play: st.play, lines: lines, men: QBFlag.run2d({ view: VIEW, los: LOSY, lines: lines, ball: G.ball, quick: st.extra > 0 }) };
+    }
+    return st.run;
+  }
+  rpos = function (i, p) {
+    var q = runs().men[i].at(cl1(p) * seconds());
+    return { x: VIEW.x0 + q[0] * SX, y: LOSY - q[1] * PX };
+  };
 
   // ---------------------------------------------------------------- The defenders' speeds
   function tune(S) {
     if (S._tuned) return;
     S._tuned = true;
-    var level = typeof G !== 'undefined' && G.level ? G.level : 5, sharp = 0.94 + level * 0.01;
+    var level = typeof G !== 'undefined' && G.level ? G.level : 5, sharp = 0.94 + level * 0.01, plays = 0.55 + level * 0.02;
     S.defs.forEach(function (d) {
       var j = d.job;
       if (j.type === 'rush') return;
-      var base = j.type === 'man' ? 7.6 : j.type === 'match' ? 7.45 : j.deep ? 7.0 : 6.4;
+      var base = j.type === 'man' ? 7.8 : j.type === 'match' ? 7.6 : j.deep ? 7.2 : 6.5;
+      // As in the other 2D drills: a man defender who does not win his rep reacts later and stays a step behind.
+      if (j.type === 'man' || j.type === 'match') { d.beaten = Math.random() > plays; d.lag = j.type === 'man' ? d.beaten ? 0.43 : 0.16 : 0; if (d.beaten) base = 7.3; }
       d.speed = base * sharp * (0.95 + Math.random() * 0.09);
       // Some defenders read it a moment late (an underneath one more often).
       var late = Math.random() < (j.type === 'man' || j.type === 'match' ? 0.2 : j.deep ? 0.3 : 0.45) ? 0.1 + Math.random() * (0.35 - level * 0.02) : 0;
@@ -78,45 +72,31 @@
   // ---------------------------------------------------------------- The rep, played out before the snap
   var engine = window.drawDefense, scratch = document.createElement('canvas').getContext('2d');
   function playOut() {
-    var n = st.play.r.length, end = Math.max(st.press + 700, 4200), frames = [], S = null, real = window.g;
-    st._def = null; st._rec = null; st._pressFor = null;
-    var saved = st.cov;
+    var frames = [], yards = [], S = null, real = window.g;
+    st._def = null; st._rec = null; st._pressFor = null; st.run = null;
     // While playing it out nothing is known yet, so the engine does not steer anybody toward a result.
     st.cov = st.play.r.map(function () { return null; });
     window.g = scratch;
     try {
-      for (var f = 0; f * 1000 / FPS <= end; f++) {
-        var el = f * 1000 / FPS;
+      for (var f = 0; f / FPS <= st.press / 1000 + 2; f++) {
+        var el = f * 1000 / FPS, pos = {}, at = {};
         engine(el, cl1(el / (st.dur * 0.75)));
         S = st._def;
         if (S && !S._tuned) tune(S);
-        var pos = {};
-        S.defs.forEach(function (d) { pos[d.id] = [d.x, d.y]; });
+        S.defs.forEach(function (d) { pos[d.id] = [d.x, d.y]; at[d.id] = [(d.x - VIEW.x0) / SX, (LOSY - d.y) / PX]; });
         frames.push(pos);
+        if (f % 2 === 0) yards.push(at);
       }
     } finally { window.g = real; }
-    // Who is open: measured around the moment each receiver finishes his route (a deep route that is still
-    // running at the end of the read, over its last stretch), and only before the rush gets there.
-    var cover = S.defs.filter(function (d) { return d.job.type !== 'rush'; }).map(function (d) { return d.id; });
-    var stop = Math.min(st.press / 1000 - 0.15, JUDGE);
-    var cov = st.play.r.map(function (r, i) {
-      if (r.c === 'BLOCK') return true;
-      var done = routeDone(i), from = Math.max(0.8, Math.min(done, stop) - 0.45), to = Math.min(done + 0.45, stop);
-      if (to <= from) return true;
-      var sum = 0, low = 99, count = 0, last = 0;
-      for (var t = from; t <= to + 1e-6; t += 1 / FPS) {
-        var q = rpos(i, t / seconds()), fr = frames[Math.min(frames.length - 1, Math.round(t * FPS))];
-        var space = Math.min.apply(null, cover.map(function (id) { return Math.hypot((fr[id][0] - q.x) / SX, (fr[id][1] - q.y) / PX); }));
-        sum += space; count++; low = Math.min(low, space); last = space;
-      }
-      return !(sum / count >= OPEN && low >= OPEN - 1);
-    });
-    st.cov = cov;
-    var has = cov.indexOf(false) >= 0;
-    st.ans = has ? cov.indexOf(false) : n;
-    var labels = {};
+    var labels = {}, jobs = {};
     [].concat.apply([], (function (r) { return [r.cd || [], r.sf || [], r.lb || []]; })(align(true))).forEach(function (d) { labels[d.id] = labelOf(d); });
-    st._rec = { play: st.play, S: S, frames: frames, prev: saved, labels: labels };
+    S.defs.forEach(function (d) { jobs[d.id] = d.job; if (d.job.type !== 'rush' && !labels[d.id]) labels[d.id] = /^DL/.test(d.id) ? 'DE' : 'LB'; });
+    // Who is open is judged by the same rules as in the other 2D drills.
+    st.rep = QBFlag.rate2d({ built: { jobs: jobs }, view: VIEW, los: LOSY, press: st.press / 1000, lines: st.run.lines, run: st.run.men, frames: yards,
+      qb: [(QBX - VIEW.x0) / SX, (LOSY - QBY) / PX], label: function (id) { return labels[id] || 'LB'; } });
+    st.cov = st.rep.cov;
+    st.ans = st.cov.indexOf(false) >= 0 ? st.cov.indexOf(false) : st.play.r.length;
+    st._rec = { play: st.play, S: S, frames: frames, labels: labels };
     st._def = S;
   }
 
@@ -132,10 +112,54 @@
     // The read's timeline (st.dur * 0.75) was a fixed 2.25 s while the rep lasts until the rush gets home
     // (st.press, up to about 5 s), so the receivers stopped halfway up their routes and stood still while the
     // defenders kept moving. It now runs to just past the rush, so every route is run in full.
-    if (!threeD && st.press) st.dur = Math.max(3000, Math.round((st.press + 600) / 0.75));
-    if (!threeD && st.play && st.play.r && st.play.r.length) playOut();
+    if (!threeD && st.press) st.dur = Math.round((st.press + 2000) / 0.75);
+    // The slot already runs to the flat on the back's side: the back checks down over the ball instead of into him.
+    if (!threeD && st.play && st.play.r && !st.play.own) {
+      var end = function (r) { return r.x + r.p[r.p.length - 1][0] < 320 ? -1 : 1; };
+      st.play.r = st.play.r.map(function (r) {
+        return (r.y || 0) > 20 && /^(Swing|Flat)$/.test(r.n) && st.play.r.some(function (q) { return q !== r && q.n === 'Flat' && (q.y || 0) <= 20 && end(q) === end(r); })
+          ? Object.assign({}, r, { n: 'Checkdown', p: rbPath({ n: 'Checkdown' }).map(function (p) { return [p[0] * (r.x < 320 ? -1 : 1), p[1]]; }) }) : r;
+      });
+    }
+    if (!threeD && st.play && st.play.r && st.play.r.length) {
+      // playbook.js sets the depth of a shallow, a drag and an out from the line, not from where the man stands. It does
+      // so after this step, so it is done here first: he runs the route that is drawn.
+      if (!st.play.own) st.play.r.forEach(function (r) {
+        if (!Array.isArray(r.p)) return;
+        if (isShallowRoute(r)) shallowRouteDepth(r, PX);
+        else if (/^out$/i.test(r.n)) r.p = r.p.map(function (p) { return [p[0], -10 * PX - (r.y || 0)]; });
+      });
+      playOut();
+      // Some plays nobody gets open, but not too many of them: now and then the defenders play it once more.
+      if (st.cov.indexOf(false) < 0 && Math.random() < 0.4) playOut();
+    }
     return out;
   };
+
+  // ---------------------------------------------------------------- A taller picture
+  // The drill works at 5 pixels a yard upfield and nearly 12 across, so an open man looked covered. The picture is
+  // stretched as it is drawn: 9 pixels a yard upfield, the players still round and their labels next to them. Nothing
+  // else knows about it, only the taps (QBLens.y). It moves up the field with a deep ball or a long run.
+  var TALL = 9 / PX, LINE = 330, up = 0, P2 = CanvasRenderingContext2D.prototype;
+  function lens(y) { return LINE + (y - LOSY) * TALL + up; }
+  (function () {
+    var free = 0, kept = [], man = null, put = function (name, fn) { g[name] = fn; };
+    put('save', function () { kept.push(free); return P2.save.call(this); });
+    put('restore', function () { free = kept.length ? kept.pop() : 0; return P2.restore.call(this); });
+    put('translate', function (x, y) { var out = P2.translate.call(this, x, free ? y : lens(y)); free = 1; return out; });
+    put('arc', function (x, y, r, a, b, c) { if (!free) man = { x: x, y: y }; return P2.arc.call(this, x, free ? y : lens(y), r, a, b, !!c); });
+    ['moveTo', 'lineTo'].forEach(function (name) { put(name, function (x, y) { return P2[name].call(this, x, free ? y : y === 0 ? -20 : y === H ? H + 20 : lens(y)); }); });
+    put('fillRect', function (x, y, w, h) { return free || h >= H ? P2.fillRect.call(this, x, y, w, h) : P2.fillRect.call(this, x, lens(y), w, h * TALL); });
+    put('drawImage', function (pic, x, y, w, h) { return free || arguments.length !== 5 ? P2.drawImage.apply(this, arguments) : P2.drawImage.call(this, pic, x, lens(y), w, h * TALL); });
+    // A label stays next to its player; the play's name stays at the bottom.
+    put('fillText', function (text, x, y) {
+      var own = man && Math.abs(x - man.x) < 1 && y - man.y > -1 && y - man.y < 36;
+      return P2.fillText.call(this, text, x, free || y === H - 12 ? y : own ? lens(man.y) + y - man.y : lens(y));
+    });
+    if (QBFlag.endZone2d) { var zone = QBFlag.endZone2d; QBFlag.endZone2d = function (ctx, x, y, w, h) { if (ctx !== g) return zone(ctx, x, y, w, h); free++; try { zone(ctx, x, lens(y), w, h * TALL); } finally { free--; } }; }
+  })();
+  // follow(y): keep this spot of the field in the picture; nothing: back to the line.
+  window.QBLens = { y: lens, follow: function (y) { up = y === undefined ? 0 : Math.max(0, 80 - (LINE + (y - LOSY) * TALL)); } };
 
   // ---------------------------------------------------------------- Position labels
   // CB, S, LB on each defender, as in the other drills. A man defender is named by where he lines up: wide is a
@@ -166,24 +190,9 @@
     S.last = el; st._def = S; window.qbDefenseState = S;
     S.defs.forEach(function (d) {
       var rush = d.job.type === 'rush';
-      g.fillStyle = rush ? '#7F1D1D' : '#DC2626'; g.beginPath(); g.arc(d.x, d.y, rush ? 12 : 11, 0, 7); g.fill();
+      g.fillStyle = rush ? '#7F1D1D' : '#DC2626'; g.beginPath(); g.arc(d.x, d.y, rush ? 9 : 11, 0, 7); g.fill();
       var label = rush ? 'R' : R.labels[d.id] || '';
       if (label) { g.fillStyle = '#fff'; g.font = 'bold ' + (label.length > 1 ? 10 : 11) + 'px sans-serif'; g.textAlign = 'center'; g.fillText(label, d.x, d.y + 4); }
     });
   };
-  // After the catch the nearest real defender chases, not a made-up one.
-  if (typeof dpos === 'function') {
-    var baseDpos = dpos;
-    dpos = function (i, p) {
-      var R = st._rec;
-      if (!R || R.play !== st.play) return baseDpos(i, p);
-      var q = rpos(i, p), F = R.frames[Math.min(R.frames.length - 1, Math.round(cl1(p) * seconds() * FPS))], best = null;
-      R.S.defs.forEach(function (d) {
-        if (d.job.type === 'rush') return;
-        var gap = Math.hypot((F[d.id][0] - q.x) / SX, (F[d.id][1] - q.y) / PX);
-        if (!best || gap < best.gap) best = { gap: gap, x: F[d.id][0], y: F[d.id][1] };
-      });
-      return best ? { x: best.x, y: best.y } : baseDpos(i, p);
-    };
-  }
 })();

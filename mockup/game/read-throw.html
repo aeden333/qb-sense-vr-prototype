@@ -79,6 +79,7 @@
   /* How the throw went, shown as the ball arrives. */
   #callout{left:50%;transform:translateX(-50%);top:16%;font-size:20px;font-weight:800;text-align:center;pointer-events:none;border-left:5px solid #facc15;width:max-content;max-width:80vw;box-sizing:border-box}
   #callout.good{border-color:#22c55e}
+  #lookWord{left:50%;transform:translateX(-50%);bottom:18%;padding:9px 15px;border-left:5px solid #ef4444;font-size:16px;font-weight:800;text-align:center;pointer-events:none;width:max-content;max-width:80vw;box-sizing:border-box}
   #callout.bad{border-color:#ef4444}
   #result{left:50%;transform:translateX(-50%);top:70px;width:min(460px,86vw);text-align:center;z-index:2;max-height:calc(100vh - 190px);overflow:auto}
   #resultTitle{font-size:20px}
@@ -200,6 +201,28 @@
     .touch.reviewing:not(.computer) #callout{top:max(8px,env(safe-area-inset-top))}
   }
 body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);color:#A9B8CE;font:700 17px/1.4 system-ui,Arial,sans-serif;letter-spacing:.02em;pointer-events:none;animation:qbwait 1.2s ease-in-out infinite alternate}@keyframes qbwait{from{opacity:.45}to{opacity:1}}@media(prefers-reduced-motion:reduce){body.waiting::after{animation:none}}
+  /* Tap a receiver to throw to him (html.tap-throw): his button is over his head, so only Throw away stays in the bar. */
+  .tap-throw #throw,.tap-throw #touchPass,.tap-throw #lob,.tap-throw #cross{display:none!important}
+  /* The tip about full screen would lie over the buttons: it waits until the play is over. */
+  .tap-throw.live .qb-fs-tip{display:none!important}
+  .touch.tap-throw.live #bar{left:auto;width:auto}
+  .touch.tap-throw #away{min-width:110px}
+  .touch.tap-throw.live #bar button{min-height:54px}
+  .target{position:fixed;left:0;top:0;z-index:2;width:44px;height:44px;margin:-22px 0 0 -22px;box-sizing:border-box;display:grid;place-items:center;border:2.5px solid #fff;border-radius:50%;background:var(--his);color:#0A1628;font:800 17px/1 system-ui,-apple-system,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none}
+  .target[hidden]{display:none}
+  .target b{font-weight:800}
+  @media (prefers-reduced-motion:no-preference){.target{animation:qbTarget .14s ease-out}}
+  @keyframes qbTarget{from{scale:.5;opacity:0}}
+  /* Under the finger: the ring, the kind of pass, and a dot on the side of him where the ball is meant to go. */
+  .target.on{z-index:4;outline:4px solid rgba(255,255,255,.6);outline-offset:3px}
+  .target i,.target u,.target s{position:absolute;display:none}
+  /* A button that made room for another one: a line leads to its player. */
+  .target.moved s{display:block;left:50%;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:var(--his);box-shadow:0 0 0 1px rgba(10,22,40,.55);transform-origin:0 50%}
+  .target.on i{display:block;bottom:calc(100% + 14px);padding:5px 10px;border-radius:999px;background:#0A1628;color:#fff;font:700 14px/1 system-ui,-apple-system,Arial,sans-serif;white-space:nowrap}
+  .target.on.low i{bottom:auto;top:calc(100% + 14px)}
+  .target.on.off{opacity:.75;outline-color:#EF4444}
+  .target.on.off i{background:#DC2626}
+  .target.placed u{display:block;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#22C55E;border:2px solid #fff;box-sizing:border-box}
   /* The weekly challenge: the plays are the same for everybody, so there is nothing to choose. Replays keep their own buttons. */
   .weekly #bar :is(#slow,#random,#reveal,#view,label.extra){display:none}
 </style>
@@ -316,6 +339,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="replay-phone.js"></script>
 <script src="play-pick.js"></script>
 <script src="how-to.js"></script>
+<script src="throw-lesson.js"></script>
 <script type="module">
 import * as THREE from './three.module.min.js';
 
@@ -350,6 +374,10 @@ const TOUCH = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, in
 // the keys: no throw buttons, tips that name the keys.
 const COMPUTER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 if (COMPUTER) document.documentElement.classList.add('computer');
+// On phones and tablets the player taps the receiver himself (see "Tap to throw"; throw-lesson.js shows how). Not in the weekly challenge:
+// there everybody throws in the same way, with the buttons.
+const TAP_THROW = TOUCH && !COMPUTER && !WEEKLY;
+if (TAP_THROW) document.documentElement.classList.add('tap-throw');
 // Drops a keyboard hint such as " (Enter)" from a label on touch screens.
 const hint = (label) => (TOUCH ? label.replace(/ \((Enter|Space)\)$/, '') : label);
 if (TOUCH) {
@@ -649,11 +677,12 @@ let sit = null, topView = false, showLabels = true, yaw = 0, pitch = -0.08;
 const $ = (id) => document.getElementById(id);
 // The quarterback's arms, the trail and the eyes following the ball; set once the ball exists.
 let throwView = null;
-// The live map on a phone held upright (field-map.js; null on computers and tablets, and for a saved replay). lockOn: the receiver tapped
+// The live map on a phone held upright (field-map.js; null on computers and tablets, for a saved replay, and where the receiver himself is
+// tapped: there he has to be found with the eyes). lockOn: the receiver tapped
 // on it ({ id }), whom the view follows until the player drags, taps elsewhere, throws or turns the phone, or a
 // spot on the field ({ x, d }), where the view only turns to. fieldMapSit: the play it last drew.
 let lockOn = null, turning = 0, fieldMapSit = null;
-const fieldMap = window.qbFieldMap && !REPLAY_ID ? window.qbFieldMap({ width: WIDTH, look: (id) => turnTowards({ id }), aim: (x, d) => turnTowards({ x, d }) }) : null;
+const fieldMap = window.qbFieldMap && !REPLAY_ID && !TAP_THROW ? window.qbFieldMap({ width: WIDTH, look: (id) => turnTowards({ id }), aim: (x, d) => turnTowards({ x, d }) }) : null;
 function turnTowards(target) {
   if (target.id && (!lockOn || lockOn.id !== target.id) && window.qbTrack) window.qbTrack('map_look', { when: phase === 'live' ? 'play' : 'before' });
   const now = performance.now();
@@ -962,7 +991,7 @@ function refresh() {
   if (throwView) realism.shadowsAround(Math.min(world(0, 20).z, football.position.z + 8));
   for (const p of [...offence, ...Object.values(defence), quarterback]) {
     // Line names, and those of the backs, would hide the secondary, so they only show in the top view.
-    p.userData.tag.visible = showLabels && (p !== quarterback || topView) && (topView || !(p.userData.blocker || p.userData.name === 'RB' || (sit && offence.includes(p) && inBackfield(sit, p.userData.name))));
+    p.userData.tag.visible = showLabels && !(TAP_THROW && phase === 'live' && !topView && offence.includes(p)) && (p !== quarterback || topView) && (topView || !(p.userData.blocker || p.userData.name === 'RB' || (sit && offence.includes(p) && inBackfield(sit, p.userData.name))));
   }
   // The top view shows the whole width of the field (both sidelines) and from 20 yards behind the line
   // to 36 yards past it, so deep routes and deep safeties stay in view, whatever the window shape.
@@ -1255,10 +1284,12 @@ const phoneReplay = window.qbReplayPhone(renderer.domElement);
 renderer.domElement.addEventListener('pointerdown', (e) => {
   // In a replay the mouse drags the view too, so that reaching for the buttons does not move it.
   if (e.pointerType === 'mouse' && !(reviewing() && e.button === 0)) return;
-  drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId);
+  if (TAP_THROW && pressTarget(e)) return;
+  // A second finger on the field does not take the view over (it would jump to that finger).
+  if (drag) return;
+  drag = [e.clientX, e.clientY, e.pointerId]; renderer.domElement.setPointerCapture(e.pointerId);
 });
-renderer.domElement.addEventListener('pointerup', () => { drag = null; });
-renderer.domElement.addEventListener('pointercancel', () => { drag = null; });
+for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) renderer.domElement.addEventListener(end, (e) => { if (drag && drag[2] === e.pointerId) drag = null; });
 // The cursor is followed anywhere over the page (the play card and scoreboard sit on top of the
 // field), except over buttons, menus and text boxes.
 addEventListener('pointermove', (e) => {
@@ -1267,10 +1298,11 @@ addEventListener('pointermove', (e) => {
   aimAt(e.clientX, e.clientY);
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (topView || !drag) return;
+  if (TAP_THROW) moveTarget(e);
+  if (topView || !drag || drag[2] !== e.pointerId) return;
   if (reviewing()) { if (!phoneReplay.still(e)) turnHead((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.004); }
-  else if (e.pointerType !== 'mouse') look((e.clientX - drag[0]) * 0.004, (e.clientY - drag[1]) * 0.003);
-  drag = [e.clientX, e.clientY];
+  else if (e.pointerType !== 'mouse') look((e.clientX - drag[0]) * (TAP_THROW ? 0.006 : 0.004), (e.clientY - drag[1]) * (TAP_THROW ? 0.002 : 0.003));
+  drag = [e.clientX, e.clientY, e.pointerId];
 });
 addEventListener('keydown', (e) => {
   const turns = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.06], ArrowDown: [0, -0.06] };
@@ -3387,6 +3419,7 @@ scene.add(marker);
 // phase: ready (before the snap), live (can still throw), watch (ball gone, sack or replay), over.
 let phase = 'ready', play = null, time = 0, playing = false, slow = false, last = 0, startSpots = null;
 let charge = null, series = null, recorded = false;
+let pressed = null, tapped = null; // tap to throw: the receiver's button under the finger, and the throw about to leave
 // The coming play, worked out before the snap (see workAhead).
 let worked = null, workAsked = 0;
 // lastRep: the most recent finished rep. resume: the rep to go back to after watching it again.
@@ -3417,7 +3450,7 @@ function resetPlay() {
   startSpots = null;
   football.position.copy(BALL_START);
   marker.visible = false;
-  for (const id of ['clock', 'result', 'power', 'cross', 'callout']) $(id).hidden = true;
+  for (const id of ['clock', 'result', 'power', 'cross', 'callout', 'lookWord']) if ($(id)) $(id).hidden = true;
   controls();
 }
 
@@ -3820,7 +3853,7 @@ function placeBall() {
       const facing = !freeHead ? [camera.rotation.y, camera.rotation.x] : hasLook() ? lookAtTime(play.look, time) : [0, -0.08];
       rig.rotation.set(facing[1] * 0.5, facing[0], 0, 'YXZ');
       // The arm goes back while the throw is charged; in a replay, just before the ball leaves.
-      const back = thrown ? THREE.MathUtils.clamp(1 - (thrown.release - time) / 0.3, 0, 1) : charge ? Math.min(1, (performance.now() - charge.since) / 220) : 0;
+      const back = thrown ? THREE.MathUtils.clamp(1 - (thrown.release - time) / 0.3, 0, 1) : charge || pressed || tapped ? Math.min(1, (performance.now() - (charge || pressed || tapped).since) / 220) : 0;
       const up = ease(THREE.MathUtils.clamp((time - 0.12) / 0.25, 0, 1)), sacked = !thrown && time > play.sack;
       const hands = arms.map((arm, i) => {
         // Held low, so that only the top of the ball shows over the buttons, whatever the field of view.
@@ -4391,9 +4424,238 @@ function aimedThrow() {
   const spots = receiverSpots(charge.type), his = lockOn && lockOn.id ? spots.filter((s) => s.id === lockOn.id) : [];
   return window.qbThrowHelp.assist(yaw, aimedDistance(), his.length ? his : spots);
 }
+// Seconds until he has the snap in his hands: no throw leaves before.
+const BALL_IN_HAND = 0.35;
+// Tap to throw. As in a real game, a ball can only go to a receiver the quarterback is looking at: his button is over his head while the
+// view points roughly his way, also when somebody stands in front of him (his run can be guessed), and is gone when it points elsewhere.
+// So the buttons do not give away where everybody is: the other thumb drags the field to find them. A quick tap throws him a lob, two
+// quick taps a touch pass, and holding the button gets a bullet ready, which leaves when it is let go. The ball goes to where he is
+// running. Sliding before letting go puts it on that side of him, away from a defender: right, left, up (deeper) or down (shorter);
+// sliding far away calls the throw off.
+// Two receivers side by side: one button goes up a step, so that a thumb can tell them apart, and stays there while they cross. Where
+// there is no room above, the buttons move apart sideways.
+// hold, again, late: milliseconds. ease: seconds. seen, kept, held: radians from the middle of the view, for his button to
+// appear, to stay, and to stay under a finger. The rest in pixels, but "most": the yards beside him.
+const TAP = { hold: 200, again: 220, late: 200, reach: 40, room: 76, step: 64, ease: 0.1, seen: 0.28, kept: 0.37, held: 0.6, slide: 14, full: 52, off: 100, twice: 90, most: 1.8 };
+const targets = {};
+let row = []; // the receivers looked at, from left to right
+// The look of a throw being made: { x, d } yards beside the receiver's spot (right and deeper are more than 0), or null when called off.
+function placeOf(t) {
+  const dx = t.at[0] - t.from[0], dy = t.from[1] - t.at[1], far = Math.hypot(dx, dy);
+  if (far > TAP.off) return null;
+  if (far < TAP.slide) return { x: 0, d: 0 };
+  const yd = TAP.most * Math.min(1, (far - TAP.slide) / (TAP.full - TAP.slide)) / far;
+  return { x: dx * yd, d: dy * yd };
+}
+const kindOf = (t, now = performance.now()) => (t.second ? 'touch' : now - t.since >= TAP.hold ? 'bullet' : 'lob');
+// Where a throw to him would come down now, with the ball placed beside him as the player looks at him.
+function throwFor(id, type, place) {
+  const s = receiverSpots(type).find((o) => o.id === id);
+  if (!s) return null;
+  const sin = Math.sin(s.heading), cos = Math.cos(s.heading), x = -sin * s.distance + cos * place.x - sin * place.d, d = cos * s.distance + sin * place.x + cos * place.d;
+  return { type, heading: Math.atan2(-x, d), distance: Math.max(MIN_YARDS, Math.min(MAX_YARDS, Math.hypot(x, d))), look: s.look };
+}
+// Moves the buttons of receivers who are close to each other apart: el.off is how far a button is from its place over his head.
+// Nothing here may change its mind from one frame to the next, or the buttons tremble: a step up is kept until he has been clear of the
+// others for a while, and every other limit moves along smoothly.
+let roomAt = 0;
+function makeRoom(seen) {
+  const W = innerWidth, now = performance.now(), dt = Math.min(100, now - roomAt) / 1000;
+  // The highest place for a button: under the Back button and the clock in the corners.
+  const top = (x) => 28 + 50 * Math.max(0, Math.min(1, (190 - x) / 60), Math.min(1, (x - W + 170) / 60));
+  const lo = 26, hi = W - 26, near = (a, b, dx, dy) => a !== b && Math.abs(a.spot[0] - b.spot[0]) < dx && Math.abs(a.spot[1] - b.spot[1]) < dy;
+  roomAt = now;
+  for (const el of seen) {
+    const x = Math.max(26, Math.min(W - 26, el.spot[0]));
+    el.spot = [x, Math.max(top(x), el.spot[1])];
+  }
+  // Who goes up a step: of two on the ground floor, the one who is higher already, if there is room above him. Before the buttons touch.
+  for (const el of seen) {
+    if (!el.up) continue;
+    const under = seen.filter((o) => !o.up && near(el, o, TAP.room + 64, TAP.step + 24));
+    if (under.length) { el.over = Math.max(...under.map((o) => o.spot[1])); el.clear = now; } else if (now - el.clear > 400) el.up = false;
+  }
+  for (const el of [...seen].sort((a, b) => a.spot[1] - b.spot[1])) {
+    const under = el.up ? [] : seen.filter((o) => !o.up && near(el, o, TAP.room + 36, TAP.step));
+    if (!under.length || el.spot[1] - top(el.spot[0]) < 40 || seen.some((o) => o.up && near(el, o, TAP.room + 36, TAP.step))) continue;
+    Object.assign(el, { up: true, clear: now, over: Math.max(...under.map((o) => o.spot[1])) });
+  }
+  for (const el of seen) el.y = el.up ? Math.min(el.spot[1], Math.max(top(el.spot[0]), el.over - TAP.step)) : el.spot[1];
+  // Those at the same height stand apart sideways, in the order they came in: two who cross change places only once they are past each other.
+  row = row.filter((el) => seen.includes(el));
+  for (const el of seen) if (!row.includes(el)) row.splice(row.filter((o) => o.spot[0] < el.spot[0]).length, 0, el);
+  for (let i = 1; i < row.length; i++) if (row[i - 1].spot[0] - row[i].spot[0] > (W < 600 ? 14 : 34)) [row[i - 1], row[i]] = [row[i], row[i - 1]];
+  const want = row.map((el) => Math.max(lo, Math.min(hi, el.spot[0])));
+  for (let turn = 0; turn < 12; turn++) {
+    for (let i = 1; i < row.length; i++) for (let k = 0; k < i; k++) {
+      const high = Math.abs(row[i].y - row[k].y) / TAP.step, short = high < 1 ? TAP.room * Math.sqrt(1 - high * high) - (want[i] - want[k]) : 0;
+      if (short > 0) { want[k] -= short / 2; want[i] += short / 2; }
+    }
+    want.forEach((x, i) => { want[i] = Math.max(lo, Math.min(hi, x)); });
+  }
+  row.forEach((el, i) => {
+    const to = [want[i] - el.spot[0], el.y - el.spot[1]];
+    if (el.fresh) { el.off = to; el.pace = [0, 0]; el.fresh = false; return; }
+    // Each button eases to its place like a damped spring: it picks up speed and slows down, and never jerks.
+    const w = 2 / TAP.ease, x = w * dt, fade = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    for (const k of [0, 1]) {
+      const gone = el.off[k] - to[k], push = (el.pace[k] + w * gone) * dt;
+      el.pace[k] = (el.pace[k] - w * push) * fade;
+      el.off[k] = to[k] + (gone + push) * fade;
+    }
+  });
+}
+// The receiver whose button is under the finger. A thumb lands where the button was a moment ago, so its last places count too, also
+// when it has just gone: the likeliest button is the one that stayed closest to this point.
+function targetAt(x, y) {
+  const now = performance.now();
+  let hit = null, best = 0;
+  for (const [id, el] of Object.entries(targets)) {
+    const trail = el.trail.filter((o) => now - o.t <= TAP.late);
+    if (!trail.some((o) => Math.hypot(o.x - x, o.y - y) < TAP.reach)) continue;
+    const sum = trail.reduce((n, o) => n + Math.exp(-((o.x - x) ** 2 + (o.y - y) ** 2) / 450), 0) / trail.length;
+    if (sum > best) { best = sum; hit = id; }
+  }
+  return hit;
+}
+function drawTargets() {
+  const on = phase === 'live' && !topView && play;
+  if (!on) pressed = tapped = null;
+  if (!word.hidden && (!on || performance.now() > wordEnds)) word.hidden = true;
+  const seen = [], now = performance.now();
+  for (const id of ELIGIBLE) {
+    const p = on && offence.find((o) => o.userData.name === id);
+    let el = targets[id], at = null;
+    if (p && p.visible && sit.routes[id] && !(sit.blockers || []).includes(id)) {
+      const v = p.position.clone().setY(p.position.y + 2.75).project(camera), [x, d] = yards(p), off = Math.abs(Math.atan2(RELEASE.x - x, d - RELEASE.d) - yaw);
+      const his = (pressed && pressed.id === id) || (tapped && tapped.id === id);
+      // Once he is looked at, his button stays a little further out, so that it does not come and go at the limit.
+      if (v.z < 1 && Math.abs(v.x) < 1 && off < (his ? TAP.held : el && !el.hidden ? TAP.kept : TAP.seen)) at = [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+    }
+    if (!at) {
+      // Looked away from him with the finger on his button: no throw.
+      if (pressed && pressed.id === id) { pressed = null; tell('You looked away: pass cancelled'); }
+      if (el && !el.hidden) { el.hidden = true; el.at = null; }
+      continue;
+    }
+    if (!el) {
+      el = targets[id] = document.createElement('div');
+      el.className = 'target';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<b></b><i></i><u></u><s></s>';
+      el.style.setProperty('--his', '#' + (ROUTE_COLOURS[id] || 0xffffff).toString(16).padStart(6, '0'));
+      Object.assign(el, { off: [0, 0], trail: [], up: false, fresh: true });
+      document.body.append(el);
+    }
+    const name = inBackfield(sit, id) ? 'RB' : id === 'Slot' ? 'S' : id;
+    if (el.firstChild.textContent !== name) el.firstChild.textContent = name;
+    if (el.hidden) Object.assign(el, { off: [0, 0], up: false, fresh: true });
+    Object.assign(el, { id_: id, spot: at, hidden: false });
+    seen.push(el);
+  }
+  makeRoom(seen);
+  for (const el of Object.values(targets)) {
+    if (el.hidden) continue;
+    const [x, y] = el.at = [el.spot[0] + el.off[0], el.spot[1] + el.off[1]];
+    el.trail = el.trail.filter((o) => now - o.t <= TAP.late);
+    el.trail.push({ t: now, x, y });
+    const t = pressed && pressed.id === el.id_ ? pressed : tapped && tapped.id === el.id_ ? tapped : null, place = t && placeOf(t);
+    el.className = 'target' + (t ? ' on' : '') + (t && !place ? ' off' : '') + (place && (place.x || place.d) ? ' placed' : '') + (y < 84 ? ' low' : '') + (Math.hypot(...el.off) > 12 ? ' moved' : '');
+    el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    if (Math.hypot(...el.off) > 12) {
+      const dx = -el.off[0], dy = 10 - el.off[1], far = Math.hypot(dx, dy);
+      el.children[3].style.width = `${Math.max(0, far - 21).toFixed(1)}px`;
+      el.children[3].style.transform = `rotate(${Math.atan2(dy, dx).toFixed(3)}rad) translateX(21px)`;
+    }
+    if (!t) continue;
+    el.children[1].textContent = place ? el.firstChild.textContent + ' \u00b7 ' + { lob: 'Lob', touch: 'Touch', bullet: 'Bullet' }[t.type || kindOf(t)] : 'Cancel';
+    if (place) el.children[2].style.transform = `translate(${(place.x / TAP.most * 34).toFixed(1)}px,${(-place.d / TAP.most * 34).toFixed(1)}px)`;
+  }
+  const his = pressed || tapped, him = his && offence.find((o) => o.userData.name === his.id);
+  chosen.visible = Boolean(him);
+  if (him) {
+    chosen.position.set(him.position.x, 0.05, him.position.z);
+    chosen.material.color.set(ROUTE_COLOURS[his.id] || 0xffffff);
+  }
+  // The ring on the field: where the ball will come down.
+  const place = pressed && placeOf(pressed), shot = place && (place.x || place.d || kindOf(pressed) !== 'lob') && throwFor(pressed.id, kindOf(pressed), place);
+  marker.visible = Boolean(shot);
+  if (shot) {
+    marker.position.copy(world(...trajectory(shot.type, shot.heading, shot.distance).target)).setY(0.06);
+    marker.material.color.set(window.qbSnow ? window.qbSnow.good : 0x22c55e);
+  }
+}
+// A ring in his colour around the receiver whose button is under the finger: the one the ball goes to.
+const chosen = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.05, 32), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, side: THREE.DoubleSide, toneMapped: false }));
+chosen.rotation.x = -Math.PI / 2;
+chosen.renderOrder = 9;
+chosen.visible = false;
+scene.add(chosen);
+// A short word over the field when a pass does not go because he is not looked at.
+const word = document.createElement('div');
+let missed = null, wordEnds = 0;
+word.id = 'lookWord';
+word.className = 'panel';
+word.setAttribute('role', 'status');
+word.hidden = true;
+if (TAP_THROW) document.body.append(word);
+function tell(text) { word.textContent = text; word.hidden = false; wordEnds = performance.now() + 1800; }
+function throwTapped() {
+  const t = tapped, shot = throwFor(t.id, t.type, placeOf(t) || { x: 0, d: 0 });
+  pressed = tapped = null;
+  if (shot) releaseThrow(shot.type, shot.distance, shot.heading);
+}
+// True when the finger came down on a receiver's button: the nearest one under it.
+function pressTarget(e) {
+  if (phase !== 'live' || pressed) return false;
+  let id = targetAt(e.clientX, e.clientY);
+  // The second of two quick taps counts for the same receiver, though he has run on a little.
+  const second = Boolean(tapped && tapped.type === 'lob' && Math.hypot(tapped.from[0] - e.clientX, tapped.from[1] - e.clientY) < TAP.twice);
+  if (second) id = tapped.id;
+  // A ball already on its way to one receiver is not thrown to another.
+  if (!id && !tapped) missed = { finger: e.pointerId, from: [e.clientX, e.clientY], since: performance.now() };
+  if (!id || (tapped && !second)) return Boolean(id);
+  window.qbThrowSound.wake();
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (error) { /* not on this phone */ }
+  const at = [e.clientX, e.clientY];
+  pressed = { id, finger: e.pointerId, from: at, at, since: performance.now(), second };
+  tapped = null;
+  renderer.domElement.setPointerCapture(e.pointerId);
+  return true;
+}
+function moveTarget(e) { if (pressed && pressed.finger === e.pointerId) pressed.at = [e.clientX, e.clientY]; }
+function tapStep() {
+  if (!TAP_THROW || phase !== 'live') return;
+  if (tapped && performance.now() >= tapped.due && time >= BALL_IN_HAND) { throwTapped(); return; }
+  if (!pressed) return;
+  // The view goes along with the receiver while his button is held, so that waiting for him to come open does not lose him.
+  const his = receiverSpots('bullet').find((s) => s.id === pressed.id);
+  if (his && pressed.look !== undefined) yaw = THREE.MathUtils.clamp(yaw + his.look - pressed.look, -1.7, 1.7);
+  pressed.look = his ? his.look : undefined;
+}
+if (TAP_THROW) {
+  addEventListener('pointerup', (e) => {
+    // A quick tap on the field, away from every button: he meant a receiver he is not looking at.
+    if (missed && missed.finger === e.pointerId) {
+      const quick = performance.now() - missed.since < 250 && Math.hypot(e.clientX - missed.from[0], e.clientY - missed.from[1]) < 12;
+      if (quick && phase === 'live' && !Object.values(targets).some((el) => !el.hidden && el.at && Math.hypot(el.at[0] - e.clientX, el.at[1] - e.clientY) < 90)) tell('No button: look at your receiver');
+      missed = null;
+    }
+    if (!pressed || pressed.finger !== e.pointerId) return;
+    pressed.at = [e.clientX, e.clientY];
+    const now = performance.now(), type = kindOf(pressed, now);
+    // A lob waits a moment for a second tap.
+    if (placeOf(pressed)) tapped = { ...pressed, type, due: type === 'lob' ? now + TAP.again : now };
+    pressed = null;
+    if (tapped && tapped.due <= now && time >= BALL_IN_HAND) throwTapped();
+  });
+  addEventListener('pointercancel', (e) => { if (pressed && pressed.finger === e.pointerId) pressed = null; });
+  addEventListener('blur', () => { pressed = tapped = null; });
+}
 function updateAim() {
   $('cross').hidden = phase !== 'live' || topView;
   marker.visible = Boolean(charge);
+  if (TAP_THROW) drawTargets();
   $('power').hidden = !charge;
   if (!charge) return;
   const aim = aimedThrow(), share = (distance) => `${(distance - MIN_YARDS) / (MAX_YARDS - MIN_YARDS) * 100}%`;
@@ -4412,7 +4674,7 @@ function updateAim() {
 
 // finger: the pointer holding the button down, or null for the keyboard.
 function startCharge(type, finger = null) {
-  if (phase !== 'live' || charge || time < 0.35) return;
+  if (phase !== 'live' || charge || time < BALL_IN_HAND) return;
   window.qbThrowSound.wake();
   charge = { type, finger, since: performance.now() };
 }
@@ -5381,6 +5643,7 @@ function tick(now) {
   if (!playing) return;
   const before = time;
   smooth.frame(now - last);
+  tapStep();
   show(time + Math.min(0.1, (now - last) / 1000) * (slow && !(WEEKLY && !recorded) ? 0.35 : 1));
   soundsSince(before);
   realism.timed(now - last);
@@ -5745,7 +6008,7 @@ if (WEEKLY) {
   pickPlay();
 } else randomSituation();
 // The controls once before the first play, when the Call the play screen did not come up with them.
-if (!DRIVE && !REPLAY_ID && window.QBPick && !window.QBPick.isOpen()) window.QBHowTo.once('throwing', window.QBPick.controls());
+if (!DRIVE && !REPLAY_ID && window.QBPick && !window.QBPick.isOpen()) window.QBPick.teach();
 resize();
 realism.guard(() => refresh());
 toDrive({ type: 'ready' });
