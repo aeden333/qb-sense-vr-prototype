@@ -110,9 +110,10 @@ export default async function handler(request, response) {
       };
     }).sort((a, b) => b.made - a.made);
 
-    // Paid for, but tied to no account: somebody has to look at it.
-    const loose = (subscriptions || []).filter((s) => PAID.has(s.status) && !matched.has(s.id)).length;
-    return response.status(200).json({ accounts, ambassadors: ambassadors && ambassadors.codes, stripe: Boolean(subscriptions), loose });
+    // Paid for, but tied to no account: somebody has to look at it. The id is for the link into Stripe.
+    const noAccount = (subscriptions || []).filter((s) => PAID.has(s.status) && !matched.has(s.id))
+      .map((s) => ({ id: s.id, cents: s.items?.data?.[0]?.price?.unit_amount || 0, began: ms(s.created), ...short(s) }));
+    return response.status(200).json({ accounts, ambassadors: ambassadors && ambassadors.codes, stripe: Boolean(subscriptions), noAccount });
   } catch (error) {
     console.error('Accounts list failed:', error.message);
     return response.status(500).json({ error: 'Something went wrong. Try again in a minute.' });

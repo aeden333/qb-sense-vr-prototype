@@ -25,6 +25,8 @@ h1{margin:14px 0 16px;color:#fff;font-size:28px;line-height:1.15}
 .tabs button:focus-visible,input:focus-visible,.more:focus-visible,a:focus-visible{outline:2px solid #FACC15;outline-offset:2px}
 .sum{margin:12px 2px 0;color:#A9B8CC;font-size:14px}
 .warn{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#3A2A0B;color:#FDE9B0;font-size:14px}
+.warn b,.warn span{display:block}
+.warn a{display:inline-block;padding:8px 0 2px;color:#FACC15;font-weight:700}
 input{width:100%;margin:14px 0 6px;padding:12px 14px;border:1px solid rgba(148,163,184,.35);border-radius:10px;background:#13233D;color:#fff;font-family:inherit;font-size:16px}
 input::placeholder{color:#94A3B8}
 ul{list-style:none;margin:0;padding:0}
@@ -90,7 +92,6 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; e.textContent = text ?? ''; return e; };
 const NAMES = { none: 'No package', starter: 'Rookie', pro: 'Varsity', team: 'All-Pro' }, STEP = 50;
 const day = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const has = (a) => !a.admin && a.plan !== 'none';
 const runs = (a) => Boolean(a.sub && a.sub.status !== 'ended');
 let data = { accounts: [] }, tab = 'all', shown = STEP, only = null; // only: the ambassador whose players are shown
@@ -107,6 +108,21 @@ async function ask(body) {
   return got;
 }
 
+// Until when a running subscription goes.
+function term(s) {
+  const until = day(s.until);
+  if (s.status === 'trialing') return `Free trial until ${until}${s.stops ? ', then it stops' : ''}`;
+  return s.stops ? `Paid until ${until}, then it stops` : `Pays ${s.yearly ? 'yearly' : 'monthly'}, next on ${until}`;
+}
+// Paid for in Stripe, but the account is gone.
+function lost(s) {
+  const box = el('p', 'warn'), link = el('a', '', 'Open in Stripe');
+  link.href = `https://dashboard.stripe.com/subscriptions/${encodeURIComponent(s.id)}`; link.target = '_blank'; link.rel = 'noopener';
+  box.append(el('b', '', 'Payment without an account'), el('span', '', `$${s.cents / 100} a ${s.yearly ? 'year' : 'month'}, started ${day(s.began)}`),
+    el('span', '', `${term(s)}.${s.stops ? ' Nothing to do.' : ''}`), link);
+  return box;
+}
+
 // How the package is paid, in one short line. [text, needs a look]
 function pay(a) {
   if (a.admin) return null;
@@ -114,8 +130,7 @@ function pay(a) {
   if (runs(a)) {
     if (s.status === 'past_due' || s.status === 'unpaid') return ['Payment failed', true];
     if (a.own === 'none') return ['Pays in Stripe, but has no package here', true];
-    if (s.status === 'trialing') return [`Free trial until ${until}${s.stops ? ', then it stops' : ''}`];
-    return [s.stops ? `Paid until ${until}, then it stops` : `Pays ${s.yearly ? 'yearly' : 'monthly'}, next on ${until}`];
+    return [term(s)];
   }
   if (a.team && a.plan !== 'none') return ['From a team'];
   if (has(a)) return data.stripe ? ['No running payment in Stripe', true] : null;
@@ -206,7 +221,7 @@ function start() {
   const paying = running.filter((a) => a.sub.status === 'active').length;
   if (data.stripe) $('sum').textContent = `${paying} paying, ${trial} in the free trial`;
   else $('warn').append(el('p', 'warn', 'Stripe did not answer. Trial and payment dates are missing.'));
-  if (data.loose) $('warn').append(el('p', 'warn', `${plural(data.loose, 'payment', 'payments')} in Stripe without an account here. Look in Stripe.`));
+  $('warn').append(...(data.noAccount || []).map(lost));
   $('find').addEventListener('input', () => { shown = STEP; draw(); });
   $('more').addEventListener('click', () => { shown += STEP; draw(); });
   $('note').hidden = true; $('all').hidden = false;
