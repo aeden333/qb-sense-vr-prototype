@@ -52,6 +52,31 @@ h=one(h,"    if (!callThePlay(concepts, guest.make, guestRun)) guestRun(guest.ma
     const names = Object.keys(offer);
     if (!callThePlay(names, (name) => offer[name], guestRun)) guestRun(offer[names[0]]);
 ''')
+# Today's 5 minutes, asked for the mockup too: the play changes by itself. No boxes to pick from, and after a rep the next play
+# comes instead of the same one: a concept not played yet, with another first read, in a coverage drawn at random.
+h=one(h,"  if (c === 'random' && callThePlay(Object.keys(CONCEPTS), (name) => playFor(name, coverage), setPlay)) return;\n",'''  if (c === 'random' && qbDaily) { setPlay(dailyPlay(coverage)); return; }
+  if (c === 'random' && callThePlay(Object.keys(CONCEPTS), (name) => playFor(name, coverage), setPlay)) return;
+''')
+h=one(h,"function playFor(concept, coverage) {\n",'''// Today's 5 minutes (daily=1): a concept not played yet whose first read runs a route not used yet, as long as there is one.
+const dailyDone = new Set(), dailyFirsts = new Set();
+function dailyPlay(coverage) {
+  const names = Object.keys(CONCEPTS).filter((name) => !(sit && sit.concept === name)), firstRoute = (p) => p.routeNames[p.order[0]];
+  let left = names.filter((name) => !dailyDone.has(name)), found = null;
+  if (!left.length) { dailyDone.clear(); left = names; }
+  while (left.length) {
+    const name = left.splice(Math.floor(Math.random() * left.length), 1)[0], p = playFor(name, coverage), fresh = !dailyFirsts.has(firstRoute(p));
+    if (!found || fresh) found = { name, p };
+    if (fresh) break;
+  }
+  if (dailyFirsts.has(firstRoute(found.p))) dailyFirsts.clear();
+  dailyDone.add(found.name);
+  dailyFirsts.add(firstRoute(found.p));
+  return found.p;
+}
+function playFor(concept, coverage) {
+''')
+h=one(h,"  else if ($('resultTitle').textContent === 'Series summary') newRep();\n","  else if (qbDaily || $('resultTitle').textContent === 'Series summary') newRep();\n")
+h=one(h,"series ? 'Next (Enter)' : 'Try again (Enter)'","series ? 'Next (Enter)' : qbDaily ? 'Next play (Enter)' : 'Try again (Enter)'")
 h=one(h,'</body>','<script type="module" src="guest.js"></script>\n</body>')
 i=h.index('</script>',h.index('window.qb = {')); h=h[:i]+"dispatchEvent(new Event('qbready'));\n"+h[i:]
 made['read-throw']=h
@@ -61,6 +86,20 @@ for f in sorted(shared-{'boot.js','guest.js'}):
     if f=='athlete.js': s=one(s,"(packed ? '.qbz' : '.bin') + '?v=1'","'.json'"); s=one(s,"var bytes = new Uint8Array(await answer.arrayBuffer());","var bytes = Uint8Array.from(atob((await answer.json()).gzip), function (c) { return c.charCodeAt(0); });")
     if f=='weekly-challenge.js': s=s.replace("'/images/","'../img/")
     if f=='lang.js': s=one(s,'"lang/look.css"','"../lang/look.css"'); s=one(s,"'<script src=\"lang/'","'<script src=\"../lang/'") # the words are in one place, for the app too (build_lang.py)
+    if f=='play-pick.js':
+        # Today's 5 minutes: Red-Zone and Progression draw the concept of each rep themselves too, without the boxes.
+        s=one(s,"  function choose(o, onPick) {\n    close();\n",'''  var dailyDone = [];
+  function choose(o, onPick) {
+    close();
+    if (qbDaily) {
+      var own = (o.options || []).slice(0, 3), next = own.filter(function (n) { return dailyDone.indexOf(n) < 0; })[0] || own[0];
+      dailyDone.push(next);
+      onPick(next);
+      if (window.threeD === true && window.QBHowTo) setTimeout(function () { window.QBHowTo.once('throwing', controls()); }, 0);
+      return;
+    }
+''')
+        s=one(s,"    if (randOption) {\n      randOption.textContent = 'Call the play: pick 1 of 3 concepts each rep';\n","    if (randOption && qbDaily) {\n      mode.value = 'rand';\n      if (typeof window.setMode === 'function') { try { window.setMode('rand'); } catch (error) {} }\n    } else if (randOption) {\n      randOption.textContent = 'Call the play: pick 1 of 3 concepts each rep';\n")
     if f=='back-button.js': s=s.replace('/brand.css','brand.css').replace('/images/logo-mark.png','../img/logo-mark.png')
     if f=='replay-phone.js':
         # The four small pictures are files of their own: the artifact service cannot review them inside the script.
@@ -82,6 +121,7 @@ open(out+'/boot.js','w',encoding='utf-8').write(r"""// Added for the app mockup:
 var qbSearch = '?' + location.hash.slice(1), qbPath = '/' + qbPage + '.html';
 var qbTop = !/[?&]drive=/.test(qbSearch);
 var qbGuest = /[?&]guest=/.test(qbSearch);
+var qbDaily = /[?&]daily=/.test(qbSearch); // Today's 5 minutes: the plays change by themselves (read-throw.html, play-pick.js)
 window.qbApp = true; // as inside the site's own app: no "add to home screen", the page already fills the screen
 // The results, settings and plays the drills share. The app holds them, so they last while it is open. A guest starts afresh.
 (function () {

@@ -189,7 +189,7 @@ const D={
 const G=['two','game','read','blitz','pocket','red','order'];
 /* A new player starts with nothing. "tried" counts the reps of a guest, "old" is only for the sample player. */
 const start={plays:[],pstyle:'11v11',mine:false,last:null,best:{},at:'welcome',name:'',mode:'11v11',done:[],week:0,reps:[0,0,0,0,0,0,0],tried:0,old:false,sub:false,rem:true,time:'17:30',days:[0,2,4],sound:true,buzz:true,lang:'English',guest:true};
-const newH=()=>({log:{},to:1,best:0,goal:0,off:0,got:0,msg:'',last:'',pick:null});
+const newH=()=>({log:{},to:1,best:0,goal:0,off:0,got:0,msg:'',last:'',had:[],pick:null});
 let S={...start,h:newH()},timer=0,back=null;
 /* The languages of the site (lang.js, made by build_lang.py). The app's own words are in lang/<code>-mock.js. What a player typed
    has translate="no". */
@@ -217,11 +217,14 @@ const vday=(n=0)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()
 const streak=()=>{let i=S.h.log[key(0)]?0:-1,n=0,x;while(x=S.h.log[key(i)]){if(x==='d')n++;i--}return n};
 const days=n=>n+(n===1?' day':' days'),target=()=>S.h.goal>S.h.best?S.h.goal:STEPS.find(m=>m>S.h.best)||0;
 function sampleDays(){S.h={...newH(),best:5};for(const i of [1,2,3,4,5,8,9,11,12,13,16,18,19,22])S.h.log[key(-i)]='d';S.reps=[12,20,15,10,15,12,18].map((r,i)=>i<today&&i>=today-5?r:0)}
-/* The drill of the day: the lowest best score among the short drills, never the same one two days running. New players start with Read & Throw. */
-const daily=()=>{if(S.h.pick&&S.h.pick[0]===key(0)&&D[S.h.pick[1]].m.includes(S.mode))return S.h.pick[1];const l=SHORT.filter(k=>D[k].m.includes(S.mode)&&k!==S.h.last);if(!Object.keys(S.best).length)return'read';return l.sort((a,b)=>(S.best[a]??70)-(S.best[b]??70))[0]};
+/* The drill of the day comes by itself: drawn at random among the short drills, never the same one two days running. A low score, a
+   drill never tried or one not played for a while comes up more often (had: the ones played, the latest at the end). It is drawn once a day and kept until tomorrow. The very first one is Read & Throw. */
+const daily=()=>{const p=S.h.pick;if(p&&p[0]===key(0)&&D[p[1]].m.includes(S.mode))return p[1];const not=p?p[1]:S.h.last,l=SHORT.filter(k=>D[k].m.includes(S.mode)&&k!==not),w=l.map(k=>(100-(S.best[k]??(S.h.had.includes(k)?70:55)))*(S.h.had.includes(k)?S.h.had.length-S.h.had.indexOf(k):3));let k='read';
+ if(S.h.last||Object.keys(S.best).length){let r=Math.random()*w.reduce((a,b)=>a+b,0);k=l.find((_,i)=>(r-=w[i])<0)||l[0]}S.h.pick=[key(0),k];return k};
+const begun=k=>{S.h.last=k;S.h.had=[...S.h.had.filter(x=>x!==k),k]};
 /* Read & Throw and Pocket Pressure count snap by snap; the others save a whole series, and one series is enough. */
 const bySnap=k=>k==='read'||k==='pocket',amount=k=>bySnap(k)?'5 snaps':'one series';
-const why=k=>S.best[k]!==undefined?`Picked for you: ${S.best[k]} is your lowest score right now.`:Object.keys(S.best).length?'Picked for you: you have not tried this one yet.':'Read the defense, then throw. A good first drill.';
+const why=k=>{const n=S.best[k],l=Object.values(S.best);return n!==undefined&&l.length>1&&n<=Math.min(...l)?`Picked for you: ${n} is your lowest score right now.`:n!==undefined?`A different drill every day. Your best here is ${n}.`:S.h.had.includes(k)?'A different drill every day.':S.h.last||l.length?'Picked for you: you have not tried this one yet.':'Read the defense, then throw. A good first drill.'};
 const def=m=>qbBadges.list().find(b=>b.id==='streak'+m);
 /* Only with a package: a free player uses one of the 3 free drills for it, then it is locked. */
 const shutOut=()=>!trained()&&locked(D[daily()].pg[0]);
@@ -299,21 +302,21 @@ function dayDone(){if(trained())return;const t=target();S.h={...S.h,log:{...S.h.
  [...q('.say').children].forEach((e,i)=>move(e,[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],520,{delay:260+i*70,fill:'backwards'}));
  if(won){move(q('.rays'),[{opacity:0},{opacity:1}],900,{delay:1500,fill:'backwards'});setTimeout(()=>{if(!s.hidden&&s.contains(lit))qbBadges.confetti(app,qbBadges.glow(b.tier))},1700)}}
 function commit(g){S.h.goal=g;shut(true);draw();toast(`Your goal: ${g} days in a row.`)}
-const startDaily=()=>{const k=daily();if(locked(D[k].pg[0]))return lock(D[k].pg[0]);S.h.pick=[key(0),k];S.h.last=k;game(k,{daily:true,back:'home'})};
+const startDaily=()=>{const k=daily();if(locked(D[k].pg[0]))return lock(D[k].pg[0]);begun(k);game(k,{daily:true,params:'daily=1',back:'home'})};
 /* ---- Only for this example: the list of screens, and the buttons that move time */
 const DAYS=[['h-play','Les cinq snaps'],['h-done','Séance finie'],['h-badge','Badge gagné'],['h-after','Après la séance'],['h-out','Un jour manqué'],['h-streak','La série'],['h-remind','Le rappel'],['h-new','Nouveau joueur'],['h-free','Sans forfait']];
-Object.assign(notes,{'h-play':'Le vrai exercice du site. Les cinq ballons en haut à gauche se remplissent à chaque snap. Au cinquième, un bouton termine la journée.','h-done':'Le ballon avance d’une ligne et la médaille se remplit. On voit aussi le temps de décision, comparé au mois dernier.','h-badge':'Le septième jour, le badge du site s’allume, et le joueur gagne un temps mort.','h-after':'La séance est faite : l’accueil le dit, et propose de continuer sans insister.','h-out':'Un jour manqué : un temps mort a sauvé la série. Il en faut un par jour manqué, deux au maximum.','h-streak':'On touche la série sur l’accueil pour voir tous les jours, les temps morts et les quatre badges.','h-remind':'Un seul rappel par jour, à l’heure choisie par le joueur, et jamais si la séance est faite.','h-new':'Après son premier jour, un nouveau joueur choisit jusqu’où il veut aller.','h-free':'Sans forfait, les 3 exercices gratuits servent d’essai. Ensuite, l’entraînement du jour demande un forfait.'});
+Object.assign(notes,{'h-play':'Le vrai exercice du site. Le jeu change tout seul à chaque snap. Les cinq ballons en haut à gauche se remplissent à chaque snap. Au cinquième, un bouton termine la journée.','h-done':'Le ballon avance d’une ligne et la médaille se remplit. On voit aussi le temps de décision, comparé au mois dernier.','h-badge':'Le septième jour, le badge du site s’allume, et le joueur gagne un temps mort.','h-after':'La séance est faite : l’accueil le dit, et propose de continuer sans insister.','h-out':'Un jour manqué : un temps mort a sauvé la série. Il en faut un par jour manqué, deux au maximum.','h-streak':'On touche la série sur l’accueil pour voir tous les jours, les temps morts et les quatre badges.','h-remind':'Un seul rappel par jour, à l’heure choisie par le joueur, et jamais si la séance est faite.','h-new':'Après son premier jour, un nouveau joueur choisit jusqu’où il veut aller.','h-free':'Sans forfait, les 3 exercices gratuits servent d’essai. Ensuite, l’entraînement du jour demande un forfait.'});
 let staged=false;
 function scene(k){staged=true;stop();shut(true);$('lock').hidden=true;$('toast').hidden=true;forget();jordan();const D1=(a,b)=>{for(let i=a;i<=b;i++)S.h.log[key(-i)]='d'};
- if(k==='h-new'){forget();S.name='Sam';S.guest=false;S.sub=true;S.h.last='read';show('home',{cut:true});S.h.got=NEED;return dayDone()}
+ if(k==='h-new'){forget();S.name='Sam';S.guest=false;S.sub=true;S.h.pick=[key(0),'read'];begun('read');show('home',{cut:true});S.h.got=NEED;return dayDone()}
  if(k==='h-badge'){D1(1,6);S.h.best=6}if(k==='h-out'){S.h.log={};D1(2,8);S.h.log[key(-1)]='t';S.h.best=7;S.h.msg='t'}
  if(k==='h-free'){S.sub=false;qbStore.local[FREE]='3';S.h.log={};D1(1,3);S.h.best=3}
- show('home',{cut:true});note(k);
+ S.h.pick=[key(0),'read'];show('home',{cut:true});note(k);
  if(k==='h-play')startDaily();if(k==='h-done'||k==='h-badge'||k==='h-after')habitActs.hdone();if(k==='h-after'){shut(true);note(k)}if(k==='h-streak')streakPage();if(k==='h-remind')habitActs.hremind()}
 const habitActs={
  daily(){S.h.got=Math.min(S.h.got,NEED-1);startDaily()},streak(){streakPage()},
  chipgo(){dailyOn=false;collect();stop();show('home',{cut:true});dayDone()},
- hdone(){if(trained())return toast('Séance déjà faite. Passez au jour suivant.');if(shutOut())return toast('Bloqué : les 3 exercices gratuits sont utilisés.');shut(true);if(S.at!=='home')show('home',{cut:true});{const k=daily();used(D[k].pg[0]);S.h.pick=[key(0),k];S.h.last=k}S.h.got=NEED;dayDone()},
+ hdone(){if(trained())return toast('Séance déjà faite. Passez au jour suivant.');if(shutOut())return toast('Bloqué : les 3 exercices gratuits sont utilisés.');shut(true);if(S.at!=='home')show('home',{cut:true});{const k=daily();used(D[k].pg[0]);begun(k)}S.h.got=NEED;dayDone()},
  hnext(){const n=streak();let h={...S.h,msg:''};if(!trained()){if(n&&h.to){h.log={...h.log,[key(0)]:'t'};h.to--;h.msg='t'}else if(n)h.msg='lost'}
   delete qbStore.local[OPENED];h.off++;h.got=0;S.h=h;today=(vday().getDay()+6)%7;if(!today)S.reps=[0,0,0,0,0,0,0];S.done=[];shut(true);show('home',{cut:true});toast(h.msg==='t'?'Jour manqué : un temps mort a sauvé la série.':h.msg==='lost'?'Jour manqué, sans temps mort : la série repart à zéro.':'Un jour a passé.')},
  hremind(){if(trained())return toast('Séance faite : aucun rappel ce jour-là.');if(shutOut())return toast('Sans forfait : aucun rappel une fois les 3 exercices utilisés.');const n=streak(),d=vday();$('lock').innerHTML=`<p class="ld">${d.toLocaleDateString(LANG[S.lang]||'en',{weekday:'long',month:'long',day:'numeric'})}</p><p class="lt" translate="no">${S.time}</p><button data-a="hopen"><img src="img/icon.png" alt=""><span><b>Your 5 minutes are ready<small>now</small></b>${esc(D[daily()].n)}. ${n?`Play today to make it ${inRow(n+1)}.`:'Play today to start your streak.'}</span></button><button class="plain" data-a="hback">Close</button>`;$('lock').hidden=false;note('h-remind')},
@@ -567,7 +570,7 @@ Object.assign(acts,habitActs,{
 });
 
 /* A new account. A guest who finished the free series has played the first free drill, as on the site. */
-function enter(n){S.name=n;S.guest=false;const first=S.tried>4;if(first)qbStore.local[FREE]='1';show('home');if(first){S.h.got=NEED;dayDone()}}
+function enter(n){S.name=n;S.guest=false;const first=S.tried>4;if(first)qbStore.local[FREE]='1';show('home');if(first){S.h.pick=[key(0),'read'];begun('read');S.h.got=NEED;dayDone()}}
 function login(){jordan();show('home')}
 /* The drills are the site's own pages, in a frame (folder game/, made by build_game.py). Their settings, results and own plays
    are kept in qbStore, under the names the site uses. Guests get the site's guest series of Read & Throw. */
@@ -617,7 +620,7 @@ function jump(k){film.pause();still.pause();$('intro').hidden=$('title').hidden=
 shop.toast=toast;shop.played=()=>S.old||played().length>0;shop.open=()=>show('pricing',{cut:true});
 $('days').innerHTML=DAYS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('')+'<button data-a="hdone">Finir la séance</button><button data-a="hnext">Jour suivant</button>';
 $('jump').innerHTML=J.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
-const hot=window.claude&&window.claude.hot,boot=d=>{const o=d&&d.S;if(o){S={...start,h:newH(),...o};today=(vday().getDay()+6)%7;if(d.store&&d.store.local&&d.store.session)window.qbStore=d.store;speak(S.lang)}$('launch').hidden=!!o;size();show(S.at,{cut:true});if(!o)note('open')};
+const hot=window.claude&&window.claude.hot,boot=d=>{const o=d&&d.S;if(o){S={...start,...o,h:{...newH(),...o.h}};today=(vday().getDay()+6)%7;if(d.store&&d.store.local&&d.store.session)window.qbStore=d.store;speak(S.lang)}$('launch').hidden=!!o;size();show(S.at,{cut:true});if(!o)note('open')};
 if(hot&&hot.snapshot)hot.snapshot(()=>({S,store:window.qbStore}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
 }

@@ -1121,6 +1121,7 @@ function pickPlay() {
   hideNumber = v === 'random';
   yaw = 0;
   pitch = -0.08;
+  if (c === 'random' && qbDaily) { setPlay(dailyPlay(coverage)); return; }
   if (c === 'random' && callThePlay(Object.keys(CONCEPTS), (name) => playFor(name, coverage), setPlay)) return;
   if (c === 'mine' && FLAG) {
     const keys = window.QBFlag.myKeys(), labels = {};
@@ -1145,6 +1146,22 @@ function pickPlay() {
     if (custom) { setPlay(custom); return; }
   }
   setPlay(playFor(c === 'random' || c.startsWith('mine') ? randomOf(Object.keys(CONCEPTS)) : c, coverage));
+}
+// Today's 5 minutes (daily=1): a concept not played yet whose first read runs a route not used yet, as long as there is one.
+const dailyDone = new Set(), dailyFirsts = new Set();
+function dailyPlay(coverage) {
+  const names = Object.keys(CONCEPTS).filter((name) => !(sit && sit.concept === name)), firstRoute = (p) => p.routeNames[p.order[0]];
+  let left = names.filter((name) => !dailyDone.has(name)), found = null;
+  if (!left.length) { dailyDone.clear(); left = names; }
+  while (left.length) {
+    const name = left.splice(Math.floor(Math.random() * left.length), 1)[0], p = playFor(name, coverage), fresh = !dailyFirsts.has(firstRoute(p));
+    if (!found || fresh) found = { name, p };
+    if (fresh) break;
+  }
+  if (dailyFirsts.has(firstRoute(found.p))) dailyFirsts.clear();
+  dailyDone.add(found.name);
+  dailyFirsts.add(firstRoute(found.p));
+  return found.p;
 }
 function playFor(concept, coverage) {
   if (FLAG) return makePlay(concept, coverage);
@@ -5114,7 +5131,7 @@ function finish() {
   const guard = protectionReport();
   $('resultText').textContent = lines.join('\n') + '\n\nCoaching:\n• ' + [...(guard ? [guard.text] : []), ...coaching(thrown, rep)].join('\n• ') + `\n\n${sit.answer.replace('Best read:', `${openWord(thrown, rep)}:`)}`;
   showScore(rep);
-  $('next').textContent = hint(resume ? 'Back to your rep (Enter)' : DRIVE ? driveNextLabel() : done ? 'See summary (Enter)' : series ? 'Next (Enter)' : 'Try again (Enter)');
+  $('next').textContent = hint(resume ? 'Back to your rep (Enter)' : DRIVE ? driveNextLabel() : done ? 'See summary (Enter)' : series ? 'Next (Enter)' : qbDaily ? 'Next play (Enter)' : 'Try again (Enter)');
   $('result').hidden = false;
   $('next').hidden = false;
   $('replay').hidden = false;
@@ -5537,7 +5554,7 @@ function next() {
   if (DRIVE) { if (pendingSetup) applySetup(pendingSetup); else toDrive({ type: 'next' }); return; }
   if (series && series.reps.length >= seriesLength()) { summary(); return; }
   if (series) newRep();
-  else if ($('resultTitle').textContent === 'Series summary') newRep();
+  else if (qbDaily || $('resultTitle').textContent === 'Series summary') newRep();
   else setPlay(sit);
 }
 function abortSeries() {

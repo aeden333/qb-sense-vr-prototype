@@ -3,6 +3,7 @@
 var qbSearch = '?' + location.hash.slice(1), qbPath = '/' + qbPage + '.html';
 var qbTop = !/[?&]drive=/.test(qbSearch);
 var qbGuest = /[?&]guest=/.test(qbSearch);
+var qbDaily = /[?&]daily=/.test(qbSearch); // Today's 5 minutes: the plays change by themselves (read-throw.html, play-pick.js)
 window.qbApp = true; // as inside the site's own app: no "add to home screen", the page already fills the screen
 // The results, settings and plays the drills share. The app holds them, so they last while it is open. A guest starts afresh.
 (function () {

@@ -62,6 +62,8 @@ qbLang.add({
   "Today's # minutes": "Heute: # Minuten",
   "Picked for you: # is your lowest score right now.": "Für dich ausgesucht: # ist gerade deine niedrigste Punktzahl.",
   "Picked for you: you have not tried this one yet.": "Für dich ausgesucht: Den hast du noch nicht probiert.",
+  "A different drill every day. Your best here is #.": "Jeden Tag ein anderer Drill. Dein Bestwert hier: #.",
+  "A different drill every day.": "Jeden Tag ein anderer Drill.",
   "Read the defense, then throw. A good first drill.": "Lies die Defense, dann wirf. Ein guter erster Drill.",
   "Play # snaps": "# Snaps spielen",
   "Play the series": "Die Serie spielen",
