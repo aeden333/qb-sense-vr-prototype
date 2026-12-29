@@ -17,7 +17,7 @@ const LOWER='linear-gradient(180deg,rgba(2,8,20,.0) 0%,rgba(2,8,20,0) 40%,rgba(2
 
 const SCENES=[
 {from:0,to:48,shot:'hook',draw(f){return{
-  behind:T('HEADS',430,398,(f<4?'transform:scale('+(1.05-f*.012)+')':'')+';'+split(f,1),'sh')+T('<span class="cy">UP.</span>',772,398,hit(f,11)+';'+split(f,11),'sh'), shade:'linear-gradient(180deg,rgba(2,8,20,.42),rgba(2,8,20,.12) 45%,rgba(2,8,20,0))'}}},
+  behind:T('AMBASSADORS',322,184,`transform:scale(${(f<5?1.07-f*.014:1+(f-5)*.0008).toFixed(4)})`+';'+split(f,1),'sh')+T('<span class="cy">WANTED.</span>',486,300,hit(f,12,1e9,{from:1.7})+';'+split(f,12),'sh'), shade:'linear-gradient(180deg,rgba(2,8,20,.58),rgba(2,8,20,.34) 40%,rgba(2,8,20,0) 58%)'}}},
 {from:48,to:96,shot:'perk1',draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.50),rgba(2,8,20,.22) 45%,rgba(2,8,20,0) 60%)',
   behind:T('AMBASSADORS GET',262,96,hit(f,3,44,{from:1.15,blur:8})+';letter-spacing:.03em','sh')+T('FREE',372,470,hit(f,3,44)+';'+split(f,3),'sh')+T('<span class="cy">ACCESS.</span>',782,330,hit(f,12,44)+';'+split(f,12),'sh')}}},
 {from:96,to:144,shot:'perk2',draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.62),rgba(2,8,20,.40) 34%,rgba(2,8,20,0) 52%)',
@@ -78,7 +78,7 @@ function apply(f){
 }
 const TRACK={}; for(const s of ['spot','take']){try{TRACK[s]=await(await fetch(F+s+'/track-0.json')).json()}catch(e){TRACK[s]={}}}
 // how hard the picture jumps on each hit: [picture, pixels, light]
-const HITS=[[48, 34, 1], [60, 12, 0.08], [96, 26, 0.42], [108, 10, 0.06], [144, 20, 0.3], [156, 16, 0.1], [162, 6, 0.04], [168, 6, 0.04], [174, 6, 0.04], [180, 10, 0.06], [192, 10, 0.05], [204, 9, 0.1], [216, 9, 0.1], [228, 9, 0.1], [240, 14, 0.16], [288, 16, 0.22], [300, 16, 0.1], [348, 12, 0.08], [384, 14, 0.3], [432, 8, 0.07], [456, 8, 0.07], [480, 14, 0.12], [528, 14, 0.24], [588, 12, 0.18], [660, 12, 0.18], [768, 30, 0.62], [786, 14, 0.1], [816, 14, 0.24], [864, 8, 0.14], [1008, 28, 0.6], [1020, 12, 0.12], [1032, 8, 0.1]];
+const HITS=[[12, 15, 0.16], [48, 34, 1], [60, 12, 0.08], [96, 26, 0.42], [108, 10, 0.06], [144, 20, 0.3], [156, 16, 0.1], [162, 6, 0.04], [168, 6, 0.04], [174, 6, 0.04], [180, 10, 0.06], [192, 10, 0.05], [204, 9, 0.1], [216, 9, 0.1], [228, 9, 0.1], [240, 14, 0.16], [288, 16, 0.22], [300, 16, 0.1], [348, 12, 0.08], [384, 14, 0.3], [432, 8, 0.07], [456, 8, 0.07], [480, 14, 0.12], [528, 14, 0.24], [588, 12, 0.18], [660, 12, 0.18], [768, 30, 0.62], [786, 14, 0.1], [816, 14, 0.24], [864, 8, 0.14], [1008, 28, 0.6], [1020, 12, 0.12], [1032, 8, 0.1]];
 const loaded=(img,src)=>new Promise((ok,no)=>{if(img.dataset.s===src)return ok();img.dataset.s=src;img.onload=()=>ok();img.onerror=()=>no(new Error(src));img.src=src});
 window.render=async(f)=>{
   const s=SCENES.find(s=>f>=s.from&&f<s.to), n=f-s.from, d=s.draw(n);
