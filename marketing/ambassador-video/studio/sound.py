@@ -2,7 +2,7 @@
 import numpy as np, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 from scipy.io import wavfile
-R=48000; LEN=35.2; N=int(R*LEN); B=.4; BAR=1.6
+R=48000; LEN=36.8; N=int(R*LEN); B=.4; BAR=1.6
 rng=np.random.default_rng(12)
 def t(d): return np.arange(int(R*d))/R
 def f(x,lo=None,hi=None,o=2):
@@ -88,7 +88,7 @@ def harmony(bar,ch,stabs=True,arp=True,g=1.):
 # ---- the film, bar by bar
 x=t(LEN); rain=np.stack([f(noise(LEN),1400,9000)*.5,f(noise(LEN),1400,9000)*.5],1); amb.b+=rain*.030
 crowd=np.stack([f(noise(LEN),260,1500),f(noise(LEN),260,1500)],1); level=np.full(N,.018)
-for at,g,fall in ((1.6,.05,1.2),(3.2,.09,1.4),(8.0,.05,1.2),(11.2,.045,1.4),(22.4,.12,2.4),(30.4,.13,3.2)):
+for at,g,fall in ((1.6,.05,1.2),(3.2,.09,1.4),(9.6,.05,1.2),(12.8,.045,1.4),(24.0,.12,2.4),(32.0,.13,3.2)):
     q=x-at; level+=np.where(q>0,np.exp(-q/fall)*np.minimum(q/.12,1),np.exp(q/.25)*.25*(q>-.8))*g
 level*=1+.35*np.sin(2*np.pi*.37*x)*np.sin(2*np.pi*.13*x+1); amb.b+=crowd*level[:,None]*1.5
 # 1. the ball comes
@@ -103,8 +103,13 @@ fx.add(taiko(.8,64),2.0,.6); fx.add(whoosh(.45,350,6500,.88),2.80,.5); fx.add(bo
 for k,m in enumerate((77,80,84,89,92,96)): fx.add(pluck(m,.9),3.6+k*.05,.20,(-1)**k*.5)      # a glint of gold
 for k in range(14): fx.add(pluck(96+int(rng.integers(0,4))*3,.4),3.9+k*.062,.035,rng.uniform(-.8,.8))
 music.add(brass([53,56,60,65,68],.7,3400),3.6,.30)
-# 2b. the lamps: everything else goes quiet
-S=3.2
+# 2b. one after the other is taken: a clock, four snatches, one left
+fx.add(whoosh(.4,350,6500,.9),4.44,.45); fx.add(boom(2.0),4.8,.7); beat(3,hats=False); harmony(3,1,arp=False)
+for k in range(16): fx.add(click(2500 if k%2 else 1900),4.8+k*.1,.10+.012*k,.35*(-1)**k)
+fx.add(taiko(1.0,50),5.2,.85); music.add(brass([49,53,56,61,65],.8,3000),5.2,.34)
+for k,q in enumerate((5.4,5.6,5.8,6.0)): fx.add(whoosh(.2,900,8000,.35),q-.05,.5,(-.6,.4,.6,-.4)[k]); fx.add(pop(),q,.32,(-.6,.4,.6,-.4)[k])
+# 2c. the lamps: everything else goes quiet
+S=4.8
 class Later:
     def __init__(s,b): s.o=b
     def add(s,x,at,g=1.,pan=0.): s.o.add(x,at+S,g,pan)
@@ -131,7 +136,7 @@ for i in range(4): s=17.62+i*.36; fx.add(f(noise(.16),80,700)*np.exp(-t(.16)*32)
 fx.add(whoosh(1.45,240,8000,.97),17.78,.75)
 for k in range(8): drums.add(snare(.2),18.4+k*B/4,.06+.05*k)
 fx.add(boom(),19.2,1.0); fx.add(clunk(),19.2,.5)
-beat(12); harmony(12,1); fx.add(taiko(.8,64),19.4,.6)
+beat(12); harmony(12,1); fx.add(taiko(.8,64),19.4,.6); fx.add(taiko(.9,54),19.8,.7)
 # 7. how to apply
 fx.add(whoosh(.5,350,6500,.9),20.35,.5); fx.add(taiko(.9,60),20.8,.55)
 for b in (13,14,15,16): beat(b,snr=b>13); harmony(b,b-13,stabs=b>13,g=.86)
@@ -142,7 +147,7 @@ fx.add(whoosh(.9,300,7500,.96),26.33,.6)
 # 8. the last card
 fx.add(boom(),27.2,.95); fx.add(clunk(),27.2,.4)
 for b in (17,18): beat(b); harmony(b,b-17)
-fx.add(taiko(.8,62),27.6,.45); fx.add(pop(),28.0,.35)
+fx.add(taiko(.8,62),27.6,.45); fx.add(taiko(.9,54),28.4,.6); fx.add(pop(),28.8,.35)
 drums.add(kick(),30.4,1);drums.add(snare(),30.4,.5);fx.add(boom(2.0),30.4,.7);music.add(brass([41,53,56,60,65],1.5,2200),30.4,.42);bass.add(sub(29,1.4),30.4,.6);music.add(pad([41,53,56,60,65],1.6,900),30.4,.3)
 drums,bass,music,fx=REAL; KICKS[:]=EARLY+[k+S for k in KICKS]
 # ---- a hall around it, the kick makes room, then together

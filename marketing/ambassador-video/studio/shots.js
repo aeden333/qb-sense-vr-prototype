@@ -43,6 +43,13 @@ export function shots(E){
   // (the body made only for its stance must not be drawn)
   const solo=man(12,'tall');
   const cheer=[man(12,'up'),man(1,'up'),man(7,'up')]; cheer.forEach((m,i)=>{m.g.position.set([0,-1.02,1.02][i],0,[0,-1.7,-1.7][i]);m.g.rotation.y=Math.PI});
+  // five footballs, five spots: the last one is the ball of the other shots
+  const PUT=[[-.53,-1.15],[-.31,-.48],[0,0],[.31,-.48],[.53,-1.15]], GONE=[18,30,1e9,24,36];       // the picture on which each is taken
+  const row=PUT.map((p,i)=>{if(i===2)return ball;const b=ball.clone(true);b.visible=false;scene.add(b);return b});
+  const place=(i,x,z,w)=>{const b=beams[i];b.m.position.x=x;b.m.position.z=z-.35;b.m.scale.x=w;b.spot.position.set(x,15,z+.3);b.spot.target.position.set(x,0,z);b.spot.angle=w<1?.021:.085};
+  const under=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),q=g.createRadialGradient(64,64,4,64,64,62);q.addColorStop(0,'rgba(0,6,4,.95)');q.addColorStop(.38,'rgba(0,6,4,.72)');q.addColorStop(1,'rgba(0,6,4,0)');g.fillStyle=q;g.fillRect(0,0,128,128);
+    const m=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false});return PUT.map(([x,z],i)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(.36,.23).rotateX(-Math.PI/2),m.clone());p.position.set(x,.016+i*.0004,z);p.rotation.y=.02;p.renderOrder=3;p.visible=false;scene.add(p);return p})})();
+  const RED=new THREE.Color(1,.20,.10), COLD=beams[2].m.material.uniforms.c.value.clone(), COLDSPOT=beams[2].spot.color.clone();
   // a runner with the ball tucked under his right arm
   const R=(()=>{const g=new THREE.Group(),look=A.look({offence:true,number:4,bulk:1}),r=A.running(look,false);g.add(r.body,grounded());scene.add(g);g.visible=false;return {g,r,s:A.still(Math.PI,4),n:-1}})();
   function run(n){if(n<R.n){R.n=-1;Object.assign(R.s,A.still(Math.PI,4))}while(R.n<n){if(R.n<0)for(let i=0;i<30;i++)A.step(R.s,0,7.2,Math.PI,0,1/30);R.n++;A.step(R.s,0,7.2,Math.PI,0,1/36);A.ready(R.r);A.move(R.r,R.s,Math.PI,false,0);const a=R.r.arms[1];A.handTo(a,.17,a.arm.position.y-.24,a.arm.position.z-.27,.8,-.7,.35,1)}}
@@ -76,6 +83,16 @@ export function shots(E){
       camera.fov=36; aim(lerp(.35,.05,k),.62,lerp(6.7,6.1,k),0,1.86,-.6); light(.62,6.4,.32); lamps(.6); stands(.55); banks(.8+.4*Math.exp(-f/5)); rain(t,.55,.22);
       foilFar.visible=foilNear.visible=true; for(const [m,z,g] of [[foilFar,-1.2,1.5],[foilNear,camera.position.z-1.6,1.15]]){const u=m.userData.u;u.t.value=2+f/30;u.at.value.set(0,z<0?3.2:1.7,z);u.power.value=g;u.burst.value=1-k}
       return {front:['squad','rain','foil'],blur:0,bloom:1.15,expo:1.14,cut:1.15}}},
+    // 1d. Five balls, and somebody keeps taking them: one is left.                                48 pictures
+    few:{hide(){hideAll();row.forEach(b=>{b.visible=false;b.scale.set(1,1,1)});under.forEach(p=>p.visible=false);at.forEach(([x,z],i)=>place(i,x,z,1));beams[2].m.material.uniforms.c.value.copy(COLD);beams[2].spot.color.copy(COLDSPOT)},
+     show(){hideAll();PUT.forEach(([x,z],i)=>place(i,x,z,.27))},frame(f){
+      const t=f/30+37,k=out(f/48,2),last=clamp((f-36)/5),pulse=f<36?0:Math.exp(-((f-36)%6)/2.5); stand(13.2,24.5);
+      camera.fov=34; aim(lerp(.16,-.02,k),lerp(.52,.44,k),lerp(3.3,2.72,k),0,lerp(.47,.42,k),0);
+      row.forEach((b,i)=>{const q=f-GONE[i],[x,z]=PUT[i],u=Math.max(0,q)/5; b.visible=q<7; under[i].visible=q<4; under[i].material.opacity=1-Math.min(1,u*1.6); b.position.set(x+Math.sign(x)*u*u*.10,.086+Math.pow(u,1.7)*1.9,z); b.rotation.set(0,[1.95,1.8,1.32,1.2,1.05][i]+u*.4,u*.9*Math.sign(x)); b.children[0].rotation.z=[-.2,.25,.12,-.1,.3][i]+u*4; b.scale.setScalar(1)});
+      beams.forEach((b,i)=>b.set(i===2?.80+.25*last+.45*pulse:f<GONE[i]?.80:.80*Math.exp(-(f-GONE[i])/1.4),t));
+      beams[2].m.material.uniforms.c.value.lerpColors(COLD,RED,last); beams[2].spot.color.lerpColors(COLDSPOT,new THREE.Color(1,.42,.30),last);
+      light(.17,4.2,.16); lamps(.3); stands(.34); banks(.55+.4*Math.exp(-f/5)); rain(t,.9,.45);
+      return {front:['ball','rain'],blur:0,bloom:1.15,expo:1.15,cut:1.15}}},
     // 2. Four lamps, four players. The spot in front stays dark.                                96 pictures
     lineup:{hide:hideAll,show(){hideAll();ball.visible=true},frame(f){
       stand(9.4,19.5); const t=f/30, beat=[12,24,36,48].map(a=>slam(f,a,.42)); ORDER.forEach((w,i)=>{squad[w].g.visible=f>=[12,24,36,48][i];beams[w].set(beat[i]*.8,t);nod(squad[w],.52*(1-out((f-[12,24,36,48][i]-2)/16)))}); beams[2].set(0,t);
