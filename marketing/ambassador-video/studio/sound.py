@@ -2,7 +2,7 @@
 import numpy as np, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 from scipy.io import wavfile
-R=48000; LEN=32.0; N=int(R*LEN); B=.4; BAR=1.6
+R=48000; LEN=35.2; N=int(R*LEN); B=.4; BAR=1.6
 rng=np.random.default_rng(12)
 def t(d): return np.arange(int(R*d))/R
 def f(x,lo=None,hi=None,o=2):
@@ -88,7 +88,7 @@ def harmony(bar,ch,stabs=True,arp=True,g=1.):
 # ---- the film, bar by bar
 x=t(LEN); rain=np.stack([f(noise(LEN),1400,9000)*.5,f(noise(LEN),1400,9000)*.5],1); amb.b+=rain*.030
 crowd=np.stack([f(noise(LEN),260,1500),f(noise(LEN),260,1500)],1); level=np.full(N,.018)
-for at,g,fall in ((1.6,.05,1.2),(4.8,.05,1.2),(8.0,.045,1.4),(19.2,.12,2.4),(27.2,.13,3.2)):
+for at,g,fall in ((1.6,.05,1.2),(3.2,.09,1.4),(8.0,.05,1.2),(11.2,.045,1.4),(22.4,.12,2.4),(30.4,.13,3.2)):
     q=x-at; level+=np.where(q>0,np.exp(-q/fall)*np.minimum(q/.12,1),np.exp(q/.25)*.25*(q>-.8))*g
 level*=1+.35*np.sin(2*np.pi*.37*x)*np.sin(2*np.pi*.13*x+1); amb.b+=crowd*level[:,None]*1.5
 # 1. the ball comes
@@ -97,6 +97,18 @@ d=1.62;q=t(d);k=q/d; spin=np.sin(2*np.pi*np.cumsum(5+34*k**3)/R)*.5+.5; fx.add(f
 fx.add(whoosh(1.0,260,7000,.94),.64,.9); fx.add(f(np.sin(2*np.pi*np.cumsum(90+900*k**4)/R),60,3000)*k**3,0,.20)
 # 2. the hit, then the lamps
 fx.add(boom(),1.6,1.0); fx.add(clunk(),1.6,.35)
+# 2a. free access, then commission: the drums are already in
+for b in (1,2): beat(b); harmony(b,b-1)
+fx.add(taiko(.8,64),2.0,.6); fx.add(whoosh(.45,350,6500,.88),2.80,.5); fx.add(boom(2.2),3.2,.75); fx.add(taiko(.9,58),3.2,.6); fx.add(taiko(.8,66),3.6,.7)
+for k,m in enumerate((77,80,84,89,92,96)): fx.add(pluck(m,.9),3.6+k*.05,.20,(-1)**k*.5)      # a glint of gold
+for k in range(14): fx.add(pluck(96+int(rng.integers(0,4))*3,.4),3.9+k*.062,.035,rng.uniform(-.8,.8))
+music.add(brass([53,56,60,65,68],.7,3400),3.6,.30)
+# 2b. the lamps: everything else goes quiet
+S=3.2
+class Later:
+    def __init__(s,b): s.o=b
+    def add(s,x,at,g=1.,pan=0.): s.o.add(x,at+S,g,pan)
+REAL=(drums,bass,music,fx); drums,bass,music,fx=[Later(b) for b in REAL]; EARLY=list(KICKS); KICKS.clear()
 for i,s in enumerate((2.0,2.4,2.8,3.2)): fx.add(clunk(),s,.62,(-.45,.45,-.7,.7)[i]); drums.add(taiko(.9,60+i*3),s,.55)
 music.add(pad([41,53,56,60],1.75,700),3.2,.35)
 for k in range(4): drums.add(hat(.05),3.2+k*B/1,.18)
@@ -132,6 +144,7 @@ fx.add(boom(),27.2,.95); fx.add(clunk(),27.2,.4)
 for b in (17,18): beat(b); harmony(b,b-17)
 fx.add(taiko(.8,62),27.6,.45); fx.add(pop(),28.0,.35)
 drums.add(kick(),30.4,1);drums.add(snare(),30.4,.5);fx.add(boom(2.0),30.4,.7);music.add(brass([41,53,56,60,65],1.5,2200),30.4,.42);bass.add(sub(29,1.4),30.4,.6);music.add(pad([41,53,56,60,65],1.6,900),30.4,.3)
+drums,bass,music,fx=REAL; KICKS[:]=EARLY+[k+S for k in KICKS]
 # ---- a hall around it, the kick makes room, then together
 def hall(d=2.4,seed=3):
     r=np.random.default_rng(seed);x=t(d);h=np.stack([f(r.standard_normal(len(x)),250,6500)*np.exp(-x*2.7) for _ in (0,1)],1);h[:int(.018*R)]=0;return h/np.sqrt((h**2).sum(0))

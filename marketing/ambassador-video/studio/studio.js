@@ -40,6 +40,7 @@ const POSE={
   fold:{feet:pair([.2,.07,.0]),knees:pair([.21,.52,-.14]),hip:[0,.945,.01],chest:[0,1.45,-.01],elbows:pair([.36,1.16,-.1]),hands:[[.13,1.2,-.31],[-.11,1.13,-.35]]},
   hips:{feet:pair([.21,.07,.0]),knees:pair([.22,.52,-.14]),hip:[0,.945,.01],chest:[0,1.45,-.02],elbows:pair([.5,1.2,.06]),hands:pair([.2,1.0,-.1])},
   ball:{feet:pair([.2,.07,.0]),knees:pair([.21,.52,-.14]),hip:[0,.945,.01],chest:[0,1.45,-.02],elbows:[[-.38,1.17,.07],[.36,1.14,.06]],hands:[[-.33,.87,-.08],[.24,1.06,-.24]]},
+  up:{feet:pair([.25,.07,.02]),knees:pair([.27,.52,-.12]),hip:[0,.935,.02],chest:[0,1.44,.03],elbows:pair([.47,1.66,-.05]),hands:pair([.43,1.99,-.10])},
   // just after the throw: the right arm across the body, the weight on the left foot
   thrown:{feet:[[-.16,.07,-.38],[.2,.14,.42]],knees:[[-.16,.5,-.42],[.2,.5,.02]],hip:[0,.88,-.04],chest:[-.03,1.36,-.24],elbows:[[-.42,1.1,-.12],[.1,1.36,-.5]],hands:[[-.3,.94,-.02],[-.02,1.2,-.74]]},
 };
@@ -65,6 +66,20 @@ function rainOf(n,box,seed,width){
    fragmentShader:`uniform float power;varying vec2 q;varying float a;void main(){float k=(1.-q.x*q.x)*smoothstep(0.,.25,q.y)*smoothstep(1.,.55,q.y)*a*power;gl_FragColor=vec4(vec3(.72,.84,1.)*k,k*.55);}`});
   const mesh=new THREE.Mesh(g,m); mesh.frustumCulled=false; mesh.renderOrder=5; mesh.userData.u=u; scene.add(mesh); return mesh}
 const rainFar=rainOf(5200,[44,22,40],5,.011), rainNear=rainOf(260,[3.4,5,3.2],9,.0042);
+
+// ---------- gold confetti: small foil squares that turn over as they fall
+function foil(n,box,seed,size){
+  const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([-.5,-.5,0,.5,-.5,0,-.5,.5,0,.5,.5,0],3)); g.setIndex([0,1,2,2,1,3]); g.instanceCount=n;
+  const r=rng(seed),d=new Float32Array(n*4),e=new Float32Array(n*4); for(let i=0;i<n*4;i++){d[i]=r();e[i]=r()} g.setAttribute('seed',new THREE.InstancedBufferAttribute(d,4)); g.setAttribute('more',new THREE.InstancedBufferAttribute(e,4));
+  const u={t:{value:0},box:{value:new THREE.Vector3(...box)},at:{value:new THREE.Vector3()},size:{value:size},power:{value:1},burst:{value:1}};
+  const m=new THREE.ShaderMaterial({uniforms:u,side:THREE.DoubleSide,
+   vertexShader:`attribute vec4 seed,more;uniform float t,size,burst;uniform vec3 box,at;varying vec3 n;varying float tone;
+    mat3 turn(vec3 a,float w){float c=cos(w),s=sin(w);vec3 k=a*(1.-c);return mat3(k.x*a.x+c,k.x*a.y+s*a.z,k.x*a.z-s*a.y,k.y*a.x-s*a.z,k.y*a.y+c,k.y*a.z+s*a.x,k.z*a.x+s*a.y,k.z*a.y-s*a.x,k.z*a.z+c);}
+    void main(){vec3 p=(seed.xyz-.5)*box;float v=.75+.7*seed.w;p.y=mod(p.y+box.y*.5-t*v*1.5,box.y)-box.y*.5+burst*(more.w-.2)*1.6;p.x+=sin(t*2.2*v+more.x*6.3)*.16;p+=at;
+     mat3 r=turn(normalize(more.xyz-.5+vec3(.001)),t*(5.+6.*more.w)+seed.x*20.);n=r*vec3(0.,0.,1.);tone=more.y;vec3 q=r*(position*vec3(1.,.62,1.)*size*(.7+.7*more.z));gl_Position=projectionMatrix*viewMatrix*vec4(p+q,1.);}`,
+   fragmentShader:`uniform float power;varying vec3 n;varying float tone;void main(){vec3 v=normalize(n);float a=abs(dot(v,normalize(vec3(.35,.55,.75)))),b=abs(dot(v,normalize(vec3(-.5,.6,-.6))));vec3 c=mix(vec3(1.,.42,.06),vec3(1.,.66,.22),tone);gl_FragColor=vec4(c*(.10+.9*a*a+5.5*pow(b,14.))*power,1.);}`});
+  const mesh=new THREE.Mesh(g,m); mesh.frustumCulled=false; mesh.visible=false; mesh.userData.u=u; scene.add(mesh); return mesh}
+const foilFar=foil(1150,[9,8,7],21,.055), foilNear=foil(46,[2.6,4.6,1.6],33,.042);
 
 // ---------- shafts of light from above, drawn as soft upright sheets
 const shaftMat=()=>new THREE.ShaderMaterial({uniforms:{k:{value:1},t:{value:0},c:{value:new THREE.Color(.62,.82,1)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
@@ -105,7 +120,7 @@ const grab=(type,q)=>new Promise(r=>renderer.domElement.toBlob(r,type,q));
 
 // ---------- shots: each sets the scene for frame f and says what is behind the type and what is in front
 import {shots} from './shots.js';
-const env={grounded,THREE,scene,camera,A,POSE,man,nod,ball,rainFar,rainNear,shaft,park,posts,turf,sun,light,lamps,stands,realism,renderer,clamp,lerp,ease,out,ino,rng,FPS,X};
+const env={grounded,THREE,scene,camera,A,POSE,man,nod,ball,rainFar,rainNear,foilFar,foilNear,shaft,park,posts,turf,sun,light,lamps,stands,realism,renderer,clamp,lerp,ease,out,ino,rng,FPS,X};
 const ready=shots(env);
 const world=[turf,park.sky,park.stadium,posts];
 let made=null;
@@ -120,10 +135,10 @@ window.shoot=async(name,f,opt={})=>{
   const back=()=>{vis.forEach((v,m)=>m.visible=v);vis.clear()};
   // the front layer first: it also draws the shadows that the ground needs
   const shafts=scene.children.filter(c=>c.isMesh&&c.material.uniforms&&c.material.uniforms.c&&c.material.uniforms.k);
-  if(o.front){ world.forEach(hide); patches.forEach(hide); hide(rainFar); shafts.forEach(hide); if(!fronts.includes('rain'))hide(rainNear); if(!fronts.includes('squad'))hide(A.squad); if(!fronts.includes('ball'))hide(ball);
+  if(o.front){ world.forEach(hide); patches.forEach(hide); hide(rainFar); hide(foilFar); shafts.forEach(hide); if(!fronts.includes('rain'))hide(rainNear); if(!fronts.includes('foil'))hide(foilNear); if(!fronts.includes('squad'))hide(A.squad); if(!fronts.includes('ball'))hide(ball);
     const fog=scene.fog; renderer.setRenderTarget(rtMain);renderer.clear();renderer.render(scene,camera);
     develop({...o,...(o.frontLook||{}),blur:o.frontBlur||0},true); const b=await grab('image/webp',.93); if(!opt.dry)await fetch(`/save/${name}/f${String(f).padStart(4,'0')}.webp`,{method:'POST',body:b}); files.push(b.size); back(); }
-  if(o.front){ hide(rainNear); if(fronts.includes('squad'))hide(A.squad); if(fronts.includes('ball'))hide(ball);}
+  if(o.front){ hide(rainNear); hide(foilNear); if(fronts.includes('squad'))hide(A.squad); if(fronts.includes('ball'))hide(ball);}
   renderer.setRenderTarget(rtMain);renderer.clear();renderer.render(scene,camera); develop(o,false);
   const b=await grab('image/jpeg',.94); if(!opt.dry)await fetch(`/save/${name}/b${String(f).padStart(4,'0')}.jpg`,{method:'POST',body:b}); files.push(b.size); back();
   return {files,track:o.track||null};

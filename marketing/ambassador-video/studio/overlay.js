@@ -1,4 +1,4 @@
-// Type, graphics and cuts. render(f) draws picture f of 960 (30 a second; a beat is 12, a bar 48).
+// Type, graphics and cuts. render(f) draws picture f of 1056 (30 a second; a beat is 12, a bar 48).
 const F='/frames/', $=(id)=>document.getElementById(id), pad=n=>String(n).padStart(4,'0');
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), lerp=(a,b,k)=>a+(b-a)*k, ease=k=>{k=clamp(k);return k*k*(3-2*k)}, out=(k,p=3)=>1-Math.pow(1-clamp(k),p);
 const back=(k,s=1.7)=>{k=clamp(k)-1;return 1+(s+1)*k*k*k+s*k*k};
@@ -18,30 +18,35 @@ const LOWER='linear-gradient(180deg,rgba(2,8,20,.0) 0%,rgba(2,8,20,0) 40%,rgba(2
 const SCENES=[
 {from:0,to:48,shot:'hook',draw(f){return{
   behind:T('HEADS',430,398,(f<4?'transform:scale('+(1.05-f*.012)+')':'')+';'+split(f,1),'sh')+T('<span class="cy">UP.</span>',772,398,hit(f,11)+';'+split(f,11),'sh'), shade:'linear-gradient(180deg,rgba(2,8,20,.42),rgba(2,8,20,.12) 45%,rgba(2,8,20,0))'}}},
-{from:48,to:144,shot:'lineup',draw(f){return{
+{from:48,to:96,shot:'perk1',draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.50),rgba(2,8,20,.22) 45%,rgba(2,8,20,0) 60%)',
+  behind:T('AMBASSADORS GET',262,96,hit(f,3,44,{from:1.15,blur:8})+';letter-spacing:.03em','sh')+T('FREE',372,470,hit(f,3,44)+';'+split(f,3),'sh')+T('<span class="cy">ACCESS.</span>',782,330,hit(f,12,44)+';'+split(f,12),'sh')}}},
+{from:96,to:144,shot:'perk2',draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.62),rgba(2,8,20,.40) 34%,rgba(2,8,20,0) 52%)',
+  behind:T('+ EARN',300,330,hit(f,1,44)+';'+split(f,1),'sh'),top:T('<span class="au">COMMISSION.</span>',598,206,hit(f,12,44,{from:1.5})+';'+split(f,12),'sh')}}},
+{from:144,to:240,shot:'lineup',draw(f){return{
   behind:T('QB SENSE HAS',628,124,hit(f,24,91,{from:1.2}),'sh')+T('<span class="cy">AMBASSADORS.</span>',756,184,hit(f,48,91,{from:1.3})+';'+split(f,48),'sh')}}},
-{from:144,to:240,shot:'spot',draw(f){const n=f<48, t=TRACK.spot?.[f]||[.5,.5];return{
+{from:240,to:336,shot:'spot',draw(f){const n=f<48, t=TRACK.spot?.[f]||[.5,.5];return{
   behind:n?T('NOW WE WANT',318,140,hit(f,1,43,{from:1.2}),'sh')+T('<span class="cy">MORE.</span>',446,452,hit(f,12,43)+';'+split(f,12),'sh'):'',
   top:n?'':T('THIS SPOT',430,212,hit(f,48,93),'sh')+T('<span class="cy">IS OPEN.</span>',614,262,hit(f,60,93)+';'+split(f,60),'sh'), shade:n?'':'linear-gradient(180deg,rgba(2,8,20,.35),rgba(2,8,20,.35) 45%,rgba(2,8,20,0) 62%)'}}},
-{from:240,to:288,pic:f=>F+'g11/b'+pad(8+f)+'.jpg',zoom:f=>1.30+f*.0012,draw(f){return{shade:'linear-gradient(180deg,rgba(3,9,22,.97) 0%,rgba(3,9,22,.88) 26%,rgba(3,9,22,.35) 42%,rgba(3,9,22,0) 56%)',
+{from:336,to:384,pic:f=>F+'g11/b'+pad(8+f)+'.jpg',zoom:f=>1.30+f*.0012,draw(f){return{shade:'linear-gradient(180deg,rgba(3,9,22,.97) 0%,rgba(3,9,22,.88) 26%,rgba(3,9,22,.35) 42%,rgba(3,9,22,0) 56%)',
   top:`<div class="g brand" style="top:248px;${rise(f,1)}"><img src="/images/logo-mark.png" style="width:300px"><div class="w">QB <b>Sense</b></div></div>`+T('QUARTERBACK<br>TRAINING <span class="cy">IN 3D.</span>',560,148,hit(f,12,1e9,{from:1.2}),'sh')}}},
-{from:288,to:300,pic:f=>F+'g23/b'+pad(1+f)+'.jpg',zoom:f=>1.42+f*.004,word:['READ.',0]},
-{from:300,to:312,pic:f=>F+'g23/b'+pad(30+f)+'.jpg',zoom:f=>1.36+f*.004,word:['DECIDE.',0]},
-{from:312,to:336,pic:f=>F+'g23/b'+pad(66+f)+'.jpg',zoom:f=>1.22+f*.003,word:['THROW.',1]},
-{from:336,to:396,shot:'back',item:1,size:1.37,lift:-306,draw(f){return{shade:LOWER,top:eyebrow(f,1)+T('REP<br><span class="cy">QB SENSE.</span>',1116,204,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh')+T('To your team and your followers.',1492,52,rise(f,20),'sub')}}},
-{from:396,to:468,shot:'helmet',item:2,dim:.2,size:1.24,lift:-190,draw(f){const word='YOURNAME',n=clamp(Math.floor((f-12)/3),0,8),k=back((f-1)/12,1.2);return{shade:'linear-gradient(180deg,rgba(2,8,20,.30),rgba(2,8,20,.12) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.94))',
+{from:384,to:396,pic:f=>F+'g23/b'+pad(1+f)+'.jpg',zoom:f=>1.42+f*.004,word:['READ.',0]},
+{from:396,to:408,pic:f=>F+'g23/b'+pad(30+f)+'.jpg',zoom:f=>1.36+f*.004,word:['DECIDE.',0]},
+{from:408,to:432,pic:f=>F+'g23/b'+pad(66+f)+'.jpg',zoom:f=>1.22+f*.003,word:['THROW.',1]},
+{from:432,to:492,shot:'back',item:1,size:1.37,lift:-306,draw(f){return{shade:LOWER,top:eyebrow(f,1)+T('REP<br><span class="cy">QB SENSE.</span>',1116,204,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh')+T('To your team and your followers.',1492,52,rise(f,20),'sub')}}},
+{from:492,to:564,shot:'helmet',item:2,dim:.2,size:1.24,lift:-190,draw(f){const word='YOURNAME',n=clamp(Math.floor((f-12)/3),0,8),k=back((f-1)/12,1.2);return{shade:'linear-gradient(180deg,rgba(2,8,20,.30),rgba(2,8,20,.12) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.94))',
   top:eyebrow(f,99)+`<div class="code" style="top:${690+(1-k)*150}px;opacity:${clamp(f/5)};transform:perspective(1500px) rotateX(${(1-k)*22}deg) rotateY(${lerp(-7,5,f/72)}deg) scale(${1+f*.0006})"><label>Referral code</label><div class="box">${word.slice(0,n)}${f%14<9||n<8?'<i></i>':''}</div></div>`
   +T('GET YOUR<br><span class="cy">OWN CODE.</span>',1116,204,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh')+T('Friends type it in when they sign up.',1492,52,rise(f,20),'sub')}}},
-{from:468,to:528,pic:f=>F+'g5/b'+pad(18+f)+'.jpg',zoom:f=>1.24+f*.0012,item:3,draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.62) 0%,rgba(2,8,20,.12) 30%,rgba(2,8,20,0) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.95) 100%)',
+{from:564,to:624,pic:f=>F+'g5/b'+pad(18+f)+'.jpg',zoom:f=>1.24+f*.0012,item:3,draw(f){return{shade:'linear-gradient(180deg,rgba(2,8,20,.62) 0%,rgba(2,8,20,.12) 30%,rgba(2,8,20,0) 37%,rgba(2,8,20,.84) 60%,rgba(2,8,20,.95) 100%)',
   top:eyebrow(f,99)+T('GET MORE QB<span style="text-transform:none">s</span><br><span class="cy">MORE REPS.</span>',1130,188,hit(f,12,1e9,{from:1.25})+';'+split(f,12),'sh qbs')+T('11v11, 7v7 and flag.',1492,52,rise(f,20),'sub')}}},
-{from:528,to:624,shot:'take',draw(f){const t=TRACK.take?.[f]||[.5,.42],k=back((f-6)/10,2);return{shade:f<48?'':'linear-gradient(180deg,rgba(2,8,20,.55),rgba(2,8,20,.42) 36%,rgba(2,8,20,0) 52%)',
+{from:624,to:720,shot:'take',draw(f){const t=TRACK.take?.[f]||[.5,.42],k=back((f-6)/10,2);return{shade:f<48?'':'linear-gradient(180deg,rgba(2,8,20,.55),rgba(2,8,20,.42) 36%,rgba(2,8,20,0) 52%)',
   behind:T('TAKE',352,262,hit(f,48,1e9)+';'+split(f,48),'sh')+T('<span class="cy">THE SPOT.</span>',580,262,hit(f,54,1e9)+';'+split(f,54),'sh'),
   top:f>=5?`<div class="tag" style="left:${t[0]*1080}px;top:${t[1]*1920-(f<48?92:92)}px;transform:translateX(-50%) scale(${Math.max(0,k)*(1+.35*Math.exp(-Math.max(0,f-48)/4)*(f>=48))});opacity:${f<48?1:1-clamp((f-49)/4)}">YOU</div>`:''}}},
-{from:624,to:816,shot:'sky',draw:apply},
-{from:816,to:960,shot:'full',draw(f){const p=1+.02*Math.sin(Math.max(0,f-40)/12*Math.PI*.5);return{shade:'linear-gradient(180deg,rgba(2,8,20,.45),rgba(2,8,20,.25) 45%,rgba(2,8,20,0) 62%)',
-  top:`<div class="g brand" style="top:236px;gap:20px;${rise(f,3)}"><img src="/images/logo-mark.png" style="width:262px"><div class="w" style="font-size:62px">QB <b>Sense</b></div></div>`
+{from:720,to:912,shot:'sky',draw:apply},
+{from:912,to:1056,shot:'full',draw(f){const p=1+.02*Math.sin(Math.max(0,f-52)/12*Math.PI*.5);return{shade:'linear-gradient(180deg,rgba(2,8,20,.45),rgba(2,8,20,.25) 45%,rgba(2,8,20,0) 62%)',
+  top:`<div class="g brand" style="top:228px;gap:18px;${rise(f,3)}"><img src="/images/logo-mark.png" style="width:240px"><div class="w" style="font-size:62px">QB <b>Sense</b></div></div>`
   +T('BECOME AN',474,118,hit(f,1,1e9,{from:1.2}),'sh')+T('<span class="cy">AMBASSADOR.</span>',590,194,hit(f,12,1e9,{from:1.3})+';'+split(f,12),'sh')
-  +`<div class="t" style="font-size:0;top:812px;${hit(f,24,1e9,{from:1.2,blur:8})}"><div class="pill" style="transform:scale(${p})">${IG}<span>FORM LINK IN OUR STORY</span></div></div>`+T('@qbsense_',962,64,rise(f,32)+';line-height:1;text-transform:none;font-family:B;font-weight:700;letter-spacing:0','sh')}}},
+  +T('FREE ACCESS <span class="au">+ COMMISSION</span>',800,92,hit(f,24,1e9,{from:1.2,blur:8}),'sh')
+  +`<div class="t" style="font-size:0;top:922px;${hit(f,36,1e9,{from:1.2,blur:8})}"><div class="pill" style="transform:scale(${p})">${IG}<span>FORM LINK IN OUR STORY</span></div></div>`+T('@qbsense_',1062,58,rise(f,44)+';line-height:1;text-transform:none;font-family:B;font-weight:700;letter-spacing:0','sh')}}},
 ];
 function eyebrow(f,a){return T('AS AN AMBASSADOR',1030,58,(a===1?rise(f,2):'')+';letter-spacing:.17em;text-indent:.17em;font-weight:700','sh')}
 SCENES.forEach(s=>{if(s.word)s.draw=f=>({shade:'linear-gradient(180deg,rgba(3,9,22,.90) 0%,rgba(3,9,22,.62) 28%,rgba(3,9,22,.10) 48%,rgba(3,9,22,0) 60%)',top:T(s.word[1]?`<span class="cy">${s.word[0]}</span>`:s.word[0],340,346,hit(f,2,1e9,{d:4,from:1.25})+';'+split(f,1),'sh')})});
@@ -52,13 +57,13 @@ function apply(f){
   const a=[540,574+16+118+38+46+118];                       // the middle of the profile picture on the screen
   const open=out((f-OPEN)/9,3),in1=clamp((f-24)/9),press1=f>=36&&f<44;
   const taps=[96,120,144,168].map(t=>f-t).filter(d=>d>=-1&&d<18), press3=taps.some(d=>d>=0&&d<6);
-  const sk=back((f-66)/10,2.2), beat=1+.035*Math.max(0,Math.sin((f-78)/12*Math.PI))*(f>80), sy=1052;
+  const sk=back((f-66)/10,2.2), beat=1+.035*Math.max(0,Math.sin((f-78)/12*Math.PI))*(f>80), sy=1078;
   const tapAt=(x,y,o,s)=>`<div class="tap" style="left:${x}px;top:${y}px;opacity:${o};transform:scale(${s})"></div>`;
   const rip=(x,y,d,c='#fff')=>{const k=out(d/16,2);return `<div class="rip" style="left:${x-60-140*k}px;top:${y-60-140*k}px;width:${120+280*k}px;height:${120+280*k}px;opacity:${(1-k).toFixed(2)};border-color:${c}"></div>`};
   const prof=`<div class="prof"><div class="top">qbsense_</div><div class="ava" style="transform:scale(${1+.05*Math.sin(f/12*Math.PI)*(f<OPEN)-(press1?.07:0)})"><div class="ring" style="transform:rotate(${f*4}deg)"></div><img src="/icon-512.png"></div><h4>QB Sense</h4><p>Quarterback training in 3D</p><div class="btns"><div>Follow</div><div>Message</div></div><div class="grid">${TILES.map(t=>`<i style="background-image:url(/images/${t}.jpg)"></i>`).join('')}</div></div>`;
   const story=open>0?`<div class="story" style="clip-path:circle(${lerp(6,150,open)}% at 50% 25.500%);transform:scale(${lerp(.86,1,open)})"><img class="bg" src="${F}story.jpg"><div style="${shade('linear-gradient(180deg,rgba(2,8,20,.75),rgba(2,8,20,.25) 40%,rgba(2,8,20,0) 60%,rgba(2,8,20,.55))')}"></div>
     <div class="bars"><i><b style="width:${clamp((f-OPEN)/150)*100}%"></b></i></div><div class="who"><img src="/icon-512.png">qbsense_</div>
-    <div class="t" style="left:0;width:598px;top:226px;font-size:102px" >AMBASSADORS<br><span class="cy">WANTED.</span></div>
+    <div class="t" style="left:0;width:598px;top:226px;font-size:102px" >AMBASSADORS<br><span class="cy">WANTED.</span></div><div class="t" style="left:0;width:598px;top:414px;font-size:46px;letter-spacing:.01em">FREE ACCESS <span class="au">+ COMMISSION</span></div>
     ${f>=63?`<div class="stk" style="top:${sy-574-16-0+0}px;transform:translateX(-50%) scale(${(Math.max(0,sk)*beat*(press3?.93:1)).toFixed(3)})">${LINK}APPLY HERE</div>`:''}</div>`:'';
   const tx=540, ty=sy+48+0;
   return {shade:'linear-gradient(180deg,rgba(2,8,20,.72),rgba(2,8,20,.30) 40%,rgba(2,8,20,.35))',
@@ -70,7 +75,7 @@ function apply(f){
 }
 const TRACK={}; for(const s of ['spot','take']){try{TRACK[s]=await(await fetch(F+s+'/track-0.json')).json()}catch(e){TRACK[s]={}}}
 // how hard the picture jumps on each hit: [picture, pixels, light]
-const HITS=[[48,34,1],[60,9,.10],[72,9,.10],[84,9,.10],[96,14,.16],[144,16,.22],[156,16,.10],[204,12,.08],[240,14,.30],[288,8,.07],[300,8,.07],[312,14,.12],[336,14,.24],[396,12,.18],[468,12,.18],[576,30,.62],[624,14,.24],[672,8,.14],[816,28,.60],[828,12,.12],[840,8,.10]];
+const HITS=[[48, 34, 1], [60, 12, 0.08], [96, 26, 0.42], [108, 10, 0.06], [144, 10, 0.05], [156, 9, 0.1], [168, 9, 0.1], [180, 9, 0.1], [192, 14, 0.16], [240, 16, 0.22], [252, 16, 0.1], [300, 12, 0.08], [336, 14, 0.3], [384, 8, 0.07], [396, 8, 0.07], [408, 14, 0.12], [432, 14, 0.24], [492, 12, 0.18], [564, 12, 0.18], [672, 30, 0.62], [720, 14, 0.24], [768, 8, 0.14], [912, 28, 0.6], [924, 12, 0.12], [936, 8, 0.1]];
 const loaded=(img,src)=>new Promise((ok,no)=>{if(img.dataset.s===src)return ok();img.dataset.s=src;img.onload=()=>ok();img.onerror=()=>no(new Error(src));img.src=src});
 window.render=async(f)=>{
   const s=SCENES.find(s=>f>=s.from&&f<s.to), n=f-s.from, d=s.draw(n);

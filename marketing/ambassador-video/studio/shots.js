@@ -1,6 +1,6 @@
 // The camera work. 30 pictures a second, 150 beats a minute: 12 pictures a beat, 48 a bar.
 export function shots(E){
-  const {grounded,THREE,scene,camera,A,POSE,man,nod,ball,rainFar,rainNear,shaft,light,lamps,stands,clamp,lerp,ease,out,ino,park,realism,rng}=E;
+  const {grounded,THREE,scene,camera,A,POSE,man,nod,ball,rainFar,rainNear,foilFar,foilNear,shaft,light,lamps,stands,clamp,lerp,ease,out,ino,park,realism,rng}=E;
   const V=(x,y,z)=>new THREE.Vector3(x,y,z), aim=(x,y,z,a,b,c)=>{camera.up.set(0,1,0);camera.position.set(x,y,z);camera.lookAt(a,b,c)};
   let board; park.stadium.children.forEach(c=>{if(c.isGroup&&c.position.y===47)board=c}); board.visible=false;
 
@@ -34,7 +34,7 @@ export function shots(E){
   squad.forEach((m,i)=>{m.g.position.set(at[i][0],0,at[i][1]);m.g.rotation.y=Math.PI-at[i][0]*.09});
   const beams=at.map(([x,z])=>shaft(x,z,2.3,15));
   const ORDER=[1,3,0,4];      // who is lit on which beat
-  const hideAll=()=>{squad.forEach(m=>m.g.visible=false);beams.forEach(b=>b.set(0,0));ball.visible=false;bankL.visible=bankR.visible=false};
+  const hideAll=()=>{squad.forEach(m=>m.g.visible=false);beams.forEach(b=>b.set(0,0));ball.visible=false;bankL.visible=bankR.visible=false;foilFar.visible=foilNear.visible=false};
   const slam=(f,at,hold=.5)=>f<at?0:hold+(1-hold)*Math.exp(-(f-at)/5)+(f-at<3&&(f-at)%2?-.35:0);  // a lamp that hits, flickers once and stays
   const passer=man(12,'thrown'); 
 
@@ -42,6 +42,7 @@ export function shots(E){
   const W=(()=>{const g=new THREE.Group(),look=A.look({offence:true,number:12,bulk:1}),r=A.running(look,false);g.add(r.body,grounded());scene.add(g);g.visible=false;const s=A.still(Math.PI,12);const pose=A.standing(look,POSE.tall);const hold=pose.userData.stance;return {g,r,s,hold}})();
   // (the body made only for its stance must not be drawn)
   const solo=man(12,'tall');
+  const cheer=[man(12,'up'),man(1,'up'),man(7,'up')]; cheer.forEach((m,i)=>{m.g.position.set([0,-1.02,1.02][i],0,[0,-1.7,-1.7][i]);m.g.rotation.y=Math.PI});
   // a runner with the ball tucked under his right arm
   const R=(()=>{const g=new THREE.Group(),look=A.look({offence:true,number:4,bulk:1}),r=A.running(look,false);g.add(r.body,grounded());scene.add(g);g.visible=false;return {g,r,s:A.still(Math.PI,4),n:-1}})();
   function run(n){if(n<R.n){R.n=-1;Object.assign(R.s,A.still(Math.PI,4))}while(R.n<n){if(R.n<0)for(let i=0;i<30;i++)A.step(R.s,0,7.2,Math.PI,0,1/30);R.n++;A.step(R.s,0,7.2,Math.PI,0,1/36);A.ready(R.r);A.move(R.r,R.s,Math.PI,false,0);const a=R.r.arms[1];A.handTo(a,.17,a.arm.position.y-.24,a.arm.position.z-.27,.8,-.7,.35,1)}}
@@ -64,6 +65,17 @@ export function shots(E){
       light(1.05,4.2,.75); lamps(.7); stands(.85); banks(.5+.5*k);
       const s=.25+k*3; rain(f/30*s*.4+1,1,.9+k,{len:.12+k*.7,nlen:.035+k*.5,speed:6,near:3});
       return {front:['ball','rain'],blur:lerp(7.5,11,k),bloom:1.05,expo:1.15,cut:1.3,frontBlur:k>.75?(k-.75)*26:0}}},
+    // 1b. What an ambassador gets. First his helmet comes up out of the dark, straight on.         48 pictures
+    perk1:{hide(){hideAll();solo.g.visible=false},show(){hideAll();solo.g.visible=true},frame(f){
+      const t=f/30+31,k=out(f/48,2); stand(13.2,24.5); solo.g.position.set(0,0,0); solo.g.rotation.y=Math.PI; nod(solo,.62*(1-out((f-1)/15)));
+      camera.fov=30; aim(lerp(.10,-.10,f/48),lerp(1.30,1.36,k),lerp(3.75,3.25,k),0,lerp(2.02,1.99,k),0); light(.26,7.4,.20); lamps(.6); stands(.45); banks(.75+.4*Math.exp(-f/5)); rain(t,1,.5);
+      return {front:['squad','rain'],blur:6,bloom:1.15,expo:1.12,cut:1.2}}},
+    // 1c. Then his arms go up in gold.                                                            48 pictures
+    perk2:{hide(){hideAll();cheer.forEach(m=>m.g.visible=false)},show(){hideAll();cheer.forEach(m=>m.g.visible=true)},frame(f){
+      const t=f/30+34,k=out(f/48,2); stand(13.6,24); cheer.forEach((m,i)=>{nod(m,-.16+.10*Math.sin(f*.28+i*2));m.g.position.y=.035*Math.abs(Math.sin(f*.262+i*1.1))*(i?1:.7)});
+      camera.fov=36; aim(lerp(.35,.05,k),.62,lerp(6.7,6.1,k),0,1.86,-.6); light(.62,6.4,.32); lamps(.6); stands(.55); banks(.8+.4*Math.exp(-f/5)); rain(t,.55,.22);
+      foilFar.visible=foilNear.visible=true; for(const [m,z,g] of [[foilFar,-1.2,1.5],[foilNear,camera.position.z-1.6,1.15]]){const u=m.userData.u;u.t.value=2+f/30;u.at.value.set(0,z<0?3.2:1.7,z);u.power.value=g;u.burst.value=1-k}
+      return {front:['squad','rain','foil'],blur:0,bloom:1.15,expo:1.14,cut:1.15}}},
     // 2. Four lamps, four players. The spot in front stays dark.                                96 pictures
     lineup:{hide:hideAll,show(){hideAll();ball.visible=true},frame(f){
       stand(9.4,19.5); const t=f/30, beat=[12,24,36,48].map(a=>slam(f,a,.42)); ORDER.forEach((w,i)=>{squad[w].g.visible=f>=[12,24,36,48][i];beams[w].set(beat[i]*.8,t);nod(squad[w],.52*(1-out((f-[12,24,36,48][i]-2)/16)))}); beams[2].set(0,t);
