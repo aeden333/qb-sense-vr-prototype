@@ -36,7 +36,6 @@
       + '.qb-pick p.qb-pick-note{margin:18px 0 0;color:#64748B;font-size:13px}'
       + '.qb-pick p.qb-pick-how{max-width:640px;margin:14px auto 0;color:#94A3B8;font-size:14px;line-height:1.5;text-wrap:pretty}.qb-pick p.qb-pick-how b{color:#E2E8F0}'
       + '.qb-pick p.qb-pick-how:has(.qb-how-open) b{white-space:nowrap}.qb-pick p.qb-pick-how button.qb-how-open{display:inline-block;margin:6px 0 0 6px;padding:9px 16px;border:1px solid rgba(250,204,21,.55);border-radius:999px;background:none;box-shadow:none;color:#FACC15;font-size:14px;font-weight:700;line-height:1.2;animation:none}@media (orientation:portrait) and (max-width:600px){.qb-pick p.qb-pick-how button.qb-how-open{display:block;margin:12px auto 0}}'
-      + '.qb-how-up{display:none}@media (orientation:portrait){.qb-how-up{display:inline}.qb-how-side{display:none}}'
       + '.qb-pick p.qb-pick-how+p.qb-pick-how{margin-top:4px}'
       + '.qb-pick p.qb-pick-how b.qb-how-far{color:#FACC15}.qb-pick p.qb-pick-how .qb-how-eyes{display:block;color:#FACC15;font-weight:700}.qb-howto .qb-how-far{display:block;margin:6px 0}@media (min-height:600px){.qb-pick .qb-how-far{display:block;margin:4px 0}}'
       + '.qb-pick kbd{display:inline-block;min-width:18px;margin:0 2px;padding:1px 6px;border:1px solid #334155;border-bottom-width:2px;border-radius:6px;background:#0F1B30;color:#CBD5E1;font:600 12px/1.5 system-ui,Arial,sans-serif}'
@@ -117,8 +116,7 @@
     if (tapThrow()) window.QBThrowLesson.teach();
     else if (window.QBHowTo) window.QBHowTo.once('throwing', controls());
   }
-  // The controls of the 3D view, for a phone or a computer: under the boxes, and on the how-to card (how-to.js). A phone
-  // held upright has the field map (field-map.js) and other words, which change as it is turned.
+  // The controls of the 3D view, for a phone or a computer: under the boxes, and on the how-to card (how-to.js).
   function controls() {
     css();
     var line = document.createElement('p'), far = ' <b class="qb-how-far">The longer you hold, the farther the ball goes.</b> ', go = "Let go to throw: the ring turns green on your receiver's spot.",
@@ -136,8 +134,7 @@
       return line;
     }
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) line.innerHTML = '<span>Move the mouse to look around. After the snap, hold <b>Space</b> (bullet), <b>F</b> (touch) or <b>L</b> (lob).</span>' + far + '<span>' + go + '</span> <span><b>T</b> throws it away.</span>';
-    else if (Math.min(screen.width, screen.height) >= 600) line.innerHTML = drag;
-    else line.innerHTML = '<span class="qb-how-side">' + drag + '</span><span class="qb-how-up"><span>Tap a receiver on the map to look at him. To throw, hold Bullet, Touch or Lob until the ring is green.</span>' + far + '</span>';
+    else line.innerHTML = drag;
     return line;
   }
 

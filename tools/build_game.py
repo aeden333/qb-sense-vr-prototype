@@ -124,10 +124,10 @@ var qbGuest = /[?&]guest=/.test(qbSearch);
 var qbDaily = /[?&]daily=/.test(qbSearch); // Today's 5 minutes: the plays change by themselves (read-throw.html, play-pick.js)
 window.qbApp = true; // as inside the site's own app: no "add to home screen", the page already fills the screen
 // Beside the notes, on a computer, the app is still a phone: in the drills with a throw the mouse is its finger (drag to look,
-// click a receiver to throw to him). The weekly challenge, Blitz and Pocket Pressure stay as the site has them on a computer.
+// click a receiver to throw to him). Blitz and Pocket Pressure stay as the site has them on a computer.
 (function () {
   var media = window.matchMedia.bind(window), computer = '(hover: hover) and (pointer: fine)';
-  if (!media(computer).matches || /[?&]challenge=/.test(qbSearch) || !/^(read-throw|twominute-sim|game-scenarios|redzone-sim)$/.test(qbPage)) return;
+  if (!media(computer).matches || !/^(read-throw|twominute-sim|game-scenarios|redzone-sim)$/.test(qbPage)) return;
   // The 3D view knows a phone by its size; it keeps the picture quality of the computer (realism.js).
   window.matchMedia = function (query) { return media(query === computer ? 'not all' : qbPage !== 'read-throw' && /^\(pointer: ?coarse\)$/.test(query) ? 'all' : query); };
   var kind = Object.getOwnPropertyDescriptor(PointerEvent.prototype, 'pointerType').get;

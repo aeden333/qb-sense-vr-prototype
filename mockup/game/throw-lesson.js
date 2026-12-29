@@ -1,7 +1,7 @@
 // How to throw on a phone: tap the receiver (read-throw.html, "Tap to throw"). Two pages of the how-to card (how-to.js): first the
 // rule everything hangs on, keep looking at him or there is no pass, in two large moving pictures; then the throws in six small ones,
 // each with the finger, the receiver's button as it looks in the game, and the ball.
-//   QBThrowLesson.on()      true where the receiver is tapped: on phones and tablets, not in the weekly challenge
+//   QBThrowLesson.on()      true where the receiver is tapped: on phones and tablets
 //   QBThrowLesson.teach()   shows the card, only if it was never closed here
 //   QBThrowLesson.show()    shows it always ("How to throw" on the Call the play screen)
 (function () {
@@ -10,8 +10,7 @@
 
   // The same rule as TAP_THROW in read-throw.html.
   function on() {
-    if (/[?&]challenge/.test(qbSearch) || matchMedia('(hover: hover) and (pointer: fine)').matches) return false;
-    return matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
+    return !matchMedia('(hover: hover) and (pointer: fine)').matches && (matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560);
   }
 
   function css() {
