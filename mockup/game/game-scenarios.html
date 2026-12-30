@@ -58,6 +58,8 @@ canvas{width:100%;height:auto;border-radius:8px;display:block;background:#1a5c2e
 #hudTop .btn{padding:8px 12px;font-size:11px;background:rgba(10,22,40,.85);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px}
 #hudActs{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:calc(100% - 24px)}
 #hudTop.hidden,#hudActs.hidden{display:none}
+/* During a replay its own buttons are there: Snap would lie over them. */
+#game.fs.replaying #hudActs{visibility:hidden}
 #hudActs .acts{gap:8px;margin:0;justify-content:center}
 #hudActs .btn{padding:9px 16px;font-size:12px;border-radius:8px;background:rgba(10,22,40,.85);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 #hudActs #go{background:#b45309;border-color:#f59e0b}
@@ -299,7 +301,7 @@ $('msg').style.color='#F4F1EA';$('msg').textContent='Ball snapped. Read the defe
 setPhase('read');
 }
 else if(m.type==='result'){if(phase==='read'){spot3d=Number(m.nextX)||0;G.reps.push(QBGrades.rep(m));if(m.blitz){G.pressureAtt++;if(m.correct)G.pressureComp++}result3d(m)}}
-else if(m.type==='replay'){replay3d=!!m.on}
+else if(m.type==='replay'){replay3d=!!m.on;$('game').classList.toggle('replaying',replay3d)}
 else if(m.type==='clear')clearField(!!m.on);
 else if(m.type==='nextplay'){hold3d=false}
 // "See results" on the 3D result card, once the drive is over.

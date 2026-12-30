@@ -47,6 +47,7 @@ node tools/parity.cjs ../qb-site
 ```
 
 - The scripts stop with an error when the site's code no longer looks as expected. Then adapt the script.
+- The files here come from the site as of #22 (`1ab3399`) plus #25 and #26 (the replay's top view). The site's Home changed in #23 and #24: with those, `build_game.py` and `build_shop.py` stop until they are adapted.
 - `parity.cjs` compares every control of every drill with the site. Read & Throw is always reported, because its three play names are random. So is 3D Pocket Pressure: the joystick that takes the place of its four buttons comes with a file the comparison leaves out on the site's side.
 - Throwing is the phone's way (look at the receiver, tap his button; `throw-lesson.js` explains it), also in the phone shown on a computer: there the mouse is the finger (`boot.js`, written by `build_game.py`). Blitz and Pocket Pressure stay as the site has them on a computer.
 
