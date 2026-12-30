@@ -1,5 +1,5 @@
-// The Home tab, the same as in the app: Today's 5 minutes, the days in a row and the scores
-// (index.html #home, home-today.css). The line of the weekly challenge is weekly-challenge.js, the packages plan-gate.js.
+// The Home tab, the same as in the app: Today's 5 minutes, the days in a row, the scores and, on a computer, more training
+// (index.html #home, home-today.css). The weekly challenge is weekly-challenge.js, the packages plan-gate.js.
 //
 //   - Everything here comes from the player's saved results, so it is the same on the phone and on the computer.
 //   - Today's drill is one of the short ones (SHORT), drawn once a day: never the one played last, and more often one with a
@@ -23,7 +23,8 @@
     pocket: { name: '3D Pocket Pressure', url: 'pocket-pressure-3d.html?daily=1', keys: ['pocket'], deep: true, snaps: true, five: true, no7: true },
     red: { name: 'Red-Zone Decisions', url: 'redzone-sim.html?daily=1', keys: ['redzone'] },
     order: { name: 'Progression Reads', url: 'progression-sim.html?daily=1', keys: ['progression'] },
-    game: { keys: ['game'] }, two: { keys: ['twominute'] }, // longer ones: only their results count here
+    game: { name: 'Game Situations', url: 'game-scenarios.html', keys: ['game'], view: true },
+    two: { name: 'Two-Minute Drill', url: 'twominute-sim.html', keys: ['twominute'], view: true },
   };
   const SHORT = ['read', 'blitz', 'pocket', 'red', 'order'], ONE_BY_ONE = ['pocket', 'blitz3d'], NEED = 5, STEPS = [3, 7, 14, 30];
   const OF = {}; // 'readthrow' -> 'read'
@@ -91,7 +92,7 @@
     const plays = list.filter((x) => x.one).reduce((s, x) => s + (Number(x.r.total) || 1), 0);
     return { got: Math.min(plays, NEED), done: plays >= NEED || list.some((x) => !x.one) };
   }
-  const link = (k) => `${DRILLS[k].url}&style=${mode()}`;
+  const link = (k, more) => { const d = DRILLS[k], q = [more && d.view && plan() !== 'starter' ? 'view=3d' : '', `style=${mode()}`].filter(Boolean).join('&'), url = more ? d.url.split('?')[0] : d.url; return url + (url.includes('?') ? '&' : '?') + q; };
   function why({ k, best, played }) {
     const b = best[k];
     if (b && lowest(best, k)) return `Picked for you: ${b.n}${b.unit} is your lowest score right now.`;
@@ -172,6 +173,12 @@
       + (three.length ? `<span class="ht-three">${three.map(([v, d, u, l]) => `<span><b>${v.toFixed(d)}${u}</b>${l}</span>`).join('')}</span>` : '');
   }
 
+  // Only on a computer (home-today.css).
+  function more({ all }) {
+    const best = bests(all);
+    $('homeMore').innerHTML = `<h2>More training</h2>${(plan() === 'starter' ? ['blitz', 'game', 'two'] : ['read', 'game', 'two']).filter(open).map((k) => `<a href="${link(k, true)}"><img src="images/home-${k}.jpg" alt="" class="${k}" loading="lazy"><span><b>${DRILLS[k].name.replace('&', '&amp;')}</b>${best[k] ? `<small>Best score ${best[k].n}${best[k].unit}</small>` : ''}</span>${CHEVRON}</a>`).join('')}`;
+  }
+
   // ---------------------------------------------------------------- All the days: the last five weeks, the timeouts and the badges
   function calendar({ run }) {
     const now = new Date(), col = (now.getDay() + 6) % 7, at = (i) => { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; }, state = (i) => (i > 0 ? '' : run.days[at(i).toDateString()] || '');
@@ -202,7 +209,7 @@
   // ---------------------------------------------------------------- When to draw it
   function render() {
     const at = look();
-    today(at); row(at); scores();
+    today(at); row(at); scores(); more(at);
   }
   home.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ht],#homeRun,.ht-hero a');

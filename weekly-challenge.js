@@ -328,12 +328,30 @@
     save.addEventListener('click', function (e) { if (!url) e.preventDefault(); else track('challenge_save', { week: n, from: from }); });
   }
 
-  // ---------------------------------------------------------------- The line on the Home tab (<div id="weeklyCard">)
-  // One quiet line under Today's 5 minutes (home-today.css), which is the only big invitation to play there. The rules are on
-  // the challenge's own page.
-  function home() {
-    var at = document.getElementById('weeklyCard');
-    if (!at) return;
+  // ---------------------------------------------------------------- The Home tab (<div id="weeklyCard">)
+  // On a computer a card with one picture, one sentence and one button. On a phone or a tablet one quiet line under Today's 5
+  // minutes, which is the only big invitation to play there. The rules are on the challenge's own page.
+  function picture(at) {
+    var n = week(), r = result(n), t = r ? null : unfinished(), friend = beat(), head = el('h2'), row = el('div'), go, foot = left(n);
+    if (r) {
+      if (friend === null) head.innerHTML = 'You scored<br>' + Number(r.score) + ' of 100.';
+      else head.textContent = r.score > friend ? 'You win! ' + r.score + ' beats ' + friend : r.score === friend ? 'A tie at ' + r.score : 'You scored ' + r.score + '. Your friend has ' + friend;
+      go = el('button', { type: 'button', textContent: 'Share my score' });
+      go.addEventListener('click', function () { card(r, 'home'); });
+    } else {
+      var count = t ? t.reps.length + (t.live ? 1 : 0) : 0, all = count >= REPS; // all: left before the summary
+      if (t) head.innerHTML = all ? 'All five plays<br>are done.' : count + ' of 5 plays<br>played.';
+      else if (friend !== null) head.textContent = 'A friend scored ' + friend + '. Can you beat it?';
+      else head.innerHTML = 'Five plays.<br>One try.';
+      go = el('a', { id: 'weeklyPlay', href: 'read-throw.html?challenge', textContent: all ? 'See my score' : t ? 'Finish my try' : 'Play' });
+      go.addEventListener('click', function () { track('challenge_open', { week: n, friend: friend !== null }); });
+      foot = foot.replace('New plays in ', '') + ' left';
+    }
+    head.classList.toggle('long', friend !== null && !t);
+    row.append(go, el('small', { textContent: foot }));
+    at.replaceChildren(el('img', { src: 'images/home-two.jpg', alt: '' }), el('small', { textContent: 'Weekly challenge' }), head, row);
+  }
+  function line(at) {
     var n = week(), r = result(n), t = r ? null : unfinished(), friend = beat(), foot = left(n), text = el('span'), go, say, end;
     if (r) {
       say = friend === null ? foot : r.score > friend ? 'You win! ' + r.score + ' beats ' + friend : r.score === friend ? 'A tie at ' + r.score : 'You scored ' + r.score + '. Your friend has ' + friend;
@@ -352,8 +370,16 @@
     go.append(text, end);
     go.insertAdjacentHTML('beforeend', '<svg class="ht-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>');
     at.replaceChildren(go);
+  }
+  var wide = window.matchMedia ? window.matchMedia('(min-width:960px)') : { matches: true }; // as in home-today.css
+  function home() {
+    var at = document.getElementById('weeklyCard');
+    if (!at) return;
+    at.classList.toggle('big', wide.matches);
+    (wide.matches ? picture : line)(at);
     at.hidden = false;
   }
+  if (wide.addEventListener) wide.addEventListener('change', home);
   function start() {
     if (!document.getElementById('weeklyCard')) return;
     home();
