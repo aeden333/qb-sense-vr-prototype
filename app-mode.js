@@ -44,8 +44,7 @@
     ['It stays in this browser after you refresh.', 'It stays on this device.'],
     ['Click to pick a file', 'Tap to pick a file'],
     [/Click the 3D view, then:[^.]*\. ?/, ''], // the keyboard help under the 3D view; what else it says stays
-    [/M(, P)? and [PK] call a timeout[^.]*\. ?/, ''],
-    ['QB Sense VR helps', 'QB Sense helps']
+    [/M(, P)? and [PK] call a timeout[^.]*\. ?/, '']
   ];
 
   if (!navigator.vibrate) {

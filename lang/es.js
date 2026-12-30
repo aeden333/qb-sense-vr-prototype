@@ -510,15 +510,10 @@ qbLang.add({
   "Week #": "Semana #",
   "out of #": "de #",
   "plays. One try.": "jugadas. Un intento.",
-  "Five plays. One try.": "Cinco jugadas. Un intento.",
   "Same five plays for everyone. One try.": "Las mismas cinco jugadas para todos. Un intento.",
   "Same five plays for everyone.": "Las mismas cinco jugadas para todos.",
   "Can you beat it?": "¿Puedes superarlo?",
   "What is your score?": "¿Cuál es tu puntuación?",
-  "Everyone gets the same five 3D plays. Score 0 to 100, then share it with your friends.": "Todos reciben las mismas cinco jugadas en 3D. Consigue de 0 a 100 puntos y compártelo con tus amigos.",
-  "Play the challenge": "Jugar el reto",
-  "Finish the challenge": "Terminar el reto",
-  "You have played # of # plays. Finish your try.": "Has jugado # de # jugadas. Termina tu intento.",
   "A friend scored #. Can you beat it?": "Un amigo hizo # puntos. ¿Puedes superarlo?",
   "You scored # out of #": "Hiciste # de # puntos",
   "You scored #. Your friend has #": "Hiciste # puntos. Tu amigo tiene #",
@@ -534,14 +529,12 @@ qbLang.add({
   "Post your score on your story and we will repost it.": "Sube tu puntuación a tu historia y la compartimos.",
   "Watch my plays": "Ver mis jugadas",
   "Back to Home": "Volver al inicio",
-  "Share your picture and see who can beat it.": "Comparte tu imagen y mira quién puede superarla.",
   "Your score counts for this week.": "Tu puntuación cuenta para esta semana.",
   "This challenge is over.": "Este reto ha terminado.",
   "New plays are ready on Home.": "Hay jugadas nuevas en Inicio.",
   "New plays in # hour": "Jugadas nuevas en # hora",
   "New plays in # hours": "Jugadas nuevas en # horas",
   "New plays in # days": "Jugadas nuevas en # días",
-  "Last week: #": "La semana pasada: #",
   "Play #: #": "Jugada #: #",
   "I scored # out of # in the QB Sense Weekly Challenge.": "Hice # de # puntos en el reto semanal de QB Sense.",
   "Link copied. Save the picture and send both to a friend.": "Enlace copiado. Guarda la imagen y envía los dos a un amigo.",
@@ -553,6 +546,5 @@ qbLang.add({
   // Weekly challenge
   "Play #": "Jugada #",
   // Weekly challenge
-  "All five plays are done. See your score.": "Las cinco jugadas están hechas. Mira tu puntuación.",
   "See my score": "Ver mi puntuación"
 });

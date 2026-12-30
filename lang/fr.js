@@ -522,15 +522,10 @@ qbLang.add({
   "Week #": "Semaine #",
   "out of #": "sur #",
   "plays. One try.": "jeux. Un seul essai.",
-  "Five plays. One try.": "Cinq jeux. Un seul essai.",
   "Same five plays for everyone. One try.": "Les cinq mêmes jeux pour tous. Un seul essai.",
   "Same five plays for everyone.": "Les cinq mêmes jeux pour tous.",
   "Can you beat it?": "Tu peux faire mieux ?",
   "What is your score?": "Quel est ton score ?",
-  "Everyone gets the same five 3D plays. Score 0 to 100, then share it with your friends.": "Tout le monde a les cinq mêmes jeux en 3D. Marque de 0 à 100 points, puis partage ton score avec tes amis.",
-  "Play the challenge": "Jouer le défi",
-  "Finish the challenge": "Finir le défi",
-  "You have played # of # plays. Finish your try.": "Tu as joué # {jeu|jeux} sur #. Finis ton essai.",
   "A friend scored #. Can you beat it?": "Un ami a marqué # points. Tu peux faire mieux ?",
   "You scored # out of #": "Tu as marqué # points sur #",
   "You scored #. Your friend has #": "Tu as # points. Ton ami en a #",
@@ -546,14 +541,12 @@ qbLang.add({
   "Post your score on your story and we will repost it.": "Mets ton score dans ta story et on la repartage.",
   "Watch my plays": "Revoir mes jeux",
   "Back to Home": "Retour à l’accueil",
-  "Share your picture and see who can beat it.": "Partage ton image et vois qui peut faire mieux.",
   "Your score counts for this week.": "Ton score compte pour cette semaine.",
   "This challenge is over.": "Ce défi est terminé.",
   "New plays are ready on Home.": "De nouveaux jeux t’attendent sur l’accueil.",
   "New plays in # hour": "Nouveaux jeux dans # heure",
   "New plays in # hours": "Nouveaux jeux dans # heures",
   "New plays in # days": "Nouveaux jeux dans # jours",
-  "Last week: #": "Semaine dernière : #",
   "Play #: #": "Jeu # : #",
   "I scored # out of # in the QB Sense Weekly Challenge.": "J’ai marqué # points sur # dans le défi de la semaine de QB Sense.",
   "Link copied. Save the picture and send both to a friend.": "Lien copié. Enregistre l’image et envoie les deux à un ami.",
@@ -565,6 +558,5 @@ qbLang.add({
   // Weekly challenge
   "Play #": "Jeu #",
   // Weekly challenge
-  "All five plays are done. See your score.": "Les cinq jeux sont finis. Regarde ton score.",
   "See my score": "Voir mon score"
 }, {decimal:',', thousands:'\u202F', marks:{':':'\u00A0:','!':'\u202F!','?':'\u202F?','; ':'\u202F; '}});

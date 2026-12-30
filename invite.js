@@ -2,7 +2,7 @@
 // file and hands over what the server answered (api/referral.js, action "status").
 //
 //   A button at the top of every tab ("Invite a friend, 25% off"; on phones and tablets the tab "Invite", which is in
-//   index.html), and a card on Home. Both open the pop-up with the player's link. The card with every rule stays on the Pricing tab.
+//   index.html). It opens the pop-up with the player's link. The card with every rule stays on the Pricing tab.
 //   The pop-up also opens by itself on Home, for players who have not sent their link yet: with a package of their own
 //   at most once every 30 days; without one a single time, after their first free drill. Never on the day the offer
 //   pop-up (plan-gate.js) was shown, and never on top of another card.
@@ -10,7 +10,7 @@
 //
 // Keep it true: the reward needs a friend who signs up with the link AND buys a package. New texts need a pair in
 // lang/es-app.js, fr-app.js and de-app.js. Events: invite_open, invite_copy, invite_share {from}, invite_popup_view,
-// invite_popup_close {by}. from: top, tab, home, link, popup, pricing.
+// invite_popup_close {by}. from: top, tab, link, popup, pricing.
 const REMIND_DAYS = 30;
 // Just back from the payment page: the address the page was opened with (plan-gate.js tidies it at once).
 const PAID = /[?&]checkout=/.test((performance.getEntriesByType('navigation')[0] || location).name || location.href);
@@ -25,15 +25,6 @@ const CSS = `
 #inviteTop:hover{background:#7FE3F7}
 #inviteTop b{padding:3px 7px;border-radius:4px;background:#0A1628;color:#7FE3F7;font-size:11.5px}
 #inviteTop svg{flex:none;display:block}
-.qbi-card{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 14px;padding:20px 24px;border-radius:18px;border:1px solid rgba(46,196,230,.5);background:radial-gradient(circle at 92% 0%,rgba(46,196,230,.24),transparent 46%),linear-gradient(135deg,#0A1628,#123049);overflow:hidden;color:#D5DEEA}
-.qbi-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#2EC4E6}
-.qbi-card>div{min-width:0}
-.qbi-card .rs-kicker{display:flex;align-items:center;gap:8px;margin-bottom:6px;color:#7FE3F7}
-.qbi-card h3{margin:0;font-size:24px;line-height:1.15;color:#fff;text-wrap:balance}
-.qbi-card p{margin:6px 0 0;font-size:14.5px;line-height:1.45}
-.qbi-card small{display:block;margin-top:10px;color:#B9C7DB;font-size:12.5px;font-weight:700}
-body .qbi-card .btn.primary{flex:none;min-height:48px;padding:14px 20px;background:#2EC4E6!important;border-color:#2EC4E6!important;color:#0A1628!important;box-shadow:none!important}
-body .qbi-card .btn.primary:hover{background:#7FE3F7!important;border-color:#7FE3F7!important}
 .qbi-veil{position:fixed;inset:0;z-index:2147482300;display:flex;overflow:auto;padding:16px;background:rgba(4,9,18,.78);animation:qbi-in .25s ease-out}
 .qbi-pop,.qbi-pop *{box-sizing:border-box}
 .qbi-pop{position:relative;margin:auto;width:100%;max-width:410px;overflow:hidden;padding:28px 24px 20px;border-radius:24px;border:2px solid #2EC4E6;text-align:center;color:#F4F1EA;background:radial-gradient(ellipse 100% 60% at 50% 0,rgba(46,196,230,.3),transparent 72%),linear-gradient(180deg,#16233F,#0A1628);box-shadow:0 30px 80px rgba(0,0,0,.6);font:500 16px/1.45 Barlow,"Segoe UI",Arial,sans-serif;animation:qbi-up .35s cubic-bezier(.2,.9,.3,1.2)}
@@ -51,9 +42,8 @@ body .qbi-card .btn.primary:hover{background:#7FE3F7!important;border-color:#7FE
 .qbi-pop .qbi-fine{margin:6px 0 0;color:#A9B8CE;font-size:13px;line-height:1.45;text-wrap:pretty}
 .qbi-pop .qbi-later{margin-top:4px;padding:10px;border:0;background:none;color:#B9C6D9;font:600 15px/1.2 Barlow,"Segoe UI",Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .qbi-pop .qbi-x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#B9C6D9;font:400 28px/1 Arial,sans-serif;cursor:pointer}
-#inviteTop:focus-visible,#inviteTab:focus-visible,.qbi-card button:focus-visible,.qbi-pop button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#inviteTop:focus-visible,#inviteTab:focus-visible,.qbi-pop button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (max-width:1099px){#inviteTop{display:none}}
-@media (max-width:640px){.qbi-card{flex-direction:column;align-items:stretch;gap:14px;padding:18px}body .qbi-card .btn.primary{width:100%}}
 @media (max-width:360px){.qbi-pop{padding:26px 16px 16px}.qbi-pop h2{padding:0 24px;font-size:64px}}
 @media (max-height:480px){.qbi-pop{max-width:640px;padding:16px 20px 12px}.qbi-pop h2,.qbi-pop h2+p{display:inline;padding:0;font-size:30px;line-height:1.1}.qbi-pop h2+p{margin-left:9px;font-size:22px}.qbi-pop .qbi-how{margin:8px 0 10px}.qbi-pop .qbi-main{min-height:46px}}
 @keyframes qbi-in{from{opacity:0}}@keyframes qbi-up{from{transform:translateY(26px) scale(.96);opacity:0}}
@@ -131,15 +121,6 @@ export function show(s, link, uid) {
     top.setAttribute('aria-haspopup', 'dialog');
     top.addEventListener('click', () => open('top'));
     settings.before(top);
-  }
-
-  const weekly = document.getElementById('weeklyCard');
-  if (weekly) {
-    const go = el('button', { type: 'button', className: 'btn primary', textContent: 'Invite a friend' });
-    go.addEventListener('click', () => open('home'));
-    const kicker = el('div', { className: 'rs-kicker', innerHTML: GIFT }, el('span', { textContent: 'Invite a friend' }));
-    weekly.after(el('div', { id: 'inviteHome', className: 'qbi qbi-card' },
-      el('div', {}, kicker, el('h3', { textContent: 'Get 25% off a month' }), el('p', { textContent: deal(s) }), el('small', { textContent: adds(s) })), go));
   }
 
   if (early) open('tab');

@@ -31,7 +31,7 @@
   var LANGS = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch' };
   var TAG = { pt: 'pt-BR', zh: 'zh-CN' }; // the exact language, where the short code is not enough: Brazil, Simplified Chinese
   var STRIPE = { es: 'es-419', zh: 'zh' }; // Stripe's code for a language where it is another one (the payment page's "locale")
-  var KEEP = '[translate="no"],#welcomeName';
+  var KEEP = '[translate="no"]';
   var DRILLS = /^(read-throw|pocket-pressure-3d|blitz-3d|blitz-sim|redzone-sim|progression-sim|game-scenarios|twominute-sim|playbook)$/;
   var KEY = 'qbsense_lang'; // the player's own choice, on this device
   var page = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '');

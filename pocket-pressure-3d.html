@@ -605,6 +605,8 @@ function startReplay(D,after,from=0,paused=false){freeHead=false;yaw=0;pitch=-.0
 rep={t:0,thrown:D.thrown||null,sack:D.sack,ballOut:D.ballOut,hot:D.hot,replay:true};for(const id of IDS)cast[id].run=0;applyFrame(D,from);player.open(paused,otherView());
 document.getElementById('msg').textContent='Replay: the view follows where you looked during the rep.';}
 const REPLAY_ID=new URLSearchParams(location.search).get('replay');
+// Today's 5 minutes (home-today.js) starts on Home, so the ways out lead back there.
+if(new URLSearchParams(location.search).has('daily')){for(const [id,text] of [['back','← Home'],['drillsLink','Home']]){const a=document.getElementById(id);a.href='index.html';a.textContent=text;}}
 async function loadSaved(id){let rec=null;try{rec=window.QBReplays?await window.QBReplays.get(id):null;}catch(e){rec=null;}
 document.body.classList.add('replay-mode');document.getElementById('countdown').style.display='none';resizeScene();
 document.getElementById('msg').textContent='Watching a saved rep.';

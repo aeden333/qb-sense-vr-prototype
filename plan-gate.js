@@ -122,7 +122,7 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-teaser p{margin:0 0 10px!important;color:#CBD5E1!important;font-size:14px;line-height:1.4}
 .qb-teaser p.qb-parent-note{text-wrap:balance;color:#94A3B8!important;font-size:12px}
 .qb-teaser-close{position:absolute;top:6px;right:8px;border:0;background:none;color:#94A3B8;font-size:20px;line-height:1;cursor:pointer;padding:4px}
-#home > .qb-teaser{margin:0 0 14px}
+.ht-offer>.qb-teaser{margin:0 0 22px}
 .qb-packs{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:0 auto 12px}
 .qb-pack{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:12px;border:1px solid #3A4E75;border-radius:12px;background:#16213A;color:#F4F1EA;font:600 13.5px/1.3 Barlow,"Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
 .qb-pack.qb-top{border-color:#FACC15}
@@ -134,7 +134,6 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-pack .qb-pack-then{color:#B9C6D9;font-size:13px}
 .qb-pack::after{content:"";position:absolute;top:18px;right:16px;width:8px;height:8px;border:solid #7FE3F7;border-width:2px 2px 0 0;transform:rotate(45deg)}
 .qb-pack .qb-usd:lang(en){display:none}
-#qbFreeLine{color:#fff;font-size:18px;font-weight:700}
 #home .qb-teaser p.qb-packs-note{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0 0 10px!important}
 #home .qb-packs-note b{color:#6EE7A0;font-weight:700}
 #home .qb-teaser-head{padding:0 18px;text-wrap:balance}
@@ -145,12 +144,11 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-teaser a.qb-card-go{display:inline-flex;align-items:center;min-height:44px;margin:2px 0 6px;padding:6px 22px;border-radius:10px;background:#F2A33A;color:#0A1628;font-weight:800;text-decoration:none}
 html[data-plan="none"] #mainNav [data-page="pricing"]:not(.active){color:#FACC15;border-color:rgba(250,204,21,.6)}
 @media(max-width:640px){.qb-plan-note.qb-has-go{flex-direction:column;align-items:stretch}#mainNav [data-sale]{position:relative}#mainNav [data-sale]::after{position:absolute;top:-10px;right:3px;margin:0;padding:1px 6px;font-size:11px}
-/* A player with no package reads less on a phone. Home: no introduction, and no empty numbers before the first drill. */
-#home:has(>.qb-teaser) :is(#homeLine,.hm-hero .badge),#home:has(.qb-new) .stats{display:none}#home:has(>.qb-teaser) .hm-hero h2{margin:0 0 14px}
+/* A player with no package reads less on a phone. */
 /* Drills: the cards say it themselves, and "See packages" names the sale in place of the bar. */
 html[data-plan="none"] #drillHero .rs-main>p,html[data-plan="none"] .dr-legend>span:last-child,body:has(#drills.active>#qbSampleNote) #qbSaleBar{display:none}}
-/* The box at the top of Home names the sale itself: not twice above the start button. */
-body:has(#home.active>#qbTeaser) #qbSaleBar{display:none}`;
+/* The packages on Home name the sale themselves. */
+body:has(#home.active .ht-offer>.qb-teaser) #qbSaleBar{display:none}`;
   document.head.appendChild(style);
 }
 
@@ -433,31 +431,29 @@ function varsityTeaser(from, uid) {
   return box;
 }
 // On Home, for a signed-in player with no package: both packages by name, with what is in them and the price. After the
-// first free drill they are in the box at the top, above "Send this to a parent". Before that, and once the box has been
-// closed, they are a card of their own under the start button, so that they are always somewhere on Home.
+// first free drill the box also has "Buy it myself" and "Show my parent". Before that, and once it has been closed, they are a
+// card of their own. Both stand under the days in a row (#homeOffer), so that they are always somewhere on Home.
 function homeTeaser(plan, uid) {
-  ['qbTeaser', 'qbHomePackages', 'qbFreeLine', 'qbFailed'].forEach((id) => { const old = document.getElementById(id); if (old) old.remove(); });
-  const home = document.getElementById('home');
+  ['qbTeaser', 'qbHomePackages', 'qbFailed'].forEach((id) => { const old = document.getElementById(id); if (old) old.remove(); });
+  const place = document.getElementById('homeOffer');
   let closed = null;
   try { closed = localStorage.getItem(TEASER_CLOSED(uid)); } catch (error) {}
-  if (!home || plan !== 'none' || !uid) return;
+  if (!place || plan !== 'none' || !uid) return;
   if (window.qbAccount && window.qbAccount.failing && window.qbAccount.failed !== false) return; // lastPayment comes back here
-  freeLine(home, uid);
-  if (closed || sampleUsed(uid) < 1 || inFirst(uid)) { ownPackages(home, uid); return; }
+  if (closed || sampleUsed(uid) < 1 || inFirst(uid)) { ownPackages(place, uid); return; }
   const box = varsityTeaser('home', uid);
   box.id = 'qbTeaser';
   box.querySelector('.qb-teaser-head').remove();
   box.querySelector('p').replaceWith(...packagesIntro(uid), packageTiles('box'));
-  box.querySelector('.qb-teaser-close').addEventListener('click', () => ownPackages(home, uid));
-  home.prepend(box);
+  box.querySelector('.qb-teaser-close').addEventListener('click', () => ownPackages(place, uid));
+  place.prepend(box);
 }
-function ownPackages(home, uid) {
+function ownPackages(place, uid) {
   const box = document.createElement('div');
   box.id = 'qbHomePackages';
   box.className = 'qb-teaser qb-own';
   box.append(...packagesIntro(uid), packageTiles('card'));
-  const hero = home.querySelector('.hm-hero');
-  if (hero) hero.after(box); else home.prepend(box);
+  place.prepend(box);
 }
 function packagesIntro(uid) {
   const head = document.createElement('b'), used = document.createElement('p'), note = document.createElement('p'), days = freeDays();
@@ -471,16 +467,6 @@ function packagesIntro(uid) {
   if (days) add('b', days === 1 ? 'First day free' : `First ${days} days free`);
   add('span', 'Cancel anytime');
   return sampleUsed(uid) < FREE_SESSIONS ? [head, note] : [head, used, note];
-}
-// How many free drills there are, next to the start button. qb-new: nothing trained yet.
-function freeLine(home, uid) {
-  const line = home.querySelector('#homeLine'), left = FREE_SESSIONS - sampleUsed(uid);
-  if (!line || left < 1) return;
-  const free = document.createElement('p');
-  free.id = 'qbFreeLine';
-  if (left === FREE_SESSIONS && !myStats()) free.className = 'qb-new';
-  free.textContent = left === FREE_SESSIONS ? `Your first ${FREE_SESSIONS} drills are free.` : `You have ${left} free ${left === 1 ? 'drill' : 'drills'} left.`;
-  line.after(free);
 }
 // The free days before the first payment, as the package cards on the Pricing tab say it: no number of its own.
 function freeDays() {
@@ -579,6 +565,8 @@ function openPackages(card) {
   if (!open) openPricing();
   if (window.qbPackages) window.qbPackages(!open, card);
 }
+
+if (isHome) window.qbSeePackages = (from) => { trackClick('packages_click_home', { from }); openPackages(); }; // home-today.js
 
 // On the sign-up form of index.html (not on "Log in", where most have a package already).
 function signupOffer(offer, look) {
@@ -1268,6 +1256,8 @@ function apply(plan, user, team = false) {
   document.documentElement.dataset.plan = plan;
   if (plan === 'none' && user && boughtBefore && window === window.top) window.qbAccount.failing = lastPayment(window.qbAccount);
   if (plan === 'none' && user) countGuestSeries(user.uid);
+  // For Home (home-today.js): the free drills that are left, and whether the next one has to be Read & Throw.
+  if (plan === 'none' && user) Object.assign(window.qbAccount, { freeLeft: Math.max(0, FREE_SESSIONS - sampleUsed(user.uid)), freeFirst: startsWithFirst(user.uid) || inFirst(user.uid) });
   if (isHome) homeGate(plan, user && user.uid);
   else drillPageGate(plan, user && user.uid);
   window.dispatchEvent(new CustomEvent('qbplan', { detail: window.qbAccount }));

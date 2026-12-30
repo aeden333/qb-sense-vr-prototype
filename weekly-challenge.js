@@ -329,31 +329,28 @@
   }
 
   // ---------------------------------------------------------------- The card on the Home tab (<div id="weeklyCard">)
+  // One picture, one sentence and one button (home-today.css); the rules are on the challenge's own page.
   function home() {
     var at = document.getElementById('weeklyCard');
     if (!at) return;
-    var n = week(), r = result(n), t = r ? null : unfinished(), friend = beat(), last = n > 1 ? result(n - 1) : null;
-    var kicker = el('div', { className: 'rs-kicker', textContent: 'Weekly Challenge ' + (t ? t.week : n) }), text = el('div', { className: 'wk-text' }), side = el('div', { className: 'wk-side' });
-    var head = el('h3'), line = el('p'), foot = el('small', { textContent: left(n) + (last ? ' · Last week: ' + last.score : '') });
+    var n = week(), r = result(n), t = r ? null : unfinished(), friend = beat(), head = el('h2'), row = el('div'), go, foot = left(n);
     if (r) {
-      head.textContent = friend === null ? 'You scored ' + r.score + ' out of 100' : r.score > friend ? 'You win! ' + r.score + ' beats ' + friend : r.score === friend ? 'A tie at ' + r.score : 'You scored ' + r.score + '. Your friend has ' + friend;
-      line.textContent = 'Share your picture and see who can beat it.';
-      var marks = el('div', { className: 'wk-marks' });
-      scores(r).forEach(function (s, i) { var m = el('span', { textContent: String(s) }); m.style.background = tint(s); m.setAttribute('aria-label', 'Play ' + (i + 1) + ': ' + s); marks.append(m); });
-      var b = el('button', { type: 'button', className: 'btn primary', textContent: 'Share my score' });
-      b.addEventListener('click', function () { card(r, 'home'); });
-      side.append(b);
-      text.append(kicker, head, line, marks, foot);
+      if (friend === null) head.innerHTML = 'You scored<br>' + Number(r.score) + ' of 100.';
+      else head.textContent = r.score > friend ? 'You win! ' + r.score + ' beats ' + friend : r.score === friend ? 'A tie at ' + r.score : 'You scored ' + r.score + '. Your friend has ' + friend;
+      go = el('button', { type: 'button', textContent: 'Share my score' });
+      go.addEventListener('click', function () { card(r, 'home'); });
     } else {
-      head.textContent = friend === null || t ? 'Five plays. One try.' : 'A friend scored ' + friend + '. Can you beat it?';
       var count = t ? t.reps.length + (t.live ? 1 : 0) : 0, all = count >= REPS; // all: left before the summary
-      line.textContent = all ? 'All five plays are done. See your score.' : t ? 'You have played ' + count + ' of 5 plays. Finish your try.' : 'Everyone gets the same five 3D plays. Score 0 to 100, then share it with your friends.';
-      var go = el('a', { className: 'btn primary', href: 'read-throw.html?challenge', textContent: all ? 'See my score' : t ? 'Finish the challenge' : 'Play the challenge' });
+      if (t) head.innerHTML = all ? 'All five plays<br>are done.' : count + ' of 5 plays<br>played.';
+      else if (friend !== null) head.textContent = 'A friend scored ' + friend + '. Can you beat it?';
+      else head.innerHTML = 'Five plays.<br>One try.';
+      go = el('a', { id: 'weeklyPlay', href: 'read-throw.html?challenge', textContent: all ? 'See my score' : t ? 'Finish my try' : 'Play' });
       go.addEventListener('click', function () { track('challenge_open', { week: n, friend: friend !== null }); });
-      side.append(go);
-      text.append(kicker, head, line, foot);
+      foot = foot.replace('New plays in ', '') + ' left';
     }
-    at.replaceChildren(text, side);
+    head.classList.toggle('long', friend !== null && !t);
+    row.append(go, el('small', { textContent: foot }));
+    at.replaceChildren(el('img', { src: 'images/home-two.jpg', alt: '' }), el('small', { textContent: 'Weekly challenge' }), head, row);
     at.hidden = false;
   }
   function start() {
