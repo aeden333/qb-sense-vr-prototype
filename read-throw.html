@@ -346,6 +346,8 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="winter.js"></script>
 <script src="replays.js"></script>
 <script src="replay-phone.js"></script>
+<!-- The top view of a replay, drawn like a playbook. -->
+<script src="replay-board.js"></script>
 <script src="play-pick.js"></script>
 <script src="how-to.js"></script>
 <script src="throw-lesson.js"></script>
@@ -934,6 +936,33 @@ function refreshSoon() {
   lookAsked = true;
   requestAnimationFrame(() => { lookAsked = false; if (!playing) refresh(); });
 }
+// The top view of a replay, and of the rep on the result card, is drawn like a playbook on the darkened field (replay-board.js).
+// "placeBoard" puts the camera over that drawing; "undress" leaves out of the 3D picture what the drawing shows itself.
+let board = null;
+const onBoard = () => topView && Boolean(play) && (reviewing() || phase === 'over');
+function placeBoard() {
+  board = board || window.qbReplayBoard();
+  const thrown = play.throw, air = thrown ? lookOfCatch(thrown).at : 0, caught = thrown && ['complete', 'intercepted'].includes(thrown.outcome);
+  const { scale, d, x } = board.show({
+    key: thrown || play.frames, t: Math.max(0, Math.min(time, play.end)), end: play.end, at: (s) => spotsAt(s / STEP),
+    line: (id) => id in FRONT || (!FLAG && LINEMEN.includes(id)), offence: (id) => !(id in defence),
+    name: (id) => (!showLabels ? '' : id === 'Nickel' ? 'N' : ELIGIBLE.includes(id) && inBackfield(sit, id) ? 'RB' : id === 'Slot' ? 'S' : id.replace(/\d$/, '')),
+    qb: [RELEASE.x, RELEASE.d], sides: sidelines(sit), toGo: firstDownLine.visible ? -firstDownLine.position.z / YD : null, covered: covered * innerHeight,
+    release: thrown ? thrown.release : null, arrive: air, target: thrown && !thrown.away ? thrown.target : null, by: caught ? thrown.by : null,
+    ball: thrown ? (s) => { const b = thrown.path.at(s - thrown.release); return [b.x, b.d]; } : null,
+  });
+  const height = innerHeight / scale * YD / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  camera.position.copy(world(x, d)).setY(height);
+  camera.lookAt(world(x, d));
+  scene.fog.near = height + 40;
+  scene.fog.far = height + 200;
+}
+function undress(draw) {
+  const hidden = [...offence, ...Object.values(defence), quarterback, football, scrimmageLine, firstDownLine].filter((o) => o.visible);
+  for (const o of hidden) o.visible = false;
+  draw();
+  for (const o of hidden) o.visible = true;
+}
 function refresh() {
   if (throwView && play && phase !== 'ready') placeBall();
   $('info').classList.toggle('reading', !sit || hideNumber);
@@ -990,8 +1019,12 @@ function refresh() {
     scene.fog.far = 340;
   }
   if (throwView) throwView.place();
+  if (onBoard()) placeBoard();
+  else if (board) board.hide();
   camera.updateProjectionMatrix();
-  if (painted) renderer.render(scene, camera);
+  if (!painted) return;
+  if (onBoard()) undress(() => renderer.render(scene, camera));
+  else renderer.render(scene, camera);
 }
 
 // All the way round, with no limit to the sides. What he looked at during the rep is kept.
@@ -3744,7 +3777,7 @@ function placeBall() {
   scene.add(trail);
   function placeTrail(thrown, s) {
     const met = lookOfCatch(thrown).at;
-    trail.visible = s > 0.06 && s < met + TRAIL;
+    trail.visible = s > 0.06 && s < met + TRAIL && !onBoard();
     if (!trail.visible) return;
     const at = (u) => { const b = thrown.path.at(u); return world(b.x, b.d).setY(b.y); };
     for (let i = 0; i <= PARTS; i++) {
