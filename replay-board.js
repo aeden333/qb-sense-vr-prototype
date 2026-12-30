@@ -21,7 +21,7 @@
 
   window.qbReplayBoard = function () {
     var css = document.createElement('style');
-    css.textContent = '#replayBoard{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#replayBoard[hidden],#throwMark[hidden]{display:none}'
+    css.textContent = '#replayBoard{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;--notch:env(safe-area-inset-left,0px)}#replayBoard[hidden],#throwMark[hidden]{display:none}'
       + '#seekRow{position:relative}#seekRow.marked{padding-top:12px}'
       + '#throwMark{position:absolute;width:3px;height:22px;margin:-11px 0 0 -1.5px;border-radius:2px;background:' + CHALK + ';pointer-events:none}'
       + '#throwMark b{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);white-space:nowrap;font-size:13px;line-height:1.3;color:' + CHALK + '}';
@@ -100,8 +100,12 @@
       [[0, 'Line of scrimmage', '#8FB8FF'], [o.toGo, 'First-down line', '#E8C547']].forEach(function (l) {
         if (l[0] === null) return;
         path([[o.sides[0], l[0]], [o.sides[1], l[0]]], l[2], 2);
-        if (left < (small ? 125 : 150)) return;
-        g.textAlign = 'right'; g.font = '600 ' + (small ? 13 : 15) + 'px ' + FONT;
+        // Beside the field, smaller where the room or a longer language asks for it, clear of the notch; left out where it cannot be read.
+        var size = small ? 13 : 15, room = left - 20 - (parseFloat(getComputedStyle(canvas).getPropertyValue('--notch')) || 0);
+        g.textAlign = 'right'; g.font = '600 ' + size + 'px ' + FONT;
+        size = Math.min(size, Math.floor(size * room / g.measureText(l[1]).width));
+        if (size < 9) return;
+        g.font = '600 ' + size + 'px ' + FONT;
         g.lineWidth = 4; g.strokeStyle = 'rgba(6,12,26,.85)'; g.strokeText(l[1], left - 12, Y(l[0]));
         g.fillStyle = l[2]; g.fillText(l[1], left - 12, Y(l[0]));
       });
