@@ -1,5 +1,5 @@
-// The Home tab, the same as in the app: Today's 5 minutes, the days in a row, the scores and more training
-// (index.html #home, home-today.css). The weekly challenge between them is weekly-challenge.js, the packages plan-gate.js.
+// The Home tab, the same as in the app: Today's 5 minutes, the days in a row, the scores and, on a computer, more training
+// (index.html #home, home-today.css). The weekly challenge is weekly-challenge.js, the packages plan-gate.js.
 //
 //   - Everything here comes from the player's saved results, so it is the same on the phone and on the computer.
 //   - Today's drill is one of the short ones (SHORT), drawn once a day: never the one played last, and more often one with a
@@ -172,6 +172,8 @@
         : N.accuracy !== null ? `<span class="ht-grade"><b>${N.accuracy}<u>%</u></b><span><b>Average accuracy</b></span></span>` : '')
       + (three.length ? `<span class="ht-three">${three.map(([v, d, u, l]) => `<span><b>${v.toFixed(d)}${u}</b>${l}</span>`).join('')}</span>` : '');
   }
+
+  // Only on a computer (home-today.css).
   function more({ all }) {
     const best = bests(all);
     $('homeMore').innerHTML = `<h2>More training</h2>${(plan() === 'starter' ? ['blitz', 'game', 'two'] : ['read', 'game', 'two']).filter(open).map((k) => `<a href="${link(k, true)}"><img src="images/home-${k}.jpg" alt="" class="${k}" loading="lazy"><span><b>${DRILLS[k].name.replace('&', '&amp;')}</b>${best[k] ? `<small>Best score ${best[k].n}${best[k].unit}</small>` : ''}</span>${CHEVRON}</a>`).join('')}`;

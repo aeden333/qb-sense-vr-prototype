@@ -84,7 +84,7 @@ qbLang.add({
   "Start in 3D: read the coverage from the quarterback's eyes and throw to an open receiver.": "Empieza en 3D: lee la cobertura con los ojos del quarterback y lanza a un receptor libre.",
   "Find an open receiver before the throw clock runs out.": "Encuentra a un receptor libre antes de que se acabe el tiempo para lanzar.",
 
-  // Home: today's 5 minutes, the days in a row, the scores, more training (home-today.js)
+  // Home: today's 5 minutes, the days in a row, the scores (home-today.js)
   "Today's # minutes": "Tus # min de hoy",
   "Picked for you: # is your lowest score right now.": "Elegido para ti: # es tu puntuación más baja ahora.",
   "Picked for you: #% is your lowest score right now.": "Elegido para ti: #% es tu puntuación más baja ahora.",
@@ -138,16 +138,18 @@ qbLang.add({
   "<b>#<u> s</u></b>to decide": "<b>#<u> s</u></b>para decidir",
   "<b>#</b>QB rating": "<b>#</b>rating de QB",
   "<b>#<u>%</u></b>under pressure": "<b>#<u>%</u></b>bajo presión",
+  // Home: the weekly challenge (weekly-challenge.js)
   "More training": "Más entrenamiento",
   "Best score #": "Mejor puntuación: #",
   "Best score #%": "Mejor puntuación: #%",
-  // Home: the weekly challenge (weekly-challenge.js)
   "Five plays.<br>One try.": "Cinco jugadas.<br>Un intento.",
   "You scored<br># of #.": "Tu puntuación:<br># de #.",
   "@weeklyPlay Play": "Jugar",
   "Finish my try": "Terminar mi intento",
   "# of # plays<br>played.": "# de # jugadas<br>hechas.",
   "All five plays<br>are done.": "Las cinco jugadas<br>están hechas.",
+  "Beat your friends. One try.": "Gana a tus amigos. Un intento.",
+  "# of # plays done.": "# de # jugadas hechas.",
   "# days left": "Quedan # días",
   "# day left": "Queda # día",
   "# hours left": "Quedan # horas",

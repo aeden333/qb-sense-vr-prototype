@@ -328,11 +328,10 @@
     save.addEventListener('click', function (e) { if (!url) e.preventDefault(); else track('challenge_save', { week: n, from: from }); });
   }
 
-  // ---------------------------------------------------------------- The card on the Home tab (<div id="weeklyCard">)
-  // One picture, one sentence and one button (home-today.css); the rules are on the challenge's own page.
-  function home() {
-    var at = document.getElementById('weeklyCard');
-    if (!at) return;
+  // ---------------------------------------------------------------- The Home tab (<div id="weeklyCard">)
+  // On a computer a card with one picture, one sentence and one button. On a phone or a tablet one quiet line under Today's 5
+  // minutes, which is the only big invitation to play there. The rules are on the challenge's own page.
+  function picture(at) {
     var n = week(), r = result(n), t = r ? null : unfinished(), friend = beat(), head = el('h2'), row = el('div'), go, foot = left(n);
     if (r) {
       if (friend === null) head.innerHTML = 'You scored<br>' + Number(r.score) + ' of 100.';
@@ -351,8 +350,36 @@
     head.classList.toggle('long', friend !== null && !t);
     row.append(go, el('small', { textContent: foot }));
     at.replaceChildren(el('img', { src: 'images/home-two.jpg', alt: '' }), el('small', { textContent: 'Weekly challenge' }), head, row);
+  }
+  function line(at) {
+    var n = week(), r = result(n), t = r ? null : unfinished(), friend = beat(), foot = left(n), text = el('span'), go, say, end;
+    if (r) {
+      say = friend === null ? foot : r.score > friend ? 'You win! ' + r.score + ' beats ' + friend : r.score === friend ? 'A tie at ' + r.score : 'You scored ' + r.score + '. Your friend has ' + friend;
+      end = el('b', { textContent: String(Number(r.score)) });
+      go = el('button', { type: 'button', title: 'Share my score' });
+      go.addEventListener('click', function () { card(r, 'home'); });
+    } else {
+      var count = t ? t.reps.length + (t.live ? 1 : 0) : 0;
+      say = count >= REPS ? 'See my score' /* left before the summary */ : t ? count + ' of 5 plays done.' : friend !== null ? 'A friend scored ' + friend + '. Can you beat it?' : 'Beat your friends. One try.';
+      end = el('small', { textContent: foot.replace('New plays in ', '') + ' left' });
+      go = el('a', { href: 'read-throw.html?challenge' });
+      go.addEventListener('click', function () { track('challenge_open', { week: n, friend: friend !== null }); });
+    }
+    go.innerHTML = '<svg class="ht-cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5.500a5 5 0 0 1-10 0zM7 5.500H3.800c0 3.200 1.300 5 3.700 5.300M17 5.500h3.200c0 3.200-1.300 5-3.700 5.300M12 14.500V18M8.500 20h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    text.append(el('b', { textContent: 'Weekly challenge' }), el('small', { textContent: say }));
+    go.append(text, end);
+    go.insertAdjacentHTML('beforeend', '<svg class="ht-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    at.replaceChildren(go);
+  }
+  var wide = window.matchMedia ? window.matchMedia('(min-width:960px)') : { matches: true }; // as in home-today.css
+  function home() {
+    var at = document.getElementById('weeklyCard');
+    if (!at) return;
+    at.classList.toggle('big', wide.matches);
+    (wide.matches ? picture : line)(at);
     at.hidden = false;
   }
+  if (wide.addEventListener) wide.addEventListener('change', home);
   function start() {
     if (!document.getElementById('weeklyCard')) return;
     home();
