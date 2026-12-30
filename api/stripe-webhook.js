@@ -166,12 +166,12 @@ async function teamInvoicePaid(invoice) {
   await sendEmail({
     to: q.email, replyTo: 'hello@qbsense.com',
     subject: `Your QB Sense team is ready: ${name}`,
-    text: `Hi ${q.name},\n\nThanks for your payment. Your team ${name} is ready.\n\nTeam code: ${code}\nSeats: ${seats} players (plus you)\nPackage: ${TEAM_NAMES[plan]}\nAccess until: ${until}\n\nAdd your players:\n1. Log in at ${link} with ${coachEmail}\n2. On the Players tab, under Team stats, add each player's email. They get an invite and join as soon as they sign in.\n   Or share the team code: they enter it under Pricing > Coach & Team.\n\nEach player trains on their own account, at practice or at home, and you see their drill stats on the Players tab.\n\nQuestions? Reply to this email.\n\nQB Sense`,
+    text: `Hi ${q.name},\n\nThanks for your payment. Your team ${name} is ready.\n\nTeam code: ${code}\nSeats: ${seats} players (plus you)\nPackage: ${TEAM_NAMES[plan]}\nAccess until: ${until}\n\nAdd your players:\n1. Log in at ${link} with ${coachEmail}\n2. On the Players tab, under Team stats, add each player's email. They get an invite, sign in and tap Join.\n   Or share the team code: they enter it under Pricing > Coach & Team.\n\nEach player trains on their own account, at practice or at home, and you see their drill stats on the Players tab.\n\nQuestions? Reply to this email.\n\nQB Sense`,
     html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:560px"><p>Hi ${esc(q.name)},</p><p>Thanks for your payment. Your team <b>${esc(name)}</b> is ready.</p>`
       + `<p style="font-size:22px;letter-spacing:.08em;background:#F3F4F6;border-radius:8px;padding:12px 16px;display:inline-block;margin:4px 0"><b>${esc(code)}</b></p>`
       + `<p>Seats: <b>${seats}</b> players (plus you)<br>Package: <b>${esc(TEAM_NAMES[plan])}</b><br>Access until: <b>${esc(until)}</b></p>`
       + `<p><a href="${link}" style="display:inline-block;background:#14532D;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Add your players</a></p>`
-      + `<p>Log in with <b>${esc(coachEmail)}</b>. On the <b>Players</b> tab, under Team stats, add each player's email: they get an invite and join as soon as they sign in. Or share the team code; they enter it under Pricing &gt; Coach &amp; Team.</p>`
+      + `<p>Log in with <b>${esc(coachEmail)}</b>. On the <b>Players</b> tab, under Team stats, add each player's email: they get an invite, sign in and tap Join. Or share the team code; they enter it under Pricing &gt; Coach &amp; Team.</p>`
       + `<p>Each player trains on their own account, at practice or at home, and you see their drill stats on the Players tab.</p><p style="color:#6B7280;font-size:13px">Questions? Reply to this email.</p></div>`,
   });
   await sendEmail({

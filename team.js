@@ -62,7 +62,7 @@ function inviteBoxes(invites) {
     }, true);
     return el('div', { className: 'team-invite' }, el('h3', {}, 'You’re invited'),
       el('p', {}, invite.coachEmail ? `${invite.coachEmail} added you to ` : 'You were added to ', el('b', {}, invite.name),
-        '. Join to get the team’s package on your account; your coach will be able to see your drill stats.'), join);
+        '. Join to get the team’s package on your account. Your coach will then see your drill stats, also the ones from before.'), join);
   });
 }
 
@@ -225,12 +225,14 @@ function adminBox(all) {
     el('h4', {}, 'All teams'), ...rows];
 }
 
-// In the page header, on every tab: the player's team and coach (or, for a coach, the team they coach).
+// In the page header, on every tab: the player's team and coach (or, for a coach, the team they coach), or an open
+// invitation, which a tap opens.
 function showBadge(data) {
   let badge = document.getElementById('teamBadge');
   const coached = (data.coached || []).filter((t) => t.active);
   const member = data.member && !(data.coached || []).some((t) => t.code === data.member.code) ? data.member : null;
-  if (!member && !coached.length) { if (badge) badge.remove(); return; }
+  const invite = !data.member && !(data.coached || []).length ? (data.invites || [])[0] : null;
+  if (!member && !coached.length && !invite) { if (badge) badge.remove(); return; }
   if (!badge) {
     badge = el('div', { id: 'teamBadge', className: 'vest' });
     badge.style.cursor = 'pointer';
@@ -239,6 +241,7 @@ function showBadge(data) {
     const vest = document.querySelector('header .vest, header .qb-head-btns'); // the iPhone app has no vest
     if (vest) vest.before(badge); else (document.querySelector('header') || document.body).append(badge);
   }
+  if (invite) { badge.replaceChildren(el('div', { className: 'label' }, 'You’re invited'), el('strong', {}, `Join ${invite.name}`)); return; }
   badge.replaceChildren(
     el('div', { className: 'label' }, member ? 'Your team' : 'You coach'),
     el('strong', {}, member ? member.name : coached.map((t) => t.name).join(', ')),
@@ -253,12 +256,7 @@ async function render() {
   let data;
   try { data = await call({ action: 'status' }); }
   catch (error) { card.replaceChildren(el('h2', {}, 'Coach & Team'), ...joinBox(), status); say(error.message); return; }
-  // The coach added this player by email, so the server just put them on that team: refresh the
-  // account so the team's package unlocks, and say so once the page is back.
-  if (data.joined) { sessionStorage.setItem('qbsense_joined', data.joined); await refreshAccount(); return; }
   card.replaceChildren(el('h2', {}, 'Coach & Team'));
-  const joinedName = sessionStorage.getItem('qbsense_joined');
-  if (joinedName) { sessionStorage.removeItem('qbsense_joined'); say(`Your coach added you to ${joinedName}. You have the team's package now, and your coach can see your drill stats.`, true); }
   showBadge(data);
   // A coach is shown as the coach of the team, not as one of its players.
   if (data.member &&!data.coached.some((t) => t.code === data.member.code)) card.append(...memberBox(data.member));

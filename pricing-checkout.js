@@ -26,7 +26,9 @@ card.innerHTML='<h2></h2><p class="ck-intro">Pick a package, then monthly or yea
 '<fieldset class="ck-pick" id="checkoutPlan"><legend>Package</legend>'+option('checkoutPlan','starter','Rookie','All 2D drills')+option('checkoutPlan','pro','Varsity','2D and 3D drills')+'</fieldset>'+
 '<fieldset class="ck-pick" id="checkoutBilling"><legend>Billing period</legend>'+option('checkoutBilling','monthly','Monthly','Cancel anytime',true)+option('checkoutBilling','annual','Yearly','2 months free')+'</fieldset>'+
 '<div id="checkoutTotal" class="ck-total" aria-live="polite"></div><p id="checkoutStatus" role="status"></p><button type="button" class="btn primary" id="checkoutButton" disabled>Continue to secure checkout</button>'+
-'<p class="ck-fine">Renews automatically until you cancel. New subscribers can get a full refund within 14 days of their first payment. Tax may be added at checkout.</p>';
+'<p class="ck-fine">Renews automatically until you cancel. New subscribers can get a full refund within 14 days of their first payment. Tax may be added at checkout. By paying you confirm that you are 18 or older and accept the <a href="terms.html">Terms of Use</a>.</p>'+
+// Always there, also with a package: EU law asks for both, one tap away (withdraw.html).
+'<p class="ck-legal"><a href="withdraw.html">Withdraw from contract here</a> · <a href="withdraw.html?do=cancel">Cancel a subscription</a></p>';
 pricing.appendChild(card);
 // A group of choices, used like a menu: value, "change", focus.
 function group(id){

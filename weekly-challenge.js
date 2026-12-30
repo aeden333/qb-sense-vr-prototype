@@ -263,7 +263,7 @@
     var row2 = el('div', { className: 'wk-row' }), note = el('p', { textContent: left(week()) + '. Your score counts for this week.' });
     // The story only shows up in our Instagram when the player tags the account.
     var tag = el('div', { className: 'wk-tag', hidden: n !== week(), innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>' });
-    tag.append(el('b', { textContent: 'Tag @qbsense_ on Instagram' }), el('span', { textContent: 'Post your score on your story and we will repost it.' }));
+    tag.append(el('b', { textContent: 'Tag @qbsense_ on Instagram' }), el('span', { textContent: 'Post your score on your story and we will repost it. Under 18? Ask a parent first.' }));
     if (n !== week()) note.textContent = 'This challenge is over. New plays are ready on Home.';
     note.setAttribute('role', 'status');
     row.append(share, save);

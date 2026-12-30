@@ -143,6 +143,11 @@ export async function createTeam({ coachUid, coachEmail, name, seats, plan, crea
 // Email from QB Sense through Resend (resend.com), when the server has RESEND_API_KEY.
 // Returns true if the email was accepted for delivery.
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The law asks for a postal address in every email that advertises something (US: CAN-SPAM; Switzerland: UWG). It may be a
+// PO box, for example 'QB Sense, PO Box 12, 1200 Geneva, Switzerland'. While it is empty, api/reminder-email.js sends nothing.
+export const POSTAL_ADDRESS = process.env.POSTAL_ADDRESS || '';
+// The signature in the "Stop these emails" link (api/legal.js), so nobody can stop the emails of somebody else.
+export const stopSign = (uid) => crypto.createHmac('sha256', JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT).private_key).update(`stop:${uid}`).digest('hex').slice(0, 32);
 export async function sendEmail({ to, subject, text, html, replyTo, from = 'QB Sense <hello@qbsense.com>' }) {
   if (!process.env.RESEND_API_KEY) return false;
   try {

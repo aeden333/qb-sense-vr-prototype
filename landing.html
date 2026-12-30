@@ -494,6 +494,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
         <!-- Plays muted on a loop while on screen; the button restarts it with sound. -->
         <video id="trailerVideo" poster="images/qb-sense-trailer-poster.jpg" muted loop playsinline preload="metadata" aria-label="QB Sense VR trailer">
           <source src="images/qb-sense-trailer.mp4" type="video/mp4">
+          <track kind="captions" srclang="en" label="English" src="images/qb-sense-trailer.vtt">
         </video>
         <div class="film-bug" aria-hidden="true"><span class="rec"></span>Film room <b>1:10</b></div>
         <button id="trailerSound" class="btn btn-primary btn-small film-sound" type="button"><span class="tri" aria-hidden="true">&#9654;</span>Play with sound</button>
@@ -561,8 +562,8 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
         <p class="lede">One read takes a full team, a coach and a field.</p>
       </div>
       <div class="stats">
-        <div class="stat"><strong>~95%</strong><i class="marks" style="--n:20;--on:.95" aria-hidden="true"></i><span>of practice reps go to the starter (NFL)</span></div>
-        <div class="stat"><strong>43</strong><i class="marks" style="--n:50;--on:.86" aria-hidden="true"></i><span>US states limit contact in practice</span></div>
+        <div class="stat"><strong>1</strong><i class="marks" style="--n:3;--on:.3334" aria-hidden="true"></i><span>quarterback gets most of the reps in team practice</span></div>
+        <div class="stat"><strong>Most</strong><i class="marks" style="--n:50;--on:.76" aria-hidden="true"></i><span>US states limit contact in practice</span></div>
         <div class="stat"><strong>$40–120</strong><i class="marks range" style="--n:12;--from:.3334" aria-hidden="true"></i><span>an hour for a private QB coach</span></div>
       </div>
       <div class="voices">
@@ -570,7 +571,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
         <div class="voice"><p class="eyebrow">High school coach</p><p>“Three quarterbacks. Only one gets the reps.”</p></div>
         <div class="voice"><p class="eyebrow">Parent</p><p>“$75 an hour. The season budget is gone fast.”</p></div>
       </div>
-      <p class="note">Typical cases, based on public statements.</p>
+      <p class="note">Examples we wrote to show the problem, not real quotes.</p>
     </div>
   </section>
 
@@ -748,7 +749,7 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
       <div class="team">
         <div class="member"><span class="jersey" aria-hidden="true">QB</span><div><h3>Aeden</h3><p>Quarterback since childhood: product and football.</p></div></div>
         <div class="member"><span class="jersey" aria-hidden="true">$</span><div><h3>Rron</h3><p>Finance, pricing and business structure.</p></div></div>
-        <div class="member"><span class="jersey" aria-hidden="true">VR</span><div><h3>EPFL</h3><p>VR and platform development.</p></div></div>
+        <div class="member"><span class="jersey" aria-hidden="true">VR</span><div><h3>VR team</h3><p>VR and platform development.</p></div></div>
       </div>
     </div>
   </section>
@@ -794,6 +795,8 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
     <a href="terms.html">Terms of Use</a>
     <a href="privacy.html">Privacy Policy</a>
     <a href="#" class="qb-cookie-settings">Cookie settings</a>
+    <a href="withdraw.html">Withdraw from contract here</a>
+    <a href="withdraw.html?do=cancel">Cancel a subscription</a>
     <a href="#top">Back to top</a>
     <span data-qb-lang="landing_footer"></span>
   </nav>
@@ -810,12 +813,13 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
 
 <script>
 // Trailer: a muted loop while it's on screen (not with reduced motion or data saver);
-// "Play with sound" restarts it from the top with sound and the normal controls.
+// "Play with sound" restarts it from the top with sound, the spoken words as captions, and the normal controls.
 (function () {
   var video = document.getElementById("trailerVideo"), button = document.getElementById("trailerSound"), film = document.getElementById("film");
   if (!video || !button) return;
   var quiet = window.matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
   var withSound = false;
+  function captions(mode) { if (video.textTracks && video.textTracks[0]) video.textTracks[0].mode = mode; }
   function playQuietly() { if (!withSound && !quiet) video.play().catch(function () {}); }
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(function (entries) {
@@ -826,12 +830,14 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
     withSound = true;
     video.loop = false; video.muted = false; video.currentTime = 0; video.controls = true;
     film.classList.add("playing");
+    captions("showing");
     video.play().catch(function () {});
   });
   video.addEventListener("ended", function () {
     withSound = false;
     video.controls = false; video.muted = true; video.loop = true;
     film.classList.remove("playing");
+    captions("disabled");
     playQuietly();
   });
 })();

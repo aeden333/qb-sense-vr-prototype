@@ -19,7 +19,7 @@
 //   { action: 'seats', code, seats }             admin: change the number of seats
 //   { action: 'delete', code }                   admin: delete an ended team with no players
 import crypto from 'node:crypto';
-import { ADMIN_UIDS, PLANS, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
+import { ADMIN_UIDS, PLANS, POSTAL_ADDRESS, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
   getDoc, createDoc, replaceDoc, deleteDoc, listDocs, queryEqual, queryArrayContains, queryIdRange } from './_firebase.js';
 
 // Codes: 8 letters and digits in two groups (no 0/O or 1/I), e.g. "K7QF-2MXD".
@@ -42,15 +42,15 @@ async function sendInvite({ to, team, code, coachEmail }) {
   const name = String(team.name || 'your team');
   const text = `Hi,\n\n${coachEmail} added you to ${name} on QB Sense, the quarterback training app.\n\n`
     + `1. Open ${link}\n2. Create an account (or log in) with this email address: ${to}\n`
-    + `That's it: you are on the team as soon as you sign in. (Or enter the team code ${code} under Coach & Team.)\n\n`
-    + `Your account gets the team's package on any device, and your coach will be able to see your drill stats.\n\n`
-    + `Reply to this email to reach your coach.\n\nQB Sense`;
+    + `3. Tap "Join ${name}" under Coach & Team. (Or enter the team code ${code} there.)\n\n`
+    + `Your account gets the team's package on any device, and your coach will be able to see your drill stats, also the ones from before you joined.\n\n`
+    + `Reply to this email to reach your coach. You don't know this coach? Then do nothing.\n\nQB Sense${POSTAL_ADDRESS ? `\n${POSTAL_ADDRESS}` : ''}`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:520px">`
     + `<p>Hi,</p><p><b>${esc(coachEmail)}</b> added you to <b>${esc(name)}</b> on QB Sense, the quarterback training app.</p>`
     + `<p><a href="${esc(link)}" style="display:inline-block;background:#14532D;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Join ${esc(name)}</a></p>`
-    + `<p>Create an account (or log in) with this email address: <b>${esc(to)}</b>, and you are on the team as soon as you sign in. Or enter the team code <b>${esc(code)}</b>.</p>`
-    + `<p>Your account gets the team's package on any device, and your coach will be able to see your drill stats.</p>`
-    + `<p style="color:#6B7280;font-size:13px">Reply to this email to reach your coach.</p></div>`;
+    + `<p>Create an account (or log in) with this email address: <b>${esc(to)}</b>, then tap <b>Join ${esc(name)}</b> under Coach &amp; Team. Or enter the team code <b>${esc(code)}</b> there.</p>`
+    + `<p>Your account gets the team's package on any device, and your coach will be able to see your drill stats, also the ones from before you joined.</p>`
+    + `<p style="color:#6B7280;font-size:13px">Reply to this email to reach your coach. You don't know this coach? Then do nothing.${POSTAL_ADDRESS ? `<br>${esc(POSTAL_ADDRESS)}` : ''}</p></div>`;
   try {
     const result = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -153,29 +153,19 @@ export default async function handler(request, response) {
     const action = String(body.action || '');
 
     if (action === 'status') {
-      let attrs = (await readAttrs(user.uid, token)) || {};
-      let member = null, joined = null;
-      // A player the coach added by email joins that team as soon as they sign in with that email
-      // (the coach adding them is the invitation; they can leave the team any time).
-      const myEmail = String(user.email || '').toLowerCase();
-      if (myEmail && !attrs.team) {
-        const open = (await queryArrayContains('teams', 'invitedEmails', myEmail, token))
-          .filter((d) => d.data.active !== false && d.data.coachUid !== user.uid);
-        for (const d of open) {
-          const done = await joinTeam(user, d.id, token);
-          if (!done.error) { joined = d.data.name || d.id; attrs = (await readAttrs(user.uid, token)) || {}; break; }
-        }
-      }
+      const attrs = (await readAttrs(user.uid, token)) || {};
+      let member = null;
       // A player sees their team and who their coach is.
       if (attrs.team) { const doc = await getDoc(`teams/${attrs.team}`, token); if (doc) member = { ...summary(doc, false), coachEmail: doc.data.coachEmail || '' }; }
       const coached = (await queryEqual('teams', 'coachUid', user.uid, token)).map((d) => summary(d, true));
       const all = admin ? (await listDocs('teams', token)).map((d) => summary(d, true)) : null;
-      // Teams whose coach invited this account's email, so the player can join with one click.
+      // Teams whose coach invited this account's email. The player joins with one tap, never by themselves: the coach then
+      // sees all their results, and a typing mistake in the email would show the results of a stranger.
       const email = String(user.email || '').toLowerCase();
       const invites = email && !attrs.team ? (await queryArrayContains('teams', 'invitedEmails', email, token))
-        .filter((d) => d.data.active !== false && !(d.data.members || []).some((m) => m.uid === user.uid))
+        .filter((d) => d.data.active !== false && d.data.coachUid !== user.uid && !(d.data.members || []).some((m) => m.uid === user.uid))
         .map((d) => ({ code: d.id, name: d.data.name, coachEmail: d.data.coachEmail || '' })) : [];
-      return response.status(200).json({ member, coached, admin, all, invites, joined });
+      return response.status(200).json({ member, coached, admin, all, invites });
     }
 
     if (action === 'join') {
@@ -211,7 +201,7 @@ export default async function handler(request, response) {
 
     if (action === 'invite' || action === 'uninvite') {
       // The coach (or an admin) adds a player's email to the team's invites, or takes it back. An
-      // invited player joins the team as soon as they sign in with that email.
+      // invited player signs in with that email and taps "Join".
       const code = cleanCode(body.code), email = String(body.email || '').trim().toLowerCase();
       if (!code) return response.status(400).json({ error: 'Missing team.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return response.status(400).json({ error: 'Enter the player’s email address.' });

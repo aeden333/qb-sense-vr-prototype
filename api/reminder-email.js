@@ -11,7 +11,10 @@
 //   { action: 'test' }     sends both versions to the signed-in admin only
 // Each player is noted in Firestore (reminderEmail/{uid}) before their email goes out, so nobody gets it twice.
 // The free-drill count itself is kept in each browser, so the email does not say how many are left.
-import { ADMIN_UIDS, PROJECT_ID, googleToken, verifyUser, createDoc, replaceDoc, deleteDoc, listDocs, esc } from './_firebase.js';
+//
+// PAUSED while POSTAL_ADDRESS (_firebase.js) is empty: the law asks for a postal address and a way to stop in every email like
+// this one. The way to stop is the link at its end (api/legal.js), which leaves the same note as a sent email.
+import { ADMIN_UIDS, PROJECT_ID, POSTAL_ADDRESS, stopSign, googleToken, verifyUser, createDoc, replaceDoc, deleteDoc, listDocs, esc } from './_firebase.js';
 
 const COLLECTION = 'reminderEmail';
 const HOUR = 3600 * 1000;
@@ -33,7 +36,9 @@ const DRILLS = {
 };
 const ORDER = ['pocket', 'blitz3d', 'redzone'];
 
-function email(played) {
+const stopLink = (uid) => `https://qbsense.com/api/legal?stop=${uid}.${stopSign(uid)}`;
+
+function email(played, uid) {
   const first = played.size === 0;
   const pick = ORDER.find((k) => !played.has(k));
   const [name, what, page] = first
@@ -49,7 +54,7 @@ function email(played) {
     what,
     `Play it here: ${link}`,
     'Aeden and Rron\nQB Sense',
-    "You're getting this one-time reminder because you signed up for QB Sense. Questions? Just reply.",
+    `You're getting this one-time reminder because you signed up for QB Sense. Questions? Just reply.\nStop these emails: ${stopLink(uid)}${POSTAL_ADDRESS ? `\n${POSTAL_ADDRESS}` : ''}`,
   ];
   const text = paragraphs.join('\n\n');
   // The button link carries a campaign tag, so Google Analytics counts the visits this email brings back
@@ -57,18 +62,21 @@ function email(played) {
   const tagged = `${link}?utm_source=reminder_email&utm_medium=email&utm_campaign=day_after_reminder&utm_content=${first ? 'read_throw' : pick}`;
   const html = `<div style="font:16px/1.5 Arial,sans-serif;color:#111827;max-width:560px">${paragraphs.map((p, i) => {
     const last = i === paragraphs.length - 1;
-    const body = esc(p).replace(/\n/g, '<br>').replace(esc(link), `<a href="${esc(tagged)}">${esc(link)}</a>`);
+    const body = esc(p).replace(/\n/g, '<br>').replace(esc(link), `<a href="${esc(tagged)}">${esc(link)}</a>`)
+      .replace(`Stop these emails: ${esc(stopLink(uid))}`, `<a href="${esc(stopLink(uid))}" style="color:#64748B">Stop these emails</a>`);
     return `<p style="margin:0 0 16px${last ? ';font-size:13px;color:#64748B' : ''}">${body}</p>`;
   }).join('')}</div>`;
-  return { subject, text, html };
+  // The mail app's own "Unsubscribe" button.
+  const headers = { 'List-Unsubscribe': `<${stopLink(uid)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+  return { subject, text, html, headers };
 }
 
 // "key" makes a repeated request for the same email do nothing (Resend remembers it for 24 hours).
-async function send(to, { subject, text, html }, key) {
+async function send(to, { subject, text, html, headers }, key) {
   const result = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
-    body: JSON.stringify({ from: 'QB Sense <hello@qbsense.com>', to: [to], reply_to: 'hello@qbsense.com', subject, text, html }),
+    body: JSON.stringify({ from: 'QB Sense <hello@qbsense.com>', to: [to], reply_to: 'hello@qbsense.com', subject, text, html, headers }),
   });
   if (result.ok) return { ok: true };
   const body = await result.json().catch(() => ({}));
@@ -118,6 +126,7 @@ async function due(token, now) {
 }
 
 async function run(token) {
+  if (!POSTAL_ADDRESS) return { paused: 'no postal address' };
   const start = Date.now();
   const { players, today } = await due(token, start);
   let sent = 0, skipped = 0, stopped = '', gap = GAP_MS;
@@ -126,12 +135,12 @@ async function run(token) {
     // Noted first: if this fails, or another run has this player, no email goes out.
     if (!(await createDoc(COLLECTION, player.uid, { status: 'sending', at: Date.now() }, token))) continue;
     let last = Date.now();
-    let result = await send(player.email, email(player.played), `reminder-${player.uid}`);
+    let result = await send(player.email, email(player.played, player.uid), `reminder-${player.uid}`);
     if (result.reason === 'rate_limit_exceeded') {
       gap = SLOW_GAP_MS;
       await pause(1500);
       last = Date.now();
-      result = await send(player.email, email(player.played), `reminder-${player.uid}`);
+      result = await send(player.email, email(player.played, player.uid), `reminder-${player.uid}`);
     }
     if (result.ok) {
       sent++;
@@ -166,7 +175,7 @@ export default async function handler(request, response) {
     if (!admin) return response.status(401).json({ error: 'Sign in first.' });
     if (!ADMIN_UIDS.has(admin.uid)) return response.status(403).json({ error: 'Admins only.' });
     const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
-    const versions = [email(new Set()), email(new Set(['readthrow']))];
+    const versions = [email(new Set(), admin.uid), email(new Set(['readthrow']), admin.uid)];
     if (body.action === 'preview') {
       const { players } = await due(await googleToken(), Date.now());
       return response.status(200).json({ versions: versions.map(({ subject, text }) => ({ subject, text })), dueNow: players.length });

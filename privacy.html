@@ -37,14 +37,14 @@
 <main class="wrap">
   <p class="eyebrow">Legal</p>
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: 29 December 2026</p>
+  <p class="updated">Last updated: 31 December 2026</p>
 
   <section class="summary" aria-labelledby="short">
     <h2 id="short">The short version</h2>
     <ul>
       <li>We collect what we need to run QB Sense: your name, email and password (handled by Google Firebase), your training results, and payment details handled entirely by Stripe.</li>
       <li>We never sell your data and we do not show ads.</li>
-      <li>If you join a team, your coach and the people who run QB Sense can see your drill results. <a href="#teams">More about teams</a>.</li>
+      <li>The people who run QB Sense can see your account and package. If you join a team, your coach and we can also see your drill results. <a href="#teams">More about teams</a>.</li>
       <li>Some data stays only on your device, such as players a coach adds and saved clips. Your playbook stays on your device too, unless you choose to save your plays to your account.</li>
       <li>Players under 13 may not use QB Sense. Players aged 13 to 17 need a parent's or guardian's permission.</li>
       <li>You can delete your account yourself, under Settings on the home page. You can also ask us at any time to see, correct or delete your data: <a href="mailto:privacy@qbsense.com">privacy@qbsense.com</a>.</li>
@@ -62,13 +62,15 @@
     <thead><tr><th scope="col">Data</th><th scope="col">Examples</th><th scope="col">Where it comes from</th></tr></thead>
     <tbody>
       <tr><td>Account</td><td>Name, email address, password (stored only as a secure hash by Google Firebase), or your Google account name and email if you sign in with Google, and the referral code you used, if any</td><td>You, when you sign up or log in</td></tr>
-      <tr><td>Training results</td><td>Drill played, date, level, accuracy, decision times, coverages and plays, passing stats, Pocket Pressure times</td><td>Created when you play drills</td></tr>
+      <tr><td>Age check</td><td>Birth month and year. We only use it on the sign-up page to check that you are old enough. We do not save it. If you are too young, your browser remembers for a day that no account can be made.</td><td>You, when you sign up</td></tr>
+      <tr><td>Training results</td><td>Drill played, date, level, accuracy, decision times, coverages and plays, passing stats, Pocket Pressure times, weekly challenge scores</td><td>Created when you play drills</td></tr>
       <tr><td>Package</td><td>Which package you have (Rookie, Varsity, All-Pro) and whether it is active</td><td>Stripe, after you pay</td></tr>
-      <tr><td>Parent link</td><td>If you tap "Show my parent", the link you share contains your account number (not your name or email). Anyone with the link can see whether the account has a package and can buy one for it. We do not see who you send it to.</td><td>You, when you share the link</td></tr>
+      <tr><td>Parent link</td><td>If you tap "Show my parent", the link you share contains your account number (not your name or email). Anyone with the link can see whether the account has a package, can buy one for it, and sees a short count of the drill results (how many sessions and plays, and how many right reads). We do not see who you send it to.</td><td>You, when you share the link</td></tr>
       <tr><td>Payments</td><td>Card or payment details, billing name, email and country</td><td>Collected and kept by Stripe. We never see or store your full card number.</td></tr>
       <tr><td>Headset delivery</td><td>Name, shipping address, phone number, headset serial number, and the condition of the headset when it is returned</td><td>You, when you choose All-Pro with a VR headset rental, and our check of the returned headset</td></tr>
       <tr><td>Teams</td><td>The team you are on, your coach, the date you joined, and the email address a coach enters to invite you</td><td>You, when you join a team, or your coach, when they invite you</td></tr>
       <tr><td>Quote requests</td><td>Name, email, team or school, number of quarterbacks, your message</td><td>Coaches, through the "Request a quote" form</td></tr>
+      <tr><td>Withdrawing or cancelling</td><td>Name, email, package, date and time</td><td>You, when you send the <a href="withdraw.html">form</a></td></tr>
       <tr><td>Playbook images</td><td>A picture of one page of a playbook you upload for AI conversion</td><td>You, when you choose to convert a play</td></tr>
       <tr><td>Usage</td><td>Pages and tabs viewed, drills opened, locked drills shown, clicks on package and checkout buttons, device and browser type, approximate location from your IP address</td><td>Google Analytics, when you use the site</td></tr>
       <tr><td>Technical logs</td><td>IP address, time and page requested, browser type</td><td>Our host, Vercel, when your browser loads the site</td></tr>
@@ -89,6 +91,8 @@
   <h2>3. Why we use it, and our legal basis</h2>
   <ul>
     <li><strong>To provide QB Sense</strong> (accounts, sign-in, drills, saving and syncing your results, and your plays if you choose to, across devices, unlocking your package): necessary to perform our agreement with you.</li>
+    <li><strong>To send you one reminder</strong> by email about your free drills, a day or so after you sign up: our legitimate interest in telling new players what they can still use. Every reminder has a link that stops them. Emails you need for your account (for example a new password) still come.</li>
+    <li><strong>To check your age</strong> before an account is made: a legal obligation, and our legitimate interest in keeping younger children out.</li>
     <li><strong>To take payments and manage subscriptions</strong> through Stripe: necessary to perform our agreement with you, and to meet accounting and tax obligations.</li>
     <li><strong>To deliver, track and take back a rented VR headset,</strong> refund the headset deposit, and charge for a headset that is not returned: necessary to perform our agreement with you.</li>
     <li><strong>To reply to quote requests and support emails</strong>: our legitimate interest in answering you, or steps you asked for before an agreement.</li>
@@ -105,6 +109,9 @@
     <li><strong>Your coach</strong> (the person who runs your team on QB Sense) can see your email address, the date you joined and your drill results, such as the drills you played, when you played them, your accuracy and your decision times. This includes results from before you joined. Coaches only see the players on their own teams.</li>
     <li><strong>The QB Sense administrators</strong> (the people who run QB Sense) can see the same information for every team. We use it to set up and manage teams and to help coaches and players.</li>
   </ul>
+  <p>If a coach invites you by email, your coach sees nothing until you tap "Join".</p>
+  <h3>What the administrators see about every account</h3>
+  <p>The administrators can see a list of all accounts with name, email, package, how the package is paid (dates and failed payments, no card numbers) and the referral code used, and who finished the weekly challenge with which score. We use it to run QB Sense, answer questions, and settle payments and rewards. Other players cannot see it.</p>
   <p>Other players on your team cannot see your results. You can leave a team at any time on the Pricing page, under Coach &amp; Team; your coach can then no longer see your results. If you are not on a team, no coach can see them.</p>
   <h3>Service providers</h3>
   <p>We use these service providers. They process data for us under their own data-protection terms:</p>
@@ -113,7 +120,9 @@
     <li><strong>Google (Analytics)</strong>: usage statistics. Google signals and ad personalization are turned off.</li>
     <li><strong>Google (Gemini API)</strong>: reads a playbook image you choose to convert. We ask the service not to store the request.</li>
     <li><strong>Google Fonts</strong>: delivers the fonts on our public pages; your browser's IP address is sent to Google to load them.</li>
-    <li><strong>Stripe</strong>: payments, subscriptions, invoices and the billing portal.</li>
+    <li><strong>jsDelivr and Cloudflare (cdnjs)</strong>: deliver code that the 3D drills and the Playbook page need; your browser's IP address is sent to them to load it.</li>
+    <li><strong>Stripe</strong>, with its service <strong>Link</strong>: sells the packages, takes payments, and handles subscriptions, taxes, invoices and the billing portal. For the payment itself, they are responsible under their own privacy policy.</li>
+    <li><strong>Resend</strong>: sends our emails (your email address and the text of the email).</li>
     <li><strong>Vercel</strong>: hosts the website and runs our server functions.</li>
     <li><strong>Shipping carriers</strong>: your name, address and phone number, only to deliver or collect a rented VR headset.</li>
   </ul>
@@ -124,7 +133,7 @@
 
   <h2 id="cookies">5. Cookies and similar storage</h2>
   <p>We use your browser's storage to keep you signed in, remember your results and settings, and run the drills. This storage is needed for QB Sense to work.</p>
-  <p>Google Analytics sets cookies (such as <code>_ga</code>) to count visits. If you are in Europe (the EU, EEA, UK or Switzerland), we ask you first and only load Google Analytics if you accept. Elsewhere, analytics is on until you turn it off. You can change your choice at any time with <a href="#" class="qb-cookie-settings">Cookie settings</a> (here, at the bottom of this page and on the sign-in screen); declining also deletes the analytics cookies. The site works the same either way.</p>
+  <p>Google Analytics sets cookies (such as <code>_ga</code>) to count visits. If you are in Europe (the EU, EEA, UK or Switzerland), we ask you first and only load Google Analytics if you accept. Elsewhere, analytics is on until you turn it off. If your browser sends a "Global Privacy Control" or "Do Not Track" signal, we keep Google Analytics off, wherever you are. You can change your choice at any time with <a href="#" class="qb-cookie-settings">Cookie settings</a> (here, at the bottom of this page and on the sign-in screen); declining also deletes the analytics cookies. The site works the same either way.</p>
 
   <h2>6. How long we keep it</h2>
   <ul>
@@ -137,7 +146,7 @@
   </ul>
 
   <h2>7. Children and teenagers</h2>
-  <p>QB Sense is not for children under 13, and we do not knowingly collect data from them. If you are 13 to 17, you may only use QB Sense with the permission of a parent or legal guardian, who should read this policy with you. Only an adult may buy a package. If you believe a child under 13 has given us personal data, write to <a href="mailto:privacy@qbsense.com">privacy@qbsense.com</a> and we will delete it.</p>
+  <p>QB Sense is not for children under 13, and we do not knowingly collect data from them. We ask for the birth month and year before an account is made. If you are 13 to 17, you may only use QB Sense with the permission of a parent or legal guardian, who should read this policy with you. Only an adult may buy a package. If you believe a child under 13 has given us personal data, write to <a href="mailto:privacy@qbsense.com">privacy@qbsense.com</a> and we will delete it.</p>
 
   <h2>8. Your rights</h2>
   <p>Depending on where you live, you have the right to:</p>
@@ -150,6 +159,7 @@
     <li>withdraw any consent you gave, at any time.</li>
   </ul>
   <p>Write to <a href="mailto:privacy@qbsense.com">privacy@qbsense.com</a>. We answer within 30 days and may ask you to confirm your identity. A parent or guardian may make these requests for a player under 18.</p>
+  <p><strong>If you live in the United States:</strong> some states (for example California) give you rights like the ones above. We do not sell your personal data, and we do not share it for advertising that follows you from site to site. We treat you the same if you use your rights. Someone you authorize can write to us for you. If we say no to a request, you can ask us to look at it again.</p>
   <p>You can also complain to a data-protection authority: in Switzerland, the Federal Data Protection and Information Commissioner (FDPIC, <a href="https://www.edoeb.admin.ch" rel="noopener">edoeb.admin.ch</a>); in the EEA or UK, the authority where you live or work.</p>
 
   <h2>9. Security</h2>
@@ -168,6 +178,8 @@
     <a href="landing.html">Home</a>
     <a href="terms.html">Terms of Use</a>
     <a href="privacy.html" aria-current="page">Privacy Policy</a>
+    <a href="withdraw.html">Withdraw from contract here</a>
+    <a href="withdraw.html?do=cancel">Cancel a subscription</a>
     <a href="#" class="qb-cookie-settings">Cookie settings</a>
   </nav>
   <nav class="social" aria-label="QB Sense on social media">

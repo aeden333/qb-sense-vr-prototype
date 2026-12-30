@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="lang.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Withdraw or cancel | QB Sense VR</title>
+<meta name="description" content="Withdraw from your QB Sense contract or cancel your subscription.">
+<meta name="theme-color" content="#0E1626">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600&family=JetBrains+Mono:wght@500;700&family=Montserrat:wght@300&display=swap">
+<link rel="canonical" href="https://qbsense.com/withdraw.html">
+<link rel="stylesheet" href="legal.css">
+<script>if(/QBSenseApp\//.test(navigator.userAgent))document.write('<script src="app-mode.js"><\/script>')</script>
+<script src="analytics.js" defer></script>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<!-- EU law (directive 2023/2673, since June 19, 2026) asks for a "Withdraw from contract here" link, a form with name,
+     contract and email, and a button "Confirm withdrawal"; the confirmation email comes from api/legal.js. Germany and France
+     also ask for a way to cancel a subscription without logging in. Links to this page: the footers, Pricing, parents.html. -->
+<style>
+.pick { border: 0; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .7rem; }
+.pick label { display: flex; gap: .8rem; align-items: flex-start; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; }
+.pick label:has(input:checked) { border-color: var(--route); box-shadow: inset 0 0 0 1px var(--route); }
+.pick input { width: 20px; height: 20px; margin: .2rem 0 0; flex: none; accent-color: var(--route); }
+.pick b { display: block; } .pick small { color: var(--muted); font-size: .95rem; line-height: 1.45; }
+.row { margin: 0 0 1.1rem; } .row label { display: block; font-weight: 600; margin-bottom: .35rem; }
+.row input, .row select { width: 100%; box-sizing: border-box; padding: .85rem .9rem; border: 1px solid #5B6E90; border-radius: 8px; background: var(--panel); color: var(--chalk); font: 400 1rem/1.3 var(--body); }
+.go { width: 100%; padding: 1rem; border: 0; border-radius: 8px; background: var(--ball); color: var(--field); font: 700 1.05rem/1.2 var(--body); cursor: pointer; }
+.go:disabled { opacity: .6; cursor: default; }
+:is(.pick input, .row input, .row select, .go):focus-visible { outline: 3px solid var(--route); outline-offset: 2px; }
+#say { margin: 1rem 0 0; font-weight: 600; } #say.bad { color: #FCA5A5; }
+#done { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem 1.4rem; } #done p:last-child { margin: 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="landing.html" aria-label="QB Sense VR home"><img class="brand-mark" src="/images/logo-mark.png" alt="" width="86" height="36"><span class="brand-word" aria-hidden="true"><span class="qb">QB</span> <span class="sense">Sense</span></span></a>
+  <a class="back" href="landing.html">&larr; Back to the site</a>
+</header>
+
+<main class="wrap">
+  <p class="eyebrow">Your contract</p>
+  <h1>Withdraw or cancel</h1>
+  <form id="end" novalidate>
+    <fieldset class="pick" aria-label="What do you want to do?">
+      <label><input type="radio" name="what" value="withdraw" checked><span><b>Withdraw from contract</b><small>Bought or first paid in the last 14 days? You get your money back. No reason needed.</small></span></label>
+      <label><input type="radio" name="what" value="cancel"><span><b>Cancel my subscription</b><small>No more payments. You keep your package until the paid time ends.</small></span></label>
+    </fieldset>
+    <p id="faster" hidden>Fastest way: <a href="https://billing.stripe.com/p/login/00wcMYf6m0of0Vidijdwc00" rel="noopener">cancel it yourself on your billing page</a>. Or send us this form.</p>
+    <div class="row"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" maxlength="80"></div>
+    <div class="row"><label for="email">The email you paid with</label><input id="email" name="email" type="email" autocomplete="email" maxlength="200"></div>
+    <div class="row"><label for="plan">Package</label><select id="plan" name="plan"><option value="Rookie">Rookie</option><option value="Varsity">Varsity</option><option value="All-Pro">All-Pro</option><option value="Not sure">I’m not sure</option></select></div>
+    <button class="go" type="submit">Confirm withdrawal</button>
+    <p id="say" role="status"></p>
+  </form>
+  <div id="done" tabindex="-1" hidden>
+    <h2 style="margin-top:0">We got it</h2>
+    <p id="next"></p>
+    <p id="mail"></p>
+  </div>
+  <p style="margin-top:1.6rem;color:var(--muted)">You can also just write to <a href="mailto:hello@qbsense.com">hello@qbsense.com</a>.</p>
+</main>
+
+<footer class="wrap">
+  <span>© 2026 QB Sense VR · Geneva, Switzerland</span>
+  <nav aria-label="Footer">
+    <a href="landing.html">Home</a>
+    <a href="terms.html">Terms of Use</a>
+    <a href="privacy.html">Privacy Policy</a>
+    <a href="#" class="qb-cookie-settings">Cookie settings</a>
+  </nav>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var form = document.getElementById('end'), go = form.querySelector('.go'), say = document.getElementById('say'), busy = false;
+  function what() { return form.elements.what.value; }
+  function show() {
+    document.getElementById('faster').hidden = what() !== 'cancel';
+    go.textContent = what() === 'cancel' ? 'Cancel now' : 'Confirm withdrawal';
+  }
+  function tell(text, bad) { say.textContent = text; say.className = bad ? 'bad' : ''; }
+  if (/[?&]do=cancel\b/.test(location.search)) form.elements.what.value = 'cancel';
+  show();
+  form.addEventListener('change', show);
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var data = { what: what(), name: form.elements.name.value.trim(), email: form.elements.email.value.trim(), plan: form.elements.plan.value };
+    if (!data.name) { tell('Enter your name.', true); form.elements.name.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { tell('Enter the email address you paid with.', true); form.elements.email.focus(); return; }
+    busy = go.disabled = true; tell('Sending…');
+    fetch('/api/legal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (answer) { return answer.json().then(function (body) { if (!answer.ok) throw new Error(body.error); return body; }); })
+      .then(function (body) {
+        form.hidden = true;
+        document.getElementById('next').textContent = data.what === 'withdraw' ? 'We check it, end your package and send your money back the way you paid, within 14 days at the latest.' : 'We stop the renewal. You keep your package until the end of the time you already paid for.';
+        document.getElementById('mail').textContent = body.confirmed ? 'A confirmation with the date and time is on its way to your email. Check spam too.' : 'We could not send you a confirmation email. Take a picture of this page: ' + new Date(body.at).toLocaleString();
+        var done = document.getElementById('done'); done.hidden = false; done.focus();
+      })
+      .catch(function (error) { busy = go.disabled = false; tell(error && error.message && !/fetch|JSON|token|load/i.test(error.message) ? error.message : 'It did not work. Please write to hello@qbsense.com: that counts too.', true); });
+  });
+})();
+</script>
+</body>
+</html>

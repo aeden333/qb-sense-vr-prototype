@@ -71,7 +71,8 @@ export async function shareLink(link, uid, from) {
   try {
     await navigator.share({
       title: window.qbApp ? 'QB Sense' : 'QB Sense VR',
-      text: window.qbApp ? 'I train my quarterback reads on QB Sense. Sign up with my link and try 3 free drills:' : 'I train my quarterback reads on QB Sense VR. Sign up with my link and try 3 free drills:',
+      // The reward has to be said: in the US a paid tip must be recognizable (FTC).
+      text: window.qbApp ? 'I train my quarterback reads on QB Sense. Sign up with my link and try 3 free drills (I get money off if you buy a package):' : 'I train my quarterback reads on QB Sense VR. Sign up with my link and try 3 free drills (I get money off if you buy a package):',
       url: link,
     });
   } catch (error) { return; } // closed the share menu

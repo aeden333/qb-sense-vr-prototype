@@ -12,18 +12,24 @@
   window.gtag('config', id, {send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false});
 
   // ---------------------------------------------------------------- Cookie consent
-  // Visitors in Europe (EU, EEA, UK and Switzerland, judged from the device's time zone) are asked
+  // Visitors in Europe (EU, EEA, UK and Switzerland, with their islands and overseas regions, judged from the device's time
+  // zone) are asked
   // before Google Analytics loads; until they accept, nothing is sent to Google and no analytics
   // cookies are set. Everyone else gets analytics as before and can turn it off in Cookie settings.
   // The choice is kept in this browser under "qbsense_cookie_consent" ("granted" or "denied").
+  // A browser that says "do not follow me" (Global Privacy Control, Do Not Track) gets no analytics and no question, unless
+  // the visitor accepts in Cookie settings. privacy.html promises this.
   var KEY = 'qbsense_cookie_consent';
   function choice() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function inEurope() {
     try {
       var zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      return /^Europe\//.test(zone) || /^Atlantic\/(Canary|Madeira|Azores|Reykjavik|Faroe)$/.test(zone);
+      return /^Europe\//.test(zone) || /^Atlantic\/(Canary|Madeira|Azores|Reykjavik|Faroe|Jan_Mayen)$/.test(zone)
+        || /^(Asia\/(Nicosia|Famagusta)|Africa\/Ceuta|Arctic\/Longyearbyen|Iceland|GB|GB-Eire|Eire|Portugal|Poland)$/.test(zone)
+        || /^(America\/(Guadeloupe|Martinique|Cayenne|Marigot|St_Barthelemy|Miquelon)|Indian\/(Reunion|Mayotte))$/.test(zone);
     } catch (e) { return true; }
   }
+  function saysNo() { return navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1'; }
   var loaded = false;
   function loadAnalytics() {
     if (loaded) return;
@@ -50,8 +56,8 @@
     hideBanner();
   }
   var current = choice();
-  var needsAsking = current === null && inEurope();
-  if (current === 'denied') window['ga-disable-' + id] = true;
+  var needsAsking = current === null && !saysNo() && inEurope();
+  if (current === 'denied' || (current === null && saysNo())) window['ga-disable-' + id] = true;
   else if (!needsAsking) loadAnalytics();
 
   var banner = null;
@@ -67,8 +73,8 @@
       + '#qbCookie p{flex:1 1 300px;margin:0}#qbCookie a{color:#2EC4E6}'
       + '#qbCookie .acts{display:flex;gap:8px;flex:none}'
       + '#qbCookie button{font:800 13px/1 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;'
-      + 'padding:11px 16px;border-radius:8px;cursor:pointer;border:1px solid #2A3A58;background:transparent;color:#F4F1EA}'
-      + '#qbCookie button.yes{background:#F2A33A;border-color:#F2A33A;color:#0E1626}'
+      // The same look for both, on purpose: "no" has to be as easy as "yes".
+      + 'padding:12px 18px;border-radius:8px;cursor:pointer;border:1px solid #F4F1EA;background:#F4F1EA;color:#0E1626}'
       + '#qbCookie button:focus-visible{outline:2px solid #2EC4E6;outline-offset:2px}';
     banner = document.createElement('div');
     banner.id = 'qbCookie';
@@ -83,7 +89,7 @@
     no.type = 'button'; no.textContent = 'Decline';
     no.addEventListener('click', function () { setChoice('denied'); });
     var yes = document.createElement('button');
-    yes.type = 'button'; yes.className = 'yes'; yes.textContent = 'Accept';
+    yes.type = 'button'; yes.textContent = 'Accept';
     yes.addEventListener('click', function () { setChoice('granted'); });
     acts.appendChild(no); acts.appendChild(yes);
     banner.appendChild(style); banner.appendChild(text); banner.appendChild(acts);
@@ -91,6 +97,8 @@
   }
   // "Cookie settings" links (class "qb-cookie-settings") reopen the banner.
   window.qbCookieSettings = showBanner;
+  // From signup-age.js: no statistics about a child.
+  window.qbNoAnalytics = function () { setChoice('denied'); };
   document.addEventListener('click', function (e) {
     var link = e.target instanceof Element && e.target.closest('.qb-cookie-settings');
     if (!link) return;
