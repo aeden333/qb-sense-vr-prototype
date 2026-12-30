@@ -522,7 +522,7 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="night.css?v=2">
-<link rel="stylesheet" href="home-today.css?v=1">
+<link rel="stylesheet" href="home-today.css?v=2">
 </head>
 <body>
 <!-- A player who was signed in last time sees the logo while Firebase checks the account, instead of the
@@ -744,11 +744,10 @@ if(location.hash==='#signup'||location.hash==='#challenge'){qbAuthTab("signup");
 <section id="home" class="page active">
 <!-- The same as in the app. home-today.js fills it, weekly-challenge.js the challenge, and plan-gate.js puts the packages in #homeOffer -->
 <div class="ht-hero" id="homeToday"></div>
+<div class="ht-week" id="weeklyCard" hidden></div>
 <button type="button" class="ht-run" id="homeRun" aria-haspopup="dialog"></button>
 <div class="ht-offer" id="homeOffer"></div>
-<div class="ht-week" id="weeklyCard" hidden></div>
 <button type="button" class="ht-nums" id="homeScores" data-goto="progress" hidden></button>
-<div class="ht-more" id="homeMore"></div>
 <div class="hm-app" data-qb-install hidden><img src="/icon-192.png" alt="" width="44" height="44" loading="lazy"><p><b>QB Sense app</b>Full screen. Free.</p><button type="button" class="btn primary">Get the app</button></div>
 </section>
 
