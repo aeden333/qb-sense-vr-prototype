@@ -19,7 +19,7 @@
 //   { action: 'seats', code, seats }             admin: change the number of seats
 //   { action: 'delete', code }                   admin: delete an ended team with no players
 import crypto from 'node:crypto';
-import { ADMIN_UIDS, PLANS, POSTAL_ADDRESS, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
+import { ADMIN_UIDS, PLANS, POSTAL_ADDRESS, flooded, googleToken, verifyUser, accountByEmail, readAttrs, writeAttrs, withTeam, withoutTeam,
   getDoc, createDoc, replaceDoc, deleteDoc, listDocs, queryEqual, queryArrayContains, queryIdRange } from './_firebase.js';
 
 // Codes: 8 letters and digits in two groups (no 0/O or 1/I), e.g. "K7QF-2MXD".
@@ -144,8 +144,10 @@ async function joinTeam(user, code, token) {
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Teams are not set up on the server yet.' });
+  if (flooded(request, response, 'team')) return;
   const user = await verifyUser(request);
   if (!user) return response.status(401).json({ error: 'Sign in first.' });
+  if (flooded(request, response, 'team-account', 60, user.uid)) return;
   const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
   const admin = ADMIN_UIDS.has(user.uid);
   try {

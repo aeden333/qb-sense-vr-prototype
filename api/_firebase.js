@@ -17,6 +17,30 @@ export const LEVEL = { none: 0, starter: 1, pro: 2, team: 3 };
 export const PLANS = ['starter', 'pro', 'team'];
 export const better = (a, b) => ((LEVEL[a] || 0) >= (LEVEL[b] || 0) ? a || 'none' : b);
 
+// Limits against spam. Counted in this server instance's memory: one visitor who floods the site mostly meets the same
+// instance, but it is no exact count over all of them. The firewall and the spending limit in Vercel stand in front of it.
+const counts = new Map();
+export function tooMany(key, max, seconds) {
+  const now = Date.now(), old = counts.get(key);
+  if (old && now < old.until) return ++old.n > max;
+  if (counts.size > 5000) { for (const [k, c] of counts) if (now >= c.until) counts.delete(k); if (counts.size > 5000) counts.clear(); }
+  counts.set(key, { n: 1, until: now + seconds * 1000 });
+  return false;
+}
+// The visitor's address (Vercel sets this header itself). A home with IPv6 has endless addresses, all with the same first half.
+export function visitor(request) {
+  const ip = String(request.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
+}
+// Asked first, before anything costs money: true if this visitor sent too much, and the answer is already given.
+// The numbers are far above normal use, because a whole team may sit behind one Wi-Fi address.
+export function flooded(request, response, name, max = 120, who = visitor(request)) {
+  if (!who || !tooMany(`${name}:${who}`, max, 60)) return false;
+  response.setHeader('Retry-After', '60');
+  response.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+  return true;
+}
+
 // A short-lived Google access token for the Firebase service account.
 export async function googleToken() {
   let account;

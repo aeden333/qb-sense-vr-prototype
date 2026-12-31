@@ -6,7 +6,7 @@
 //   { action: 'claim', code }   a new player records the code they signed up with: a friend's or an ambassador's
 // Without a login, for the sign-up form (signup-code.js):
 //   { action: 'check', code }   is this a code?
-import { googleToken, verifyUser, readAttrs, accountCreatedAt, ownPlanOf, getDoc, createDoc, queryEqual, newCode, stripe } from './_firebase.js';
+import { flooded, googleToken, verifyUser, readAttrs, accountCreatedAt, ownPlanOf, getDoc, createDoc, queryEqual, newCode, stripe } from './_firebase.js';
 import { rewardCents, creditRewards, cleanCode, playerCode, codeOwner } from './_referral.js';
 
 // An invite only counts for a new account, made within this many days.
@@ -40,6 +40,7 @@ export default async function handler(request, response) {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Invites are not set up on the server yet.' });
   let body;
   try { body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {}; } catch (error) { body = {}; }
+  if (flooded(request, response, 'referral')) return;
   if (body.action === 'check') {
     if (tooMany(String(request.headers['x-forwarded-for'] || '').split(',')[0])) return response.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
     try {
@@ -52,6 +53,7 @@ export default async function handler(request, response) {
   }
   const user = await verifyUser(request);
   if (!user) return response.status(401).json({ error: 'Sign in first.' });
+  if (flooded(request, response, 'referral-account', 60, user.uid)) return;
   try {
     const token = await googleToken();
     const action = String(body.action || '');

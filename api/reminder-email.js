@@ -5,7 +5,7 @@
 //   20 to 68 hours ago that has an email, no package, is not an admin, has fewer than 3 drills in its saved
 //   results (users/{uid}/results) and has not had this email. If the server has CRON_SECRET, only a request
 //   with "Authorization: Bearer <CRON_SECRET>" (what Vercel's cron sends) runs it. Without it anyone can
-//   start a run early, which only sends the emails that are due anyway.
+//   start a run, but only from 17:00 to 19:00 UTC, which only sends the emails that are due anyway.
 // POST with an admin's Firebase ID token:
 //   { action: 'preview' }  the email texts and how many players are due now (no addresses)
 //   { action: 'test' }     sends both versions to the signed-in admin only
@@ -14,7 +14,7 @@
 //
 // PAUSED while POSTAL_ADDRESS (_firebase.js) is empty: the law asks for a postal address and a way to stop in every email like
 // this one. The way to stop is the link at its end (api/legal.js), which leaves the same note as a sent email.
-import { ADMIN_UIDS, PROJECT_ID, POSTAL_ADDRESS, stopSign, googleToken, verifyUser, createDoc, replaceDoc, deleteDoc, listDocs, esc } from './_firebase.js';
+import { flooded, tooMany, ADMIN_UIDS, PROJECT_ID, POSTAL_ADDRESS, stopSign, googleToken, verifyUser, createDoc, replaceDoc, deleteDoc, listDocs, esc } from './_firebase.js';
 
 const COLLECTION = 'reminderEmail';
 const HOUR = 3600 * 1000;
@@ -162,10 +162,13 @@ async function run(token) {
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
   if (!process.env.FIREBASE_SERVICE_ACCOUNT || !process.env.RESEND_API_KEY) return response.status(500).json({ error: 'Email is not set up on the server.' });
+  if (flooded(request, response, 'reminder', 20)) return;
   try {
     if (request.method === 'GET') {
       const secret = process.env.CRON_SECRET;
       if (secret && request.headers.authorization !== `Bearer ${secret}`) return response.status(401).json({ error: 'Not allowed.' });
+      // Without the secret: only around the time in vercel.json (17:00 UTC; it may start up to an hour late), and not twice in a row.
+      if (!secret && (new Date().getUTCHours() < 17 || new Date().getUTCHours() > 18 || tooMany('reminder-run', 1, 10 * 60))) return response.status(403).json({ error: 'Not now.' });
       const result = await run(await googleToken());
       console.log('Reminder emails:', JSON.stringify(result));
       return response.status(200).json(result);

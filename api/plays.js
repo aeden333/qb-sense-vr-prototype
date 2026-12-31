@@ -7,7 +7,7 @@
 //                                     if another device saved since, nothing is written and the answer is 409
 //   { action: 'delete' }              deletes the copy on the account
 // Every mode is the JSON text of its list of plays, '' for none.
-import { verifyUser, googleToken, getDoc, createDoc, replaceDoc, deleteDoc } from './_firebase.js';
+import { flooded, verifyUser, googleToken, getDoc, createDoc, replaceDoc, deleteDoc } from './_firebase.js';
 
 const MODES = ['11v11', '7v7', '5v5'];
 const MAX = 250000; // characters a mode; all three together stay under Firestore's 1 MB a document
@@ -32,8 +32,12 @@ export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Saving plays is not set up on the server yet.' });
   try {
+    // The page saves by itself every 1.5 seconds while a player draws: up to 80 requests a minute each, and a refused one stops it
+    // until the player taps "Try again". So room for one busy player, and for a whole team that draws behind one Wi-Fi.
+    if (flooded(request, response, 'plays', 2400)) return;
     const user = await verifyUser(request);
     if (!user || !/^[A-Za-z0-9]{1,128}$/.test(user.uid)) return response.status(401).json({ error: 'Sign in first.' });
+    if (flooded(request, response, 'plays-account', 150, user.uid)) return;
     const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
     const token = await googleToken(), path = `playbooks/${user.uid}`;
 

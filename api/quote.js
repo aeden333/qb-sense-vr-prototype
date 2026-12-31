@@ -11,7 +11,7 @@
 //
 // Settings needed on the server: FIREBASE_SERVICE_ACCOUNT, RESEND_API_KEY (emails) and STRIPE_SECRET_KEY
 // (invoices; the key needs write access to Customers, Invoices and Invoice items).
-import { ADMIN_UIDS, PLANS, googleToken, verifyUser, getDoc, createDoc, replaceDoc, listDocs, newId, sendEmail, esc, stripe } from './_firebase.js';
+import { ADMIN_UIDS, PLANS, flooded, visitor, googleToken, verifyUser, getDoc, createDoc, replaceDoc, listDocs, newId, sendEmail, esc, stripe } from './_firebase.js';
 
 const OWNER_EMAIL = 'hello@qbsense.com';
 const LIMITS = { name: 100, email: 200, organization: 150, message: 2000 };
@@ -32,8 +32,10 @@ const wrap = (inner) => `<div style="font-family:Arial,sans-serif;font-size:15px
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Quotes are not set up on the server yet.' });
+  if (flooded(request, response, 'quote')) return;
   const user = await verifyUser(request);
   if (!user) return response.status(401).json({ error: 'Sign in first, then send your request.' });
+  if (flooded(request, response, 'quote-account', 30, user.uid)) return;
   const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
   const admin = ADMIN_UIDS.has(user.uid);
   const action = String(body.action || '');
@@ -50,7 +52,8 @@ export default async function handler(request, response) {
       if (!validEmail(q.email)) return response.status(400).json({ error: 'Enter an email address we can reach you at.' });
       if (!(q.quarterbacks >= 1 && q.quarterbacks <= 1000)) return response.status(400).json({ error: 'Enter how many quarterbacks, from 1 to 1000.' });
       for (const [key, max] of Object.entries(LIMITS)) if (q[key].length > max) return response.status(400).json({ error: 'One of the answers is too long.' });
-      if (tooMany(`quote:${user.uid}`, 3, 60)) return response.status(429).json({ error: 'Your request was already sent. We will be in touch soon.' });
+      // Also per visitor and per address: accounts are free, and this sends an email to an address anyone can type in.
+      if (tooMany(`quote:${user.uid}`, 3, 60) || tooMany(`ip:${visitor(request)}`, 6, 60) || tooMany(`to:${q.email}`, 3, 60)) return response.status(429).json({ error: 'Your request was already sent. We will be in touch soon.' });
       const id = newId();
       await createDoc('quoteRequests', id, { ...q, uid: user.uid, accountEmail: user.email, status: 'new', createdAt: Date.now() }, token);
       const details = [['Name', q.name], ['Email', q.email], ['Team / school', q.organization], ['Quarterbacks', String(q.quarterbacks)], ['Account', user.email]];

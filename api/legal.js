@@ -12,7 +12,7 @@
 //   POST /api/legal  { what: 'age', answer: 'ok' }      13 or older ('parent': 13 to 17, and a parent said yes)
 //   POST /api/legal  { what: 'age', answer: 'young' }   under 13: the account and everything saved on it is deleted
 //   The birth month never leaves the player's page. Saved in "ageCheck": the answer above and when it was given.
-import { ADMIN_UIDS, googleToken, verifyUser, accountCreatedAt, getDoc, createDoc, replaceDoc, sendEmail, esc, stopSign, POSTAL_ADDRESS } from './_firebase.js';
+import { flooded, ADMIN_UIDS, googleToken, verifyUser, accountCreatedAt, getDoc, createDoc, replaceDoc, sendEmail, esc, stopSign, POSTAL_ADDRESS } from './_firebase.js';
 import { removeAccount } from './delete-account.js';
 
 const OWNER = 'hello@qbsense.com';
@@ -122,6 +122,7 @@ async function ageAnswer(request, response, answer) {
 
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
+  if (flooded(request, response, 'legal')) return;
   try {
     if (request.query && request.query.stop && (request.method === 'GET' || request.method === 'POST')) return await stopEmails(request, response);
     if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });

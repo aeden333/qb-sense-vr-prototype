@@ -9,16 +9,19 @@
 //   stats   only when asked ({ stats: true }) and the account has no package: counts from the player's
 //           saved results (see resultStats), or null
 // Nothing else about the account (no name, no email, no single result) is ever returned.
-import { googleToken, readAttrs, listDocs, stripe, ADMIN_UIDS, LEVEL } from './_firebase.js';
+import { googleToken, readAttrs, listDocs, stripe, flooded, ADMIN_UIDS, LEVEL } from './_firebase.js';
 
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   response.setHeader('Cache-Control', 'no-store');
+  if (flooded(request, response, 'parent', 60)) return;
   let body;
   try { body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {}; } catch (error) { body = {}; }
   const player = body && body.player;
   // Firebase account ids are letters and digits (the same check as api/stripe-webhook.js).
   if (typeof player !== 'string' || !/^[A-Za-z0-9]{10,128}$/.test(player)) return response.status(200).json({ found: false, plan: 'none' });
+  // Each answer may read all of a player's results, so also per player, whoever asks.
+  if (flooded(request, response, 'parent-player', 30, player)) return;
   try {
     const token = await googleToken();
     const attrs = await readAttrs(player, token);

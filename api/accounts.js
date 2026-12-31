@@ -10,7 +10,7 @@
 // payments. If Stripe does not answer, the list still comes, with "stripe: false".
 //
 // Settings needed on the server: FIREBASE_SERVICE_ACCOUNT, STRIPE_SECRET_KEY.
-import { ADMIN_UIDS, PROJECT_ID, googleToken, verifyUser, ownPlanOf, getDoc, createDoc, replaceDoc, listDocs, queryIdRange, stripe } from './_firebase.js';
+import { flooded, ADMIN_UIDS, PROJECT_ID, googleToken, verifyUser, ownPlanOf, getDoc, createDoc, replaceDoc, listDocs, queryIdRange, stripe } from './_firebase.js';
 import { cleanCode, playerCode } from './_referral.js';
 
 const RUNNING = new Set(['trialing', 'active', 'past_due', 'unpaid']), PAID = new Set(['trialing', 'active']);
@@ -117,6 +117,7 @@ export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'The server is not set up for this yet.' });
   try {
+    if (flooded(request, response, 'accounts', 60)) return;
     const user = await verifyUser(request);
     if (!user) return response.status(401).json({ error: 'Sign in first.' });
     if (!ADMIN_UIDS.has(user.uid)) return response.status(403).json({ error: 'Admins only.' });

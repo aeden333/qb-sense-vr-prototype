@@ -8,7 +8,7 @@
 // api/legal.js uses removeAccount too, for an older account whose player says they are under 13.
 // Kept, as privacy.html says: Stripe's payment records, quote requests, and "referrals" where this player's purchase
 // earned a friend a reward (that is the friend's reward; it holds no name or email).
-import { ADMIN_UIDS, googleToken, verifyUser, readAttrs, getDoc, deleteDoc, deleteDocs, listDocs, queryEqual, queryArrayContains,
+import { flooded, ADMIN_UIDS, googleToken, verifyUser, readAttrs, getDoc, deleteDoc, deleteDocs, listDocs, queryEqual, queryArrayContains,
   deleteAccount, sendEmail, stripe } from './_firebase.js';
 import { updateTeam } from './team.js';
 
@@ -86,6 +86,7 @@ export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return response.status(500).json({ error: 'Deleting accounts is not set up on the server yet. Email privacy@qbsense.com and we will do it.' });
   try {
+    if (flooded(request, response, 'delete', 30)) return;
     const user = await verifyUser(request);
     if (!user || !/^[A-Za-z0-9]{1,128}$/.test(user.uid)) return response.status(401).json({ error: 'Sign in first.' });
     if (Date.now() / 1000 - loginTime(request) > RECENT_SECONDS) return response.status(401).json({ error: 'Confirm that it’s you, then try again.' });
