@@ -43,7 +43,7 @@
       short: 'slant', target: 'Z', key: 'LB2', keyName: 'linebacker',
       align: { X: [-19, -0.5], Slot: [-12, -1.4], TE: [-4.9, -0.6], Z: [13.5, -0.5], RB: [1.75, -5.45] },
       route: [[13.5, 2], [4, 11.5], [-3, 18.5]], stalk: { X: 'CB1', Slot: 'Nickel' }, box: ['LB1'],
-      spot: [7, 5.4], wall: [0.2, 3], air: [0.15, 0.6],
+      spot: [7, 5.4], wall: [0.4, 2.4], air: [0.33, 0.6],
       fit: 'stepped up to stop the run, so the slant behind him was open', stay: 'dropped into the slant, so there was one man fewer against the run',
       looks: {
         'Cover 3': { back: { CB1: [-19, 7], CB2: [14.5, 6.5], Nickel: [-11.5, 5], SS: [-7, 8], FS: [1, 13.5], LB1: [-2.6, 4.5], LB2: [3.2, 4.6] },
