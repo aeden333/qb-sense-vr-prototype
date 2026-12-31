@@ -72,6 +72,8 @@ async function clearDevice({ uid, email }) {
     eraseFrom('qbsense_coach_data', 'coachEmail', email), others && !myPlays ? null : eraseFrom('qbsense_team_playbook')]);
 }
 
+window.qbClearDevice = clearDevice; // also after "under 13" (index.html)
+
 // --- The part in Settings ---
 function draw(user) {
   if (section) { section.remove(); section = null; }

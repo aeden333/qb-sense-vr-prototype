@@ -839,5 +839,11 @@ qbLang.add({
   "Ask your parent or guardian first, then tick the box.": "Demande d’abord à ton parent ou tuteur, puis coche la case.",
   "Sorry, you can't make an account right now. Questions? Write to hello@qbsense.com.": "Désolé, tu ne peux pas créer de compte pour le moment. Des questions ? Écris à hello@qbsense.com.",
   "One last question": "Une dernière question",
-  "Continue": "Continuer"
+  "Continue": "Continuer",
+  "When were you born?": "Quand es-tu né(e) ?",
+  "We ask every player once. We do not save your birthday.": "Nous posons la question une fois à chaque joueur. Nous n’enregistrons pas ta date de naissance.",
+  "Is this right?": "C’est bien ça ?",
+  "Yes, that is right": "Oui, c’est ça",
+  "Change it": "Modifier",
+  "Sorry, you can't use QB Sense right now. We delete this account and everything saved in it. If a package was paid for, we give the money back. Questions? Write to hello@qbsense.com.": "Désolé, tu ne peux pas utiliser QB Sense pour le moment. Nous supprimons ce compte et tout ce qu’il contient. Si un pack a été payé, nous rendons l’argent. Des questions ? Écris à hello@qbsense.com."
 });

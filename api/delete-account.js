@@ -5,6 +5,7 @@
 //
 // Every step can be repeated, and the login goes last: if something fails half way, the player can log in and try
 // again. The subscription goes first, because nobody may be billed for an account that is gone.
+// api/legal.js uses removeAccount too, for an older account whose player says they are under 13.
 // Kept, as privacy.html says: Stripe's payment records, quote requests, and "referrals" where this player's purchase
 // earned a friend a reward (that is the friend's reward; it holds no name or email).
 import { ADMIN_UIDS, googleToken, verifyUser, readAttrs, getDoc, deleteDoc, deleteDocs, listDocs, queryEqual, queryArrayContains,
@@ -65,6 +66,21 @@ async function deleteRecords(uid, token) {
   ]);
 }
 
+// The whole deletion. An error with "subscription" set: Stripe said no, and nothing is deleted yet.
+// beforeDeleting(attrs) runs when the subscription has ended and everything else is still there.
+export async function removeAccount(user, token, beforeDeleting) {
+  const attrs = (await readAttrs(user.uid, token)) || {};
+  try { await endSubscriptions(user.uid, attrs); } catch (error) { error.subscription = true; throw error; }
+  if (beforeDeleting) await beforeDeleting(attrs);
+  await leaveTeams(user, attrs, token);
+  await deleteRecords(user.uid, token);
+  await deleteAccount(user.uid, token);
+  // A drill open on another device may have saved a result in the meantime.
+  await deleteResults(user.uid, token).catch((error) => console.error('Delete account, last look:', error.message));
+  // The answer to the age question goes last: "under 13" has to stay known until the account is really gone.
+  await deleteDoc(`ageCheck/${user.uid}`, token).catch((error) => console.error('Delete account, age answer:', error.message));
+}
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
   response.setHeader('Cache-Control', 'no-store');
@@ -75,18 +91,13 @@ export default async function handler(request, response) {
     if (Date.now() / 1000 - loginTime(request) > RECENT_SECONDS) return response.status(401).json({ error: 'Confirm that it’s you, then try again.' });
     if (ADMIN_UIDS.has(user.uid)) return response.status(403).json({ error: 'This is an admin account. It cannot be deleted here.' });
     const token = await googleToken();
-    const attrs = (await readAttrs(user.uid, token)) || {};
-    try { await endSubscriptions(user.uid, attrs); } catch (error) {
+    await removeAccount(user, token);
+    return response.status(200).json({ ok: true });
+  } catch (error) {
+    if (error.subscription) {
       console.error('Delete account, subscription:', error.message);
       return response.status(502).json({ error: 'Your subscription could not be cancelled, so nothing was deleted. Try again in a minute, or email hello@qbsense.com.' });
     }
-    await leaveTeams(user, attrs, token);
-    await deleteRecords(user.uid, token);
-    await deleteAccount(user.uid, token);
-    // A drill open on another device may have saved a result in the meantime.
-    await deleteResults(user.uid, token).catch((error) => console.error('Delete account, last look:', error.message));
-    return response.status(200).json({ ok: true });
-  } catch (error) {
     console.error('Delete account:', error.message);
     return response.status(500).json({ error: 'Something went wrong and your account is not fully deleted. Please try again, or email privacy@qbsense.com.' });
   }

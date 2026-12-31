@@ -1,4 +1,4 @@
-// Two things the law asks for, in one file (Vercel's free plan allows 12 functions, and this is the 12th).
+// Three things the law asks for, in one file (Vercel's free plan allows 12 functions, and this is the 12th).
 //
 // "Stop these emails", the link in every reminder email (api/reminder-email.js):
 //   GET  /api/legal?stop=<uid>.<signature>   a page with one button
@@ -7,7 +7,13 @@
 //   POST /api/legal  { what: 'withdraw' | 'cancel', name, email, plan }
 //   Emails QB Sense (hello@qbsense.com) and sends the customer a confirmation with the date and time. It does not touch
 //   Stripe: anyone can fill in the form, so a person checks it first.
-import { googleToken, getDoc, createDoc, replaceDoc, sendEmail, esc, stopSign, POSTAL_ADDRESS } from './_firebase.js';
+// The age question for accounts made before sign-up asked for it (index.html, signup-age.js), with the player's ID token:
+//   POST /api/legal  { what: 'age', answer: '' }        has this account answered? { ask, young }
+//   POST /api/legal  { what: 'age', answer: 'ok' }      13 or older ('parent': 13 to 17, and a parent said yes)
+//   POST /api/legal  { what: 'age', answer: 'young' }   under 13: the account and everything saved on it is deleted
+//   The birth month never leaves the player's page. Saved in "ageCheck": the answer above and when it was given.
+import { ADMIN_UIDS, googleToken, verifyUser, accountCreatedAt, getDoc, createDoc, replaceDoc, sendEmail, esc, stopSign, POSTAL_ADDRESS } from './_firebase.js';
+import { removeAccount } from './delete-account.js';
 
 const OWNER = 'hello@qbsense.com';
 const PLANS = ['Rookie', 'Varsity', 'All-Pro', 'Not sure'];
@@ -77,11 +83,50 @@ async function endContract(request, response) {
   return response.status(200).json({ ok: true, at: at.toISOString(), confirmed });
 }
 
+// Accounts made from this moment on were asked when they signed up. The same time is in index.html and auth-guard.js.
+const ASKED_FROM = Date.UTC(2026, 11, 31);
+
+async function ageAnswer(request, response, answer) {
+  const user = await verifyUser(request);
+  if (!user || !/^[A-Za-z0-9]{1,128}$/.test(user.uid)) return response.status(401).json({ error: 'Sign in first.' });
+  const token = await googleToken(), path = `ageCheck/${user.uid}`;
+  const [made, saved] = await Promise.all([accountCreatedAt(user.uid, token), getDoc(path, token)]);
+  const older = !ADMIN_UIDS.has(user.uid) && made !== null && made < ASKED_FROM;
+  const status = saved ? saved.data.status : '';
+  if (answer === '') return response.status(200).json({ ask: older && !status, young: older && status === 'young' });
+  if (answer === 'ok' || answer === 'parent') {
+    if (status === 'young') return response.status(409).json({ error: 'Already answered.' });
+    if (older && !status) await createDoc('ageCheck', user.uid, { status: answer, at: Date.now() }, token);
+    return response.status(200).json({ ok: true });
+  }
+  if (answer !== 'young') return response.status(400).json({ error: 'Something is missing.' });
+  // Unlike "Delete my account" this asks for no password, so it only works for an account that still owes the answer.
+  if (!older || (status && status !== 'young')) return response.status(409).json({ error: 'Already answered.' });
+  if (!status) await createDoc('ageCheck', user.uid, { status: 'young', at: Date.now() }, token);
+  try {
+    await removeAccount(user, token, async (attrs) => {
+      if (!attrs.subscription) return;
+      const told = await sendEmail({ to: OWNER, subject: 'Under 13: refund a package',
+        text: `A player said they are under 13. The account is being deleted and the package has ended.\n\nAccount email: ${user.email}\nSubscription in Stripe: ${attrs.subscription}\n\nWhat to do: open this subscription in Stripe and refund what was paid. Then delete this email.` });
+      if (!told) throw new Error('The refund email could not be sent');
+    });
+  } catch (error) {
+    // Tried again the next time the player opens QB Sense. They may never do that, so a person has to know.
+    console.error('Under 13, deletion failed:', user.uid, error.message);
+    await sendEmail({ to: OWNER, subject: 'Under 13: an account could not be deleted',
+      text: `A player said they are under 13, but deleting the account did not work.\n\nAccount number (Firebase user ID): ${user.uid}\nAccount email: ${user.email}\nWhat happened: ${error.message}\n\nWhat to do: end the package in Stripe if there is one, and delete this account by hand.` });
+    return response.status(500).json({ error: 'Not deleted yet.' });
+  }
+  return response.status(200).json({ ok: true });
+}
+
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
   try {
     if (request.query && request.query.stop && (request.method === 'GET' || request.method === 'POST')) return await stopEmails(request, response);
     if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
+    const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
+    if (body.what === 'age') return await ageAnswer(request, response, body.answer);
     return await endContract(request, response);
   } catch (error) {
     console.error('Legal form:', error.message);

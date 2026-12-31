@@ -8,6 +8,7 @@
   "functions": {
     "api/accounts.js": { "maxDuration": 60 },
     "api/reminder-email.js": { "maxDuration": 60 },
-    "api/delete-account.js": { "maxDuration": 60 }
+    "api/delete-account.js": { "maxDuration": 60 },
+    "api/legal.js": { "maxDuration": 60 }
   }
 }

@@ -639,7 +639,7 @@ showLoginButton.addEventListener("click",showLoginTab);
 // From the reminder email, signed out (auth-guard.js): after logging in, straight to the drill the email is about.
 window.qbBackTo=(function(){
   const query=new URLSearchParams(location.search),page=query.get("back")||"";
-  if(!/^(read-throw|pocket-pressure-3d|blitz-3d|redzone-sim)\.html$/.test(page))return "";
+  if(!/^(read-throw|pocket-pressure-3d|blitz-3d|redzone-sim|blitz-sim|game-scenarios|progression-sim|twominute-sim|playbook)\.html$/.test(page))return "";
   query.delete("back");
   return page+"?"+query;
 })();
@@ -1879,6 +1879,49 @@ async function askAge(user){
   return false;
 }
 function ageDue(user){try{return localStorage.getItem(AGE_DUE)===user.uid;}catch(e){return false;}}
+// Accounts made before sign-up asked for the age are asked once, on the next visit. api/legal.js remembers the answer;
+// this device notes it too, so it does not ask the server each time. Under 13: the account is deleted.
+const AGE_OK="qbsense_age_ok_",AGE_YOUNG="qbsense_age_young_",AGE_FROM=Date.UTC(2026,11,31);
+function ageNote(key,value){try{if(value===undefined)return localStorage.getItem(key);if(value)localStorage.setItem(key,"1");else localStorage.removeItem(key);}catch(e){}return null;}
+function ageOlder(user){return Date.parse(user.metadata.creationTime)<AGE_FROM&&!ageNote(AGE_OK+user.uid);}
+async function ageServer(user,answer){
+  const result=await fetch("/api/legal",{method:"POST",headers:{Authorization:`Bearer ${await user.getIdToken()}`,"Content-Type":"application/json"},body:JSON.stringify({what:"age",answer})});
+  if(!result.ok)throw Object.assign(new Error("age"),{status:result.status});
+  return result.json();
+}
+async function askOlder(user){
+  let young=!!ageNote(AGE_YOUNG+user.uid);
+  if(!young){
+    let known;
+    try{known=await ageServer(user,"");}catch(e){return;} // no connection: on the next visit
+    if(!auth.currentUser||auth.currentUser.uid!==user.uid)return;
+    young=known.young;
+    if(!young&&!known.ask){ageNote(AGE_OK+user.uid,true);return;}
+    if(!young){
+      if(!window.qbAgeAskOlder)return;
+      const answer=await qbAgeAskOlder();
+      if(answer!=="young"){try{await ageServer(user,answer);ageNote(AGE_OK+user.uid,true);}catch(e){}return;} // not saved: asked again
+    }
+  }
+  ageNote(AGE_YOUNG+user.uid,true);
+  showLogin();
+  try{
+    await ageServer(user,"young");
+    if(window.qbClearDevice)await qbClearDevice(user).catch(()=>{});
+    ageNote(AGE_YOUNG+user.uid,false);
+  }catch(e){if(e.status===409){ageNote(AGE_YOUNG+user.uid,false);showApp(user);return;}} // else tried again on the next visit
+  await signOut(auth).catch(()=>{});
+  setMessage("");
+  if(window.qbAgeSorry)qbAgeSorry();
+}
+// From the login itself and from the end of the Google button, whichever comes last: Firebase reports a Google login while
+// that button is still busy (joining).
+let olderBusy=false;
+async function checkOlder(user){
+  if(olderBusy||!user||!ageOlder(user))return;
+  olderBusy=joining=true;
+  try{await askOlder(user);}finally{olderBusy=joining=false;goBack();}
+}
 
 let codeAsked=false; // signup-code.js: a wrong referral code is said before the account is made
 document.getElementById("signupForm").addEventListener("submit",async e=>{e.preventDefault();if(codeAsked)return;setMessage("");if(!ageFine())return;if(window.qbCodeFine){codeAsked=true;const fine=await qbCodeFine();codeAsked=false;if(!fine){setMessage("");return;}}setMessage("Creating account...");joining=true;try{
@@ -1903,9 +1946,9 @@ document.getElementById("signupForm").addEventListener("submit",async e=>{e.prev
   setMessage(authError(error));
 }finally{joining=false;goBack();}});
 document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();setMessage("Logging in...");try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);setMessage("Logged in successfully!","#86EFAC");}catch(error){const code=error&&error.code;setMessage(["auth/network-request-failed","auth/too-many-requests","auth/user-disabled","auth/invalid-email"].includes(code)?authError(error):"Incorrect email or password.");}});
-document.getElementById("googleSignIn")?.addEventListener("click",async()=>{if(window.qbCodeWrong&&qbCodeWrong()){document.getElementById("signupCode").focus();return;}const asked=signupFormCard.style.display!=="none";setMessage("");if(asked&&!ageFine(true))return;setMessage("Opening Google sign-in...","#86EFAC");joining=true;try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser&&(asked||await askAge(result.user)))noteSignup("google");}catch(error){setMessage(authError(error));}finally{joining=false;goBack();}});
+document.getElementById("googleSignIn")?.addEventListener("click",async()=>{if(window.qbCodeWrong&&qbCodeWrong()){document.getElementById("signupCode").focus();return;}const asked=signupFormCard.style.display!=="none";setMessage("");if(asked&&!ageFine(true))return;setMessage("Opening Google sign-in...","#86EFAC");joining=true;try{const result=await signInWithPopup(auth,googleProvider);if(getAdditionalUserInfo(result)?.isNewUser&&(asked||await askAge(result.user)))noteSignup("google");}catch(error){setMessage(authError(error));}finally{joining=false;checkOlder(auth.currentUser);goBack();}});
 document.getElementById("forgotPassword").addEventListener("click",async()=>{const email=document.getElementById("loginEmail").value.trim();if(!email){setMessage("Enter your email first, then tap Forgot password.");return;}setMessage("Sending reset email...","#86EFAC");try{await sendPasswordResetEmail(auth,email);setMessage("If this email has a password here, a reset link is on its way. It can take a few minutes, so check spam too. Joined with Google? "+(window.qbApp?"See the note above.":"Use Continue with Google instead."),"#86EFAC");}catch(error){setMessage(authError(error));}});
-onAuthStateChanged(auth,user=>{if(user){showApp(user);if(!joining&&ageDue(user)){joining=true;askAge(user).then(()=>{joining=false;goBack();});}goBack();}else{showLogin();}window.qbLaunchDone();});
+onAuthStateChanged(auth,user=>{if(user){showApp(user);if(!joining&&ageDue(user)){joining=true;askAge(user).then(()=>{joining=false;goBack();});}else if(!joining)checkOlder(user);goBack();}else{showLogin();}window.qbLaunchDone();});
 window.logoutQB=async function(){await signOut(auth);};
 </script>
 <script type="module" src="plan-gate.js"></script>

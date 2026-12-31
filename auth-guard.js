@@ -29,6 +29,17 @@ const loginFirst = () => { query.set('back', page); return `index.html?${query}#
 
 onAuthStateChanged(auth, (user) => {
   if (!user && !window.qbGuestAllowed && query.get('utm_source') === 'reminder_email') { window.location.replace(loginFirst()); return; }
+  // An account from before sign-up asked for the age: the start page asks once and leads back here. Sent there only once per
+  // visit, so nobody goes around in circles without a connection.
+  if (user && window.top === window && Date.parse(user.metadata.creationTime) < Date.UTC(2026, 11, 31)) {
+    try {
+      if (page !== 'accounts.html' && !localStorage.getItem(`qbsense_age_ok_${user.uid}`) && !sessionStorage.getItem('qbsense_age_sent')) {
+        sessionStorage.setItem('qbsense_age_sent', '1');
+        window.location.replace(loginFirst());
+        return;
+      }
+    } catch (error) { /* storage blocked: the start page asks */ }
+  }
   // Somebody who opened the weekly challenge comes back to it after signing in.
   if (!user && !window.qbGuestAllowed) window.location.replace(page === 'read-throw.html' && new URLSearchParams(location.search).has('challenge') ? 'index.html#challenge' : 'index.html');
 });
