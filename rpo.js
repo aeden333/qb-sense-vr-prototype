@@ -43,7 +43,7 @@
       short: 'slant', target: 'Z', key: 'LB2', keyName: 'linebacker',
       align: { X: [-19, -0.5], Slot: [-12, -1.4], TE: [-4.9, -0.6], Z: [13.5, -0.5], RB: [1.75, -5.45] },
       route: [[13.5, 2], [4, 11.5], [-3, 18.5]], stalk: { X: 'CB1', Slot: 'Nickel' }, box: ['LB1'],
-      spot: [6.1, 5.9],
+      spot: [7, 5.4], wall: [0.2, 3], air: [0.15, 0.6],
       fit: 'stepped up to stop the run, so the slant behind him was open', stay: 'dropped into the slant, so there was one man fewer against the run',
       looks: {
         'Cover 3': { back: { CB1: [-19, 7], CB2: [14.5, 6.5], Nickel: [-11.5, 5], SS: [-7, 8], FS: [1, 13.5], LB1: [-2.6, 4.5], LB2: [3.2, 4.6] },
@@ -57,12 +57,12 @@
       short: 'bubble', target: 'Slot', key: 'Nickel', keyName: 'nickel',
       align: { X: [-19, -0.5], Slot: [11.5, -1.6], TE: [-4.9, -0.6], Z: [18.5, -0.5], RB: [1.75, -5.45] },
       route: [[12.8, -2.9], [15, -2.7], [16.8, -1.5], [18.4, 1], [19.6, 5.5], [20.5, 14]], stalk: { X: 'CB1', Z: 'CB2' }, box: ['LB1', 'LB2'],
-      under: [-0.7, 1.1],
+      under: [-0.4, 0.8],
       fit: 'came in to stop the run, so nobody was left on the bubble', stay: 'stayed wide on the bubble, so he could not help against the run',
       looks: {
-        'Cover 3': { back: { CB1: [-19, 7], CB2: [18.5, 7], Nickel: [7.8, 4.2], SS: [-8, 9], FS: [2, 13.5], LB1: [-2.7, 4.5], LB2: [2.3, 4.5] },
+        'Cover 3': { back: { CB1: [-19, 7], CB2: [18.5, 7], Nickel: [9, 4.1], SS: [-8, 9], FS: [2, 13.5], LB1: [-2.7, 4.5], LB2: [2.3, 4.5] },
           plan: function () { return { CB1: zone(-19, 17), CB2: zone(19, 15), FS: zone(2, 18), SS: zone(-9, 8), Nickel: zone(12, 4), LB1: flow, LB2: flow }; } },
-        'Cover 4': { back: { CB1: [-19, 7], CB2: [18.5, 7], Nickel: [7.8, 4.2], SS: [9, 12.5], FS: [-7, 11.5], LB1: [-2.7, 4.5], LB2: [2.3, 4.5] },
+        'Cover 4': { back: { CB1: [-19, 7], CB2: [18.5, 7], Nickel: [9, 4.1], SS: [9, 12.5], FS: [-7, 11.5], LB1: [-2.7, 4.5], LB2: [2.3, 4.5] },
           plan: function () { return { CB1: zone(-19, 20), CB2: zone(19, 18), FS: zone(-9, 18), SS: zone(11, 17), Nickel: zone(12, 4), LB1: flow, LB2: flow }; } },
       } },
     'RPO Stick': {
@@ -100,11 +100,26 @@
       back: Object.assign(copy(hasTE ? FRONT_TE : FRONT_4), copy(p.looks[look].back)), routes: routes, routeNames: names, speed: Object.assign({}, SPEED, SLOWER[title]), delays: {}, order: [p.target],
       blockers: Object.keys(p.stalk).concat(hasTE && p.target !== 'TE' ? ['TE'] : []), plan: p.looks[look].plan, field: null, depthLimit: Infinity, sackBonus: 0, note: '', front: 'four',
       rpo: { play: title, target: p.target, key: p.key, keyName: p.keyName, act: act, side: 1, level: asked.level || level(), see: L.see, wrong: asked.wrong != null ? asked.wrong : Math.random() < L.fake,
-        under: p.under ? p.under.slice() : null, spot: p.spot ? p.spot.slice() : null, stalk: Object.assign({}, p.stalk), box: p.box.slice(), te: hasTE && p.target !== 'TE' },
+        under: p.under ? p.under.slice() : null, spot: p.spot ? p.spot.slice() : null, wall: p.wall ? p.wall.slice() : null, air: p.air ? p.air.slice() : null, stalk: Object.assign({}, p.stalk), box: p.box.slice(), te: hasTE && p.target !== 'TE' },
       best: { id: p.target, when: 1.2, top: 9 }, answer: '' };
   }
   // The play to the other side (after read-throw.html has turned the players and routes around).
   function turn(play) { play.rpo.side = -play.rpo.side; return play; }
+
+  // Where the read defender has to be when he stays with the pass. tgt, lead: where the receiver is and how fast he runs.
+  // Slant (wall): he keeps himself between the quarterback and the place where the ball would be caught if it was thrown right
+  // now, a step or two in front of the receiver, and slides inside with him. Before the receiver has turned in he waits in the window.
+  // Bubble (under): he gets out in front of him, so that a caught ball is a tackle at once and not a race he has lost.
+  // Stick (only spot): the receiver sits down, so he does too.
+  // luck, late (0 to 1, others every rep): how close to the receiver he plays it and how far he is behind, so that not every ball ends up in his hands.
+  function cover(R, tgt, lead, side, luck, late) {
+    if (R.under) return { aim: [tgt[0] + lead[0] * 0.8 + side * R.under[0], tgt[1] + lead[1] * 0.8 + R.under[1]], go: [lead[0] * 0.8, lead[1] * 0.8], top: 8 };
+    var spot = [R.spot[0] * side, R.spot[1]];
+    if (!R.wall) return { aim: spot, go: [0, 0], top: 7 };
+    var air = R.air[0] + (R.air[1] - R.air[0]) * late;
+    var there = [tgt[0] + lead[0] * air, tgt[1] + lead[1] * air], far = gap(there, [0, -5]), k = 1 - (R.wall[0] + (R.wall[1] - R.wall[0]) * luck) / far, lane = [there[0] * k, -5 + (there[1] + 5) * k];
+    return lane[0] * side > R.spot[0] ? { aim: spot, go: [0, 0], top: 7.4 } : { aim: lane, go: [lead[0] * k, lead[1] * k], top: 7.4 };
+  }
 
   // Who blocks whom: every lineman gets a man, so that together they have the shortest way. A spare one helps next to him.
   function assign(blockers, men, start) {
@@ -150,6 +165,7 @@
       for (var i = 1; i < way.length; i++) { var l = gap(way[i - 1], way[i]); if (s <= l) return [way[i - 1][0] + (way[i][0] - way[i - 1][0]) * s / l, way[i - 1][1] + (way[i][1] - way[i - 1][1]) * s / l]; s -= l; }
       return way[way.length - 1].slice();
     };
+    var luck = vary(905), late = vary(906);
     var meta = { seed: vary(901), t0: null, t1: null, flagAt: null, sack: 3, tell: R.see + (R.wrong ? FAKE : 0) + 0.12, pairs: pairs.concat(stalk), hole: hole };
     function step(t, prev, now, before) {
       var rb = prev.RB, want = t < L.wait + (R.wrong ? 0.2 : 0) ? 0 : gone < reach - 0.2 ? L.jog : gone < past ? L.ride : rb[1] < -0.4 ? 6.8 : 1.2;
@@ -206,9 +222,10 @@
           var deep = Math.abs(at0[0] - hole[0]) > 1.6;
           now[key] = steer(key, at0, deep ? [hole[0] + side * 0.7, 2.1] : [hole[0] + side * 0.25, 1.1], R.wrong && t < first ? 2.6 : key === 'Nickel' ? 8 : 6.8, [0, 0], 13);
         } else {
-          // (Into the lane of a slant, onto the spot of a stick, and out with a bubble.)
-          var aim = R.spot ? [R.spot[0] * side, R.spot[1]] : [tgt[0] + lead[0] * 0.6 + side * R.under[0], tgt[1] + R.under[1]];
-          now[key] = steer(key, at0, aim, R.wrong && t < first ? 2.6 : R.spot ? 7 : 8, R.spot ? [0, 0] : [lead[0] * 0.8, lead[1] * 0.8], 13);
+          // (Under a slant, onto the spot of a stick, and out in front of a bubble.)
+          var c = cover(R, tgt, lead, side, luck, late);
+          // (After a false step he is quicker: he planned it, his weight is already on the way back.)
+          now[key] = steer(key, at0, c.aim, R.wrong && t < first ? 2.6 : c.top + (R.wrong ? 1 : 0), c.go, R.wrong ? 20 : 13);
         }
       }
       // A lineman more than two yards downfield before the pass: a flag (the high school rule).
