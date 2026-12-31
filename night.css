@@ -64,6 +64,7 @@ body #drills .dr-t1 { background-image: url("images/drill-blitz.jpg"); }
 body #drills .dr-t2 { background-image: url("images/drill-pocket.jpg"); }
 body #drills .dr-t3 { background-image: url("images/drill-red.jpg"); }
 body #drills .dr-t7 { background-image: url("images/drill-order.jpg"); }
+body #drills .dr-t8 { background-image: url("images/drill-rpo.jpg"); }
 body #drills .dr-icon { display: none; }
 body #drills .dr-top .drill-num, body #drills .dr-top .tag { background: rgba(8, 15, 28, .78); }
 body .dr-name b { font-size: 23px; font-weight: 700; }

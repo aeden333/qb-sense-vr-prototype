@@ -900,7 +900,8 @@ function drillLock(plan, uid, need) {
   if (plan === 'none' && SAMPLE_PAGES.has(page)) {
     // Each visit to a drill (2D or 3D) uses one free session.
     const used = sampleUsed(uid);
-    if (page === 'read-throw.html' && (startsWithFirst(uid) || inFirst(uid))) {
+    // RPO is on the same page as Read & Throw, but it is a drill of its own.
+    if (page === 'read-throw.html' && !new URLSearchParams(location.search).has('rpo') && (startsWithFirst(uid) || inFirst(uid))) {
       if (!inFirst(uid)) {
         localStorage.setItem(sampleKey(uid), '1');
         localStorage.setItem(firstKey(uid), '0');
@@ -993,7 +994,9 @@ function homeGate(plan, uid) {
     if (flat && deep) { if (plan === 'none') flat.before(deep); else deep.before(flat); }
   });
   document.querySelectorAll('#drills .drill a[href]').forEach((link) => {
-    const file = link.getAttribute('href').split('#')[0].toLowerCase();
+    // The card's own button says it for the 11v11, 7v7 and 5v5 links under it. RPO's address has a ?.
+    if (link.closest('.dr-modes')) return;
+    const file = link.getAttribute('href').split(/[?#]/)[0].toLowerCase();
     const need = DRILL_NEEDS[file] || PAGES[file];
     const row = link.closest('.drill');
     if (!need || LEVEL[plan] >= LEVEL[need]) return;
