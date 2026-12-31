@@ -24,7 +24,7 @@
 
   // One rep from what the 3D view reports about it (reportToDrive in read-throw.html).
   function rep(m) {
-    return { score: m.score, parts: m.parts || null, blitz: !!m.blitz, correct: !!m.correct, outcome: m.outcome, away: !!m.away, off: m.off || '' };
+    return { score: m.score, parts: m.parts || null, blitz: !!m.blitz, correct: !!m.correct, outcome: m.outcome, away: !!m.away, off: m.off || '', rpo: !!m.rpo };
   }
   // Sacked, or out of time with the ball in hand.
   function held(r) { return r.outcome === 'sack' || r.outcome === 'passclock'; }
@@ -34,7 +34,7 @@
   function saved(reps) {
     var scored = (reps || []).filter(hasScore);
     if (!scored.length) return {};
-    var thrown = scored.filter(function (r) { return r.parts; }), others = scored.filter(function (r) { return !r.parts; });
+    var thrown = scored.filter(function (r) { return r.parts; }), others = scored.filter(function (r) { return !r.parts && !r.rpo; });
     function lost(list) { return list.reduce(function (s, r) { return s + 100 - r.score; }, 0); }
     var parts = { reps: scored.length, throws: thrown.length, held: lost(others.filter(held)), tossed: lost(others.filter(function (r) { return !held(r) && !r.correct; })) };
     Object.keys(OF).forEach(function (k) { parts[k] = thrown.length ? Number(mean(thrown.map(function (r) { return r.parts[k]; })).toFixed(1)) : null; });
@@ -92,7 +92,13 @@
       var tip = k === 'result' && scored.some(function (r) { return r.outcome === 'intercepted'; }) ? 'An interception costs the most: that play gets 20 points at most.' : advice(k, parts);
       rows.push([NAMES[k], Math.round(parts[k]) + ' / ' + OF[k], letter(share(parts, k)), tip]);
     });
-    var other = scored.filter(function (r) { return !r.parts; });
+    // An RPO is judged on its read, not on the parts of a pass.
+    var options = scored.filter(function (r) { return r.rpo; });
+    if (options.length) {
+      var read = Math.round(mean(options.map(function (r) { return r.score; })));
+      rows.push(['RPO', options.length + ' play' + (options.length === 1 ? '' : 's') + ', ' + read + ' / 100', letter(read), read >= 75 ? 'You read your man well.' : 'Watch the man with the yellow ring. He goes for the run: throw. He stays with the pass: give.']);
+    }
+    var other = scored.filter(function (r) { return !r.parts && !r.rpo; });
     if (other.length) {
       var avg = Math.round(mean(other.map(function (r) { return r.score; })));
       rows.push(['No throw to a receiver', other.length + ' play' + (other.length === 1 ? '' : 's') + ', ' + avg + ' / 100', letter(avg),

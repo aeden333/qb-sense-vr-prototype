@@ -2678,5 +2678,17 @@ qbLang.add({
   "Touchdown run": "Course de touchdown",
   "Flag: lineman downfield": "Pénalité : joueur de ligne trop loin",
   "@throw Throw": "Lancer",
-  "@throw Throw (Space)": "Lancer (Espace)"
+  "@throw Throw (Space)": "Lancer (Espace)",
+  "Handoff.": "Ballon donné au coureur.",
+  "The running back is in the end zone.": "Le running back est dans la end zone.",
+  "Flag: a lineman was downfield before the pass.": "Pénalité : un joueur de ligne était trop loin devant avant la passe.",
+  "# yards back, same down.": "# yards en arrière, même tentative.",
+  "Read the man with the yellow ring: give it or throw it.": "Lis le joueur à l’anneau jaune : donne ou lance.",
+  "@sbFlag Flag": "Pénalité",
+  "Rushing": "Courses",
+  "# for # yd": "# pour # yd",
+  "You read your man well.": "Tu as bien lu ton joueur.",
+  "Watch the man with the yellow ring.": "Regarde le joueur à l’anneau jaune.",
+  "He goes for the run: throw.": "Il part sur la course : lance.",
+  "He stays with the pass: give.": "Il reste sur la passe : donne."
 });

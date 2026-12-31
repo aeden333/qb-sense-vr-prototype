@@ -271,6 +271,14 @@
     return { on: on, step: step, hold: function (id) { return by[id] ? by[id].hold : null; }, ids: list.map(function (p) { return p.b; }) };
   }
 
+  // In a drive the defense is called by the drive (play-calls.js), which knows more coverages than the looks here: the nearest one this play has.
+  // The call never decides whether an RPO is offered, so an RPO on the Call the play screen gives nothing away.
+  var NEAR = { one: ['Cover 1', 'Cover 3', 'Cover 4', 'Cover 2'], three: ['Cover 3', 'Cover 1', 'Cover 4', 'Cover 2'], two: ['Cover 2', 'Cover 4', 'Cover 3', 'Cover 1'], four: ['Cover 4', 'Cover 2', 'Cover 3', 'Cover 1'] };
+  function lookFor(name, coverage) {
+    var c = String(coverage || ''), kind = /^(Man|Cover 0|Cover 1|Corner Blitz)/.test(c) ? 'one' : /^(Cover 3|Fire Zone)/.test(c) ? 'three' : /^(Cover 2|Tampa 2|Simulated Blitz)/.test(c) ? 'two' : 'four', looks = PLAYS[name].looks;
+    return NEAR[kind].find(function (l) { return looks[l]; });
+  }
+
   // How the quarterback's body moves, as it is taught: a drop step opens his hips to the back and clears his path, the ball rides
   // with him from the back hip to the front one while the weight goes along, and the eyes stay on the read. Pulled: he plants, turns his shoulders to
   // the throw and steps into it. Given: two hard steps the other way, as if he still had the ball. He never drifts.
@@ -304,7 +312,7 @@
     var result = thrown.flag || thrown.outcome === 'intercepted' ? 0 : thrown.drop ? 1 : thrown.outcome !== 'complete' ? 0.2 : thrown.td ? 1 : gain <= 0 ? 0.1 : 0.3 + 0.7 * clamp(gain / (give ? 4 : 5));
     var parts = [['Read', good ? 50 : 0, 50, good ? (give ? 'right: give it' : 'right: throw it') : (give ? 'you gave it into the extra man' : 'you threw to the covered man')],
       ['Timing', Math.round(25 * timing), 25, thrown.flag ? 'too late: lineman downfield' : guess ? 'before he moved: a guess' : timing < 0.75 ? 'a little late' : 'on time'],
-      ['Result', Math.round(25 * result), 25, thrown.flag ? '5-yard penalty' : thrown.drop ? 'dropped' : thrown.outcome === 'complete' ? (thrown.td ? 'touchdown' : gain < 0 ? -gain + ' yd loss' : gain + ' yd gain') : thrown.outcome === 'intercepted' ? 'intercepted' : 'incomplete']];
+      ['Result', Math.round(25 * result), 25, thrown.flag && thrown.outcome !== 'intercepted' ? '5-yard penalty' : thrown.drop ? 'dropped' : thrown.outcome === 'complete' ? (thrown.td ? 'touchdown' : gain < 0 ? -gain + ' yd loss' : gain + ' yd gain') : thrown.outcome === 'intercepted' ? 'intercepted' : 'incomplete']];
     var sum = parts.reduce(function (n, p) { return n + p[1]; }, 0), caught = thrown.outcome === 'complete' || thrown.drop;
     if (thrown.outcome === 'intercepted') sum = Math.min(sum, 20);
     var grade = !good || thrown.flag || thrown.outcome === 'intercepted' ? 'bad' : !caught ? 'nocatch' : guess ? 'acceptable' : sum >= 90 ? 'good' : sum >= 75 ? 'open' : 'acceptable';
@@ -317,7 +325,7 @@
     if (!thrown) { lines.push('You kept the ball too long and the defense got to you.'); tips.push(why, 'Give it or throw it: decide as soon as he takes his first steps.'); return { lines: lines, tips: tips }; }
     if (thrown.away) { lines.push('Thrown away.'); tips.push(why); return { lines: lines, tips: tips }; }
     var gain = thrown.gain || 0;
-    if (thrown.flag) lines.push('Flag: a lineman was more than two yards downfield before the pass. The play does not count, 5 yards back.');
+    if (thrown.flag && thrown.outcome !== 'intercepted') lines.push('Flag: a lineman was more than two yards downfield before the pass. The play does not count, 5 yards back.');
     else if (thrown.give) lines.push(thrown.td ? 'You gave it. Touchdown!' : 'You gave it: ' + (gain > 0 ? 'gain of ' + gain + ' yd.' : gain < 0 ? 'loss of ' + -gain + ' yd.' : 'no gain.'));
     else lines.push('You threw the ' + p.short + ': ' + (thrown.outcome === 'complete' ? (thrown.td ? 'touchdown!' : gain > 0 ? 'gain of ' + gain + ' yd.' : gain < 0 ? 'loss of ' + -gain + ' yd.' : 'no gain.') : thrown.drop ? 'dropped.' : thrown.outcome === 'intercepted' ? 'intercepted.' : 'incomplete.'));
     tips.push(why);
@@ -332,5 +340,5 @@
 
   var asked = new URLSearchParams(location.search);
   window.QBRpo = { asked: function () { return asked.has('rpo') && !asked.has('drive') && !asked.has('replay') && !asked.has('challenge') && !asked.has('daily'); },
-    PLAYS: PLAYS, LEVELS: LEVELS, level: level, setLevel: setLevel, build: build, turn: turn, stepper: stepper, blocks: blocks, score: score, talk: talk, body: body, MESH: MESH };
+    PLAYS: PLAYS, LEVELS: LEVELS, level: level, setLevel: setLevel, build: build, lookFor: lookFor, turn: turn, stepper: stepper, blocks: blocks, score: score, talk: talk, body: body, MESH: MESH };
 })();

@@ -648,10 +648,27 @@
           // The drill's own play for its call, so an audible can be judged against it (and switched back to).
           if (!card.built[call.concept] && st.play && st.play.r) card.built[call.concept] = st.play;
         }
+        // An RPO in place of one of the other two (rpo-drive.js), where the situation fits. The drill's own call stays.
+        var rpo = !mine && !flagOn() && window.threeD && window.QBRpoDrive && window.G ? window.QBRpoDrive.offer(st.lastSit, window.spot3d || 0, window.G.level) : null;
+        if (rpo) {
+          var spare = names.filter(function (n) { return n !== call.concept; });
+          names[names.indexOf(spare[Math.floor(Math.random() * spare.length)])] = rpo.name;
+          card.draw[rpo.name] = rpo.lines;
+          window.QBRpoDrive.picked(rpo);
+        }
         var last = '';
         if (audible.note) { last = audible.note; audible.note = ''; }
         QBPick.choose({ options: names, labels: labels, mine: mine ? card.mine : null, draw: card.draw, ball: flagOn() ? 0 : 320, sub: situation(), last: last }, function (concept) {
           if (window.phase !== 'pre') return; // the drive moved on while the boxes were up
+          if (rpo && concept === rpo.name) {
+            // The same defense, played as the nearest look the RPO has. No audibles: the answer to the defense comes after the snap.
+            st.rpo = rpo.setup;
+            st.extra = 0;
+            window.setup3d(false);
+            window.QBRpoDrive.teach();
+            if (typeof window.focus3d === 'function' && !(window.QBHowTo && window.QBHowTo.isOpen())) window.focus3d();
+            return;
+          }
           if (concept !== keep) {
             // An own 11v11 play keeps the drill's call (its defense); the play comes from the team playbook.
             var team = mine && card.team ? card.team[concept] : null;
@@ -662,7 +679,7 @@
           }
           if (typeof window.focus3d === 'function') window.focus3d();
           // Every style and playbook: built-in 11v11, own plays, 5v5 and 7v7 (verdicts only where odds exist).
-          if (audible.on()) audible.show({ call: call, names: names, card: card, labels: labels, called: concept, mine: mine, orig: origPlay });
+          if (audible.on()) audible.show({ call: call, names: names.filter(function (n) { return !rpo || n !== rpo.name; }), card: card, labels: labels, called: concept, mine: mine, orig: origPlay });
         });
       };
       if (window.threeD) waiting = openBoxes;
@@ -674,7 +691,7 @@
     var baseTick = window.tick;
     if (typeof baseTick === 'function') {
       window.tick = function () {
-        if (!QBPick.isOpen() || !window.G) return baseTick.apply(this, arguments);
+        if ((!QBPick.isOpen() && !(window.QBHowTo && window.QBHowTo.isOpen())) || !window.G) return baseTick.apply(this, arguments);
         var running = window.G.running;
         window.G.running = false;
         try { return baseTick.apply(this, arguments); } finally { window.G.running = running; }

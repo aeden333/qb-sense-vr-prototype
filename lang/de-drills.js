@@ -2692,5 +2692,17 @@ qbLang.add({
   "Touchdown run": "Touchdown-Lauf",
   "Flag: lineman downfield": "Flagge: Lineman zu weit vorn",
   "@throw Throw": "Werfen",
-  "@throw Throw (Space)": "Werfen (Leertaste)"
+  "@throw Throw (Space)": "Werfen (Leertaste)",
+  "Handoff.": "Übergabe.",
+  "The running back is in the end zone.": "Der Running Back ist in der Endzone.",
+  "Flag: a lineman was downfield before the pass.": "Flagge: Ein Lineman war vor dem Pass zu weit vorn.",
+  "# yards back, same down.": "# Yards zurück, gleicher Down.",
+  "Read the man with the yellow ring: give it or throw it.": "Lies den Mann mit dem gelben Ring: übergeben oder werfen.",
+  "@sbFlag Flag": "Flagge",
+  "Rushing": "Läufe",
+  "# for # yd": "# für # yd",
+  "You read your man well.": "Du hast deinen Mann gut gelesen.",
+  "Watch the man with the yellow ring.": "Achte auf den Mann mit dem gelben Ring.",
+  "He goes for the run: throw.": "Er geht auf den Lauf: Wirf.",
+  "He stays with the pass: give.": "Er bleibt beim Pass: Übergib."
 });

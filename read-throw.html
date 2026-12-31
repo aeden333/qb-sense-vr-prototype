@@ -230,6 +230,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
   html:not(.rpo) #bar .rpo-only{display:none!important}
   .rpo #bar .rpo-only{display:inline-flex;align-items:center;gap:6px}
   .rpo #bar :is(#touchPass,#lob,#away,#styleWrap,#reveal,#random,label:has(#coveragePick)),.rpo #cross{display:none!important}
+  .drive.rpo #bar .rpo-only:not(#give){display:none!important}
   #give{background:#A3E635;border-color:#A3E635;color:#0A1628;font-weight:800}
   .rpo #throw{background:#38BDF8;border-color:#38BDF8;color:#0A1628;font-weight:800}
   .rpo :is(#give,#throw):disabled{opacity:.45}
@@ -399,6 +400,8 @@ if (DAILY) document.documentElement.classList.add('daily');
 // The RPO drill (rpo.js). A saved RPO replay is told by "sit.rpo" instead.
 const RPO = !FLAG && !DRIVE && !WEEKLY && !DAILY && !REPLAY_ID && Boolean(window.QBRpo) && window.QBRpo.asked();
 if (RPO) document.documentElement.classList.add('rpo');
+// In a drive one play can be an RPO and the next one a pass: this asks about the play that is on the field now.
+const rpoNow = () => RPO || Boolean(DRIVE && sit && sit.rpo);
 // Inside another drill, that drill decides what goes full screen when the phone turns sideways.
 if (DRIVE && window.qbFullscreen) window.qbFullscreen.autoTarget = () => null;
 // Phones and tablets get the touch layout (see the .touch styles): no keyboard hints, a compact bar.
@@ -772,7 +775,7 @@ function setPlay(play) {
 // starts on Auto until the player makes a call; each remembers its own setting.
 const DRIVE_CALLS = DRIVE && new URLSearchParams(location.search).has('calls');
 const callsLine = () => !FLAG && !WEEKLY && !RPO && (!DRIVE || DRIVE_CALLS) && !REPLAY_ID && !isGuest() && !new URLSearchParams(location.search).has('guest');
-function canSlide() { return callsLine() && Boolean(sit) && sit.classic === null; }
+function canSlide() { return callsLine() && Boolean(sit) && sit.classic === null && !sit.rpo; }
 // While the player calls the protection, half the one-sided blitzes come from away from the slot.
 function weakSide() { return callsLine() && !autoLine() && Math.random() < 0.5; }
 function autoLine() { try { return DRIVE ? localStorage.getItem('qbsense_protection_drive') !== 'on' : localStorage.getItem('qbsense_protection') === 'auto'; } catch (error) { return DRIVE; } }
@@ -870,7 +873,7 @@ let creepRun = 0;
 function creepBlitz(play) {
   cancelAnimationFrame(creepRun);
   // Simulated pressure already shows both linebackers at the line; creeping only the real rusher would give it away.
-  if (!DRIVE || FLAG || (play.classic !== null && play.classic !== undefined) || play.coverage === 'Simulated Blitz' || play.coverage === 'Double A-Gap') return;
+  if (!DRIVE || FLAG || play.rpo || (play.classic !== null && play.classic !== undefined) || play.coverage === 'Simulated Blitz' || play.coverage === 'Double A-Gap') return;
   const plan = play.plan();
   const ids = Object.keys(plan).filter((id) => plan[id].type === 'rush' && !(id in FRONT) && defence[id] && play.back[id]);
   if (!ids.length) return;
@@ -1094,7 +1097,7 @@ function look(dYaw, dPitch) {
   if (throwView && throwView.following()) { [yaw, pitch] = throwView.eyes(); throwView.free = true; }
   yaw = THREE.MathUtils.clamp(yaw + dYaw, -1.7, 1.7);
   pitch = THREE.MathUtils.clamp(pitch + dPitch, -0.6, 0.35);
-  if (RPO && phase === 'live') lookedAway += Math.abs(dYaw) + Math.abs(dPitch);
+  if (rpoNow() && phase === 'live') lookedAway += Math.abs(dYaw) + Math.abs(dPitch);
   refreshSoon();
 }
 const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
@@ -1316,7 +1319,7 @@ function aimAt(clientX, clientY) {
   const v = THREE.MathUtils.clamp((clientY - rect.top) / rect.height, 0, 1);
   const speed = window.qbMouseSpeed ? qbMouseSpeed() : 1;
   // RPO: the mouse turns the head from where the eyes are, it does not say where they have to be.
-  if (RPO) {
+  if (rpoNow()) {
     const was = mouseAt;
     mouseAt = [u, v];
     if (was && !(option && option.kind === 'throw')) look((was[0] - u) * 2 * AIM_YAW * speed, (was[1] - v) * (AIM_UP + AIM_DOWN) * speed);
@@ -3494,6 +3497,7 @@ function resetPlay() {
   charge = null;
   option = null;
   lookedAway = 0;
+  mouseAt = null;
   recorded = false;
   if (typeof runners === 'undefined') return;
   for (const [id, r] of Object.entries(runners)) {
@@ -3519,7 +3523,8 @@ function controls() {
   if (WEEKLY || DAILY) $('series').hidden = !series;
   $('watch').disabled = !lastRep || phase === 'live' || phase === 'watch';
   $('away').disabled = phase !== 'live';
-  if (RPO) {
+  if (DRIVE) driveButtons();
+  if (rpoNow()) {
     $('give').hidden = false;
     $('give').disabled = phase !== 'live' || (Boolean(option) && option.kind !== 'give');
     $('throw').disabled = phase !== 'live' || (Boolean(option) && option.kind !== 'throw');
@@ -3533,6 +3538,26 @@ function controls() {
   updatePlayer();
   if (DRIVE && driveOver) $('snap').disabled = true;
   reelButton();
+}
+
+// Give and Throw on an RPO of a drive, the three throws again on the next pass play.
+let bullet = null;
+function driveButtons() {
+  const on = rpoNow();
+  document.documentElement.classList.toggle('rpo', on);
+  $('give').hidden = !on;
+  if (on === (bullet !== null)) return;
+  if (on) {
+    bullet = $('throw').textContent;
+    // (In a drive this page loads hidden, without a size, so TOUCH does not tell a computer from a phone here.)
+    $('throw').textContent = COMPUTER ? 'Throw (Space)' : 'Throw';
+    $('give').textContent = COMPUTER ? 'Give (G)' : 'Give';
+    return;
+  }
+  $('throw').textContent = bullet;
+  $('throw').disabled = false;
+  $('throw').classList.remove('on');
+  bullet = null;
 }
 
 // Plays the previous rep again from the snap, with its result and coaching at the end.
@@ -4676,7 +4701,7 @@ function drawTargets() {
       const v = p.position.clone().setY(p.position.y + 2.75).project(camera), [x, d] = yards(p), off = Math.abs(Math.atan2(RELEASE.x - x, d - RELEASE.d) - yaw);
       const his = (pressed && pressed.id === id) || (tapped && tapped.id === id);
       // Once he is looked at, his button stays a little further out, so that it does not come and go at the limit.
-      if (v.z < 1 && Math.abs(v.x) < 1 && off < (RPO ? 2 : his ? TAP.held : el && !el.hidden ? TAP.kept : TAP.seen)) at = [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+      if (v.z < 1 && Math.abs(v.x) < 1 && off < (rpoNow() ? 2 : his ? TAP.held : el && !el.hidden ? TAP.kept : TAP.seen)) at = [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
     }
     if (!at) {
       // Looked away from him with the finger on his button: no throw.
@@ -4744,7 +4769,7 @@ word.id = 'lookWord';
 word.className = 'panel';
 word.setAttribute('role', 'status');
 word.hidden = true;
-if (TAP_THROW || RPO) document.body.append(word);
+if (TAP_THROW || RPO || DRIVE) document.body.append(word);
 function tell(text) { word.textContent = text; word.hidden = false; wordEnds = performance.now() + 1800; }
 function throwTapped() {
   const t = tapped, shot = throwFor(t.id, t.type, placeOf(t) || { x: 0, d: 0 });
@@ -4755,7 +4780,7 @@ function throwTapped() {
 function pressTarget(e) {
   if (phase !== 'live' || pressed) return false;
   let id = targetAt(e.clientX, e.clientY);
-  if (RPO) { if (id) startCharge('bullet'); return Boolean(id); }
+  if (rpoNow()) { if (id) startCharge('bullet'); return Boolean(id); }
   // The second of two quick taps counts for the same receiver, though he has run on a little.
   const second = Boolean(tapped && tapped.type === 'lob' && Math.hypot(tapped.from[0] - e.clientX, tapped.from[1] - e.clientY) < TAP.twice);
   if (second) id = tapped.id;
@@ -4801,11 +4826,11 @@ if (TAP_THROW) {
 }
 function updateAim() {
   $('cross').hidden = phase !== 'live' || topView;
-  marker.visible = Boolean(charge) && !RPO;
+  marker.visible = Boolean(charge) && !rpoNow();
   if (TAP_THROW) drawTargets();
-  else if (RPO && !word.hidden && (phase !== 'live' || performance.now() > wordEnds)) word.hidden = true;
-  $('power').hidden = !charge || RPO;
-  if (!charge || RPO) return;
+  else if (rpoNow() && !word.hidden && (phase !== 'live' || performance.now() > wordEnds)) word.hidden = true;
+  $('power').hidden = !charge || rpoNow();
+  if (!charge || rpoNow()) return;
   const aim = aimedThrow(), share = (distance) => `${(distance - MIN_YARDS) / (MAX_YARDS - MIN_YARDS) * 100}%`;
   const target = trajectory(charge.type, aim.heading, aim.distance).target;
   // Green when the ball would come down within a yard and a half of the receiver's spot, or of the side of him it is meant for.
@@ -4825,7 +4850,7 @@ function startCharge(type, finger = null) {
   if (phase !== 'live' || charge || time < BALL_IN_HAND) return;
   window.qbThrowSound.wake();
   // RPO: one press throws. The ball goes to the one receiver who has a route, after the arm has gone back.
-  if (RPO) {
+  if (rpoNow()) {
     if (option) return;
     option = { kind: 'throw', at: time, due: time + PULL, from: [yaw, pitch] };
     charge = { type: 'option', finger: null, since: performance.now() };
@@ -4841,7 +4866,7 @@ const PULL = 0.34;
 // The quarterback's eyes on an RPO. They stay on the man he reads, by themselves, as long as the player does not look around
 // himself. When he decides to throw, they go to the receiver, ahead of the shoulders.
 function optionEyes(dt) {
-  if (!RPO || phase !== 'live' || topView || !play || !play.rpo) return;
+  if (!rpoNow() || phase !== 'live' || topView || !play || !play.rpo) return;
   const from = camera.position, toward = (id, high) => { const p = everyone[id].position; return [Math.atan2(from.x - p.x, from.z - p.z), Math.atan2(p.y + high - from.y, Math.hypot(p.x - from.x, p.z - from.z))]; };
   if (option && option.kind === 'throw') {
     const shot = throwFor(sit.rpo.target, 'bullet', { x: 0, d: 0 }), goal = toward(sit.rpo.target, 1.5), k = ease(THREE.MathUtils.clamp((time - option.at) / 0.26, 0, 1));
@@ -4855,14 +4880,14 @@ function optionEyes(dt) {
   pitch += THREE.MathUtils.clamp((key[1] - 0.02 - window.QBRpo.MESH.down * meshView() - pitch) * close, -most, most);
 }
 function giveBall() {
-  if (!RPO || phase !== 'live' || option || !play.rpo) return;
+  if (!rpoNow() || phase !== 'live' || option || !play.rpo) return;
   if (time > play.rpo.t1) { tell('Too late to give it: throw!'); return; }
   try { if (TOUCH && navigator.vibrate) navigator.vibrate(12); } catch (error) { /* not on this phone */ }
   option = { kind: 'give', at: time, due: Math.max(time, play.rpo.t0 + 0.12) };
   controls();
 }
 function optionStep() {
-  if (!RPO || phase !== 'live' || !option || time < option.due) return;
+  if (!rpoNow() || phase !== 'live' || !option || time < option.due) return;
   const { kind, at } = option;
   if (kind === 'give') handOff(at);
   else {
@@ -6129,7 +6154,7 @@ addEventListener('keydown', (e) => {
     // In a drive, Space after a play moves on to the next play (the Replay button still replays).
     // While watching every play, Space starts (or replays) the play on screen; Enter moves on.
     else if (e.code === 'Space') { if (DRIVE && phase === 'over' && !reel) next(); else snap(); }
-  } else if (RPO && e.code === 'KeyG') { e.preventDefault(); if (!e.repeat) giveBall(); }
+  } else if (rpoNow() && e.code === 'KeyG') { e.preventDefault(); if (!e.repeat) giveBall(); }
   else if (e.key === 'Enter' && phase === 'over') { e.preventDefault(); next(); }
   else if (e.key.toLowerCase() === 's' && !DRIVE) $('slow').click();
   else if (e.key.toLowerCase() === 'w') watchLast();
@@ -6137,7 +6162,7 @@ addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'e' && reviewing() && freeHead) myEyes();
   // Slide protection, before the snap: Q left, E right, X no slide. The same key again takes the slide off.
   else if (phase === 'ready' && ['q', 'e', 'x'].includes(e.key.toLowerCase())) { const c = { q: 'left', e: 'right', x: 'none' }[e.key.toLowerCase()]; setSlide(sit && sit.slide === c ? 'none' : c); }
-  else if (e.key.toLowerCase() === 't') { if (!RPO) throwAway(); }
+  else if (e.key.toLowerCase() === 't') { if (!rpoNow()) throwAway(); }
   else if (e.key.toLowerCase() === 'r') abortSeries();
   // Timeout, spike and field goal belong to the drive.
   else if (DRIVE && ['m', 'p', 'k'].includes(e.key.toLowerCase())) toDrive({ type: 'key', key: e.key.toLowerCase() });
@@ -6150,10 +6175,32 @@ let pendingSetup = null, driveOver = false;
 function toDrive(message) {
   if (DRIVE && parent !== window) parent.postMessage({ source: 'qb3d', ...message }, location.origin);
 }
+// An RPO at the drive's spot (rpo.js): s.rpo = { play, side ('left' or 'right': where the read is), level }. The defense is the drive's call, played
+// as the nearest look this RPO has. Near the goal line nobody lines up or runs behind the end zone.
+function rpoDrivePlay(s) {
+  const made = window.QBRpo.build(s.rpo.play, { look: window.QBRpo.lookFor(s.rpo.play, s.coverage), level: s.rpo.level });
+  if (s.rpo.side === 'left') { mirrorPlay(made); window.QBRpo.turn(made); }
+  const deepest = s.ball + 9, short = ([x, d]) => [x, Math.min(d, deepest)];
+  made.field = { ball: s.ball, toGo: s.toGo, x: Number(s.x) || 0 };
+  made.depthLimit = deepest;
+  made.back = Object.fromEntries(Object.entries(made.back).map(([id, spot]) => [id, short(spot)]));
+  made.routes = Object.fromEntries(Object.entries(made.routes).map(([id, points]) => [id, points.map(short)]));
+  return fitToHash(made);
+}
 function applySetup(s) {
   pendingSetup = null;
   // The drive holds its game clock on the result card until the next play comes up.
   toDrive({ type: 'nextplay' });
+  if (s.rpo && !FLAG && window.QBRpo.PLAYS[s.rpo.play]) {
+    hideNumber = true;
+    yaw = 0;
+    pitch = -0.08;
+    setPlay(rpoDrivePlay(s));
+    const [kx, kd] = sit.back[sit.rpo.key];
+    yaw = Math.atan2(-kx, kd + 5) * 0.92;
+    refresh();
+    return;
+  }
   const concept = s.concept === 'random' ? randomOf(Object.keys(CONCEPTS)) : s.concept;
   const look = driveLook(s, s.coverage === 'random' ? randomOf(Object.keys(COVERAGES)) : s.coverage), coverage = look.coverage;
   hideNumber = true;
@@ -6181,7 +6228,8 @@ function reportToDrive(thrown, rep) {
   toDrive({ type: 'result', outcome: thrown ? thrown.outcome : noThrow(), away: Boolean(thrown && thrown.away),
     gain: thrown && thrown.gain !== undefined ? thrown.gain : 0, td: Boolean(thrown && thrown.td), oob: Boolean(thrown && thrown.oob),
     time: thrown ? thrown.release : play.sack, grade: rep.grade, title: titleOf(rep.grade), score: rep.score,
-    correct: rep.correct, parts: partPoints(rep), off: rep.off || '',
+    correct: rep.correct, parts: sit.rpo ? null : partPoints(rep), off: rep.off || '',
+    ...(sit.rpo ? { rpo: true, run: Boolean(thrown && thrown.give), flag: Boolean(thrown && thrown.flag) } : {}),
     by: thrown && thrown.by ? thrown.by.replace(/\d$/, '') : '', concept: sit.concept, coverage: sit.coverage, note: sit.note || '', blitz: play.blitz,
     nextX: nextSpot(thrown) });
 }
@@ -6190,6 +6238,8 @@ function reportToDrive(thrown, rep) {
 // nearer hash. An incompletion, a throwaway or a sack leaves the ball where it was; after a
 // touchdown or an interception the next drive starts in the middle.
 function nextSpot(thrown) {
+  // (A flag on an RPO: the play does not count, so the ball stays where it was.)
+  if (thrown && thrown.flag && thrown.outcome !== 'intercepted') return ballX(sit);
   if (thrown && (thrown.td || thrown.outcome === 'intercepted')) return 0;
   if (thrown && thrown.outcome === 'complete' && Number.isFinite(thrown.endX)) return spotFor(sit, thrown.endX);
   return ballX(sit);
@@ -6212,7 +6262,7 @@ addEventListener('message', (e) => {
     if (phase === 'ready') snap();
     else if (phase === 'over' && pendingSetup) next();
   }
-  else if (m.type === 'throwaway') throwAway();
+  else if (m.type === 'throwaway') { if (!rpoNow()) throwAway(); }
   // The drive's protection buttons (line-calls.js).
   else if (m.type === 'slide' && ['left', 'right', 'none', 'auto'].includes(m.call)) setSlide(m.call);
   // From the drive's results screen: watch every play of the drive.

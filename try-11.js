@@ -10,7 +10,9 @@
   if (typeof nextPlay !== 'function' || typeof after !== 'function' || typeof G === 'undefined') return;
   var SPOT = 2, GREEN = '#14532D', RED = '#DC2626', fg = $('fg'), fgText = fg.textContent;
   function margin() { return G.us - G.them; }
-  function mayKick() { return phase === 'pre' && !!G.tryPts && G.td > 0 && margin() >= -1; }
+  // Touchdowns of this drive: thrown, or run in on an RPO (rpo-drive.js).
+  function scored() { return G.td + (G.runTd || 0); }
+  function mayKick() { return phase === 'pre' && !!G.tryPts && scored() > 0 && margin() >= -1; }
   function say(text, colour) { $('msg').style.color = colour; $('msg').textContent = text; }
 
   // The "Two-point conversion" scenario is a try from the start.
@@ -26,7 +28,7 @@
     if (!G.tryPts) return;
     var m = margin();
     $('dn').textContent = '2-point try';
-    $('bs').textContent = 'opp ' + SPOT;
+    $('bs').textContent = 'opp ' + G.ball;
     $('situation').textContent = (m === 0 ? 'Tied game. ' : 'You are down ' + -m + '. ') + (mayKick()
       ? 'Press Kick for the extra point (1), or Snap to go for two. One play, no clock.'
       : m === -2 ? 'Two points tie it. One play, no clock.' : 'Two points win it. One play, no clock.');
@@ -54,8 +56,9 @@
   var baseAfter = after;
   after = function (o) {
     if (G.tryPts) { tryOver(o); return; }
-    if (o.t !== 'catch' || G.ball - o.gain > 0 || margin() + 6 > 0 || margin() + 6 < -2) { baseAfter(o); return; }
-    G.comp++; G.yds += o.gain; G.td++; sbScore(6); startTry();
+    if ((o.t !== 'catch' && o.t !== 'run') || G.ball - o.gain > 0 || margin() + 6 > 0 || margin() + 6 < -2) { baseAfter(o); return; }
+    if (o.t === 'run') { G.runs = (G.runs || 0) + 1; G.runYds = (G.runYds || 0) + o.gain; G.runTd = (G.runTd || 0) + 1; } else { G.comp++; G.yds += o.gain; G.td++; }
+    sbScore(6); startTry();
     var m = margin();
     say('TOUCHDOWN! ' + (m === 0 ? 'The game is tied. Kick the extra point or go for two to win it.'
       : m === -1 ? 'You still trail by 1. Kick to tie, or go for two to win.' : 'You still trail by 2. Go for two to tie it.'), GREEN);
@@ -64,16 +67,18 @@
   };
   // The throw on a try does not count in the passing stats.
   function tryOver(o) {
+    // A flag on an RPO: 5 yards back, and the try again.
+    if (o.t === 'flag') { G.ball += 5; G.toGo = G.ball; sbFlag('Flag', 'bad'); nextPlay(); if (threeD) setup3d(false); setPhase('pre'); return; }
     if (o.t === 'catch' || o.t === 'inc' || o.t === 'int') G.att = Math.max(0, G.att - 1);
     if (o.t === 'int') G.ints = Math.max(0, G.ints - 1);
     if (o.t === 'sack') G.sacks = Math.max(0, G.sacks - 1);
     $('covNote').textContent = 'The defense was in ' + st.cvg + '. ' + (threeD ? st.note3d || '' : COVNOTE[st.cvg] || '');
-    finish('2-point try', o.t === 'catch' && G.ball - o.gain <= 0, 2);
+    finish('2-point try', (o.t === 'catch' || o.t === 'run') && G.ball - o.gain <= 0, 2);
   }
   function finish(name, good, points) {
     if (good) sbScore(points);
     var m = margin(), why = !good && !threeD && st.shot && st.shot.why ? st.shot.why + ' ' : '';
-    endDrive((G.td ? 'Touchdown, ' : '') + name + (good ? ' good' : ' failed') + ' (' + (m > 0 ? 'win' : m === 0 ? 'tie' : 'loss') + ')', m > 0 || (m === 0 && (good || G.td > 0)));
+    endDrive((scored() ? 'Touchdown, ' : '') + name + (good ? ' good' : ' failed') + ' (' + (m > 0 ? 'win' : m === 0 ? 'tie' : 'loss') + ')', m > 0 || (m === 0 && (good || scored() > 0)));
     say(why + (good ? 'The ' + name.toLowerCase() + ' is good. ' : 'The ' + name.toLowerCase() + ' failed. ') + (m > 0 ? 'You win.' : m === 0 ? 'The game is tied.' : 'You come up ' + -m + ' short.'), good ? GREEN : RED);
     sbFlag(good ? 'Try is good' : 'No good', good ? '' : 'bad', true);
   }
