@@ -114,7 +114,7 @@ qbLang.add({
   "$200/year on the annual plan. No headset needed.": "$200 USD/Jahr im Jahresabo. Kein Headset nötig.",
   "Most popular": "Am beliebtesten",
   "Everything in Rookie": "Alles aus Rookie",
-  "3D drills: Read & Throw, 3D Pocket Pressure, and the 3D views of Red-Zone, Two-Minute Drill and Game Situations": "3D-Drills: Lesen & Werfen, Druck in der Pocket 3D und die 3D-Ansichten von Red Zone, Two-Minute Drill und Spielsituationen",
+  "3D drills: Read & Throw, RPO, 3D Pocket Pressure, and the 3D views of Red-Zone, Two-Minute Drill and Game Situations": "3D-Drills: Lesen & Werfen, RPO, Druck in der Pocket 3D und die 3D-Ansichten von Red Zone, Two-Minute Drill und Spielsituationen",
   "Run your own plays in the 3D drills": "Spiele deine eigenen Spielzüge in den 3D-Drills",
   "Everything in Varsity": "Alles aus Varsity",
   "VR headset training: Live Training and Coach Mode (coming soon)": "Training mit VR-Headset: Live-Training und Coach-Modus (kommt bald)",

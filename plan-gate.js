@@ -203,7 +203,7 @@ function lockCard(feature, need, plan, inSection) {
 const ASKED_PARENT = 'qbsense_asked_parent'; // when a link was last shared (see readPlan)
 // The player's own results saved in this browser (the drills keep them under qbsense_<drill>_results; the
 // same ones results-sync.js copies to the account, which the parent page reads). Null before any result.
-const RESULT_KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d'].map((k) => `qbsense_${k}_results`);
+const RESULT_KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d', 'rpo'].map((k) => `qbsense_${k}_results`);
 function myStats() {
   const email = window.qbAccount && window.qbAccount.email;
   if (!email) return null;

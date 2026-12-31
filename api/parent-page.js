@@ -47,7 +47,7 @@ export default async function handler(request, response) {
 // never leaves the server.
 const DRILL_NAMES = {
   readthrow: 'Read & Throw', twominute: 'Two-Minute Drill', game: 'Game Situations', redzone: 'Red-Zone',
-  progression: 'Progression Reads', blitz: 'Blitz Recognition', pocket: 'Pocket Pressure 3D', blitz3d: 'Blitz 3D',
+  progression: 'Progression Reads', blitz: 'Blitz Recognition', pocket: 'Pocket Pressure 3D', blitz3d: 'Blitz 3D', rpo: 'RPO 3D',
 };
 export async function resultStats(uid, token) {
   const per = {};

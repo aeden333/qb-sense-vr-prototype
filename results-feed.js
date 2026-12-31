@@ -18,6 +18,8 @@ function sessions(){
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function coachFocus(r){
   if(!r)return '';
+  // An RPO series (rpo.js) has its own question: the one defender.
+  if(r.decideTime!==undefined)return (Number(r.accuracy)||0)>=80?'Good reads, on time. Try the next level.':'Watch the one defender. He goes for the run: throw it. He stays with the pass: give it.';
   if(QBGrades.hasScore(r)&&r.parts)return QBGrades.focus(r.parts);
   var acc=Number(r.accuracy)||0,avg=r.avgTime!=null?Number(r.avgTime):0,f=r.forced||0,pa=r.pressureAtt||0,pc=r.pressureComp||0,pr=pa?pc/pa:1;
   var worst='accuracy',w=1-acc/100;

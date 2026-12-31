@@ -115,7 +115,7 @@ qbLang.add({
   "$200/year on the annual plan. No headset needed.": "$200 USD/an avec la formule annuelle. Pas besoin de casque.",
   "Most popular": "La plus choisie",
   "Everything in Rookie": "Tout ce que contient Rookie",
-  "3D drills: Read & Throw, 3D Pocket Pressure, and the 3D views of Red-Zone, Two-Minute Drill and Game Situations": "Exercices 3D : Lire et lancer, Pression dans la poche 3D et les vues 3D de Zone rouge, Drive de deux minutes et Situations de match",
+  "3D drills: Read & Throw, RPO, 3D Pocket Pressure, and the 3D views of Red-Zone, Two-Minute Drill and Game Situations": "Exercices 3D : Lire et lancer, RPO, Pression dans la poche 3D et les vues 3D de Zone rouge, Drive de deux minutes et Situations de match",
   "Run your own plays in the 3D drills": "Joue tes propres jeux dans les exercices 3D",
   "Everything in Varsity": "Tout ce que contient Varsity",
   "VR headset training: Live Training and Coach Mode (coming soon)": "Entraînement avec casque VR : Entraînement live et Mode coach (bientôt)",

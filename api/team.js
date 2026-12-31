@@ -79,7 +79,7 @@ function resultOf(d) {
   return out;
 }
 // The drills that save results (the same keys as result-keys.js). A result's id is its key and its date.
-const RESULT_KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d'].map((k) => `qbsense_${k}_results`);
+const RESULT_KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d', 'rpo'].map((k) => `qbsense_${k}_results`);
 const TODAY_PAGE = 40;
 const validUid = (uid) => typeof uid === 'string' && /^[A-Za-z0-9]{1,128}$/.test(uid);
 

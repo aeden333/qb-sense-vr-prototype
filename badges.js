@@ -14,7 +14,7 @@
   if (window.qbBadges || window.self !== window.top) return; // the drives show Read & Throw in a frame: the drive's own page counts
   var STORE = 'qbsense_badges', GO = 'qbsense_to_badges';
   // The saved results, as in result-keys.js, which not every drill loads.
-  var KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d'].map(function (k) { return 'qbsense_' + k + '_results'; });
+  var KEYS = ['readthrow', 'progression', 'blitz', 'redzone', 'twominute', 'game', 'pocket', 'blitz3d', 'rpo'].map(function (k) { return 'qbsense_' + k + '_results'; });
   var ENOUGH = 5; // plays a session needs before its score counts for a badge
   // Days in a row. A timeout covers a day without training: the run goes on, and that day does not add to it. Every player
   // starts with one and earns one every 7 days in a row, two at most.
@@ -87,7 +87,7 @@
     var accuracy = Number(r.accuracy) || 0, plays = key === 'blitz' ? 10 : Number(r.plays || r.att || r.total || 0), enough = plays >= ENOUGH;
     var score = typeof r.score === 'number' && isFinite(r.score) && (r.parts && r.parts.reps ? r.parts.reps : plays) >= ENOUGH ? r.score : 0;
     var time = Number(r.avgTime) || 0, when = noon(new Date(r.date));
-    s.sessions++; s.reps += plays; s.drills[key] = true;
+    s.sessions++; s.reps += plays; if (key !== 'rpo') s.drills[key] = true;
     s.modes[r.style === '5v5' || r.style === '7v7' ? r.style : '11v11'] = true;
     if (when - s.last) {
       missed(s, when);

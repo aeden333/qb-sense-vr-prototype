@@ -15,7 +15,8 @@ const KEYS = [
   'qbsense_readthrow_results',
   // Last, so that if the account refuses them, the other drills have already synced.
   'qbsense_pocket_results',
-  'qbsense_blitz3d_results'
+  'qbsense_blitz3d_results',
+  'qbsense_rpo_results'
 ];
 
 const app = getApps().length ? getApp() : initializeApp({

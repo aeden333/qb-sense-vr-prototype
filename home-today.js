@@ -24,6 +24,8 @@
     red: { name: 'Red-Zone Decisions', url: 'redzone-sim.html?daily=1', keys: ['redzone'] },
     order: { name: 'Progression Reads', url: 'progression-sim.html?daily=1', keys: ['progression'] },
     game: { name: 'Game Situations', url: 'game-scenarios.html', keys: ['game'], view: true },
+    // Not one of the daily five minutes (SHORT below); here so that its results count for the streak and the numbers.
+    rpo: { name: 'RPO', url: 'read-throw.html?rpo', keys: ['rpo'], deep: true, no7: true, no5: true },
     two: { name: 'Two-Minute Drill', url: 'twominute-sim.html', keys: ['twominute'], view: true },
   };
   const SHORT = ['read', 'blitz', 'pocket', 'red', 'order'], ONE_BY_ONE = ['pocket', 'blitz3d'], NEED = 5, STEPS = [3, 7, 14, 30];
@@ -50,7 +52,7 @@
     if (m === 'all') try { m = localStorage.getItem('qbsense_style'); } catch (e) { /* no storage */ }
     return m === '7v7' || m === '5v5' ? m : '11v11';
   }
-  const open = (k) => !(DRILLS[k].deep && plan() === 'starter') && !(DRILLS[k].no7 && mode() === '7v7');
+  const open = (k) => !(DRILLS[k].deep && plan() === 'starter') && !(DRILLS[k].no7 && mode() === '7v7') && !(DRILLS[k].no5 && mode() === '5v5');
   // The best of each drill, { n, unit }: the 3D score out of 100, or the accuracy (unit '%') while there is no score. Drills
   // that save every play on its own count by the day, from 5 plays on.
   function bests(all) {

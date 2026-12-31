@@ -156,7 +156,6 @@ qbLang.add({
   // Drills tab
   "Drill library": "Drill-Bibliothek",
   "Pick your rep": "Wähle deine Rep",
-  "Seven drills, each built around a real quarterback decision. Every drill can be set to youth, high-school, college or pro level. All seven also play as #v# flag football, and five of them as #v#.": "Sieben Drills, jeder rund um eine echte Quarterback-Entscheidung. Jeder Drill lässt sich auf Jugend-, Highschool-, College- oder Profi-Niveau einstellen. Alle sieben gibt es auch als #v# Flag Football, fünf davon auch als #v#.",
   "Start with {drill}<small>{why}</small>": "Fang an mit {drill}<small>{why}</small>",
   "Try {drill}<small>{why}</small>": "Teste {drill}<small>{why}</small>",
   "Work on {drill}<small>{why}</small>": "Übe {drill}<small>{why}</small>",
@@ -845,5 +844,12 @@ qbLang.add({
   "Is this right?": "Stimmt das?",
   "Yes, that is right": "Ja, das stimmt",
   "Change it": "Ändern",
-  "Sorry, you can't use QB Sense right now. We delete this account and everything saved in it. If a package was paid for, we give the money back. Questions? Write to hello@qbsense.com.": "Du kannst QB Sense im Moment leider nicht nutzen. Wir löschen dieses Konto und alles, was darin gespeichert ist. Wurde ein Paket bezahlt, geben wir das Geld zurück. Fragen? Schreib an hello@qbsense.com."
+  "Sorry, you can't use QB Sense right now. We delete this account and everything saved in it. If a package was paid for, we give the money back. Questions? Write to hello@qbsense.com.": "Du kannst QB Sense im Moment leider nicht nutzen. Wir löschen dieses Konto und alles, was darin gespeichert ist. Wurde ein Paket bezahlt, geben wir das Geld zurück. Fragen? Schreib an hello@qbsense.com.",
+  "Read one defender after the snap: give it to the running back, or pull it and throw behind him.": "Lies nach dem Snap einen Verteidiger: Übergib an den Running Back oder behalte den Ball und wirf hinter ihn.",
+  "Eight drills, each built around a real quarterback decision. Most can be set to youth, high-school, college or pro level. Seven also play as 5v5 flag football, and five of them as 7v7.": "Acht Drills, jeder rund um eine echte Entscheidung des Quarterbacks. Die meisten lassen sich auf Jugend-, High-School-, College- oder Profi-Level stellen. Sieben gibt es auch als 5v5-Flag-Football und fünf davon als 7v7.",
+  "Good reads, on time. Try the next level.": "Gute Reads, rechtzeitig. Versuche das nächste Level.",
+  "Watch the one defender. He goes for the run: throw it. He stays with the pass: give it.": "Achte auf den einen Verteidiger. Er geht auf den Lauf: Wirf. Er bleibt beim Pass: Übergib.",
+  "Run, # yd": "Lauf, # yd",
+  "Touchdown run": "Touchdown-Lauf",
+  "Flag: lineman downfield": "Flagge: Lineman zu weit vorn"
 });
