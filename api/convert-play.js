@@ -151,9 +151,16 @@ function cleanFlagPlay(play, seven) {
   };
 }
 
+// Off since December 31, 2026: Google's rules do not allow the Gemini API in a service that people under 18
+// are likely to use. Before this goes back on, use an AI service whose rules allow teenagers, and say so in privacy.html.
+const AI_ON = false;
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') {
     return response.status(405).json({ error: 'Method not allowed' });
+  }
+  if (!AI_ON) {
+    return response.status(410).json({ error: 'AI conversion is switched off. Draw your play on the field instead.' });
   }
 
   let account;

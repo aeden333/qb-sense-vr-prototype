@@ -83,7 +83,6 @@ qbLang.add({
   "Measured, every rep": "Jede Rep wird gemessen",
   "Decision time, read accuracy, clock management. Coaches build scenarios, track players and spot talent without disrupting the team.": "Entscheidungszeit, Genauigkeit der Reads, Umgang mit der Uhr. Coaches bauen Szenarien, verfolgen ihre Spieler und entdecken Talente, ohne das Team zu stören.",
   "Your own plays": "Deine eigenen Spielzüge",
-  "upload or draw, run in 3D": "hochladen oder zeichnen, in 3D spielen",
   "Blitz Recognition": "Blitz erkennen",
   "Red-Zone Decisions": "Red-Zone-Entscheidungen",
   "2D and 3D": "2D und 3D",
@@ -99,9 +98,6 @@ qbLang.add({
   "Your playbook": "Dein Playbook",
   "Rep your own plays. Not someone else's.": "Übe deine eigenen Spielzüge. Nicht die von anderen.",
   "Bring your team's playbook into QB Sense, then run those exact plays against live defenses. The reads you practice are the reads you'll make on Friday night.": "Hol das Playbook deines Teams in QB Sense und spiele genau diese Spielzüge gegen echte Defenses. Die Reads, die du übst, sind die Reads, die du am Spieltag machst.",
-  "Upload your playbook": "Lade dein Playbook hoch",
-  "Add your team's PDF and AI turns each play into formations and routes.": "Füge das PDF deines Teams hinzu, und die KI macht aus jedem Spielzug Formationen und Routen.",
-  "Or draw your own": "Oder zeichne deine eigenen",
   "Build any play in the editor for 11v11, 7v7 or 5v5: every receiver, every route, your own play names.": "Baue jeden Spielzug im Editor, für 11v11, 7v7 oder 5v5: jeder Receiver, jede Route, deine eigenen Namen.",
   "Run it in the 3D drills": "Spiele sie in den 3D-Drills",
   "Pick your play in Read & Throw, Red-Zone, Two-Minute Drill or Game Situations and read it against real coverages.": "Wähle deinen Spielzug in Lesen & Werfen, Red Zone, Two-Minute Drill oder Spielsituationen und lies ihn gegen echte Coverages.",
@@ -113,7 +109,6 @@ qbLang.add({
   "Get the offer": "Angebot sichern",
   "$20 <small>/ month</small>": "$20 <small>USD / Monat</small>",
   "All 2D drills, including the 2D views of Red-Zone, Two-Minute Drill and Game Situations": "Alle 2D-Drills, auch die 2D-Ansichten von Red Zone, Two-Minute Drill und Spielsituationen",
-  "Upload your team's playbook or draw your own plays": "Lade das Playbook deines Teams hoch oder zeichne eigene Spielzüge",
   "11v11, 7v7 and 5v5 flag": "11v11, 7v7 und 5v5 Flag",
   "Results and progress tracking": "Ergebnisse und Fortschritt",
   "$200/year on the annual plan. No headset needed.": "$200 USD/Jahr im Jahresabo. Kein Headset nötig.",
@@ -588,5 +583,11 @@ qbLang.add({
   "You sent this a few times already. Write to hello@qbsense.com if something is wrong.": "Sie haben das schon mehrmals gesendet. Schreiben Sie an hello@qbsense.com, wenn etwas nicht stimmt.",
   "← Back to the site": "← Zurück zur Seite",
   "We check it, end your package and send your money back the way you paid, within 14 days at the latest.": "Wir prüfen es, beenden Ihr Paket und zahlen Ihr Geld über dasselbe Zahlungsmittel zurück, spätestens innerhalb von 14 Tagen.",
-  "We use Google Analytics cookies to see how QB Sense is used and make it better. No ads, and the site works either way. <a>Privacy Policy</a>": "Wir nutzen Cookies von Google Analytics, um zu sehen, wie QB Sense genutzt wird, und es besser zu machen. Keine Werbung, und die Seite funktioniert so oder so. <a>Datenschutzerklärung (auf Englisch)</a>"
+  "We use Google Analytics cookies to see how QB Sense is used and make it better. No ads, and the site works either way. <a>Privacy Policy</a>": "Wir nutzen Cookies von Google Analytics, um zu sehen, wie QB Sense genutzt wird, und es besser zu machen. Keine Werbung, und die Seite funktioniert so oder so. <a>Datenschutzerklärung (auf Englisch)</a>",
+  "draw them, run them in 3D": "selbst zeichnen, in 3D spielen",
+  "Draw your team's plays": "Zeichne die Spielzüge deines Teams",
+  "Drag a route with your finger, or tap one from the list.": "Zieh eine Route mit dem Finger oder tippe eine aus der Liste an.",
+  "Save your team's PDF next to it to look things up.": "Speichere auch das PDF deines Teams, um darin nachzuschauen.",
+  "Make it yours": "Mach ihn zu deinem",
+  "Draw your own plays and save your team's PDF playbook": "Zeichne eigene Spielzüge und speichere das PDF-Playbook deines Teams"
 }, {decimal:',', thousands:'.', nouns:true});

@@ -47,12 +47,11 @@ label:has(input[type=checkbox]){display:inline-flex;align-items:center;gap:6px;f
 .btn.danger:hover{background:#38222F}
 .btn.big{width:100%;justify-content:center;padding:15px;font-size:15px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-#status,#convertStatus,#aiStatus,#flagStatus{font-weight:700;min-height:22px;margin:10px 0;line-height:1.45}
+#status,#convertStatus,#flagStatus{font-weight:700;min-height:22px;margin:10px 0;line-height:1.45}
 .hidden{display:none}
 .pdf-frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
 select,input{padding:10px 12px;border:1px solid #3A4D72;border-radius:10px;font-size:14px;width:100%;background:var(--panel);color:var(--chalk);font-family:inherit}
 select:focus,input:focus{outline:2px solid var(--cyan);outline-offset:1px;border-color:transparent}
-#aiCanvas{display:none}
 .ai-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin:12px 0}
 /* Build a play: the field on the left stays in view, the pictures beside it. On phones: concept, field, routes, save. */
 .pb-build{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;gap:16px;align-items:start}
@@ -213,11 +212,11 @@ details.more>section{padding-bottom:12px}
 <main>
 <section class="pb-hero">
 <h2>Your playbook</h2>
-<p>Build your own plays, or turn the plays in your PDF playbook into drill reps. Saved plays run in Read &amp; Throw, Game Situations, the Two-Minute Drill and Red-Zone Decisions, against every defense.</p>
+<p>Build your own plays. Saved plays run in Read &amp; Throw, Game Situations, the Two-Minute Drill and Red-Zone Decisions, against every defense.</p>
 <div class="seg pb-style" role="group" aria-label="Style"><button type="button" class="btn on" data-pbstyle="11v11">11v11</button><button type="button" class="btn" data-pbstyle="7v7">7v7</button><button type="button" class="btn" data-pbstyle="5v5">5v5 flag</button></div>
 <div class="pb-steps">
-<button type="button" class="pb-step" data-go="pdf"><b>1</b><span>Upload your PDF<small>Optional: for AI convert</small></span></button>
-<button type="button" class="pb-step" data-go="build"><b>2</b><span>Build a play<small>Draw it, or let AI read a page</small></span></button>
+<button type="button" class="pb-step" data-go="pdf"><b>1</b><span>Upload your PDF<small>Optional: to read while you draw</small></span></button>
+<button type="button" class="pb-step" data-go="build"><b>2</b><span>Build a play<small>Draw it on the field</small></span></button>
 <button type="button" class="pb-step" data-go="plays"><b>3</b><span>Run it in drills<small>Turn on My plays</small></span></button>
 </div>
 </section>
@@ -225,7 +224,7 @@ details.more>section{padding-bottom:12px}
 <nav class="pb-tabs" role="tablist" aria-label="Playbook sections">
 <button type="button" class="pb-tab" role="tab" id="tab-build" aria-controls="panel-build" data-tab="build">✏️ Build a play</button>
 <button type="button" class="pb-tab" role="tab" id="tab-plays" aria-controls="panel-plays" data-tab="plays">📋 My plays <span class="count" id="teamCount">0</span></button>
-<button type="button" class="pb-tab" role="tab" id="tab-pdf" aria-controls="panel-pdf" data-tab="pdf">📄 PDF &amp; AI convert</button>
+<button type="button" class="pb-tab" role="tab" id="tab-pdf" aria-controls="panel-pdf" data-tab="pdf">📄 Your PDF</button>
 </nav>
 
 <section class="pb-panel" id="panel-build" role="tabpanel" aria-labelledby="tab-build">
@@ -334,7 +333,7 @@ details.more>section{padding-bottom:12px}
 <section class="pb-panel" id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" hidden>
 <div class="card">
 <h2>Your PDF playbook</h2>
-<p>Save your team's PDF here to read it while you build plays, or let AI turn a page into a play. It stays in this browser after you refresh.</p>
+<p>Save your team's PDF here to read it while you build plays. It stays in this browser after you refresh.</p>
 <label class="drop" for="pdfFile"><input type="file" id="pdfFile" accept="application/pdf,.pdf"><strong id="pdfPick">📄 Choose a PDF playbook</strong><span>Click to pick a file</span></label>
 <div class="row">
 <button class="btn" id="save">Save PDF</button>
@@ -343,18 +342,6 @@ details.more>section{padding-bottom:12px}
 </div>
 <div id="status"></div>
 </div>
-<div class="card">
-<h2>AI convert a page</h2>
-<p data-for="11v11">Enter the page with the play on it. AI reads it as an <b>11v11</b> play: it suggests the name, concept and routes, and opens them in Build a play so you can check them before saving. For a 7v7 or 5v5 page, choose that style at the top first.</p>
-<p data-for="7v7" class="hidden">Enter the page with the play on it. AI reads it as a <b>7v7</b> play: five receivers, and no linemen or rushers. It opens in Build a play so you can check the spots, routes and read order before saving. For an 11v11 or 5v5 page, choose that style at the top first.</p>
-<p data-for="5v5" class="hidden">Enter the page with the play on it. AI reads it as a <b>5v5 flag</b> play: three receivers and the center. It opens in Build a play so you can check the spots, routes and read order before saving. For an 11v11 or 7v7 page, choose that style at the top first.</p>
-<div class="ai-row">
-<div><label for="aiPage">PDF page number</label><input id="aiPage" type="number" min="1" value="1"></div>
-<button class="btn" id="aiConvert">✨ AI convert this page</button>
-</div>
-<div id="aiStatus"></div>
-<canvas id="aiCanvas"></canvas>
-</div>
 <div class="card hidden" id="viewerCard">
 <h2 id="viewerTitle">Playbook</h2>
 <iframe id="viewer" class="pdf-frame" title="Team playbook PDF"></iframe>
@@ -362,7 +349,6 @@ details.more>section{padding-bottom:12px}
 </div>
 </section>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="play-draw.js"></script>
 <script src="playbook.js"></script>
 <script src="route-layout.js"></script>
@@ -370,8 +356,8 @@ details.more>section{padding-bottom:12px}
 function $(i){return document.getElementById(i)}
 var savedRecord=null,objectUrl=null,customPositions=[null,null,null,null,null],dragIndex=-1;
 function setStatus(msg,good){var s=$('status');s.textContent=msg;s.style.color=good?'#86EFAC':'#FCA5A5'}
-// Messages show where the user is: on the PDF tab (AI convert) or under the Save button.
-function setConvert(msg,good){var s=$(!$('panel-pdf').hidden?'aiStatus':'convertStatus');s.textContent=msg;s.style.color=good?'#86EFAC':'#FCA5A5'}
+// Messages stand under the Save button.
+function setConvert(msg,good){var s=$('convertStatus');s.textContent=msg;s.style.color=good?'#86EFAC':'#FCA5A5'}
 // The three tabs. The address keeps the open tab (#build, #plays, #pdf), so Back and reload return to it.
 function showTab(name){
  if(['build','plays','pdf'].indexOf(name)<0)name='build';
@@ -386,7 +372,7 @@ function escapeText(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c
 function renderPlays(){
  var team=getTeamPlaybook(),plays=team?team.plays:[],grid=$('playGrid');
  $('clearTeam').classList.toggle('hidden',!plays.length);
- if(!plays.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1"><b>No plays yet.</b><br>Build one by hand, or AI convert a page of your PDF.<br><button class="btn" type="button" onclick="showTab(\'build\')">✏️ Build a play</button></div>';return}
+ if(!plays.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1"><b>No plays yet.</b><br>Draw your first one.<br><button class="btn" type="button" onclick="showTab(\'build\')">✏️ Build a play</button></div>';return}
  grid.innerHTML=plays.map(function(p,i){
   var n=(p.r||[]).length;
   return '<div class="play-tile"><canvas width="440" height="300" data-i="'+i+'"></canvas><div class="meta"><b>'+escapeText(p.name||'Play '+(i+1))+'</b><small>'+escapeText(p.concept||'')+(p.concept?' · ':'')+n+' route'+(n===1?'':'s')+'</small></div><div class="acts"><button class="btn ghost" type="button" data-change="'+i+'">Edit</button><button class="btn danger" type="button" data-del="'+i+'">Delete</button></div></div>';
@@ -642,57 +628,6 @@ function renderAiPicker(current){
  $('aiPickerTitle').textContent='AI found '+aiPlays.length+' plays on page '+aiPage+'. Pick one to load:';
  $('aiPickerList').innerHTML=aiPlays.map(function(p,i){return '<button type="button" class="chip'+(i===current?' on':'')+'" data-ai="'+i+'">'+escapeText(p.name||'Play '+(i+1))+(p.concept?' <small>'+escapeText(p.concept)+'</small>':'')+'</button>'}).join('');
 }
-$('aiConvert').addEventListener('click',async function(){
- if(!savedRecord){setConvert('Save your PDF playbook first.',false);return}
- var pageNumber=Number($('aiPage').value);
- if(!pageNumber||pageNumber<1){setConvert('Enter a valid page number.',false);return}
- // Read as the style that is open now, even if the user switches while the AI is working.
- var style=window.pbStyle?window.pbStyle():'11v11';
- setConvert('Reading PDF page '+pageNumber+'…',true);
- // One page at a time: a second click would draw on the same canvas and ask the AI twice.
- var button=this;button.disabled=true;
- try{
-  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  var buffer=await savedRecord.file.arrayBuffer();
-  var pdf=await pdfjsLib.getDocument({data:buffer}).promise;
-  if(pageNumber>pdf.numPages){setConvert('That page does not exist. This PDF has '+pdf.numPages+' pages.',false);return}
-  var page=await pdf.getPage(pageNumber);
-  var scale=2;
-  var viewport=page.getViewport({scale:scale});
-  var canvas=$('aiCanvas');
-  canvas.width=viewport.width;
-  canvas.height=viewport.height;
-  await page.render({canvasContext:canvas.getContext('2d'),viewport:viewport}).promise;
-  var dataUrl=canvas.toDataURL('image/jpeg',0.85);
-  var imageData=dataUrl.split(',')[1];
-  setConvert('Asking Gemini to read the play…',true);
-  var token=window.qbGetIdToken?await window.qbGetIdToken():null;
-  if(!token){setConvert('Sign in again to use AI conversion.',false);return}
-  var response=await fetch('/api/convert-play',{
-   method:'POST',
-   headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-   body:JSON.stringify({imageData:imageData,mimeType:'image/jpeg',style:style})
-  });
-  var responseText=await response.text();
-  var result;
-  try{result=JSON.parse(responseText)}catch(parseError){
-   setConvert('AI endpoint returned an invalid response ('+response.status+'). '+(responseText||'No details provided.').slice(0,180),false);
-   return;
-  }
-  if(!response.ok){setConvert(result.error||('AI conversion failed with status '+response.status+'.'),false);return}
-  var plays=(Array.isArray(result.plays)?result.plays:[]).filter(function(p){return p&&Array.isArray(p.receivers)&&p.receivers.length});
-  if(!plays.length){setConvert('Gemini did not identify a playable play. Try another page or enter the routes manually.',false);return}
-  $('aiStatus').textContent='';
-  showTab('build');
-  if(window.pbShowStyle)window.pbShowStyle(style);
-  if(style!=='11v11'){window.pbLoadFlagAi(plays,pageNumber);return}
-  aiPlays=plays;aiPage=pageNumber;
-  loadAiPlay(0);
- }catch(error){
-  var details=(error&&error.message)?error.message:String(error);
-  setConvert('Could not convert this page: '+details,false);
- }finally{button.disabled=false}
-});
 buildRows();
 getRecord().then(function(record){
  if(record&&record.data){

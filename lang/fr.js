@@ -84,7 +84,6 @@ qbLang.add({
   "Measured, every rep": "Chaque rep est mesurée",
   "Decision time, read accuracy, clock management. Coaches build scenarios, track players and spot talent without disrupting the team.": "Temps de décision, précision des lectures, gestion du chrono. Les coachs créent des scénarios, suivent les joueurs et repèrent les talents sans perturber l’équipe.",
   "Your own plays": "Tes propres jeux",
-  "upload or draw, run in 3D": "à importer ou à dessiner, puis à jouer en 3D",
   "Blitz Recognition": "Reconnaître le blitz",
   "Red-Zone Decisions": "Décisions en zone rouge",
   "2D and 3D": "2D et 3D",
@@ -100,9 +99,6 @@ qbLang.add({
   "Your playbook": "Ton playbook",
   "Rep your own plays. Not someone else's.": "Travaille tes propres jeux. Pas ceux des autres.",
   "Bring your team's playbook into QB Sense, then run those exact plays against live defenses. The reads you practice are the reads you'll make on Friday night.": "Ajoute le playbook de ton équipe dans QB Sense, puis joue exactement ces jeux contre des défenses en mouvement. Les lectures que tu travailles sont celles que tu feras le soir du match.",
-  "Upload your playbook": "Importe ton playbook",
-  "Add your team's PDF and AI turns each play into formations and routes.": "Ajoute le PDF de ton équipe et l’IA transforme chaque jeu en formations et en tracés.",
-  "Or draw your own": "Ou dessine tes jeux",
   "Build any play in the editor for 11v11, 7v7 or 5v5: every receiver, every route, your own play names.": "Crée n’importe quel jeu dans l’éditeur, en 11v11, 7v7 ou 5v5 : chaque receveur, chaque tracé, tes propres noms de jeux.",
   "Run it in the 3D drills": "Joue-les dans les exercices 3D",
   "Pick your play in Read & Throw, Red-Zone, Two-Minute Drill or Game Situations and read it against real coverages.": "Choisis ton jeu dans Lire et lancer, Zone rouge, Drive de deux minutes ou Situations de match et lis-le face à de vraies couvertures.",
@@ -114,7 +110,6 @@ qbLang.add({
   "Get the offer": "Profiter de l’offre",
   "$20 <small>/ month</small>": "$20 <small>USD / mois</small>",
   "All 2D drills, including the 2D views of Red-Zone, Two-Minute Drill and Game Situations": "Tous les exercices 2D, y compris les vues 2D de Zone rouge, Drive de deux minutes et Situations de match",
-  "Upload your team's playbook or draw your own plays": "Importe le playbook de ton équipe ou dessine tes propres jeux",
   "11v11, 7v7 and 5v5 flag": "11v11, 7v7 et flag 5v5",
   "Results and progress tracking": "Résultats et suivi des progrès",
   "$200/year on the annual plan. No headset needed.": "$200 USD/an avec la formule annuelle. Pas besoin de casque.",
@@ -589,5 +584,11 @@ qbLang.add({
   "You sent this a few times already. Write to hello@qbsense.com if something is wrong.": "Vous l’avez déjà envoyé plusieurs fois. Écrivez à hello@qbsense.com s’il y a un problème.",
   "← Back to the site": "← Retour au site",
   "We check it, end your package and send your money back the way you paid, within 14 days at the latest.": "Nous vérifions, mettons fin à votre formule et vous remboursons par le même moyen de paiement, au plus tard dans les 14 jours.",
-  "We use Google Analytics cookies to see how QB Sense is used and make it better. No ads, and the site works either way. <a>Privacy Policy</a>": "Nous utilisons les cookies de Google Analytics pour voir comment QB Sense est utilisé et l’améliorer. Pas de publicité, et le site fonctionne dans tous les cas. <a>Politique de confidentialité (en anglais)</a>"
+  "We use Google Analytics cookies to see how QB Sense is used and make it better. No ads, and the site works either way. <a>Privacy Policy</a>": "Nous utilisons les cookies de Google Analytics pour voir comment QB Sense est utilisé et l’améliorer. Pas de publicité, et le site fonctionne dans tous les cas. <a>Politique de confidentialité (en anglais)</a>",
+  "draw them, run them in 3D": "à dessiner, puis à jouer en 3D",
+  "Draw your team's plays": "Dessine les jeux de ton équipe",
+  "Drag a route with your finger, or tap one from the list.": "Dessine un tracé avec le doigt, ou touches-en un dans la liste.",
+  "Save your team's PDF next to it to look things up.": "Enregistre aussi le PDF de ton équipe pour le consulter.",
+  "Make it yours": "À ta façon",
+  "Draw your own plays and save your team's PDF playbook": "Dessine tes propres jeux et enregistre le playbook PDF de ton équipe"
 }, {decimal:',', thousands:'\u202F', marks:{':':'\u00A0:','!':'\u202F!','?':'\u202F?','; ':'\u202F; '}});

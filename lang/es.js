@@ -84,7 +84,6 @@ qbLang.add({
   "Measured, every rep": "Cada rep se mide",
   "Decision time, read accuracy, clock management. Coaches build scenarios, track players and spot talent without disrupting the team.": "Tiempo de decisión, precisión de lectura, manejo del reloj. Los coaches crean situaciones, siguen a sus jugadores y descubren talento sin interrumpir al equipo.",
   "Your own plays": "Tus propias jugadas",
-  "upload or draw, run in 3D": "súbelas o dibújalas y córrelas en 3D",
   "Blitz Recognition": "Reconoce el blitz",
   "Red-Zone Decisions": "Decisiones en la zona roja",
   "2D and 3D": "2D y 3D",
@@ -100,9 +99,6 @@ qbLang.add({
   "Your playbook": "Tu playbook",
   "Rep your own plays. Not someone else's.": "Practica tus propias jugadas. No las de otros.",
   "Bring your team's playbook into QB Sense, then run those exact plays against live defenses. The reads you practice are the reads you'll make on Friday night.": "Trae el playbook de tu equipo a QB Sense y corre esas mismas jugadas contra defensivas en movimiento. Las lecturas que practicas son las que harás el día del partido.",
-  "Upload your playbook": "Sube tu playbook",
-  "Add your team's PDF and AI turns each play into formations and routes.": "Agrega el PDF de tu equipo y la IA convierte cada jugada en formaciones y rutas.",
-  "Or draw your own": "O dibuja las tuyas",
   "Build any play in the editor for 11v11, 7v7 or 5v5: every receiver, every route, your own play names.": "Crea cualquier jugada en el editor para 11v11, 7v7 o 5v5: cada receptor, cada ruta y los nombres que tú quieras.",
   "Run it in the 3D drills": "Córrela en los ejercicios 3D",
   "Pick your play in Read & Throw, Red-Zone, Two-Minute Drill or Game Situations and read it against real coverages.": "Elige tu jugada en Lee y lanza, Zona roja, Serie de dos minutos o Situaciones de juego y léela contra coberturas reales.",
@@ -114,7 +110,6 @@ qbLang.add({
   "Get the offer": "Aprovechar la oferta",
   "$20 <small>/ month</small>": "$20 <small>USD / mes</small>",
   "All 2D drills, including the 2D views of Red-Zone, Two-Minute Drill and Game Situations": "Todos los ejercicios 2D, incluidas las vistas 2D de Zona roja, Serie de dos minutos y Situaciones de juego",
-  "Upload your team's playbook or draw your own plays": "Sube el playbook de tu equipo o dibuja tus propias jugadas",
   "11v11, 7v7 and 5v5 flag": "11v11, 7v7 y flag 5v5",
   "Results and progress tracking": "Resultados y seguimiento de tu progreso",
   "$200/year on the annual plan. No headset needed.": "$200 USD al año con el plan anual. No necesitas visor.",
@@ -577,5 +572,11 @@ qbLang.add({
   "You sent this a few times already. Write to hello@qbsense.com if something is wrong.": "Ya lo enviaste varias veces. Escribe a hello@qbsense.com si algo está mal.",
   "← Back to the site": "← Volver al sitio",
   "We check it, end your package and send your money back the way you paid, within 14 days at the latest.": "Lo revisamos, terminamos tu paquete y te devolvemos el dinero por el mismo medio de pago, a más tardar en 14 días.",
-  "We use Google Analytics cookies to see how QB Sense is used and make it better. No ads, and the site works either way. <a>Privacy Policy</a>": "Usamos cookies de Google Analytics para ver cómo se usa QB Sense y mejorarlo. Sin anuncios, y el sitio funciona igual si dices que no. <a>Política de privacidad (en inglés)</a>"
+  "We use Google Analytics cookies to see how QB Sense is used and make it better. No ads, and the site works either way. <a>Privacy Policy</a>": "Usamos cookies de Google Analytics para ver cómo se usa QB Sense y mejorarlo. Sin anuncios, y el sitio funciona igual si dices que no. <a>Política de privacidad (en inglés)</a>",
+  "draw them, run them in 3D": "dibújalas y córrelas en 3D",
+  "Draw your team's plays": "Dibuja las jugadas de tu equipo",
+  "Drag a route with your finger, or tap one from the list.": "Traza una ruta con el dedo, o toca una de la lista.",
+  "Save your team's PDF next to it to look things up.": "Guarda ahí también el PDF de tu equipo para consultarlo.",
+  "Make it yours": "Hazlo tuyo",
+  "Draw your own plays and save your team's PDF playbook": "Dibuja tus propias jugadas y guarda el playbook en PDF de tu equipo"
 });
