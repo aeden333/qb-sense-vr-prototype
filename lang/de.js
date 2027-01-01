@@ -39,7 +39,7 @@ qbLang.add({
   "<b>2:00</b> LEFT": "<b>2:00</b> ÜBRIG",
   "DOWN <b>4</b>": "RÜCKSTAND <b>4</b>",
   "Watch the trailer": "Trailer ansehen",
-  "70 seconds in the pocket.": "70 Sekunden in der Pocket.",
+  "60 seconds in the pocket.": "60 Sekunden in der Pocket.",
   "Read the blitz, beat the coverage and win the two-minute drill, all in your browser.": "Lies den Blitz, schlag die Coverage und gewinne den Two-Minute Drill, alles in deinem Browser.",
   "<span></span>Film room <b>1:10</b>": "<span></span>Filmraum <b>1:10</b>",
   "<span>▶</span>Play with sound": "<span>▶</span>Mit Ton abspielen",

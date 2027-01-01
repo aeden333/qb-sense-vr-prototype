@@ -331,8 +331,8 @@ function parentButton(from, main) {
     let usedUp = false;
     try { usedUp = sampleUsed(uid) >= FREE_SESSIONS; } catch (error) {}
     const text = s
-      ? `Can you look at this? I’ve read ${s.plays} ${s.plays === 1 ? 'play' : 'plays'} on QB Sense and got ${s.good}% right.${usedUp ? ' My free drills are used up.' : ''} You can start 3 free days for me here:`
-      : 'Can you look at this? It’s the quarterback training I’ve been using. You can start 3 free days for me here:';
+      ? `Can you look at this? I’ve read ${s.plays} ${s.plays === 1 ? 'play' : 'plays'} on QB Sense and got ${s.good}% right.${usedUp ? ' My free drills are used up.' : ''} You can start a free day for me here:`
+      : 'Can you look at this? It’s the quarterback training I’ve been using. You can start a free day for me here:';
     track('parent_button', { from, main: Boolean(main), with_results: Boolean(s) });
     try { localStorage.setItem(ASKED_PARENT, String(Date.now())); } catch (error) {}
     if (navigator.share) {
@@ -399,7 +399,7 @@ function varsityTeaser(from, uid) {
   box.className = 'qb-teaser';
   const head = document.createElement('b');
   head.className = 'qb-teaser-head';
-  head.textContent = 'Varsity: 3 days free';
+  head.textContent = 'Varsity: 1 day free';
   const text = document.createElement('p');
   text.textContent = 'Every drill, 2D and 3D, with no free-drill limit. Then $30/month, cancel anytime.';
   box.append(head, text, ...buyOrParent(`teaser_${from}`, from === 'home' ? '' : 'pro', (event) => {
@@ -798,7 +798,7 @@ function showEndCard(uid) {
   const head = box.querySelector('.qb-teaser-head');
   head.textContent = left ? `Nice work. ${left === 1 ? '1 free drill' : `${left} free drills`} left` : 'That was your last free drill';
   const price = document.createElement('p');
-  price.textContent = 'Try Varsity free for 3 days: every drill, 2D and 3D. Then $30/month, cancel anytime.';
+  price.textContent = 'Try Varsity free for 1 day: every drill, 2D and 3D. Then $30/month, cancel anytime.';
   box.querySelector('p').replaceWith(price);
   const close = document.createElement('button');
   close.type = 'button';

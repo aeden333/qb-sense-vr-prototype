@@ -205,7 +205,7 @@ export default async function handler(request, response) {
     if (event.type === 'checkout.session.completed') {
       // The checkout link carries the player's account id as client_reference_id.
       const uid = item.client_reference_id;
-      // A Varsity checkout starts with a 3-day free trial (since 2026-12-18), where the checkout's amount
+      // A Rookie or Varsity checkout starts with a free trial (set on the payment link), where the checkout's amount
       // can be $0: then the package is read from the subscription's price.
       const plan = PLAN_BY_AMOUNT[item.amount_subtotal] || (item.subscription ? await subscriptionPlan(item.subscription) : null);
       if (item.mode === 'subscription' && item.subscription && validUid(uid) && plan) {

@@ -10,10 +10,11 @@ var PAUSED_TEXT='Checkout is paused for now. Every drill and feature is free to 
 // Shown to admin accounts (ADMIN_UIDS in plan-gate.js), which have full access without paying.
 var ADMIN_TEXT='Admin account: you have full access to everything (All-Pro). No package or payment needed.';
 // parents.html has its own copy of these payment links and of PAYMENTS_ON: change both together.
+// trial: the free days, only for the texts here. What counts is the free trial set on the Stripe payment links: change both.
 function inject(){
 var pricing=document.getElementById('pricing');
 if(!pricing||document.getElementById('checkoutCard'))return;
-var plans={starter:{name:'Rookie',trial:3,price:20,link:'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03',yearPrice:200,yearLink:'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04'},pro:{name:'Varsity',trial:3,price:30,link:'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05',yearPrice:300,yearLink:'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06'},team:{name:'All-Pro',price:75,link:'',comingSoon:true}};
+var plans={starter:{name:'Rookie',trial:1,price:20,link:'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03',yearPrice:200,yearLink:'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04'},pro:{name:'Varsity',trial:1,price:30,link:'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05',yearPrice:300,yearLink:'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06'},team:{name:'All-Pro',price:75,link:'',comingSoon:true}};
 // Packages that cannot be bought yet. All-Pro includes VR headset training and rental, which have not
 // launched: it stays visible with "Coming soon" and no way to buy it. Remove comingSoon when VR launches
 // (and reactivate its Stripe payment link, which stays deactivated until then), and add it to the packages below.
@@ -125,19 +126,19 @@ button.disabled=false;return;
 }
 var selected=plans[plan.value],account=window.qbAccount,admin=Boolean(account&&account.admin);
 total.replaceChildren();
-card.querySelector('h2').textContent=admin?'Your subscription':'Start your '+plans.starter.trial+' free days';
+card.querySelector('h2').textContent=admin?'Your subscription':'Start your '+(plans.starter.trial===1?'free day':plans.starter.trial+' free days');
 card.querySelector('.ck-intro').hidden=admin;
 billing.note('monthly',selected?'$'+selected.price+'/month':'Cancel anytime');
 billing.note('annual',selected?'$'+selected.yearPrice+'/year, 2 months free':'2 months free');
 if(admin&&PAYMENTS_ON){total.textContent='Nothing to pay with this account.';status.textContent='';button.disabled=!selected||!selected.link;return;}
 if(!selected){total.textContent='Pick a package to see your price.';status.textContent=PAYMENTS_ON?'':PAUSED_TEXT;button.disabled=true;return;}
-var pick=choice(selected);
+var pick=choice(selected),after='After '+pick.trial+' free day'+(pick.trial===1?'':'s');
 if(pick.trial)line('Today','$0');
-if(pick.first!=null)line(pick.trial?'After '+pick.trial+' free days':'Today','$'+pick.first,'for your first month, then $'+pick.price+'/'+pick.period);
-else line(pick.trial?'After '+pick.trial+' free days':'Today','$'+pick.price+'/'+pick.period);
+if(pick.first!=null)line(pick.trial?after:'Today','$'+pick.first,'for your first month, then $'+pick.price+'/'+pick.period);
+else line(pick.trial?after:'Today','$'+pick.price+'/'+pick.period);
 if(!PAYMENTS_ON){button.disabled=true;status.textContent=PAUSED_TEXT;return;}
 button.disabled=!pick.link;
-status.textContent=pick.link?(pick.trial?'You enter your card on Stripe’s secure page. Cancel before the '+pick.trial+' days end and you pay nothing.':'You will go to Stripe’s secure checkout to pay.'):'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
+status.textContent=pick.link?(pick.trial?'You enter your card on Stripe’s secure page. '+(pick.trial===1?'Cancel within 24 hours':'Cancel before the '+pick.trial+' days end')+' and you pay nothing.':'You will go to Stripe’s secure checkout to pay.'):'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
 }
 plan.addEventListener('change',update);billing.addEventListener('change',update);
 // The checkout carries the player's account id, so the webhook (api/stripe-webhook.js) can put the

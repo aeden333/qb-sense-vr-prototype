@@ -117,7 +117,7 @@ details p { margin-top:7px; }
     <ol class="steps">
       <li><b>Try a drill first.</b> It’s free and needs no account.</li>
       <li><b>Create your player’s free account</b> together. It comes with 3 free drills.</li>
-      <li><b>Open Pricing in that account</b> and start 3 free days. The package goes to your player automatically.</li>
+      <li><b>Open Pricing in that account</b> and start 1 free day. The package goes to your player automatically.</li>
     </ol>
     <a class="jump" id="startSignup" href="index.html#signup">Create their free account</a>
     <a class="jump second" id="startTry" href="read-throw.html?guest=1">Try a drill now</a>
@@ -134,7 +134,7 @@ details p { margin-top:7px; }
     </div>
     <ul class="drills" id="sList"></ul>
     <p class="fine">From the results saved to their account. Free players get 3 drills; after that, drills stay locked until a package starts.</p>
-    <a class="jump" href="#cost">Keep them training: 3 days free</a>
+    <a class="jump" href="#cost">Keep them training: 1 day free</a>
   </section>
 
   <section id="cost">
@@ -146,18 +146,18 @@ details p { margin-top:7px; }
       <header><h3>Varsity</h3><span class="tag">Every drill, 2D + 3D</span></header>
       <p class="price">$30 <small>/ month</small></p>
       <p class="cut" data-price="30" hidden></p>
-      <p><b>The first 3 days are free.</b> Nothing is charged today, and you can cancel before the 3 days end.</p>
+      <p><b>The first day is free.</b> Nothing is charged today. Cancel within 24 hours and you pay nothing.</p>
       <p>All the 2D and 3D drills, playbook uploads and progress tracking.</p>
-      <button class="month" type="button" data-plan="pro" data-period="month" disabled>Start 3 free days</button>
+      <button class="month" type="button" data-plan="pro" data-period="month" disabled>Start 1 free day</button>
       <button class="year" type="button" data-plan="pro" data-period="year" disabled>Or pay yearly: $300 (2 months free)</button>
     </article>
     <article class="plan">
       <header><h3>Rookie</h3></header>
       <p class="price">$20 <small>/ month</small></p>
       <p class="cut" data-price="20" hidden></p>
-      <p><b>The first 3 days are free</b> here too.</p>
+      <p><b>The first day is free</b> here too.</p>
       <p>All the 2D drills, playbook uploads and progress tracking.</p>
-      <button class="month" type="button" data-plan="starter" data-period="month" disabled>Start 3 free days</button>
+      <button class="month" type="button" data-plan="starter" data-period="month" disabled>Start 1 free day</button>
       <button class="year" type="button" data-plan="starter" data-period="year" disabled>Or pay yearly: $200 (2 months free)</button>
     </article>
     <p class="fine"><b>Renews automatically</b> every month or year at the normal price until you cancel. <span id="offerFine" hidden>The 50% off is for monthly packages, while spots last. </span>You pay on Stripe’s secure checkout. QB Sense never sees your full card number. Only an adult can buy.</p>
@@ -213,8 +213,8 @@ details p { margin-top:7px; }
   // The same Stripe payment links and pause switch as pricing-checkout.js: change both together.
   var PAYMENTS_ON = true;
   var PLANS = {
-    starter: { name: 'Rookie', month: { price: 20, trial: 3, link: 'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03' }, year: { price: 200, trial: 3, link: 'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04' } },
-    pro: { name: 'Varsity', month: { price: 30, trial: 3, link: 'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05' }, year: { price: 300, trial: 3, link: 'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06' } }
+    starter: { name: 'Rookie', month: { price: 20, trial: 1, link: 'https://buy.stripe.com/4gM14gcYe5Iz6fC0vxdwc03' }, year: { price: 200, trial: 1, link: 'https://buy.stripe.com/5kQ14gaQ68UL6fC6TVdwc04' } },
+    pro: { name: 'Varsity', month: { price: 30, trial: 1, link: 'https://buy.stripe.com/dRm00ccYe5IzfQc923dwc05' }, year: { price: 300, trial: 1, link: 'https://buy.stripe.com/28E8wIbUa2wndI44LNdwc06' } }
   };
   var NAMES = { starter: 'Rookie', pro: 'Varsity', team: 'All-Pro' };
   var PAID_KEY = 'qbsense_parent_checkout'; // read by plan-gate.js when Stripe comes back to index.html
@@ -335,7 +335,7 @@ details p { margin-top:7px; }
         if (result.plan && result.plan !== 'none') {
           $('paidTitle').textContent = 'Thank you! They’re on ' + (NAMES[result.plan] || 'their package') + '.';
           $('paidText').textContent = 'Tell your player to open QB Sense again: their drills are unlocked.';
-          if (bought.trial) { $('paidText').textContent = 'Tell your player to open QB Sense again: their drills are unlocked. The first ' + bought.trial + ' days are free; the first payment is after that, and you can cancel before then.'; track('trial_start', { plan_name: bought.plan, billing_period: bought.period, trial_days: bought.trial, from: 'parent' }); }
+          if (bought.trial) { $('paidText').textContent = 'Tell your player to open QB Sense again: their drills are unlocked. The first ' + (bought.trial === 1 ? 'day is' : bought.trial + ' days are') + ' free; the first payment is after that, and you can cancel before then.'; track('trial_start', { plan_name: bought.plan, billing_period: bought.period, trial_days: bought.trial, from: 'parent' }); }
           else track('purchase', { transaction_id: bought.player.slice(0, 6) + '-' + bought.at, currency: 'USD', value: Number(bought.price), billing_period: bought.period, from: 'parent', items: [{ item_id: bought.plan, item_name: NAMES[bought.plan], price: Number(bought.price), quantity: 1 }] });
           try { localStorage.removeItem(PAID_KEY); } catch (error) {}
           return;
