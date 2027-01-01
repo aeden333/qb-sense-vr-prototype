@@ -37,6 +37,7 @@
     + '.qb-set-row output{min-width:86px;text-align:right;color:#CBD5E1;font-size:13px}'
     + '.qb-set-row small{grid-column:1/4;margin-top:-4px;color:#94A3B8;font-size:12px;line-height:1.35}'
     + '.qb-set-admin{display:block;margin-bottom:10px;padding:11px 14px;border:1px solid rgba(250,204,21,.5);border-radius:10px;color:#FACC15;font-weight:800;text-decoration:none}.qb-set-admin[hidden]{display:none}'
+    + '.qb-set-legal{display:inline-block;margin-top:8px;padding:8px 0;color:#94A3B8;font-size:13px}'
     + '.qb-set-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}'
     + '.qb-set-foot button{padding:10px 16px;border-radius:10px;font:800 14px system-ui,Arial,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}'
     + '.qb-set-done{background:#FACC15;color:#0A1628;border:0}'
@@ -147,6 +148,11 @@
     controls.push(s);
     box.append(row);
   });
+  var legal = document.createElement('a');
+  legal.href = 'withdraw.html';
+  legal.className = 'qb-set-legal';
+  legal.textContent = 'How to cancel';
+  box.append(legal);
   var foot = document.createElement('div');
   foot.className = 'qb-set-foot';
   var reset = document.createElement('button');
