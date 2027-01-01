@@ -37,6 +37,7 @@
       if (code !== last) return right !== false; // typed on meanwhile
       if (right === false) keep('');
       say(right === false ? WRONG : right && code ? 'Code added.' : '', right !== false);
+      window.dispatchEvent(new Event('qbref')); // the yellow line above the form: an ambassador's code has its own discount (plan-gate.js)
       return right !== false;
     });
   }

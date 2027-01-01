@@ -844,10 +844,11 @@ footer .social-pill:hover { border-color: var(--route); color: var(--route); tex
 </script>
 <script src="sale.js"></script>
 <script>
-// The limited first-month offer: shown only while Stripe says there are spots left.
-fetch("/api/offer", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+// The first-month discount: the limited offer while Stripe says there are spots left, or the one that comes with an
+// ambassador's code (?ref=CODE), which has no spots.
+fetch(window.qbSale ? window.qbSale.from() : "/api/offer", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
   var o = data && data.offer, look = window.qbSale;
-  if (!look || !o || !(o.left > 0) || !(o.percent > 0)) return;
+  if (!look || !o || (o.limit && !(o.left > 0)) || !(o.percent > 0)) return;
   function click(from) { return function () { if (window.qbTrack) window.qbTrack("sale_click", { from: from, transport_type: "beacon" }); }; }
   var bar = look.bar(o, { href: "#plans", click: click("landing_bar") }), box = document.querySelector("[data-offer-box]");
   bar.classList.add("qbs-stick");
@@ -856,9 +857,9 @@ fetch("/api/offer", { cache: "no-store" }).then(function (r) { return r.ok ? r.j
   room();
   if (window.ResizeObserver) new ResizeObserver(room).observe(bar); // its height changes with the font, the language and the screen
   document.querySelector('.top nav a[href="#plans"]').dataset.sale = "-" + o.percent + "%";
-  box.querySelector("b").textContent = look.title(o) + ": " + o.left + (o.left === 1 ? " spot" : " spots") + " left";
-  box.querySelector("b").after(look.balls(o));
-  box.querySelector("p").textContent = "For " + o.limit + " buyers only, on monthly Rookie or Varsity. Added for you at checkout. Then the normal monthly price until you cancel.";
+  box.querySelector("b").textContent = look.title(o) + (o.limit ? ": " + o.left + (o.left === 1 ? " spot" : " spots") + " left" : "");
+  if (o.limit) box.querySelector("b").after(look.balls(o));
+  box.querySelector("p").textContent = (o.limit ? "For " + o.limit + " buyers only, on monthly Rookie or Varsity." : "With your referral code, on monthly Rookie or Varsity.") + " Added for you at checkout. Then the normal monthly price until you cancel.";
   box.querySelector("a").addEventListener("click", click("landing_box"));
   box.classList.add("qbs-shine");
   box.hidden = false;

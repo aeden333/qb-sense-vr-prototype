@@ -431,7 +431,7 @@ function varsityTeaser(from, uid) {
   }
   getOffer().then((offer) => {
     if (!offer) return;
-    text.textContent = `${offer.percent}% off your first month: $${MONTHLY.pro * (100 - offer.percent) / 100}, then $30/month. Every drill, 2D and 3D. Cancel anytime.`;
+    text.textContent = `${offer.percent}% off your first month: $${firstMonth('pro', offer)}, then $30/month. Every drill, 2D and 3D. Cancel anytime.`;
   });
   if (!teaserSeen.has(from)) track('teaser_view', { from });
   teaserSeen.add(from);
@@ -514,20 +514,72 @@ function packageTiles(from) {
   return row;
 }
 
-// The limited first-month offer (api/offer.js), for players with no package: null when there is none, it
-// is used up, or the server cannot say. Asked once per page.
+// The first-month discount (api/offer.js), for players with no package: null when there is none, it is used up, or the
+// server cannot say. The server decides which one a signed-in player gets: 25% for someone who signed up with an
+// ambassador's code, otherwise the limited launch offer (only that one has "limit" and "left"). For a visitor without an
+// account it is asked with the code they came with, if any. Asked once per page and player.
 const MONTHLY = { starter: 20, pro: 30 };
-let offerAsked = null;
+let offerAsked = null, offerFor = '', offerLate = false;
 function getOffer() {
   if (!PACKAGES_ON) return Promise.resolve(null);
-  offerAsked = offerAsked || fetch('/api/offer', { cache: 'no-store' })
-    .then((result) => (result.ok ? result.json() : null))
-    .then((data) => (data && data.offer && data.offer.left > 0 && data.offer.percent > 0 ? data.offer : null))
-    .catch(() => null);
+  const good = askOffer().then((data) => {
+    const offer = data && data.offer;
+    return offer && offer.percent > 0 && (!offer.limit || offer.left > 0) ? offer : null;
+  });
   const failing = window.qbAccount && window.qbAccount.failing; // lastPayment: no offer next to a payment that failed
-  return failing ? failing.then((failed) => (failed ? null : offerAsked)) : offerAsked;
+  return failing ? failing.then((failed) => (failed ? null : good)) : good;
+}
+// What the server answered, or null. "fresh": ask again (the checkout button).
+function askOffer(fresh) {
+  const user = auth.currentUser, code = user ? '' : keptCode(), who = user ? user.uid : `ref:${code}`;
+  if (!offerAsked || offerFor !== who || fresh) {
+    offerFor = who;
+    offerAsked = (user ? codeSent(user.uid).then(() => user.getIdToken()) : Promise.resolve('')).then((token) => fetchOffer(code, token)).catch(() => null);
+  }
+  return offerAsked;
+}
+async function fetchOffer(code, token) {
+  const stop = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => { if (stop) stop.abort(); }, 8000);
+  try {
+    const answer = await fetch(`/api/offer${code ? `?ref=${encodeURIComponent(code)}` : ''}`, { cache: 'no-store', signal: stop ? stop.signal : undefined, ...(token ? { method: 'POST', headers: { Authorization: `Bearer ${token}` } } : {}) });
+    return answer.ok ? await answer.json() : null;
+  } finally { clearTimeout(timer); }
+}
+window.qbOffer = (fresh) => (PACKAGES_ON ? askOffer(fresh) : Promise.resolve(null)); // pricing-checkout.js
+// The ambassador's or friend's code from a link or the sign-up form, until referral.js has sent it to the server.
+function keptCode() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('qbsense_ref') || 'null');
+    return saved && Date.now() - (saved.at || 0) < 30 * 24 * 3600 * 1000 ? String(saved.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+  } catch (error) { return ''; }
+}
+// A new account: the server only knows which discount it gets once referral.js has sent the code.
+function codeSent(uid) {
+  if (!isHome || !keptCode() || window.qbCodeSent === uid) return Promise.resolve();
+  return new Promise((done) => {
+    const finish = () => { clearTimeout(timer); window.removeEventListener('qbref', finish); done(); };
+    const timer = setTimeout(() => { offerLate = true; finish(); }, 6000);
+    window.addEventListener('qbref', finish);
+  });
+}
+// The code was typed, changed or taken away on the sign-up form, or it reached the server only now.
+window.addEventListener('qbref', () => {
+  const user = auth.currentUser;
+  if (homePlan !== 'none' || (user ? !offerLate : offerFor === `ref:${keptCode()}`)) return;
+  offerLate = false;
+  offerAsked = null;
+  homeOffer(homePlan, user && user.uid);
+  if (user && document.querySelector('#qbHomePackages,#qbTeaser')) homeTeaser(homePlan, user.uid); // the price on the package cards
+  noteOffer(document.querySelector('.qb-note-go'));
+  window.dispatchEvent(new CustomEvent('qboffer')); // pricing-checkout.js
+});
+// The button on the note above the drills.
+function noteOffer(go) {
+  if (go) getOffer().then((offer) => { go.textContent = offer ? `See packages, ${offer.percent}% off` : 'See packages'; });
 }
 const spotsLeft = (offer) => `${offer.left} ${offer.left === 1 ? 'spot' : 'spots'} left`;
+// The first month with the discount, as the pages write it: 15 or 22.50.
+const firstMonth = (plan, offer) => { const price = MONTHLY[plan] * (100 - offer.percent) / 100; return price % 1 ? price.toFixed(2) : String(price); };
 
 // How the offer looks (sale.js). index.html loads it itself; a drill page only when there is an offer to show.
 let saleAsked = null;
@@ -538,15 +590,19 @@ function sale() {
 }
 
 // A bar at the top of every tab and a tag on the Pricing tab.
-let homePlan = null;
+let homePlan = null, homeTurn = 0;
 async function homeOffer(plan, uid) {
   homePlan = plan;
+  const turn = ++homeTurn;
   const offer = plan === 'none' ? await getOffer() : null;
   const look = offer ? await sale() : null;
+  if (turn !== homeTurn) return; // someone logged in, or typed a code, while the server was answering
   const old = document.getElementById('qbSaleBar');
   if (old) old.remove();
   const tab = document.querySelector('#mainNav [data-page="pricing"]');
   if (tab) tab.removeAttribute('data-sale');
+  const signup = document.getElementById('qbSignupSale');
+  if (signup) signup.remove();
   // The package may have loaded while the server was answering.
   if (!offer || homePlan !== 'none') return;
   const tabs = document.querySelector('.nav-wrap');
@@ -578,12 +634,12 @@ if (isHome) window.qbSeePackages = (from) => { trackClick('packages_click_home',
 // On the sign-up form of index.html (not on "Log in", where most have a package already).
 function signupOffer(offer, look) {
   const form = document.getElementById('signupNameWrap');
-  if (!form || document.getElementById('qbSignupSale')) return;
+  if (!form) return;
   look.style();
   const line = document.createElement('p');
   line.id = 'qbSignupSale';
   line.style.cssText = 'margin:0 0 16px;padding:10px 12px;border-radius:12px;background:linear-gradient(100deg,#FFDF5E,#FACC15 45%,#F7A92B);color:#0A1628;font-size:15px;font-weight:700;line-height:1.35;text-align:center';
-  line.textContent = `Packages: ${offer.percent}% off your first month. ${offer.left} of ${offer.limit} spots left.`;
+  line.textContent = `Packages: ${offer.percent}% off your first month.${offer.limit ? ` ${offer.left} of ${offer.limit} spots left.` : ''}`;
   form.prepend(line);
 }
 
@@ -593,7 +649,8 @@ const POPUP_SEEN = (uid) => `qbsense_sale_popup_${uid}`;
 const POPUP_DAYS = 3;
 let popupAsked = false;
 function salePopup(offer, look, uid) {
-  if (popupAsked || !uid || sampleUsed(uid) < 1 || inFirst(uid) || new URLSearchParams(location.search).has('checkout')) return;
+  // offerLate: the code is still on its way, and the discount may change.
+  if (popupAsked || offerLate || !uid || sampleUsed(uid) < 1 || inFirst(uid) || new URLSearchParams(location.search).has('checkout')) return;
   popupAsked = true;
   setTimeout(() => {
     let seen = 0;
@@ -628,7 +685,7 @@ async function lockOffer(card, need) {
   if (!offer || !MONTHLY[need]) return;
   const line = document.createElement('p');
   line.className = 'qb-offer';
-  line.textContent = `${offer.percent}% off your first month: ${NAMES[need]} is $${MONTHLY[need] * (100 - offer.percent) / 100}, then $${MONTHLY[need]}/month. Only ${spotsLeft(offer)}.`;
+  line.textContent = `${offer.percent}% off your first month: ${NAMES[need]} is $${firstMonth(need, offer)}, then $${MONTHLY[need]}/month.${offer.limit ? ` Only ${spotsLeft(offer)}.` : ''}`;
   (card.querySelector('.qb-two') || card.querySelector('a')).before(line);
 }
 
@@ -825,7 +882,7 @@ function playNext(box, uid) {
   quiet.append(what, price, box.querySelector('.qb-two'), box.querySelector('.qb-parent-note'));
   box.append(go, quiet);
   getOffer().then((offer) => {
-    if (offer) price.textContent = `${offer.percent}% off your first month: $${MONTHLY.pro * (100 - offer.percent) / 100}, then $${MONTHLY.pro}/month. Cancel anytime.`;
+    if (offer) price.textContent = `${offer.percent}% off your first month: $${firstMonth('pro', offer)}, then $${MONTHLY.pro}/month. Cancel anytime.`;
   });
 }
 function showEndCard(uid) {
@@ -1068,7 +1125,7 @@ function homeGate(plan, uid) {
     go.type = 'button';
     go.className = 'qb-note-go';
     go.textContent = 'See packages';
-    getOffer().then((offer) => { if (offer) go.textContent = `See packages, ${offer.percent}% off`; });
+    noteOffer(go);
     go.addEventListener('click', () => { trackClick('packages_click_home', { from: 'drills_note' }); openPackages(); });
     note.append(words, go);
     drills.prepend(note);

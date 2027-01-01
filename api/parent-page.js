@@ -1,6 +1,6 @@
 // The parent page (parents.html) asks this before it lets a parent pay, and again after paying.
 //
-// POST /api/parent-page  { player, stats }  ->  { found, plan, failed, stats }
+// POST /api/parent-page  { player, stats, offer }  ->  { found, plan, failed, stats, own }
 //   player  the player's account id, carried by the link the player shared ("Show my parent")
 //   found   whether that account exists, so nobody pays for an account that does not
 //   plan    the account's package (none, starter, pro or team), so nobody pays for one it already has
@@ -8,8 +8,11 @@
 //           change the card, no second subscription (also asked by plan-gate.js for the player's own page)
 //   stats   only when asked ({ stats: true }) and the account has no package: counts from the player's
 //           saved results (see resultStats), or null
+//   own     only when asked ({ offer: true }) and the player signed up with an ambassador's code: their first-month
+//           discount as in api/offer.js, without whose code it was. Absent for everyone else.
 // Nothing else about the account (no name, no email, no single result) is ever returned.
 import { googleToken, readAttrs, listDocs, stripe, flooded, ADMIN_UIDS, LEVEL } from './_firebase.js';
+import { welcomeOffer } from './_referral.js';
 
 export default async function handler(request, response) {
   if (request.method !== 'POST') return response.status(405).json({ error: 'Method not allowed' });
@@ -35,7 +38,8 @@ export default async function handler(request, response) {
     if (plan === 'none' && body.stats) {
       try { stats = await resultStats(player, token); } catch (error) { console.error('Parent page results:', error.message); }
     }
-    return response.status(200).json({ found: true, plan, failed, stats });
+    const own = plan === 'none' && !failed && body.offer ? await welcomeOffer(player, attrs, token) : null;
+    return response.status(200).json({ found: true, plan, failed, stats, ...(own ? { own } : {}) });
   } catch (error) {
     console.error('Parent page:', error.message);
     return response.status(500).json({ error: 'The account could not be checked. Try again in a minute.' });

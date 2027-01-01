@@ -1,4 +1,4 @@
-// Invite rewards, shared by api/referral.js and api/stripe-webhook.js (Vercel does not turn files
+// Invite rewards and the ambassadors' discount, shared by several files in api/ (Vercel does not turn files
 // starting with "_" into endpoints).
 //
 // The deal: a player shares their invite link. When a friend who signed up with it buys a package,
@@ -14,7 +14,8 @@
 //   ambassadors/{CODE}      { name, active, createdAt }   a code made by an admin for someone who promotes QB Sense
 //                                                         (api/accounts.js). It earns no reward: it shows who came from them.
 //   referrals/{friendUid}   { inviter, code, createdAt, status, ... }   one per invited friend
-//                           (with an ambassador's code: "ambassador" instead of "inviter"):
+//                           (with an ambassador's code: "ambassador" instead of "inviter", and "promo", "promoCount" for
+//                           the discount below):
 //     status "joined"    the friend signed up with the link
 //            "earned"    the friend bought a package: the inviter's reward is waiting
 //            "credited"  the reward is on the inviter's Stripe account ("amount" in cents)
@@ -35,6 +36,76 @@ export async function codeOwner(raw, token) {
   if (ambassador) return ambassador.data.active ? { ambassador: raw } : null;
   return player ? { uid: player.data.uid } : null;
 }
+// A new player who signed up with an ambassador's code gets 25% off the first month they pay for, once, on the
+// monthly packages. Each of these players gets a promotion code of their own in Stripe that works one time
+// ("promo" on the referral), so the discount cannot be used twice or passed around. All of them belong to one
+// coupon: deleting it in Stripe switches the discount off on every page.
+export const WELCOME_RATE = 25;
+const WELCOME_COUPON = 'AMBASSADOR25';
+// When the coupon was made (0: there is none, or it is not 25% off once). Stripe is asked at most once a minute.
+let coupon = null, couponUntil = 0;
+export function welcomeReady() {
+  if (!coupon || Date.now() > couponUntil) {
+    const mine = coupon = readCoupon();
+    couponUntil = Date.now() + 60 * 1000;
+    mine.catch(() => { if (coupon === mine) coupon = null; });
+  }
+  return coupon;
+}
+async function readCoupon() {
+  try {
+    const c = await stripe(`coupons/${WELCOME_COUPON}`);
+    return c.valid && Number(c.percent_off) === WELCOME_RATE && c.duration === 'once' ? c.created : 0;
+  } catch (error) {
+    if (error.status === 404) return 0;
+    throw error;
+  }
+}
+
+// The first-month discount of this player: null when they did not come from an ambassador (then the launch offer in
+// api/offer.js is theirs), otherwise { own: true, offer: { code, percent } } or { own: true, offer: null }.
+// "unavailable": Stripe or the database did not answer. Then no discount is promised, and the pages say so.
+export async function welcomeOffer(uid, attrs, token) {
+  const none = { own: true, offer: null };
+  try {
+    const ref = await getDoc(`referrals/${uid}`, token);
+    if (!ref || !ref.data.ambassador) return null;
+    const since = await welcomeReady();
+    if (!since) return null;
+    // Only until their first payment.
+    if (ref.data.status !== 'joined' || ownPlanOf(attrs) !== 'none') return none;
+    if (ref.data.promo) {
+      const promo = await stripe(`promotion_codes/${encodeURIComponent(ref.data.promo)}`);
+      if (promo.active && !promo.times_redeemed) return { own: true, offer: { code: promo.code, percent: WELCOME_RATE } };
+      // Used, but the free trial ended without a payment: the first month they pay for is still to come.
+      if (promo.times_redeemed && !(await endedUnpaid(attrs.subscription, promo.created))) return none;
+      // Switched off by hand in Stripe, for this player alone.
+      if (!promo.times_redeemed && promo.created >= since) return none;
+    }
+    const count = Number(ref.data.promoCount) || 0;
+    // Two tabs at once: the same idempotency key, so both get the same code. It changes every 10 minutes, because
+    // Stripe repeats its answer to a key for a day, also when that was an error.
+    const made = await stripe('promotion_codes', {
+      'promotion[type]': 'coupon', 'promotion[coupon]': WELCOME_COUPON, max_redemptions: '1',
+      'metadata[ambassador]': ref.data.ambassador,
+    }, 'POST', { idempotencyKey: `qbsense-ambassador-${uid}-${count}-${since}-${Math.floor(Date.now() / 600000)}` });
+    if (!(await replaceDoc(`referrals/${uid}`, { ...ref.data, promo: made.id, promoCount: count + 1 }, ref.updateTime, token))) {
+      const now = await getDoc(`referrals/${uid}`, token);
+      if (!now || now.data.promo !== made.id) throw new Error('the referral changed meanwhile');
+    }
+    return { own: true, offer: { code: made.code, percent: WELCOME_RATE } };
+  } catch (error) {
+    console.error('Ambassador discount:', error.message);
+    return { ...none, unavailable: true };
+  }
+}
+// The subscription that used the code is over (the referral still says "joined", so nothing was ever paid).
+async function endedUnpaid(subscription, since) {
+  if (!subscription) return false;
+  const s = await stripe(`subscriptions/${encodeURIComponent(subscription)}`);
+  return s.created >= since && (s.status === 'canceled' || s.status === 'incomplete_expired');
+}
+
 const PAYING = new Set(['active', 'trialing', 'past_due']);
 
 // A friend (uid) just paid for a package: if a player invited them, that player earns their reward.

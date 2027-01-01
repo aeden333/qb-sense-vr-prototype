@@ -46,18 +46,29 @@ focus:function(options){(box.querySelector('input:checked')||box.querySelector('
 var billing=group('checkoutBilling');
 // The price and Stripe payment link for the chosen billing period (yearly when the plan has one).
 function choice(selected){var yearly=billing.value==='annual'&&selected.yearLink;return yearly?{price:selected.yearPrice,link:selected.yearLink,period:'year',note:' (2 months free)',trial:selected.trial}:{price:selected.price,link:selected.link,period:'month',note:'',trial:selected.trial,first:offer?selected.price*(100-offer.percent)/100:null};}
-// The limited offer (api/offer.js): a share off the first month for the first buyers, monthly packages
-// only. Null when there is none, it is used up, or the server cannot say.
+// The discount on the first month (api/offer.js), monthly packages only: the limited offer for the first buyers, or the
+// player's own after signing up with an ambassador's code. Null when there is none, it is used up, or the server cannot say.
 // asking: the question to the server that is still open. answered: false until the server has said whether there is an offer.
-var offer=null,asking=null,answered=false;
-function loadOffer(){
-var stop=typeof AbortController==='function'?new AbortController():null;
-var timer=setTimeout(function(){if(stop)stop.abort();},5000);
-return asking=fetch('/api/offer',{cache:'no-store',signal:stop?stop.signal:undefined}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}).then(function(data){
-clearTimeout(timer);
-asking=null;answered=Boolean(data&&!data.unavailable);
+// own: this player came from an ambassador. lost: the server could not be asked at all. offerFor: the account this is about.
+var offer=null,asking=null,answered=false,own=false,lost=false,warned=false,offerFor,asks=0;
+function money(n){return n%1?n.toFixed(2):String(n);}
+// Who it is for is known once plan-gate.js has read the account. Someone with a package has nothing to buy here.
+function askFor(){
+var account=window.qbAccount;
+if(!PAYMENTS_ON||!account||account.uid===offerFor)return;
+offer=null;answered=own=lost=warned=false;
+if(account.admin||(account.plan&&account.plan!=='none'))return;
+offerFor=account.uid;loadOffer();
+}
+// fresh: ask the server again, not only once per page.
+function loadOffer(fresh){
+var mine=++asks;
+return asking=Promise.resolve(window.qbOffer?window.qbOffer(fresh):null).catch(function(){return null;}).then(function(data){
+if(mine!==asks)return asking; // asked again meanwhile
+asking=null;answered=Boolean(data&&!data.unavailable);lost=!data;
+if(data)own=Boolean(data.own);
 var o=data&&data.offer;
-offer=PAYMENTS_ON&&o&&o.left>0&&o.percent>0&&/^[A-Z0-9]+$/.test(o.code)?o:null;
+offer=o&&(!o.limit||o.left>0)&&o.percent>0&&/^[A-Z0-9]+$/i.test(o.code)?o:null;
 showOffer();update();
 // A press is still waiting for the account: update() has just cleared what it says.
 if(waiting&&waiting===plan.value+billing.value)showWaiting();
@@ -70,8 +81,8 @@ var on=Boolean(offer&&!has&&!failed());
 var banner=pricing.querySelector('#offerBanner');
 if(!on){if(banner)banner.remove();}
 else{
-if(!banner){banner=document.createElement('div');banner.id='offerBanner';banner.setAttribute('role','status');banner.style.cssText='margin:16px 0 22px;padding:14px 18px;border-radius:14px;background:#FACC15;color:#0A1628;font-size:15px;line-height:1.45;font-weight:700';pricing.insertBefore(banner,pricing.querySelector('.pricing-grid'));}
-banner.innerHTML='<b style="font-size:18px;font-weight:900">'+Number(offer.percent)+'% off your first month</b><br>For '+Number(offer.limit)+' buyers only, '+Number(offer.left)+(offer.left===1?' spot':' spots')+' left. Monthly Rookie or Varsity. The discount is added for you at checkout, then the normal monthly price applies.';
+if(!banner){banner=document.createElement('div');banner.id='offerBanner';banner.setAttribute('role','status');banner.style.cssText='margin:16px 0 22px;padding:14px 18px;border-radius:14px;background:#FACC15;color:#0A1628;font-size:15px;line-height:1.45;font-weight:700';pricing.insertBefore(banner,pricing.querySelector('#qbParentBox')||pricing.querySelector('.pricing-grid'));}
+banner.innerHTML='<b style="font-size:18px;font-weight:900">'+Number(offer.percent)+'% off your first month</b><br>'+(offer.limit?'For '+Number(offer.limit)+' buyers only, '+Number(offer.left)+(offer.left===1?' spot':' spots')+' left.':'With your referral code.')+' Monthly Rookie or Varsity. The discount is added for you at checkout, then the normal monthly price applies.';
 }
 Object.keys(sources).forEach(function(key){
 if(plans[key].comingSoon)return;
@@ -81,7 +92,7 @@ var amount=sources[key].querySelector('.price-amount');
 if(window.qbSale)window.qbSale.price(amount,key,on?offer:null);
 if(!on){if(line)line.remove();return;}
 if(!line){line=document.createElement('div');line.className='offer-price';line.style.cssText='align-self:flex-start;background:#FACC15;color:#0A1628;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:900';amount.after(line);}
-line.textContent=window.qbSale?'Then $'+plans[key].price+'/month, cancel anytime.':'$'+plans[key].price*(100-offer.percent)/100+' for your first month';
+line.textContent=window.qbSale?'Then $'+plans[key].price+'/month, cancel anytime.':'$'+money(plans[key].price*(100-offer.percent)/100)+' for your first month';
 });
 }
 var plan=group('checkoutPlan'),total=card.querySelector('#checkoutTotal'),button=card.querySelector('#checkoutButton'),status=card.querySelector('#checkoutStatus');
@@ -135,7 +146,7 @@ if(admin&&PAYMENTS_ON){total.textContent='Nothing to pay with this account.';sta
 if(!selected){total.textContent='Pick a package to see your price.';status.textContent=PAYMENTS_ON?'':PAUSED_TEXT;button.disabled=true;return;}
 var pick=choice(selected),after='After '+pick.trial+' free day'+(pick.trial===1?'':'s');
 if(pick.trial)line('Today','$0');
-if(pick.first!=null)line(pick.trial?after:'Today','$'+pick.first,'for your first month, then $'+pick.price+'/'+pick.period);
+if(pick.first!=null)line(pick.trial?after:'Today','$'+money(pick.first),'for your first month, then $'+pick.price+'/'+pick.period);
 else line(pick.trial?after:'Today','$'+pick.price+'/'+pick.period);
 if(!PAYMENTS_ON){button.disabled=true;status.textContent=PAUSED_TEXT;return;}
 button.disabled=!pick.link;
@@ -198,14 +209,19 @@ if(bad||!wanted()){if(bad)track('checkout_blocked',{reason:'payment_failed'});re
 // The last spots can go while this page is open: check again, and show the normal price before paying.
 // A quick press comes before the server has said whether there is an offer: wait for it, and ask once more if it could
 // not say. Without this the player went to the payment at the full price.
-var promised=choice(selected).first!=null;
-if(promised||(!answered&&choice(selected).period==='month')){
+var promised=choice(selected).first,monthly=choice(selected).period==='month';
+if(monthly&&(promised!=null||!answered)){
 waiting=picked;showWaiting();
-await (asking||loadOffer());
-if(!promised&&!answered)await loadOffer();
+var early=asking;
+await (early||loadOffer(true));
+if(early&&!answered)await loadOffer(true);
 waiting='';update();
 if(!wanted())return;
-if(promised&&!offer){track('checkout_blocked',{reason:'offer_gone'});status.textContent='The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.';return;}
+// A player with an ambassador's code was promised the discount: say it before they pay the normal price. Without an
+// answer nobody knows who has one, so everybody is told once.
+if(!offer&&!answered&&(own||lost)&&!warned){warned=true;track('checkout_blocked',{reason:'offer_not_loaded'});status.textContent='We could not check for a first-month discount. Try again in a minute, or press again to pay the normal price.';return;}
+if(offer&&promised!=null&&choice(selected).first!==promised){track('checkout_blocked',{reason:'offer_changed'});status.textContent='The first-month price has changed. The new price is shown above. Press the button again to continue.';return;}
+if(promised!=null&&!offer){track('checkout_blocked',{reason:'offer_gone'});status.textContent='The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.';return;}
 }
 try{
 var url=new URL(choice(selected).link);
@@ -233,7 +249,8 @@ manage.textContent=ADMIN_TEXT;manage.style.fontWeight='700';button.disabled=true
 card.insertBefore(manage,button);
 }
 // Also when another player logs in on the open page: update() clears the previous player's message and button.
-window.addEventListener('qbplan',function(){update();showManage();showOffer();});
+window.addEventListener('qbplan',function(){askFor();update();showManage();showOffer();});
+window.addEventListener('qboffer',function(){if(offerFor!==undefined)loadOffer();}); // the code was sent late, or typed (plan-gate.js)
 window.addEventListener('qbfailed',function(){update();showOffer();});
 showManage();
 update();
@@ -245,7 +262,7 @@ if(window.qbPackages)window.qbPackages(opening,card);
 var buy=location.hash==='#pricing'&&/[?&]buy(?:=(\w+))?(?:&|$)/.exec(location.search),visit=performance.getEntriesByType('navigation')[0];
 // Not after a reload or "Back": the browser returns to the place the player had left.
 if(buy&&(!visit||visit.type==='navigate'))window.qbBuy(buy[1],true);
-if(PAYMENTS_ON)loadOffer();
+askFor();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inject);else inject();
 })();

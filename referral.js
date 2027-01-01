@@ -59,7 +59,8 @@ async function invites(user, signedIn, look) {
     try { data = await response.json(); } catch (error) { /* not JSON */ }
     return { ok: response.ok, status: response.status, data };
   };
-  await claim(call);
+  // plan-gate.js asks for the first-month discount only now: an ambassador's code changes it (api/offer.js).
+  try { await claim(call); } finally { window.qbCodeSent = user.uid; window.dispatchEvent(new Event('qbref')); }
   const answer = await call({ action: 'status' }), invite = await look;
   if (!signedIn()) return; // someone else logged in meanwhile
   if (!answer.ok || !answer.data.code) { invite.unavailable(); return; }

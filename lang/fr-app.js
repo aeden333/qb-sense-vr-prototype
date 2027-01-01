@@ -526,6 +526,8 @@ qbLang.add({
   "Your account is still loading. Check your internet connection, then press the button again.": "Ton compte est encore en cours de chargement. Vérifie ta connexion internet, puis appuie de nouveau sur le bouton.",
   "Sign in before choosing a package.": "Connecte-toi avant de choisir une formule.",
   "The first-month discount is no longer available. The normal price is shown above. Press the button again to continue.": "La réduction du premier mois n’est plus disponible. Le prix normal est affiché ci-dessus. Appuie de nouveau sur le bouton pour continuer.",
+  "The first-month price has changed. The new price is shown above. Press the button again to continue.": "Le prix du premier mois a changé. Le nouveau prix est affiché ci-dessus. Appuie de nouveau sur le bouton pour continuer.",
+  "We could not check for a first-month discount. Try again in a minute, or press again to pay the normal price.": "Nous n’avons pas pu vérifier si tu as une réduction pour le premier mois. Réessaie dans une minute, ou appuie de nouveau pour payer le prix normal.",
   "The checkout link is invalid.": "Le lien de paiement n’est pas valide.",
   "<b>50% off your first month</b>": "<b>50% de réduction le premier mois</b>",
   "For 43 buyers only, 43 spots left.": "Pour 43 acheteurs seulement, encore 43 places.",

@@ -3,13 +3,14 @@
 //
 // This file never asks for the offer itself and never decides who sees it. The page does, and hands over what
 // /api/offer answered: { percent, limit, left }. So the number of spots is always the real one from Stripe, and
-// without an offer nothing is shown.
+// without an offer nothing is shown. The discount that comes with an ambassador's code has no limit and no spots.
 //
 //   qbSale.bar(offer, { href, click })   the bar at the top of a page
 //   qbSale.line(offer)                   a yellow box for a card
 //   qbSale.price(element, plan, offer)   "$30 $15 first month" in place of a price; offer null puts the old price back
 //   qbSale.popup(offer, { go, extra })   the pop-up on the Home tab
 //   qbSale.balls(offer)                  one football per spot: the ones left are filled
+//   qbSale.from()                        the address to ask for a visitor without an account (landing.html, parents.html)
 //
 // Keep it true: "first month" and "monthly" stay in the texts, no countdown (the offer has no end date), and no
 // number of trial days (it changes). New texts need a pair in lang/es.js, fr.js and de.js.
@@ -79,7 +80,7 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  function cut(plan, offer) { return PRICE[plan] * (100 - offer.percent) / 100; }
+  function cut(plan, offer) { var n = PRICE[plan] * (100 - offer.percent) / 100; return n % 1 ? n.toFixed(2) : String(n); }
   function title(offer) { return offer.percent + '% off your first month'; }
   function was(plan) { var s = el('s', 'qbs-was', '$' + PRICE[plan]); return s; }
 
@@ -98,8 +99,19 @@
   }
   function spots(offer) {
     var box = el('span', 'qbs-spots');
+    if (!offer.limit) { box.append(el('span', '', 'With your referral code')); return box; }
     box.append(balls(offer), el('span', '', offer.left + ' of ' + offer.limit + ' spots left'));
     return box;
+  }
+  // With the code of the link (?ref=CODE), or the one referral.js kept from an earlier visit (30 days).
+  function from() {
+    var code = new URLSearchParams(location.search).get('ref') || '';
+    try {
+      var kept = JSON.parse(localStorage.getItem('qbsense_ref') || 'null');
+      if (!code && kept && Date.now() - (kept.at || 0) < 30 * 24 * 3600 * 1000) code = String(kept.code || '');
+    } catch (error) {}
+    code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return '/api/offer' + (code ? '?ref=' + code : '');
   }
   function info(offer) {
     var box = el('span', 'qbs-info');
@@ -182,5 +194,5 @@
     return veil;
   }
 
-  window.qbSale = { bar: bar, line: line, price: price, popup: popup, balls: balls, style: style, title: title };
+  window.qbSale = { from: from, bar: bar, line: line, price: price, popup: popup, balls: balls, style: style, title: title };
 })();

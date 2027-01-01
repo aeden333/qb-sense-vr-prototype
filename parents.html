@@ -230,8 +230,9 @@ details p { margin-top:7px; }
   function allow(on) { buttons.forEach(function (b) { b.disabled = !on; }); }
 
   // Does the account exist, and which package does it have? Rejects when the server cannot say.
+  // "own" in the answer: the player signed up with an ambassador's code and has their own first-month discount.
   function check(id, withStats) {
-    return fetch('/api/parent-page', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player: id, stats: Boolean(withStats) }) })
+    return fetch('/api/parent-page', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player: id, stats: Boolean(withStats), offer: id === player }) })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); });
   }
   function showStats(s) {
@@ -266,23 +267,26 @@ details p { margin-top:7px; }
     }
     return false;
   }
-  function loadOffer() {
-    return fetch('/api/offer', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(applyOffer);
+  // The limited offer for the first buyers. Without a player's link also the one of a code kept in this browser (sale.js).
+  function askOffer() {
+    return fetch(!player && window.qbSale ? window.qbSale.from() : '/api/offer', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
   function applyOffer(data) {
     return Promise.resolve(data).then(function (data) {
       var o = data && data.offer;
-      offer = PAYMENTS_ON && o && o.left > 0 && o.percent > 0 && /^[A-Z0-9]+$/.test(o.code) ? o : null;
+      offer = PAYMENTS_ON && o && (!o.limit || o.left > 0) && o.percent > 0 && (!player || /^[A-Z0-9]+$/i.test(o.code)) ? o : null;
       $('offer').hidden = $('offerFine').hidden = !offer;
       if (offer) {
-        $('offer').textContent = offer.percent + '% off the first month, for ' + offer.limit + ' buyers only. ' + offer.left + (offer.left === 1 ? ' spot' : ' spots') + ' left.';
-        $('offerFine').textContent = 'The ' + offer.percent + '% off is for monthly packages, while spots last. ';
+        $('offer').textContent = !offer.limit ? offer.percent + '% off the first month with your player’s referral code.'
+          : offer.percent + '% off the first month, for ' + offer.limit + ' buyers only. ' + offer.left + (offer.left === 1 ? ' spot' : ' spots') + ' left.';
+        $('offerFine').textContent = 'The ' + offer.percent + '% off is for monthly packages' + (offer.limit ? ', while spots last. ' : '. ');
       }
       document.querySelectorAll('.cut').forEach(function (line) {
         var price = Number(line.dataset.price);
         line.hidden = !offer;
         if (window.qbSale) window.qbSale.price(line.previousElementSibling, price === 20 ? 'starter' : 'pro', offer);
-        if (offer) line.textContent = window.qbSale ? 'Then $' + price + '/month, cancel anytime.' : '$' + price * (100 - offer.percent) / 100 + ' for your first month, then $' + price;
+        var first = offer ? price * (100 - offer.percent) / 100 : 0;
+        if (offer) line.textContent = window.qbSale ? 'Then $' + price + '/month, cancel anytime.' : '$' + (first % 1 ? first.toFixed(2) : first) + ' for your first month, then $' + price;
       });
       saleBar();
     });
@@ -302,15 +306,22 @@ details p { margin-top:7px; }
     page.style.scrollPaddingTop = bar.offsetHeight + 'px'; // the bar stays on top: what a link jumps to starts below it
   }
 
+  var warned = false; // the player's own discount could not be loaded, and the parent has been told
   function buy(button) {
     var plan = button.dataset.plan, period = button.dataset.period, pick = PLANS[plan][period];
-    var hadOffer = Boolean(offer);
+    var shown = offer && offer.percent;
     allow(false);
     say('Opening the secure checkout…');
     // Checked again right before paying: someone else may have bought it, or taken the last spot.
-    Promise.all([check(player), loadOffer()]).then(function (done) {
-      if (!showStatus(done[0])) return;
-      if (period === 'month' && hadOffer && !offer) { say('The first-month discount just ran out. The normal price is shown below. Tap again to continue.'); return; }
+    Promise.all([check(player), askOffer()]).then(function (done) {
+      return applyOffer(done[0].own || done[1]).then(function () { return done[0]; });
+    }).then(function (result) {
+      if (!showStatus(result)) return;
+      if (period === 'month') {
+        if (!offer && result.own && result.own.unavailable && !warned) { warned = true; say('The first-month discount did not load. Try again in a minute, or tap again to pay the normal price.'); return; }
+        if (shown && !offer) { say('The first-month discount just ran out. The normal price is shown below. Tap again to continue.'); return; }
+        if (shown && offer && offer.percent !== shown) { say('The first-month price has changed. The new price is shown below. Tap again to continue.'); return; }
+      }
       var first = period === 'month' && offer ? pick.price * (100 - offer.percent) / 100 : null;
       var url = new URL(pick.link);
       url.searchParams.set('client_reference_id', player); // the webhook puts the package on this account
@@ -366,9 +377,10 @@ details p { margin-top:7px; }
 
   ready(function () {
     if (new URLSearchParams(location.search).get('paid') === '1' && paidView()) return;
-    loadOffer();
-    if (!player) { coldView(); track('parent_page', { status: 'no_link' }); return; }
+    var launch = askOffer();
+    if (!player) { applyOffer(launch); coldView(); track('parent_page', { status: 'no_link' }); return; }
     check(player, true).then(function (result) {
+      applyOffer(result.own || launch); // which discount it is depends on the player
       showStatus(result);
       track('parent_page', { status: !result.found ? 'not_found' : result.plan === 'none' ? 'can_buy' : 'has_package' });
     }).catch(function () { say('We couldn’t check the link just now. Please reload this page in a minute.'); });
