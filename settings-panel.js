@@ -149,7 +149,7 @@
     box.append(row);
   });
   var legal = document.createElement('a');
-  legal.href = 'withdraw.html';
+  legal.href = 'withdraw.html?do=cancel';
   legal.className = 'qb-set-legal';
   legal.textContent = 'How to cancel';
   box.append(legal);
