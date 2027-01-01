@@ -82,20 +82,34 @@
     const today = new Date().toDateString(), midnight = new Date(today), before = all.filter((x) => x.when < midnight && !x.r.challenge), best = bests(before);
     const played = []; // the short drills played before today, the latest at the end
     before.forEach((x) => { const i = played.indexOf(x.drill); if (i >= 0) played.splice(i, 1); if (SHORT.includes(x.drill)) played.push(x.drill); });
+    const miss = beaten(all);
+    if (miss && open('read')) return { k: 'read', best, played, miss };
     if (open('read') && (plan() === 'none' && window.qbAccount.freeFirst || !before.length)) return { k: 'read', best, played };
     const last = before.length ? before[before.length - 1].drill : '';
     const list = SHORT.filter((k) => open(k) && k !== last), weight = list.map((k) => (105 - (best[k] ? best[k].n : played.includes(k) ? 70 : 55)) * (played.includes(k) ? played.length - played.indexOf(k) : 3));
     let r = draw(me() + today) * weight.reduce((a, b) => a + b, 0);
     return { k: list.find((_, i) => (r -= weight[i]) < 0) || list[0], best, played };
   }
+  // The defense that beat him in his first drill, before he had an account (first-drill.js; plan-gate.js keeps it for the account that
+  // got the score): his next free drill is against it, until he has played Read & Throw once more.
+  function beaten(all) {
+    if (plan() !== 'none' || !window.qbAccount.freeLeft) return null;
+    try {
+      const k = JSON.parse(localStorage.getItem('qbsense_first_drill') || 'null');
+      if (!k || !k.miss || !k.miss.coverage || k.uid !== window.qbAccount.uid || all.some((x) => x.drill === 'read' && !x.r.first && x.when > new Date(k.date))) return null;
+      // In the style he played, whatever style the page shows.
+      return { coverage: String(k.miss.coverage), style: ['7v7', '5v5'].includes(k.style) ? k.style : '11v11' };
+    } catch (e) { return null; }
+  }
   // What was played today: one saved series is enough, single plays count up to five.
   function work(all) {
-    const today = new Date().toDateString(), list = all.filter((x) => x.when.toDateString() === today);
+    const today = new Date().toDateString(), list = all.filter((x) => x.when.toDateString() === today && !x.r.first);
     const plays = list.filter((x) => x.one).reduce((s, x) => s + (Number(x.r.total) || 1), 0);
     return { got: Math.min(plays, NEED), done: plays >= NEED || list.some((x) => !x.one) };
   }
   const link = (k, more) => { const d = DRILLS[k], q = [more && d.view && plan() !== 'starter' ? 'view=3d' : '', `style=${mode()}`].filter(Boolean).join('&'), url = more ? d.url.split('?')[0] : d.url; return url + (url.includes('?') ? '&' : '?') + q; };
-  function why({ k, best, played }) {
+  function why({ k, best, played, miss }) {
+    if (miss) return `${miss.coverage.replace(/[<>&"]/g, '')} beat you in your first drill. Beat it now.`;
     const b = best[k];
     if (b && lowest(best, k)) return `Picked for you: ${b.n}${b.unit} is your lowest score right now.`;
     if (b) return `A different drill every day. Your best here is ${b.n}${b.unit}.`;
@@ -151,7 +165,7 @@
     box.innerHTML = `<img src="images/home-${now.done ? 'order' : pick.k}.jpg" alt="" class="${now.done ? 'order' : pick.k}" fetchpriority="high"><div class="ht-say">${
       now.done ? `<h2>${CHECK}<span>Done for today</span></h2><p><span>Your next 5 minutes are ready tomorrow.</span></p><button type="button" class="ht-quiet" data-ht="drills">Keep training</button>`
         : shut ? `<h2>Today’s 5 minutes</h2><p><b>${LOCK}<span>Comes with every package</span></b>${window.qbAccount.failed ? '</p>' : '<span>You used your 3 free drills. With a package, a new 5 minutes is ready every day.</span></p><button type="button" class="ht-go" data-ht="packages">See packages</button>'}`
-          : `<h2>Today’s 5 minutes</h2><p><b>${d.name.replace('&', '&amp;')}</b><span>${why(pick)}</span></p>${got ? pips(got) : ''}<a class="ht-go" href="${link(pick.k)}">${got ? `Continue: ${NEED - got} to go` : d.five ? 'Play 5 snaps' : 'Play the series'}</a>`
+          : `<h2>Today’s 5 minutes</h2><p><b>${d.name.replace('&', '&amp;')}</b><span>${why(pick)}</span></p>${got ? pips(got) : ''}<a class="ht-go" href="${pick.miss ? `read-throw.html?daily=1&amp;style=${pick.miss.style}&amp;coverage=${encodeURIComponent(pick.miss.coverage)}` : link(pick.k)}">${got ? `Continue: ${NEED - got} to go` : d.five ? 'Play 5 snaps' : 'Play the series'}</a>`
             + (free ? `<small class="ht-free">${free === 3 ? 'Your first 3 drills are free.' : `You have ${free} free ${free === 1 ? 'drill' : 'drills'} left.`}</small>` : '')}</div>`;
   }
   function row(at) {

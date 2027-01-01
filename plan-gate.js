@@ -1108,6 +1108,22 @@ const GUEST_REPS = 'qbsense_guest_reps';
 const GUEST_STARTED = 'qbsense_guest_started';
 const GUEST_LIMIT = 5, GUEST_NUDGE_AT = 3;
 const isGuestPage = () => page === 'read-throw.html' && new URLSearchParams(location.search).has('guest');
+// The first drill (first-drill.js): it asks for the sign-up once, at the end, or when he leaves before that. So no banner and no card after
+// rep 3, and the card at the end has his score. Without it (read-throw.html?guest=1&rpo) the guest series is as before.
+const firstDrill = () => (window.QBFirst && window.QBFirst.page ? window.QBFirst : null);
+// What he played there goes to his account when he signs up: to the first new account in this browser, not to one that was there before.
+function claimFirst(user) {
+  try {
+    const key = 'qbsense_first_drill', k = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!k || !k.record || !user.email) return;
+    // (15 minutes, because a phone's clock can be a little wrong.)
+    if (!(Date.parse(user.metadata && user.metadata.creationTime) > Date.parse(k.date) - 9e5)) return;
+    const all = JSON.parse(localStorage.getItem('qbsense_readthrow_results') || '[]');
+    localStorage.setItem('qbsense_readthrow_results', JSON.stringify([...all, { ...k.record, email: user.email }]));
+    localStorage.setItem(key, JSON.stringify({ uid: user.uid, date: k.date, style: k.style, miss: k.miss || null }));
+    if (window.qbSyncResults) window.qbSyncResults();
+  } catch (error) { /* the free drills work without it */ }
+}
 
 function guestCard(heading) {
   css();
@@ -1128,15 +1144,26 @@ function guestCard(heading) {
   const join = document.createElement('a');
   join.href = 'index.html#signup';
   join.textContent = 'Create a free account';
+  const first = firstDrill(), played = first ? first.kept() : null, miss = first && first.miss();
+  if (played && played.reps.length) {
+    title.textContent = `Your score: ${first.score()} / 100`;
+    text.textContent = miss ? `${miss.coverage} beat you. Your next free drill works on it.` : played.reps.length >= first.COUNT ? 'You beat all five defenses. Two more free drills are waiting.' : 'Two more free drills are waiting.';
+    join.textContent = 'Save my score';
+    join.style.cssText = 'display:block;padding:16px;font-size:20px;border-radius:14px'; // the one thing to do here
+    const free = document.createElement('p');
+    free.textContent = 'Free account. No card needed.';
+    text.after(free);
+    text.extra = free;
+  }
   join.addEventListener('click', () => track('guest_signup_click', { from: 'end' }));
   const back = document.createElement('a');
   back.href = 'landing.html';
   back.className = 'qb-ghost';
   back.textContent = 'Back to QB Sense';
-  card.append(icon, title, text, join, back);
+  card.append(icon, title, text, ...(text.extra ? [text.extra] : []), join, back);
   cover.append(card);
   document.body.append(cover);
-  cardOffer(card, join); // what comes after the free drills
+  cardOffer(card, text.extra ? back : join); // what comes after the free drills
   window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
 }
 
@@ -1191,7 +1218,7 @@ function guestMode() {
   // Once the guest's reps are used, every try to play (tap, click or key) is stopped and brings the card
   // back, so nothing can be played even if the card were hidden or closed.
   let blocked = false;
-  const block = (heading) => {
+  const block = (heading, later) => {
     if (blocked) return;
     blocked = true;
     const stop = (event) => {
@@ -1201,7 +1228,8 @@ function guestMode() {
       guestCard(heading);
     };
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach((type) => window.addEventListener(type, stop, { capture: true, passive: false }));
-    guestCard(heading);
+    // The first drill: he reads how the last play went, then any tap ("See my score") brings the card, or a few seconds do.
+    if (later) setTimeout(() => guestCard(heading), later); else guestCard(heading);
   };
   const stored = (key) => { try { return localStorage.getItem(key); } catch (error) { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch (error) { /* private mode: kept in memory below */ } };
@@ -1210,7 +1238,7 @@ function guestMode() {
     return;
   }
   css();
-  const bar = document.createElement('div');
+  const first = firstDrill(), bar = document.createElement('div');
   bar.className = 'qb-plan-banner';
   // At the top, so it does not cover the drill's buttons along the bottom.
   bar.style.top = '14px';
@@ -1221,8 +1249,7 @@ function guestMode() {
   join.textContent = 'Create a free account';
   join.addEventListener('click', () => track('guest_signup_click', { from: 'banner' }));
   bar.append(join);
-  document.body.append(bar);
-  clearOfTips(bar);
+  if (!first) { document.body.append(bar); clearOfTips(bar); }
   // On a phone it covers the drill's instructions, so it goes away after a few seconds.
   setTimeout(() => bar.remove(), 8000);
   // Counted once per browser, so a reload is not a second start.
@@ -1276,6 +1303,7 @@ function guestMode() {
     // The heading fits the score: a first-timer with 0 or 1 good reads is not told "Nice work".
     const score = `${good} of ${reps} good reps`;
     const heading = good >= 4 ? `Great work: ${score}` : good >= 2 ? `Nice work: ${score}` : `Good start: ${score}`;
+    if (first) { block(heading, 7000); return; }
     block(heading);
     const card = document.querySelector('.qb-lock');
     if (card) { card.style.visibility = 'hidden'; setTimeout(() => { card.style.visibility = ''; }, 1000); }
@@ -1289,7 +1317,7 @@ function guestMode() {
     track('guest_rep', { rep: count.reps, good: Boolean(event.detail && event.detail.good) });
     if (count.reps >= GUEST_LIMIT) end();
     // Part-way through, after the rep's result has been seen: a closable ask.
-    else if (count.reps === GUEST_NUDGE_AT) setTimeout(() => { if (!blocked) nudgeCard(count.good ? `Nice: ${count.good} of ${count.reps} good reps` : `${count.reps} reps in`, 'mid'); }, 1500);
+    else if (count.reps === GUEST_NUDGE_AT && !first) setTimeout(() => { if (!blocked) nudgeCard(count.good ? `Nice: ${count.good} of ${count.reps} good reps` : `${count.reps} reps in`, 'mid'); }, 1500);
   });
 }
 
@@ -1299,7 +1327,7 @@ function apply(plan, user, team = false) {
   window.qbAccount = user ? { uid: user.uid, email: user.email || '', plan, team, admin: ADMIN_UIDS.has(user.uid) } : { uid: null, email: '', plan };
   document.documentElement.dataset.plan = plan;
   if (plan === 'none' && user && boughtBefore && window === window.top) window.qbAccount.failing = lastPayment(window.qbAccount);
-  if (plan === 'none' && user) countGuestSeries(user.uid);
+  if (plan === 'none' && user) { claimFirst(user); countGuestSeries(user.uid); }
   // For Home (home-today.js): the free drills that are left, and whether the next one has to be Read & Throw.
   if (plan === 'none' && user) Object.assign(window.qbAccount, { freeLeft: Math.max(0, FREE_SESSIONS - sampleUsed(user.uid)), freeFirst: startsWithFirst(user.uid) || inFirst(user.uid) });
   if (isHome) homeGate(plan, user && user.uid);

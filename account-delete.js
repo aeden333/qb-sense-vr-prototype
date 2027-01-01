@@ -66,6 +66,8 @@ async function clearDevice({ uid, email }) {
     if (badges) { delete badges[email]; localStorage.setItem('qbsense_badges', JSON.stringify(badges)); }
   } catch (error) { localStorage.removeItem('qbsense_badges'); }
   try { if (JSON.parse(localStorage.getItem('qbsense_challenge_try')).email === email) localStorage.removeItem('qbsense_challenge_try'); } catch (error) { /* none here */ }
+  // The defense that beat him in his first drill (first-drill.js).
+  try { if (JSON.parse(localStorage.getItem('qbsense_first_drill')).uid === uid) localStorage.removeItem('qbsense_first_drill'); } catch (error) { /* none here */ }
   [...OWN, ...(others ? [] : SHARED), ...(others && !myPlays ? [] : PLAYS)].forEach((key) => localStorage.removeItem(key));
   if (!window.indexedDB) return;
   await Promise.all([eraseFrom('qbsense_replays', 'user', email), eraseFrom('qbsense_playbooks', 'coachEmail', email),

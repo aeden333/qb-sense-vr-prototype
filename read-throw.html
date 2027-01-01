@@ -253,7 +253,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <meta name="apple-mobile-web-app-title" content="QB Sense">
 <script src="fullscreen.js"></script>
 <script src="home-screen.js"></script>
-<script src="rotate-hint.js?v=6"></script>
+<script src="rotate-hint.js?v=7"></script>
 <script src="badges.js"></script>
 <script src="mouse-speed.js"></script>
 <script src="throw-help.js?v=3"></script>
@@ -368,6 +368,7 @@ body.waiting::after{content:'Setting up the stadium\2026';position:fixed;left:50
 <script src="play-pick.js"></script>
 <script src="how-to.js"></script>
 <script src="throw-lesson.js"></script>
+<script src="first-drill.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
@@ -413,6 +414,11 @@ if (COMPUTER) document.documentElement.classList.add('computer');
 // On phones and tablets the player taps the receiver himself (see "Tap to throw"; throw-lesson.js shows how).
 const TAP_THROW = TOUCH && !COMPUTER;
 if (TAP_THROW) document.documentElement.classList.add('tap-throw');
+// The first drill of a visitor without an account (first-drill.js): plays that stop and ask for the throw. Until plan-gate.js has
+// said who is here, the address decides.
+const FIRST = window.QBFirst && window.QBFirst.page ? window.QBFirst : null;
+const firstVisit = () => Boolean(FIRST && (!window.qbAccount || window.qbAccount.guest));
+const firstOn = () => Boolean(FIRST && sit && sit.first);
 // Drops a keyboard hint such as " (Enter)" from a label on touch screens.
 const hint = (label) => (TOUCH ? label.replace(/ \((Enter|Space)\)$/, '') : label);
 if (TOUCH) {
@@ -763,6 +769,7 @@ function setPlay(play) {
   $('answer').hidden = true;
   $('answer').textContent = play.answer;
   $('reveal').classList.remove('on');
+  if (FIRST) { FIRST.css(); document.documentElement.classList.toggle('first', firstOn()); }
   drawRoutes(play);
   if (canSlide() && !('slide' in play)) { play.slide = autoLine() ? null : 'none'; if (play.slide) reread(play); $('answer').textContent = play.answer; }
   controls();
@@ -992,14 +999,14 @@ function refresh() {
   $('view').classList.toggle('on', topView);
   $('labels').classList.toggle('on', showLabels);
   // The play diagram and the play card are only up before the snap.
-  routeGroup.visible = phase === 'ready';
+  routeGroup.visible = phase === 'ready' || (firstOn() && phase === 'live' && !playing && !play.throw);
   $('playcard').hidden = phase !== 'ready' || !sit;
   showQuarterback(topView);
   // The shadows follow the play downfield.
   if (throwView) realism.shadowsAround(Math.min(world(0, 20).z, football.position.z + 8));
   for (const p of [...offence, ...Object.values(defence), quarterback]) {
     // Line names, and those of the backs, would hide the secondary, so they only show in the top view.
-    p.userData.tag.visible = showLabels && !(TAP_THROW && phase === 'live' && !topView && offence.includes(p)) && (p !== quarterback || topView) && (topView || !(p.userData.blocker || p.userData.name === 'RB' || (sit && offence.includes(p) && inBackfield(sit, p.userData.name))));
+    p.userData.tag.visible = showLabels && !firstOn() && !(TAP_THROW && phase === 'live' && !topView && offence.includes(p)) && (p !== quarterback || topView) && (topView || !(p.userData.blocker || p.userData.name === 'RB' || (sit && offence.includes(p) && inBackfield(sit, p.userData.name))));
   }
   // The top view shows the whole width of the field (both sidelines) and from 20 yards behind the line
   // to 36 yards past it, so deep routes and deep safeties stay in view, whatever the window shape.
@@ -1027,7 +1034,7 @@ function refresh() {
   } else {
     // A phone held upright sees a narrow slice of the field, so its view is widened.
     // (RPO: the eyes stay on the read, but he sees the mesh below too: a little wider while it lasts.)
-    camera.fov = Number($('fov').value) + (innerWidth < innerHeight ? 22 : 0) + (sit && sit.rpo ? window.QBRpo.MESH.wide : 0) * meshView();
+    camera.fov = (firstOn() ? firstFov() : Number($('fov').value) + (innerWidth < innerHeight ? 22 : 0)) + (sit && sit.rpo ? window.QBRpo.MESH.wide : 0) * meshView();
     camera.up.set(0, 1, 0);
     const moved = typeof qbMoves === 'function' ? qbMoves() : null;
     camera.position.copy(world(moved ? moved.x : 0, moved ? moved.d - 5 : -5)).setY(eyeHeight() + (moved ? moved.y : 0));
@@ -1039,6 +1046,7 @@ function refresh() {
       const snapIn = moved ? 0.075 * ease(THREE.MathUtils.clamp((time - 0.08) / 0.16, 0, 1)) * (1 - ease(THREE.MathUtils.clamp((time - 0.32) / 0.16, 0, 1))) : 0;
       camera.rotation.set(eyes[1] - snapIn, eyes[0], 0, 'YXZ');
     }
+    if (firstOn()) firstCamera();
     // He is in the picture once the camera has left him.
     if (away > 0.15) showQuarterback(true);
     scene.fog.near = 130;
@@ -1092,6 +1100,8 @@ function myEyes() {
   if (!playing) refresh();
 }
 function look(dYaw, dPitch) {
+  // (Before the snap too, once the opening is over. At the snap his eyes go with the receivers again.)
+  if (firstOn()) { if (firstSight.into < 1 || firstSight.turn) return; if (phase !== 'ready') { firstSight.free = true; firstSight.near *= 0.9; } }
   if (followingLook() || inFlight()) return;
   // Looking around by hand takes over from following the ball, from where the eyes are now.
   if (throwView && throwView.following()) { [yaw, pitch] = throwView.eyes(); throwView.free = true; }
@@ -1146,8 +1156,8 @@ function callThePlay(concepts, make, run, { fill = [], labels = null } = {}) {
   return true;
 }
 // One play of the weekly challenge. The small shifts in the line-up come from the play's draw instead of chance.
-function weeklyPlay([concept, coverage, formation, side, draw]) {
-  const p = makePlay(concept, coverage, { formation, side, front: 'four' });
+function weeklyPlay([concept, coverage, formation, side, draw], more = {}) {
+  const p = makePlay(concept, coverage, { formation, side, front: 'four', ...more });
   const vary = (k) => { const n = Math.sin((draw + 0.411) * 1000 + k * 78.233) * 43758.5453; return n - Math.floor(n); };
   p.draw = draw;
   p.back = Object.fromEntries(Object.entries(p.back).map(([id, [x, d]], k) => [id, id in FRONT ? [x, d] : [x + (vary(2 * k) - 0.5) * 0.6, d + (vary(2 * k + 1) - 0.5) * 0.6]]));
@@ -1175,6 +1185,7 @@ function pickPlay() {
     setPlay(next);
     return;
   }
+  if (firstVisit()) { firstRep(); return; }
   if (isGuest() && series) {
     const concepts = Object.keys(CONCEPTS).filter((name) => !/^Scissors\b/.test(name));
     const guest = guestRep();
@@ -1183,7 +1194,8 @@ function pickPlay() {
   }
   const c = $('conceptPick').value, v = $('coveragePick').value;
   const coverage = v === 'random' ? randomOf(autoLine() ? Object.keys(COVERAGES) : coverageNames()) : v;
-  hideNumber = v === 'random';
+  // (Today's 5 minutes against one defense, home-today.js: he knows which one, and nothing lies over the field.)
+  hideNumber = v === 'random' || Boolean(DAILY);
   yaw = 0;
   pitch = -0.08;
   if (c === 'random' && DAILY) { setPlay(dailyPlay(coverage)); return; }
@@ -1259,6 +1271,187 @@ function guestRun(p) {
   yaw = THREE.MathUtils.clamp(Math.atan2(-x, d + 5) * 0.8, -1.2, 1.2);
   refresh();
 }
+// ---- The first drill (first-drill.js): the next of its five plays, its camera, its stop and its throw.
+const firstIndex = () => Math.min(FIRST.COUNT - 1, FIRST.kept().reps.length);
+function firstPlay(spec) {
+  const p = weeklyPlay(spec.play, spec.stop ? { sackBonus: 1.5 } : { sackBonus: 0.9 });
+  p.first = spec;
+  return p;
+}
+function firstRep() {
+  FIRST.begin(window.QBFlag.style);
+  const i = firstIndex(), spec = FIRST.play(window.QBFlag.style, i);
+  hideNumber = true;
+  topView = false;
+  const p = firstPlay(spec), x = p.order.reduce((sum, id) => sum + alignOf(p, id)[0], 0);
+  // Upright he looks a little to the side where most of them stand.
+  yaw = innerWidth < innerHeight ? Math.sign(Math.round(x / 6)) * -0.3 : 0;
+  pitch = -0.08;
+  // (The opening goes on when plan-gate.js starts the series meanwhile.)
+  Object.assign(firstSight, { free: false, turn: null, into: i ? 1 : firstSight.into, near: 0 });
+  setPlay(p);
+  FIRST.onPick(firstPick);
+  FIRST.clear();
+  if (!i && !firstSight.opened) { firstSight.opened = true; firstInto(); }
+  FIRST.dots(FIRST.kept().reps, i);
+  if (spec.stop) FIRST.say(i ? '' : 'You are the quarterback', i ? '' : 'Find the open man.', true);
+  else FIRST.say('Now it is live', 'Tap the open man while they run.', true);
+}
+// Who can be thrown to, in reading order.
+const firstMen = () => sit.order.filter((id) => sit.routes[id] && !(sit.blockers || []).includes(id));
+// The throw to him now: flat and fast when he is near, with more air the deeper he is.
+function firstShot(id) {
+  const want = sit.first.type && sit.first.type[id], flat = throwFor(id, 'bullet', { x: 0, d: 0 });
+  const type = want || (!flat || flat.distance > 27 ? 'lob' : flat.distance > 15 ? 'touch' : 'bullet');
+  const usual = throwFor(id, type, { x: 0, d: 0 }) || flat;
+  if (sit.first.stop || !usual) return usual;
+  // While they run he only says who. So an open man gets the kind of throw that he can catch, if there is one.
+  if (id !== sit.first.man && spacing(sit, play.frames, play.blitz).space(time, id) < 2.5) return usual;
+  for (const shot of [usual, ...['touch', 'bullet', 'lob'].filter((k) => k !== type).map((k) => throwFor(id, k, { x: 0, d: 0 }))]) {
+    if (!shot) continue;
+    const frames = play.frames;
+    play.frames = copyFrames(frames);
+    const end = resolve(trajectory(shot.type, shot.heading, shot.distance), time).outcome;
+    play.frames = frames;
+    if (end === 'complete') return shot;
+  }
+  return usual;
+}
+function firstPick(id, aside) {
+  if (!firstOn() || phase !== 'live' || play.throw || firstSight.turn) return;
+  // Not in the picture: he looks there first. Then the next tap throws.
+  if (aside) { firstSight.free = true; firstTurn(firstHeading(frameAt(time)[id]), 260); return; }
+  if (time < BALL_IN_HAND) return;
+  FIRST.clear();
+  FIRST.say('');
+  // He turns to his man, and throws.
+  firstTurn(firstHeading(frameAt(time)[id]), 150, () => firstThrow(id));
+}
+function firstThrow(id) {
+  if (!firstOn() || phase !== 'live' || play.throw) return;
+  const shot = firstShot(id);
+  if (!shot) return;
+  play.picked = id;
+  releaseThrow(shot.type, shot.distance, shot.heading);
+  startClock();
+}
+// The view: through the quarterback's eyes, as in the drill. His eyes go with the receivers by themselves until the player looks around
+// (dragging the field, the arrow keys, or a receiver's button at the side of the picture).
+const firstSight = { play: null, aspect: 0, men: [], free: false, turn: null, into: 1, near: 0 };
+const firstHeading = ([x, d]) => Math.atan2(-x, d + 5);
+const firstWide = () => Number($('fov').value) + (innerWidth < innerHeight ? 34 : 0);
+// He focuses on them: "near" is how many degrees the picture has closed in. With the ball in the air it opens again.
+function firstFov() {
+  const gone = play && play.throw ? THREE.MathUtils.clamp((time - play.throw.release) / 0.7, 0, 1) : 0;
+  return firstWide() - firstSight.near * (1 - ease(gone));
+}
+// On a phone held upright not everybody fits in the picture: the most receivers who do at the stop, the right man among them.
+function firstGroup() {
+  const F = firstSight;
+  if (F.play === play && F.aspect === camera.aspect) return F.men;
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(firstWide() / 2)) * camera.aspect), wide = 2 * half * (1 - 70 / innerWidth);
+  const frame = frameAt(sit.first.stop || 2.1), list = firstMen().map((id) => ({ id, at: firstHeading(frame[id]) })).sort((a, b) => a.at - b.at);
+  const man = sit.first.man || sit.best.id;
+  let best = list.filter((m) => m.id === man), tight = 0;
+  for (let i = 0; i < list.length; i++) for (let k = i; k < list.length; k++) {
+    const part = list.slice(i, k + 1), span = list[k].at - list[i].at;
+    if (span > wide || !part.some((m) => m.id === man)) continue;
+    if (part.length > best.length || (part.length === best.length && span < tight)) { best = part; tight = span; }
+  }
+  return Object.assign(F, { play, aspect: camera.aspect, men: best.map((m) => m.id) }).men;
+}
+function firstEyes(dt) {
+  if (!firstOn() || phase !== 'live' || play.throw || firstSight.free || firstSight.turn) return;
+  const now = frameAt(time), at = firstGroup().map((id) => firstHeading(now[id])), left = Math.max(...at), right = Math.min(...at);
+  const part = 1 - Math.exp(-dt * 5 * ease(THREE.MathUtils.clamp((time - 0.1) / 0.7, 0, 1)));
+  yaw += ((left + right) / 2 - yaw) * part;
+  // Room for the defenders beside them, and never so close that the field is gone.
+  const across = Math.max(0.42, left - right + 0.3), fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(across / 2) / camera.aspect));
+  firstSight.near += (THREE.MathUtils.clamp(firstWide() - fov, 0, firstWide() - 40) - firstSight.near) * part;
+}
+function firstTurn(to, ms, then) {
+  const from = yaw, start = performance.now(), me = firstSight.turn = {};
+  const step = () => {
+    if (firstSight.turn !== me) return;
+    const u = Math.min(1, (performance.now() - start) / ms);
+    yaw = THREE.MathUtils.clamp(from + (to - from) * ease(u), -1.7, 1.7);
+    if (!playing) refresh();
+    if (u < 1) { requestAnimationFrame(step); return; }
+    firstSight.turn = null;
+    if (!playing) refresh();
+    if (then) then();
+  };
+  step();
+}
+// The very first play opens a few steps behind him, and then goes into his eyes.
+function firstInto() {
+  const F = firstSight;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  F.into = 0;
+  let start = 0;
+  const step = (now) => {
+    if (!firstOn() || phase !== 'ready' || F.into >= 1) { F.into = 1; return; }
+    if (painted) { start = start || now; F.into = Math.max(0.001, Math.min(1, (now - start - 700) / 1500)); refresh(); }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function firstCamera() {
+  const into = phase === 'ready' ? ease(firstSight.into) : 1;
+  if (into < 1) {
+    const eyes = camera.position.clone();
+    camera.position.set(eyes.x + Math.sin(yaw) * 6.6 + 0.25, 2.5, eyes.z + Math.cos(yaw) * 6.6).lerp(eyes, into);
+    camera.fov += (58 - camera.fov) * (1 - into);
+    showQuarterback(into < 0.8);
+  }
+  firstButtons();
+}
+function firstButtons() {
+  if (phase !== 'live' || play.throw) { FIRST.clear(); return; }
+  if (time < (sit.first.stop ? sit.first.stop - 1e-3 : 0.9)) return;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+  const over = (p) => { const v = p.position.clone().setY(2.35).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, seen: v.z < 1 && Math.abs(v.x) < 1 - 24 / innerWidth }; };
+  const men = firstMen(), others = [...offence, ...Object.values(defence)].filter((p) => !men.includes(p.userData.name)).map(over).filter((p) => p.seen).map((p) => [p.x, p.y]);
+  FIRST.place(men.map((id) => {
+    const p = offence.find((o) => o.userData.name === id), at = over(p), rb = inBackfield(sit, id);
+    // Out of the picture: his button waits at the side where he is.
+    const aside = at.seen ? 0 : firstHeading(yards(p)) > yaw ? -1 : 1;
+    return { id, name: rb ? 'RB' : id === 'Slot' ? 'S' : id, full: receiverName(sit, id), colour: '#' + (ROUTE_COLOURS[id] || 0xffffff).toString(16).padStart(6, '0'), x: at.x, y: at.y, aside };
+  }), !sit.first.stop, others);
+}
+// A play of it is over: it is kept in this browser, with what a saved series needs (plan-gate.js puts that on his account when he
+// signs up), and the card says in two lines how it went and why.
+function firstKeep(rep) {
+  const k = FIRST.keep(window.QBFlag.style, { ...series.reps[series.reps.length - 1], good: rep.correct, caught: Boolean(play.throw) && play.throw.outcome === 'complete' });
+  const reps = k.reps, good = reps.filter((r) => r.correct).length, withBlitz = reps.filter((r) => r.blitz), count = (outcome) => reps.filter((r) => r.outcome === outcome).length;
+  FIRST.record({ date: k.date, level: 1, first: true, accuracy: Math.round(good / reps.length * 100), correct: good, total: reps.length, ...window.QBGrades.saved(reps), avgTime: null,
+    pressureAtt: withBlitz.length, pressureComp: withBlitz.filter((r) => r.correct).length, concept: only(reps.map((r) => r.concept)), coverage: only(reps.map((r) => r.coverage)),
+    completions: count('complete'), interceptions: count('intercepted'), sacks: count('sack'), ...(FLAG ? { style: window.QBFlag.style, passClocks: count('passclock') } : {}) });
+}
+function firstCard(thrown, rep) {
+  const caught = thrown && thrown.outcome === 'complete', best = sit.first.man || sit.best.id, right = Boolean(thrown) && (rep.correct || play.picked === best), last = FIRST.kept().reps.length >= FIRST.COUNT;
+  $('resultTitle').textContent = !thrown ? titleOf(rep.grade) : thrown.td ? 'Touchdown!' : caught ? (thrown.gain > 0 ? `Caught! +${thrown.gain} yards` : 'Caught, but no gain') : thrown.outcome === 'intercepted' ? 'Picked off!' : thrown.outcome === 'deflected' ? 'Knocked down' : 'Incomplete';
+  const text = $('resultText'), line = (...parts) => { const p = document.createElement('p'); p.append(...parts); text.append(p); };
+  text.textContent = '';
+  if (!right) {
+    const man = document.createElement('b'), rb = inBackfield(sit, best);
+    man.className = 'first-man';
+    man.style.setProperty('--his', '#' + (ROUTE_COLOURS[best] || 0xffffff).toString(16).padStart(6, '0'));
+    man.textContent = rb ? 'RB' : best === 'Slot' ? 'S' : best;
+    const more = document.createElement('span');
+    more.textContent = caught ? 'was open for more.' : 'was open.';
+    line(man, ' ', more);
+  } else if (!caught) {
+    const { space } = spacing(sit, play.before || play.frames, play.blitz), room = space(thrown.release, best);
+    const soon = [0.2, 0.4, 0.6, 0.8].some((s) => space(thrown.release + s, best) > room + 0.7);
+    line(soon ? 'Right man. Wait until he is free.' : rep.off === 'late' ? 'Right man, a little late.' : 'Right man. He could not hold it.');
+  }
+  line(sit.first.why);
+  $('scoreBox').classList.add('short');
+  $('next').textContent = last ? 'See my score' : 'Next play';
+  FIRST.dots(FIRST.kept().reps, FIRST.kept().reps.length);
+}
 // Scissors is run from 2x2 (the drill's usual formation) or from trips to either side, like the 2D
 // drills (route-layout.js). Trips is built as a drawn play: the inside man's corner crosses the outside
 // man's post, the third man runs a shallow, the backside receiver a dig and the back a checkdown away
@@ -1276,7 +1469,7 @@ function scissorsPlay(coverage, options = {}, asked = '') {
 }
 const randomSituation = pickPlay;
 // In the weekly challenge the view from above is for replays only.
-const toggleView = () => { if (WEEKLY && !topView && !reviewing()) return; topView = !topView; refresh(); updatePlayer(); };
+const toggleView = () => { if (firstOn()) return; if (WEEKLY && !topView && !reviewing()) return; topView = !topView; refresh(); updatePlayer(); };
 const toggleLabels = () => { showLabels = !showLabels; refresh(); };
 
 // Called once at the end of the script, after the concept and coverage tables exist.
@@ -1313,7 +1506,7 @@ $('reveal').onclick = () => { $('answer').hidden = !$('answer').hidden; $('revea
 const AIM_YAW = 1.35, AIM_UP = 0.3, AIM_DOWN = 0.5;
 let mouseAt = null;
 function aimAt(clientX, clientY) {
-  if (reviewing() || freeHead || followingLook() || (throwView && throwView.following())) return;
+  if (firstOn() || reviewing() || freeHead || followingLook() || (throwView && throwView.following())) return;
   const rect = renderer.domElement.getBoundingClientRect();
   const u = THREE.MathUtils.clamp((clientX - rect.left) / rect.width, 0, 1);
   const v = THREE.MathUtils.clamp((clientY - rect.top) / rect.height, 0, 1);
@@ -1333,7 +1526,7 @@ let drag = null;
 const phoneReplay = window.qbReplayPhone(renderer.domElement);
 renderer.domElement.addEventListener('pointerdown', (e) => {
   // In a replay the mouse drags the view too, so that reaching for the buttons does not move it.
-  if (e.pointerType === 'mouse' && !(reviewing() && e.button === 0)) return;
+  if (e.pointerType === 'mouse' && !((reviewing() || firstOn()) && e.button === 0)) return;
   if (TAP_THROW && pressTarget(e)) return;
   // A second finger on the field does not take the view over (it would jump to that finger).
   if (drag) return;
@@ -1351,7 +1544,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   if (TAP_THROW) moveTarget(e);
   if (topView || !drag || drag[2] !== e.pointerId) return;
   if (reviewing()) { if (!phoneReplay.still(e)) turnHead((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.004); }
-  else if (e.pointerType !== 'mouse') look((e.clientX - drag[0]) * (TAP_THROW ? 0.006 : 0.004), (e.clientY - drag[1]) * (TAP_THROW ? 0.002 : 0.003));
+  else if (e.pointerType !== 'mouse' || firstOn()) look((e.clientX - drag[0]) * (TAP_THROW ? 0.006 : 0.004), (e.clientY - drag[1]) * (TAP_THROW ? 0.002 : 0.003));
   drag = [e.clientX, e.clientY, e.pointerId];
 });
 addEventListener('keydown', (e) => {
@@ -2285,6 +2478,7 @@ function spacing(play, frames, blitz) {
     space: (t, id) => { const tc = arrival(t, id); return Math.min(spaceAt(Math.min(t + 0.5, tc), id), spaceAt(tc, id)); },
     depth: (t, id) => frameOf(arrival(t, id))[id][1],
     // Not before he is out on his route (a back checking for blitzers releases late).
+    breakAt,
     ready: (id) => Math.max(0.8, play.classic == null && !blitz && !FLAG ? breakAt(id) - 0.5 : 0, ((play.delays || {})[id] || 0) + 0.5),
   };
 }
@@ -3937,6 +4131,7 @@ function placeBall() {
       if (thrown && s > 0 && !thrown.give) placeTrail(thrown, s);
       rig.visible = Boolean(play) && !topView && phase !== 'ready' && time > 0.12 && s < (thrown && thrown.give ? 1.5 : 0.45);
       if (topView || !play) return;
+
       // Far away the real ball is a few pixels wide: it is drawn a little larger in the air.
       const met = thrown ? lookOfCatch(thrown).at : 0;
       if (s > 0 && s < met) football.scale.setScalar(1 + Math.min(1, football.position.distanceTo(camera.position) / 30) * ease(Math.min(1, (met - s) / 0.25)));
@@ -4690,7 +4885,7 @@ function targetAt(x, y) {
   return hit;
 }
 function drawTargets() {
-  const on = phase === 'live' && !topView && play;
+  const on = phase === 'live' && !topView && play && !firstOn();
   if (!on) pressed = tapped = null;
   if (!word.hidden && (!on || performance.now() > wordEnds)) word.hidden = true;
   const seen = [], now = performance.now();
@@ -4778,7 +4973,7 @@ function throwTapped() {
 }
 // True when the finger came down on a receiver's button: the nearest one under it.
 function pressTarget(e) {
-  if (phase !== 'live' || pressed) return false;
+  if (phase !== 'live' || pressed || firstOn()) return false;
   let id = targetAt(e.clientX, e.clientY);
   if (rpoNow()) { if (id) startCharge('bullet'); return Boolean(id); }
   // The second of two quick taps counts for the same receiver, though he has run on a little.
@@ -4847,7 +5042,7 @@ function updateAim() {
 
 // finger: the pointer holding the button down, or null for the keyboard.
 function startCharge(type, finger = null) {
-  if (phase !== 'live' || charge || time < BALL_IN_HAND) return;
+  if (phase !== 'live' || charge || time < BALL_IN_HAND || firstOn()) return;
   window.qbThrowSound.wake();
   // RPO: one press throws. The ball goes to the one receiver who has a route, after the arm has gone back.
   if (rpoNow()) {
@@ -4963,7 +5158,7 @@ function releaseThrow(type, distance, heading = yaw) {
 }
 // Throw it away: a high lob well over the nearer sideline, so nobody can catch it.
 function throwAway() {
-  if (phase !== 'live') return;
+  if (phase !== 'live' || firstOn()) return;
   releaseThrow('lob', MAX_YARDS, yaw >= 0 ? 1.5 : -1.5);
   if (play.throw) play.throw.away = true;
 }
@@ -5606,6 +5801,8 @@ function finish() {
   if (REPLAY_ID) { replayCard(true); return; }
   const thrown = play.throw, rep = repScore(thrown), grade = rep.grade;
   const fresh = !recorded;
+  // (The first drill: he chose the man, not the throw. So a ball nobody caught is no good score there, however open the man was.)
+  if (firstOn() && !(thrown && thrown.outcome === 'complete')) { rep.score = Math.min(rep.score, 40); rep.correct = false; }
   // A replay of a rep that was already reported: tell the drive the replay is over.
   if (DRIVE && recorded) toDrive({ type: 'replay', on: false });
   const lines = [];
@@ -5632,6 +5829,7 @@ function finish() {
       series.reps.push({ situation: sit.name, concept: sit.concept, coverage: sit.coverage, blitz: play.blitz, grade, score: rep.score, parts: sit.rpo ? null : partPoints(rep), off: rep.off || '', correct: rep.correct, outcome: thrown ? thrown.outcome : noThrow(), release: thrown ? thrown.release : null, ...(sit.rpo ? { right: rep.right, guess: Boolean(rep.guess), flag: Boolean(thrown && thrown.flag), act: sit.rpo.act, chosen: thrown && thrown.chosen != null ? thrown.chosen : null } : {}) });
       if (WEEKLY) window.QBWeekly.played(WEEKLY, series.reps);
     }
+    if (firstOn() && series) firstKeep(rep);
     // Guest mode (plan-gate.js) counts reps played outside a series.
     window.dispatchEvent(new CustomEvent('qbrepdone', { detail: { inSeries: Boolean(series), good: rep.correct } }));
   }
@@ -5656,7 +5854,8 @@ function finish() {
   }
   // A new rep (not a replay of one) is kept for the Replays tab.
   if (fresh) saveReplay(rep);
-  if (isGuest() && !reel && !said) shortCard(thrown, rep);
+  if (firstOn()) firstCard(thrown, rep);
+  else if (isGuest() && !reel && !said) shortCard(thrown, rep);
   updateAim();
   controls();
 }
@@ -5926,7 +6125,14 @@ function tick(now) {
   smooth.frame(now - last);
   tapStep();
   optionEyes(Math.max(0, Math.min(0.1, (now - last) / 1000)) * (slow ? 0.35 : 1));
-  show(time + Math.min(0.1, (now - last) / 1000) * (slow && !(WEEKLY && !recorded) ? 0.35 : 1));
+  firstEyes(Math.max(0, Math.min(0.1, (now - last) / 1000)));
+  const stop = firstOn() && phase === 'live' ? sit.first.stop || 0 : 0;
+  // (A long run after the catch goes by faster in the first drill: the next play is what he is here for.)
+  const ran = firstOn() && play.throw ? time - play.throw.release - play.throw.at : 0;
+  const to = time + Math.min(0.1, (now - last) / 1000) * (stop ? FIRST.PACE : ran > 1.2 ? 1 + Math.min(1.2, (ran - 1.2) * 0.8) : slow && !(WEEKLY && !recorded) ? 0.35 : 1);
+  // The first drill: the play stops, and waits for the throw.
+  if (stop && to >= stop) { playing = false; show(stop); FIRST.stopped(); FIRST.say('Who is open? Tap him.', document.querySelector('.first-pick.aside') ? 'Drag to look around.' : ''); last = now; return; }
+  show(to);
   optionStep();
   soundsSince(before);
   realism.timed(now - last);
@@ -5956,6 +6162,7 @@ function run(nextPhase, from = 0, go = true) {
   // "watch" from here is always a replay; the drive pauses its game clock meanwhile.
   if (DRIVE && nextPhase === 'watch') toDrive({ type: 'replay', on: true });
   phase = nextPhase;
+  if (firstOn()) FIRST.say('');
   throwView.free = freeHead = false;
   window.qbThrowSound.wake();
   $('result').hidden = true;
@@ -6335,7 +6542,18 @@ if (RPO) {
   how.dataset.title = 'RPO: give it or throw it';
   how.innerHTML = `Read the defender with the <b>yellow ring</b> after the snap.<br><br>He goes for the <b>run</b>: press <b>Throw</b>${COMPUTER ? ' (Space)' : ''}.<br>He stays with the <b>pass</b>: press <b>Give</b>${COMPUTER ? ' (G)' : ''}.<br><br>Wait for his first steps, then decide fast.`;
   if (window.QBHowTo) window.QBHowTo.once('rpo-3d', how);
-} else if (!DRIVE && !REPLAY_ID && phase !== 'over' && window.QBPick && !window.QBPick.isOpen()) window.QBPick.teach();
+} else if (!DRIVE && !REPLAY_ID && phase !== 'over' && window.QBPick && !window.QBPick.isOpen() && !firstVisit()) window.QBPick.teach();
+
+// The first drill is for visitors. A player who is signed in gets the whole drill here, as everywhere else.
+if (FIRST) addEventListener('qbplan', () => {
+  if (firstVisit() || !firstOn()) return;
+  FIRST.end();
+  delete sit.first;
+  document.documentElement.classList.remove('first');
+  setPlay(sit);
+  pickPlay();
+  if (window.QBPick && !window.QBPick.isOpen()) window.QBPick.teach();
+});
 
 resize();
 realism.guard(() => refresh());
@@ -6375,6 +6593,25 @@ window.qb = { offence, rpoPlay, runners, football, project: (v) => { camera.upda
     return { play, sit, rep: play.score, text: $('resultText').textContent, title: $('resultTitle').textContent };
   }, score: () => repScore(play.throw), defence, setSituation, setPlay, makePlay, weeklyPlay, customPlay, myPlaybook, CONCEPTS, COVERAGES, snap, simulate, assignments: classicAssignments, SACK_RANGE,
   current: () => sit,
+  // The picture at the stop (a live play: at "at") of play i.
+  firstStill: (i, at) => { const s = typeof i === 'object' ? i : FIRST.play(window.QBFlag.style, i); yaw = 0; Object.assign(firstSight, { free: false, near: 0, play: null }); setPlay(firstPlay(s)); FIRST.say(''); snap(); playing = false; clearTimeout(workAsked); show(s.stop || at); for (let k = 0; k < 60; k++) firstEyes(0.1); refresh(); return sit.name + ' sees ' + firstGroup().join('+'); },
+  // How much room everybody has at these moments, without playing it.
+  firstSpaces: (spec, ats) => {
+    const p = firstPlay(spec), spots = { ...FRONT, ...p.back };
+    const { frames, sack, blitz } = simulate(p, p.draw, Object.fromEntries(Object.keys(everyone).map((id) => [id, id in defence ? spots[id] : alignOf(p, id)])));
+    const { space, ready, breakAt } = spacing(p, frames, blitz), men = p.order.filter((id) => p.routes[id] && !(p.blockers || []).includes(id));
+    return { form: p.formation, sack, routes: p.routeNames, breaks: Object.fromEntries(men.map((id) => [id, +breakAt(id).toFixed(2)])), best: [p.best.id, +p.best.when.toFixed(1)], ready: Object.fromEntries(men.map((id) => [id, +ready(id).toFixed(1)])), at: ats.map((t) => Object.fromEntries(men.map((id) => [id, +space(t, id).toFixed(1)]))),
+      spots: ats.map((t) => Object.fromEntries(Object.entries(frames[Math.round(t / STEP)]).map(([id, [x, d]]) => [id, [+x.toFixed(1), +d.toFixed(1)]]))) };
+  },
+  // One play of the first drill, thrown to "id" at "at", worked out in one go.
+  testFirst: (spec, id, at, type) => {
+    setPlay(firstPlay(spec)); snap(); playing = false; clearTimeout(workAsked); show(at);
+    if (type) sit.first = { ...spec, type: { [id]: type } };
+    const open = Object.fromEntries(firstMen().map((m) => [m, +spacing(sit, play.frames, play.blitz).space(at, m).toFixed(1)])), sack = play.sack;
+    firstThrow(id); playing = false; const t = play.throw; if (!t) return { none: true, sack, open };
+    show(play.end); finish();
+    return { out: t.outcome, by: t.by, gain: t.gain, td: t.td, drop: t.drop, type: t.shot.type, score: play.score.score, good: play.score.correct, sack, open, best: sit.best };
+  },
   phase: () => phase,
   time: () => time,
   aim: (heading) => { yaw = heading; refresh(); },
@@ -6404,7 +6641,7 @@ window.qb = { offence, rpoPlay, runners, football, project: (v) => { camera.upda
 </script>
 <!-- ?v=… makes phones load the current guest-mode code instead of a copy they already have. -->
 <script type="module" src="auth-guard.js?v=5"></script>
-<script type="module" src="plan-gate.js?v=21"></script>
+<script type="module" src="plan-gate.js?v=22"></script>
 <script type="module" src="results-sync.js"></script>
 </body>
 </html>

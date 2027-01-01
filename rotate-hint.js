@@ -11,6 +11,9 @@
   'use strict';
   var params = new URLSearchParams(location.search);
   if (window !== window.top || params.has('drive') || params.has('replay')) return;
+  // A visitor's first drill is made for a phone held upright (first-drill.js, the same rule as its "page"). A player who is signed
+  // in gets the whole drill there, so he is asked.
+  function visitor() { return Boolean(window.QBFirst ? window.QBFirst.page : params.has('guest') && !params.has('rpo')) && !(window.qbAccount && !window.qbAccount.guest); }
   var computer = matchMedia('(hover: hover) and (pointer: fine)').matches;
   var phone = !computer && (matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 560) &&
     Math.min(screen.width, screen.height) < 600;
@@ -168,7 +171,7 @@
   }
   function hide() { if (cover && cover.isConnected) cover.remove(); }
   function check() {
-    if (upright.matches && !skipped()) show();
+    if (upright.matches && !skipped() && !visitor()) show();
     else {
       if (cover && cover.isConnected && !upright.matches) track('rotate_done');
       hide();
@@ -176,4 +179,5 @@
   }
   if (upright.addEventListener) upright.addEventListener('change', check); else upright.addListener(check);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+  if (params.has('guest')) window.addEventListener('qbplan', check);
 })();

@@ -844,5 +844,7 @@ qbLang.add({
   "Watch the one defender. He goes for the run: throw it. He stays with the pass: give it.": "Fíjate en ese defensor. Va por la carrera: lanza. Se queda con el pase: entrega.",
   "Run, # yd": "Carrera, # yd",
   "Touchdown run": "Carrera de touchdown",
-  "Flag: lineman downfield": "Castigo: liniero adelantado"
+  "Flag: lineman downfield": "Castigo: liniero adelantado",
+  "{who} beat you in your first drill.": "{who} te ganó en tu primer ejercicio.",
+  "Beat it now.": "Gánale ahora."
 });
