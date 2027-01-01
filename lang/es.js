@@ -369,6 +369,7 @@ qbLang.add({
   "Nice work.": "Buen trabajo.",
   "2 free drills left": "Quedan 2 ejercicios gratis",
   "1 free drill left": "Queda 1 ejercicio gratis",
+  "Play next": "Sigue con",
   "Try Varsity free for 1 day: every drill, 2D and 3D.": "Prueba Varsity gratis por 1 día: todos los ejercicios, 2D y 3D.",
   "Choose a package": "Elegir un paquete",
   "Start with Read & Throw": "Empieza con Lee y lanza",

@@ -121,6 +121,13 @@ section.qb-locked>.qb-lock-card{margin:24px auto}
 .qb-teaser b.qb-teaser-head{display:block;font-size:17px;color:#FACC15;margin-bottom:4px}
 .qb-teaser p{margin:0 0 10px!important;color:#CBD5E1!important;font-size:14px;line-height:1.4}
 .qb-teaser p.qb-parent-note{text-wrap:balance;color:#94A3B8!important;font-size:12px}
+.qb-teaser a.qb-next{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;min-height:64px;margin:10px 0 12px;padding:8px 16px;border-radius:12px;background:#F2A33A;color:#0A1628;font:800 20px/1.2 Barlow,system-ui,Arial,sans-serif;text-decoration:none}
+.qb-teaser a.qb-next small{font-size:14px;font-weight:700}
+.qb-quiet{padding-top:10px;border-top:1px solid #2A3A58}
+.qb-quiet b{display:block;font-size:14px;color:#F4F1EA}
+.qb-teaser .qb-quiet p{margin:2px 0 0!important;font-size:13px}
+.qb-quiet .qb-two{margin-top:8px}
+.qb-quiet .qb-two .qb-parent,.qb-quiet .qb-two a.qb-buy{min-height:44px;padding:6px;border:1px solid #4A5F88;background:none!important;color:#D6F4FB!important;font-size:14px}
 .qb-teaser-close{position:absolute;top:6px;right:8px;border:0;background:none;color:#94A3B8;font-size:20px;line-height:1;cursor:pointer;padding:4px}
 .ht-offer>.qb-teaser{margin:0 0 22px}
 .qb-packs{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:0 auto 12px}
@@ -775,18 +782,51 @@ function firstTrial(uid) {
 // End of a free drill: once a free player's result is saved (every drill saves it to localStorage under
 // qbsense_<drill>_results), a small card at the bottom with the Varsity price and "Show my parent". Once per
 // visit to the page; it can be closed. Not inside a drill's 3D frame (the drill's own page shows it).
+// These two save every play on its own: there the card comes after five plays, not after the first.
+const PLAY_BY_PLAY = /^qbsense_(pocket|blitz3d)_results$/;
+function newPlays(value, since) {
+  try { return JSON.parse(value).filter((r) => r && new Date(r.date) >= since).length; } catch (error) { return 0; }
+}
 function endOfDrillCard(uid) {
   if (EMBEDDED_3D || window.self !== window.top || !uid) return;
+  const since = new Date();
   const setItem = Storage.prototype.setItem;
   let shown = false;
   Storage.prototype.setItem = function (key, value) {
     setItem.call(this, key, value);
     if (shown || this !== window.localStorage || !/^qbsense_[a-z0-9]+_results$/.test(key)) return;
+    if (PLAY_BY_PLAY.test(key) && newPlays(value, since) < 5) return;
     if (performance.now() < 5000) return; // a fix-up of old results while the page loads is not the end of a drill
     if (document.querySelector('.qb-lock')) return; // a card already covers the page (first free drill, lock)
     shown = true;
     setTimeout(() => showEndCard(uid), 1500);
   };
+}
+// The next free drill, in the order of the Drills tab: one this player has not started on this device. All of these are in every
+// style of play. The first free drill is Read & Throw, so it is only the last choice.
+const NEXT_DRILLS = [['game-scenarios.html', 'Game Situations'], ['twominute-sim.html', 'Two-Minute Drill'], ['read-throw.html', 'Read & Throw']];
+function nextDrill(uid) {
+  const started = openedMap(uid);
+  return NEXT_DRILLS.find(([file]) => file !== page && !started[file]) || NEXT_DRILLS.find(([file]) => file !== page);
+}
+// While free drills are left, playing on is the main button and the offer stands small under it.
+function playNext(box, uid) {
+  const [file, name] = nextDrill(uid), go = document.createElement('a'), label = document.createElement('small'), title = document.createElement('span');
+  go.className = 'qb-next';
+  go.href = file;
+  label.textContent = 'Play next';
+  title.textContent = name;
+  go.append(label, title);
+  go.addEventListener('click', () => trackClick('next_drill_click', { from: 'drill_end', drill_name: file.replace(/\.html$/, '') }));
+  const quiet = document.createElement('div'), what = document.createElement('b'), price = box.querySelector('p');
+  quiet.className = 'qb-quiet';
+  what.textContent = 'Varsity: 1 day free';
+  price.textContent = `Then $${MONTHLY.pro}/month, cancel anytime.`;
+  quiet.append(what, price, box.querySelector('.qb-two'), box.querySelector('.qb-parent-note'));
+  box.append(go, quiet);
+  getOffer().then((offer) => {
+    if (offer) price.textContent = `${offer.percent}% off your first month: $${MONTHLY.pro * (100 - offer.percent) / 100}, then $${MONTHLY.pro}/month. Cancel anytime.`;
+  });
 }
 function showEndCard(uid) {
   if (document.querySelector('.qb-lock') || document.getElementById('qbEndCard')) return;
@@ -800,6 +840,7 @@ function showEndCard(uid) {
   const price = document.createElement('p');
   price.textContent = 'Try Varsity free for 1 day: every drill, 2D and 3D. Then $30/month, cancel anytime.';
   box.querySelector('p').replaceWith(price);
+  if (left) playNext(box, uid);
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'qb-teaser-close';
@@ -810,7 +851,7 @@ function showEndCard(uid) {
   document.body.append(box);
   box.style.maxHeight = 'calc(100% - 24px)'; // a phone held sideways
   box.style.overflow = 'auto';
-  cardOffer(box, price.nextSibling);
+  if (!left) cardOffer(box, price.nextSibling);
 }
 
 // A drill's how-to box (#info, top left in Read & Throw) must stay readable on the first rep: a banner at
