@@ -26,7 +26,7 @@ function option(group,value,name,note,on){return '<label><input type="radio" nam
 card.innerHTML='<h2></h2><p class="ck-intro">Pick a package, then monthly or yearly.</p>'+
 '<fieldset class="ck-pick" id="checkoutPlan"><legend>Package</legend>'+option('checkoutPlan','starter','Rookie','All 2D drills')+option('checkoutPlan','pro','Varsity','2D and 3D drills')+'</fieldset>'+
 '<fieldset class="ck-pick" id="checkoutBilling"><legend>Billing period</legend>'+option('checkoutBilling','monthly','Monthly','Cancel anytime',true)+option('checkoutBilling','annual','Yearly','2 months free')+'</fieldset>'+
-'<div id="checkoutTotal" class="ck-total" aria-live="polite"></div><p id="checkoutStatus" role="status"></p><button type="button" class="btn primary" id="checkoutButton" disabled>Continue to secure checkout</button>'+
+'<div id="checkoutTotal" class="ck-total" aria-live="polite"></div><p class="ck-card" hidden>Use a card with enough money on it when the free trial ends. Prepaid cards are often declined.</p><p id="checkoutStatus" role="status"></p><button type="button" class="btn primary" id="checkoutButton" disabled>Continue to secure checkout</button>'+
 '<p class="ck-fine">Renews automatically until you cancel. New subscribers can get a full refund within 14 days of their first payment. Tax may be added at checkout. By paying you confirm that you are 18 or older and accept the <a href="terms.html">Terms of Use</a>.</p>'+
 // Always there, also with a package: EU law asks for both, one tap away (withdraw.html).
 '<p class="ck-legal"><a href="withdraw.html">Withdraw from contract here</a> · <a href="withdraw.html?do=cancel">Cancel a subscription</a></p>';
@@ -109,7 +109,8 @@ function subscriber(){var account=window.qbAccount;return account&&account.uid&&
 // The last payment of their package failed (plan-gate.js): they change the card, and do not start a second subscription.
 function failed(){var account=window.qbAccount;return Boolean(account&&account.failed);}
 function update(){
-var member=subscriber();
+var member=subscriber(),cardNote=card.querySelector('.ck-card');
+cardNote.hidden=true; // shown again below, only when a free trial can be started
 plan.show(!member&&!failed());billing.show(!member&&!failed());
 button.hidden=Boolean(member&&member.team);button.textContent=member?'Manage subscription':'Continue to secure checkout';
 card.querySelector('.ck-fine').hidden=button.hidden||failed();
@@ -138,6 +139,8 @@ if(pick.first!=null)line(pick.trial?after:'Today','$'+pick.first,'for your first
 else line(pick.trial?after:'Today','$'+pick.price+'/'+pick.period);
 if(!PAYMENTS_ON){button.disabled=true;status.textContent=PAUSED_TEXT;return;}
 button.disabled=!pick.link;
+// Stripe checks at the start of the trial that the card is real, not that there is money on it. parents.html says the same.
+cardNote.hidden=!(pick.link&&pick.trial);
 status.textContent=pick.link?(pick.trial?'You enter your card on Stripe’s secure page. '+(pick.trial===1?'Cancel within 24 hours':'Cancel before the '+pick.trial+' days end')+' and you pay nothing.':'You will go to Stripe’s secure checkout to pay.'):'Checkout is not connected yet. A Stripe Payment Link is required before payments can be accepted.';
 }
 plan.addEventListener('change',update);billing.addEventListener('change',update);

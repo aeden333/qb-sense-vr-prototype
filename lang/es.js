@@ -318,6 +318,8 @@ qbLang.add({
   "Change card": "Cambiar tarjeta",
   "Your player’s last payment did not work. Change the card. The package comes back when the payment works. Use the email you paid with.": "El último pago de tu jugador no funcionó. Cambia la tarjeta. El paquete vuelve cuando el pago funcione. Usa el correo con el que pagaste.",
   "Buy it myself": "Lo compro yo",
+  "Use a card with enough money on it when the free trial ends.": "Usa una tarjeta que tenga dinero suficiente cuando termine la prueba gratis.",
+  "Prepaid cards are often declined.": "Las tarjetas de prepago suelen ser rechazadas.",
   "It starts with a free trial.": "Empieza con una prueba gratis.",
   "Back to drills": "Volver a los ejercicios",
   "Close": "Cerrar",

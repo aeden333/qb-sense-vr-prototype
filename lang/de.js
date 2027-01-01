@@ -316,6 +316,8 @@ qbLang.add({
   "Change card": "Karte ändern",
   "Your player’s last payment did not work. Change the card. The package comes back when the payment works. Use the email you paid with.": "Die letzte Zahlung für Ihr Kind hat nicht geklappt. Ändern Sie die Karte. Das Paket kommt zurück, sobald die Zahlung klappt. Nehmen Sie die E-Mail, mit der Sie bezahlt haben.",
   "Buy it myself": "Selbst kaufen",
+  "Use a card with enough money on it when the free trial ends.": "Auf der Karte muss genug Geld sein, wenn die kostenlose Testphase endet.",
+  "Prepaid cards are often declined.": "Prepaid-Karten werden oft abgelehnt.",
   "It starts with a free trial.": "Es beginnt mit einer kostenlosen Testphase.",
   "Back to drills": "Zurück zu den Drills",
   "Close": "Schließen",
