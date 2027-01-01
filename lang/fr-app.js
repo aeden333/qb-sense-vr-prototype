@@ -693,6 +693,7 @@ qbLang.add({
   "Winter field": "Terrain d’hiver",
   "Snow on the 3D field until the end of February. It shows the next time you open a drill.": "De la neige sur le terrain 3D jusqu’à fin février. Visible à la prochaine ouverture d’un exercice.",
   "Reset to defaults": "Rétablir les réglages par défaut",
+  "How to cancel": "Comment résilier",
   "Done": "Terminé",
   "#× normal": "#× normal",
   "#× slow": "#× lent",
