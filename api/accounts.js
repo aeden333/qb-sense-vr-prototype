@@ -2,8 +2,10 @@
 //
 // POST /api/accounts  with the admin's Firebase ID token (Authorization: Bearer ...) and a JSON body:
 //   { action: 'list' }                        every account and every ambassador's code (only reads)
-//   { action: 'add', name, code }             a new code for somebody who promotes QB Sense (api/_referral.js)
+//   { action: 'add', name, code, discount }   a new code for somebody who promotes QB Sense (api/_referral.js);
+//                                             discount false: its players get no 25% off
 //   { action: 'switch', code, active }        switch a code off, or on again
+//   { action: 'discount', code, discount }    25% off for the players who join with the code from now on, or not
 //   { action: 'challenge', week }             who finished the weekly challenge, and the score (this week without "week")
 //
 // The package comes from the account itself (what the drills check). Stripe adds how it is paid: trial, dates, failed
@@ -55,7 +57,7 @@ function short(s) {
 // Who signed up with which ambassador's code: { uid: CODE }.
 async function ambassadorsOf(token) {
   const [codes, friends] = await Promise.all([listDocs('ambassadors', token), listDocs('referrals', token)]);
-  return { codes: codes.map((d) => ({ code: d.id, name: d.data.name, active: Boolean(d.data.active), made: d.data.createdAt || 0 })),
+  return { codes: codes.map((d) => ({ code: d.id, name: d.data.name, active: Boolean(d.data.active), discount: d.data.discount !== false, made: d.data.createdAt || 0 })),
     from: new Map(friends.filter((d) => d.data.ambassador).map((d) => [d.id, d.data.ambassador])) };
 }
 
@@ -101,14 +103,14 @@ async function addCode(body, token, response) {
   if (!code) return response.status(400).json({ error: 'The code needs 3 to 20 letters or numbers.' });
   // A player's own invite code must stay theirs.
   const taken = playerCode(code) && await getDoc(`referralCodes/${playerCode(code)}`, token);
-  if (taken || !(await createDoc('ambassadors', code, { name, active: true, createdAt: Date.now() }, token))) return response.status(409).json({ error: 'That code is taken. Choose another one.' });
+  if (taken || !(await createDoc('ambassadors', code, { name, active: true, discount: body.discount !== false, createdAt: Date.now() }, token))) return response.status(409).json({ error: 'That code is taken. Choose another one.' });
   return response.status(200).json({ ok: true, code });
 }
 
-async function switchCode(body, token, response) {
+async function changeCode(body, change, token, response) {
   const code = cleanCode(body.code), doc = code && await getDoc(`ambassadors/${code}`, token);
   if (!doc) return response.status(404).json({ error: 'That code does not exist.' });
-  if (!(await replaceDoc(`ambassadors/${code}`, { ...doc.data, active: Boolean(body.active) }, doc.updateTime, token))) return response.status(409).json({ error: 'The code changed. Try again.' });
+  if (!(await replaceDoc(`ambassadors/${code}`, { ...doc.data, ...change }, doc.updateTime, token))) return response.status(409).json({ error: 'The code changed. Try again.' });
   return response.status(200).json({ ok: true });
 }
 
@@ -125,7 +127,8 @@ export default async function handler(request, response) {
     const body = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : request.body || {};
     const token = await googleToken();
     if (body.action === 'add') return await addCode(body, token, response);
-    if (body.action === 'switch') return await switchCode(body, token, response);
+    if (body.action === 'switch') return await changeCode(body, { active: Boolean(body.active) }, token, response);
+    if (body.action === 'discount') return await changeCode(body, { discount: Boolean(body.discount) }, token, response);
     if (body.action === 'challenge') return await challenge(body, token, response);
 
     const quiet = (what) => (error) => { console.error(what, error.message); return null; };

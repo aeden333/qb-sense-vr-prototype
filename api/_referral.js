@@ -11,11 +11,12 @@
 // Stored in Firestore, written only by this server (the Firebase service account):
 //   referralCodes/{CODE}    { uid, createdAt }           whose invite code this is
 //   referralOwners/{uid}    { code, createdAt }          a player's own invite code
-//   ambassadors/{CODE}      { name, active, createdAt }   a code made by an admin for someone who promotes QB Sense
+//   ambassadors/{CODE}      { name, active, createdAt, discount }   a code made by an admin for someone who promotes QB Sense
 //                                                         (api/accounts.js). It earns no reward: it shows who came from them.
+//                                                         "discount" false: its players get no 25% off (below).
 //   referrals/{friendUid}   { inviter, code, createdAt, status, ... }   one per invited friend
-//                           (with an ambassador's code: "ambassador" instead of "inviter", and "promo", "promoCount" for
-//                           the discount below):
+//                           (with an ambassador's code: "ambassador" instead of "inviter", "promo", "promoCount" for the
+//                           discount below, and "discount" false when the code gave none on the day they joined):
 //     status "joined"    the friend signed up with the link
 //            "earned"    the friend bought a package: the inviter's reward is waiting
 //            "credited"  the reward is on the inviter's Stripe account ("amount" in cents)
@@ -30,16 +31,17 @@ export const rewardCents = (plan, rate = REWARD_RATE) => (MONTH_PRICE[plan] ? Ma
 // A code as it was typed or came with a link: capitals and digits only. A player's code has 8 of them.
 export const cleanCode = (code) => { const raw = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return raw.length >= 3 && raw.length <= 20 ? raw : null; };
 export const playerCode = (raw) => (raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : null);
-// Whose code this is: { ambassador: CODE }, { uid } of a player, or null.
+// Whose code this is: { ambassador: CODE, discount: true or false }, { uid } of a player, or null.
 export async function codeOwner(raw, token) {
   const [ambassador, player] = await Promise.all([getDoc(`ambassadors/${raw}`, token), playerCode(raw) ? getDoc(`referralCodes/${playerCode(raw)}`, token) : null]);
-  if (ambassador) return ambassador.data.active ? { ambassador: raw } : null;
+  if (ambassador) return ambassador.data.active ? { ambassador: raw, discount: ambassador.data.discount !== false } : null;
   return player ? { uid: player.data.uid } : null;
 }
 // A new player who signed up with an ambassador's code gets 25% off the first month they pay for, once, on the
 // monthly packages. Each of these players gets a promotion code of their own in Stripe that works one time
 // ("promo" on the referral), so the discount cannot be used twice or passed around. All of them belong to one
-// coupon: deleting it in Stripe switches the discount off on every page.
+// coupon: deleting it in Stripe switches the discount off on every page. A single code can be made without the discount
+// (accounts.html): its players are then treated like everyone else. Changing a code later counts for new players only.
 export const WELCOME_RATE = 25;
 const WELCOME_COUPON = 'AMBASSADOR25';
 // When the coupon was made (0: there is none, or it is not 25% off once). Stripe is asked at most once a minute.
@@ -62,14 +64,15 @@ async function readCoupon() {
   }
 }
 
-// The first-month discount of this player: null when they did not come from an ambassador (then the launch offer in
-// api/offer.js is theirs), otherwise { own: true, offer: { code, percent } } or { own: true, offer: null }.
+// The first-month discount of this player: null when they did not come from an ambassador, or with a code that gives
+// no discount (then the launch offer in api/offer.js is theirs), otherwise { own: true, offer: { code, percent } } or
+// { own: true, offer: null }.
 // "unavailable": Stripe or the database did not answer. Then no discount is promised, and the pages say so.
 export async function welcomeOffer(uid, attrs, token) {
   const none = { own: true, offer: null };
   try {
     const ref = await getDoc(`referrals/${uid}`, token);
-    if (!ref || !ref.data.ambassador) return null;
+    if (!ref || !ref.data.ambassador || ref.data.discount === false) return null;
     const since = await welcomeReady();
     if (!since) return null;
     // Only until their first payment.

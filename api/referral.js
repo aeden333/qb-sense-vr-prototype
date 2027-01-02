@@ -103,7 +103,7 @@ export default async function handler(request, response) {
       if (attrs.subscription || ownPlanOf(attrs) !== 'none') {
         return response.status(409).json({ error: 'Invite links are for players who have not bought a package yet.', reason: 'has-package' });
       }
-      const saved = await createDoc('referrals', user.uid, { ...(inviter ? { inviter, code: playerCode(code) } : { ambassador: owner.ambassador, code }), status: 'joined', createdAt: Date.now() }, token);
+      const saved = await createDoc('referrals', user.uid, { ...(inviter ? { inviter, code: playerCode(code) } : { ambassador: owner.ambassador, code, ...(owner.discount ? {} : { discount: false }) }), status: 'joined', createdAt: Date.now() }, token);
       if (!saved) return response.status(409).json({ error: 'You already joined with an invite.', reason: 'already' });
       return response.status(200).json({ ok: true });
     }

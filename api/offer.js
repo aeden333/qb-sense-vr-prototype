@@ -2,7 +2,8 @@
 // Stripe does the counting: promotion code FIRST10, on a coupon limited to 10 uses. This tells the
 // Pricing tab how many are left, so the offer disappears there once it is used up.
 // A player who signed up with an ambassador's code gets 25% off instead, also while the launch offer
-// has spots left (welcomeOffer in api/_referral.js). The server decides which one it is.
+// has spots left (welcomeOffer in api/_referral.js), unless that code was made
+// without a discount. The server decides which one it is.
 //
 // GET  /api/offer             ->  { offer: { code, percent, limit, left } }  or  { offer: null } when there is none.
 // GET  /api/offer?ref=CODE    ->  the same for a visitor without an account who came with a code: with an ambassador's
@@ -48,7 +49,7 @@ export default async function handler(request, response) {
     }
     const code = cleanCode(request.query && request.query.ref);
     const owner = code ? await codeOwner(code, await googleToken()) : null;
-    const answer = owner && owner.ambassador && (await welcomeReady()) ? { own: true, offer: { percent: WELCOME_RATE } } : await launchOffer();
+    const answer = owner && owner.ambassador && owner.discount && (await welcomeReady()) ? { own: true, offer: { percent: WELCOME_RATE } } : await launchOffer();
     response.setHeader('Vercel-CDN-Cache-Control', 'max-age=30'); // Vercel's network answers for 30 seconds without starting this function
     return response.status(200).json(answer);
   } catch (error) {
